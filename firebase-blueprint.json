@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user information including balance and contact details.",
+      "type": "object",
+      "properties": {
+        "kbCreditBalance": { "type": "integer" },
+        "status": { "type": "string", "enum": ["guest", "registered", "unverifiedPro", "verifiedPro", "supportStaff", "admin"] },
+        "isVerified": { "type": "boolean" },
+        "email": { "type": "string", "format": "email" },
+        "phoneNumber": { "type": "string" },
+        "address": { "type": "string" }
+      },
+      "required": ["kbCreditBalance", "status", "isVerified"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Publicly visible user profile.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "status": { "type": "string" },
+        "isVerified": { "type": "boolean" }
+      },
+      "required": ["displayName", "status", "isVerified"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "A labor service or equipment rental listing.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "type": { "type": "string", "enum": ["hire", "rent"] },
+        "category": { "type": "string" },
+        "price": { "type": "number" },
+        "priceUnit": { "type": "string", "enum": ["hr", "day"] },
+        "image": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "location": { "type": "object", "description": "Geographical location {lat, lng}." },
+        "isVerifiedListing": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" }
+      },
+      "required": ["title", "type", "category", "price", "priceUnit", "ownerId"]
+    },
+    "Unlock": {
+      "title": "Unlock",
+      "description": "Record of a user unlocking another user's contact information.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "ID of the user who paid the unlock fee." },
+        "listingId": { "type": "string", "description": "ID of the listing being unlocked." },
+        "targetUserId": { "type": "string", "description": "ID of the user whose contact is being unlocked." },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "listingId", "targetUserId", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserPrivate",
+      "description": "Private user data."
+    },
+    "/profiles/{userId}": {
+      "schema": "UserProfile",
+      "description": "Public user profiles."
+    },
+    "/listings/{listingId}": {
+      "schema": "Listing",
+      "description": "Public directory of services and rentals."
+    },
+    "/unlocks/{unlockId}": {
+      "schema": "Unlock",
+      "description": "Records of contact information unlocks."
+    }
+  }
+}

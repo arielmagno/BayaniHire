@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isSignedIn() { return request.auth != null; }
+    function isEmailVerified() { return request.auth.token.email_verified == true; }
+    function isAdmin() { return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // --- User Profiles (Public) ---
+    function isValidProfile(data) {
+      return data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100
+        && data.status in ['guest', 'registered', 'unverifiedPro', 'verifiedPro', 'supportStaff', 'admin']
+        && data.isVerified is bool
+        && (data.get('photoURL', '') is string && data.get('photoURL', '').size() <= 1000);
+    }
+
+    match /profiles/{userId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create, update: if isSignedIn() && (isAdmin() || request.auth.uid == userId) && isValidProfile(incoming());
+    }
+
+    // --- User Private Data ---
+    function isValidUserPrivate(data) {
+      return (data.kbCreditBalance is int || data.kbCreditBalance is float) && data.kbCreditBalance >= 0
+        && data.status in ['guest', 'registered', 'unverifiedPro', 'verifiedPro', 'supportStaff', 'admin']
+        && data.isVerified is bool
+        && (data.get('email', '') is string && data.get('email', '').size() <= 200)
+        && (data.get('phoneNumber', '') is string && data.get('phoneNumber', '').size() <= 50)
+        && (data.get('address', '') is string && data.get('address', '').size() <= 500);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      
+      allow create: if isSignedIn() && request.auth.uid == userId 
+        && (incoming().kbCreditBalance == 500 || incoming().kbCreditBalance == 500.0)
+        && incoming().status == 'registered'
+        && incoming().isVerified == false
+        && isValidUserPrivate(incoming());
+
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        (request.auth.uid == userId && isValidUserPrivate(incoming()) && (
+          // Action: Update Contact Details
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phoneNumber', 'address']) ||
+          // Action: Wallet Transaction (Credits)
+          incoming().diff(existing()).affectedKeys().hasOnly(['kbCreditBalance'])
+        ))
+      );
+    }
+
+    // --- Listings ---
+    function isValidListing(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.type in ['hire', 'rent']
+        && data.category is string && data.category.size() <= 100
+        && (data.price is int || data.price is float) && data.price >= 0
+        && data.priceUnit in ['hr', 'day']
+        && data.ownerId == request.auth.uid
+        && (data.get('isVerifiedListing', false) is bool)
+        && (data.get('image', '') is string && data.get('image', '').size() <= 1000);
+    }
+
+    match /listings/{listingId} {
+      allow read: if true;
+      
+      allow create: if isSignedIn() && isEmailVerified() && isValidListing(incoming())
+        && isValidId(listingId);
+
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        (existing().ownerId == request.auth.uid && isValidListing(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'price', 'priceUnit', 'image', 'category', 'experience', 'skills', 'ownerName', 'contactNumber', 'address', 'portfolio'])
+        ))
+      );
+      
+      allow delete: if isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // --- Unlocks ---
+    function isValidUnlock(data) {
+      return data.userId == request.auth.uid
+        && isValidId(data.listingId)
+        && isValidId(data.targetUserId)
+        && data.timestamp == request.time;
+    }
+
+    match /unlocks/{unlockId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      allow create: if isSignedIn() && isEmailVerified()
+        && incoming().userId == request.auth.uid
+        && incoming().listingId is string
+        && incoming().targetUserId is string
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.kbCreditBalance >= 0;
+    }
+    
+    // --- Admins ---
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+    }
+  }
+}

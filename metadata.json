@@ -1,0 +1,8 @@
+{
+  "name": "KapitBahay",
+  "description": "A Filipino, hyper-local P2P utility app for renting equipment and hiring services with an integrated credit system.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": []
+}

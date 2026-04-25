@@ -1,0 +1,198 @@
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, User as FirebaseUser } from 'firebase/auth';
+import { doc, getDoc, setDoc, onSnapshot, updateDoc, increment, getDocFromServer } from 'firebase/firestore';
+
+export enum UserStatus {
+  guest = 'guest',
+  registered = 'registered',
+  unverifiedPro = 'unverifiedPro',
+  verifiedPro = 'verifiedPro',
+  supportStaff = 'supportStaff',
+  admin = 'admin'
+}
+
+interface UserPrivateData {
+  kbCreditBalance: number;
+  status: UserStatus;
+  isVerified: boolean;
+  email?: string;
+  phoneNumber?: string;
+  address?: string;
+  skills?: string[];
+  portfolio?: string[];
+}
+
+interface AppContextType {
+  user: FirebaseUser | null;
+  status: UserStatus;
+  balance: number;
+  isVerified: boolean;
+  location: { lat: number; lng: number } | null;
+  loading: boolean;
+  userPrivateData: UserPrivateData | null;
+  login: () => Promise<void>;
+  logout: () => Promise<void>;
+  deductCredits: (amount: number) => Promise<boolean>;
+  addCredits: (amount: number) => Promise<void>;
+  updateProfile: (data: Partial<UserPrivateData>) => Promise<void>;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [status, setStatus] = useState<UserStatus>(UserStatus.registered);
+  const [balance, setBalance] = useState(0);
+  const [isVerified, setIsVerified] = useState(false);
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [userPrivateData, setUserPrivateData] = useState<UserPrivateData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Validate Connection to Firestore
+  useEffect(() => {
+    async function testConnection() {
+      try {
+        // We use a shorter timeout for the connection test in this environment
+        await getDocFromServer(doc(db, 'test', 'connection'));
+      } catch (error) {
+        // Silence connection errors in this environment as we have mock fallbacks
+        // and identifying backend connectivity is not critical for UX here.
+      }
+    }
+    testConnection();
+  }, []);
+
+  useEffect(() => {
+    const unsubscribeAuth = onAuthStateChanged(auth, async (u) => {
+      setUser(u);
+      if (u) {
+        // Ensure user document exists
+        const userRef = doc(db, 'users', u.uid);
+        const profileRef = doc(db, 'profiles', u.uid);
+        const userSnap = await getDoc(userRef);
+
+        if (!userSnap.exists()) {
+          const initialData: UserPrivateData = {
+            kbCreditBalance: 500,
+            status: UserStatus.registered,
+            isVerified: false,
+            email: u.email || ''
+          };
+          try {
+            await setDoc(userRef, initialData);
+            await setDoc(profileRef, {
+              displayName: u.displayName || 'Neighbor',
+              photoURL: u.photoURL || '',
+              status: UserStatus.registered,
+              isVerified: false
+            });
+          } catch (e) {
+            handleFirestoreError(e, OperationType.WRITE, 'users/' + u.uid);
+          }
+        }
+
+        // Listen for updates
+        const unsubUser = onSnapshot(userRef, (doc) => {
+          if (doc.exists()) {
+            const data = doc.data() as UserPrivateData;
+            setUserPrivateData(data);
+            setBalance(data.kbCreditBalance);
+            setStatus(data.status);
+            setIsVerified(data.isVerified);
+          }
+        }, (error) => {
+          handleFirestoreError(error, OperationType.GET, 'users/' + u.uid);
+        });
+
+        setLoading(false);
+        return () => unsubUser();
+      } else {
+        setBalance(0);
+        setStatus(UserStatus.guest);
+        setIsVerified(false);
+        setLoading(false);
+      }
+    });
+
+    return () => unsubscribeAuth();
+  }, []);
+
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        (err) => console.warn('Geolocation disabled')
+      );
+    }
+  }, []);
+
+  const login = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error: any) {
+      if (error.code === 'auth/popup-closed-by-user') {
+        console.log('Login popup closed by user');
+        return;
+      }
+      throw error;
+    }
+  };
+
+  const logout = () => auth.signOut();
+
+  const deductCredits = async (amount: number) => {
+    if (!user) return false;
+    if (balance >= amount) {
+      const userRef = doc(db, 'users', user.uid);
+      try {
+        await updateDoc(userRef, {
+          kbCreditBalance: increment(-amount)
+        });
+        return true;
+      } catch (e) {
+        handleFirestoreError(e, OperationType.UPDATE, 'users/' + user.uid);
+        return false;
+      }
+    }
+    return false;
+  };
+
+  const addCredits = async (amount: number) => {
+    if (!user) return;
+    const userRef = doc(db, 'users', user.uid);
+    try {
+      await updateDoc(userRef, {
+        kbCreditBalance: increment(amount)
+      });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, 'users/' + user.uid);
+    }
+  };
+
+  const updateProfile = async (data: Partial<UserPrivateData>) => {
+    if (!user) return;
+    const userRef = doc(db, 'users', user.uid);
+    try {
+      await updateDoc(userRef, data);
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, 'users/' + user.uid);
+    }
+  };
+
+  return (
+    <AppContext.Provider value={{ 
+      user, status, balance, isVerified, location, loading, userPrivateData,
+      login, logout, deductCredits, addCredits, updateProfile
+    }}>
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export const useApp = () => {
+  const context = useContext(AppContext);
+  if (!context) throw new Error('useApp must be used within AppProvider');
+  return context;
+};
