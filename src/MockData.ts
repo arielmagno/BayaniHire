@@ -393,5 +393,5 @@ export const MOCK_LISTINGS: Listing[] = [
     rating: 4.8,
     isVerified: true,
     isUnlocked: false
-  }
+  },
 ];

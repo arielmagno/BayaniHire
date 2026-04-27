@@ -136,6 +136,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         console.log('Login popup closed by user');
         return;
       }
+      if (error.code === 'auth/unauthorized-domain') {
+        alert('Firebase Login Error:\nThe current domain is not authorized for OAuth operations. \n\nTo fix this: \n1. Go to your Firebase Console\n2. Open Authentication > Settings > Authorized domains\n3. Add your current URL/domain to the list.');
+        return;
+      }
+      alert(`Login failed: ${error.message}`);
       throw error;
     }
   };

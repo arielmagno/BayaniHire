@@ -10,7 +10,9 @@ import { KB_ListingCard, Listing } from './components/ListingCard';
 import { MOCK_LISTINGS } from './MockData';
 import { ListingMap } from './components/ListingMap';
 import { LaborSidebar } from './components/LaborSidebar';
-import { Search, Wallet, Bell, ArrowLeft, ShieldCheck, User, Phone, MapPin, MessageSquare, AlertCircle, CheckCircle2, XCircle, Info, X, Heart, Star, Map as MapIcon, LayoutGrid, Filter, Menu, Plus, Send, Mail, PlusCircle, MoreVertical, Camera, ExternalLink, Zap, Award, Gavel, Handshake } from 'lucide-react';
+import { Search, Wallet, Bell, ArrowLeft, ShieldCheck, User, Phone, MapPin, MessageSquare, AlertCircle, CheckCircle2, XCircle, Info, X, Heart, Star, Map as MapIcon, LayoutGrid, Filter, Menu, Plus, Send, Mail, PlusCircle, MoreVertical, Camera, ExternalLink, Zap, Award, Gavel, Handshake, Globe } from 'lucide-react';
+import { TranslationProvider, useTranslation } from './context/TranslationContext';
+import { Language } from './locales/translations';
 
 // --- Featured Banner Component ---
 function FeaturedBanner({ type }: { type: 'top' | 'middle' }) {
@@ -1134,8 +1136,11 @@ function CreateListingView({ onBack, onComplete }: { onBack: () => void, onCompl
 // --- Profile View ---
 function ProfileView({ onSelectListing }: { onSelectListing: (l: Listing) => void }) {
   const { user, balance, logout, addCredits, userPrivateData, updateProfile } = useApp();
+  const { language, setLanguage } = useTranslation();
   const [myListings, setMyListings] = useState<Listing[]>([]);
   const [viewState, setViewState] = useState<'overview' | 'notifications' | 'favorites' | 'history' | 'moderation' | 'messages' | 'edit'>('messages');
+  const [tempLang, setTempLang] = useState<Language>(language);
+  const [isSaving, setIsSaving] = useState(false);
   
   // Real-time messages state
   const [conversations, setConversations] = useState([
@@ -1514,9 +1519,33 @@ function ProfileView({ onSelectListing }: { onSelectListing: (l: Listing) => voi
                   <h3 className="text-2xl font-display font-bold text-gray-900">Edit Profile Details</h3>
                   <button onClick={() => setViewState('overview')} className="p-2 hover:bg-gray-100 rounded-full"><X /></button>
                </div>
+
+               <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+                  <h4 className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
+                     <Globe className="w-5 h-5 text-bayanihan-teal" />
+                     App Language / Dialect
+                  </h4>
+                  <div className="flex flex-wrap gap-3">
+                     {[
+                        { code: 'en', label: 'English' },
+                        { code: 'tl', label: 'Tagalog' },
+                        { code: 'ceb', label: 'Cebuano (Bisaya)' }
+                     ].map(lang => (
+                        <button
+                           key={lang.code}
+                           type="button"
+                           onClick={() => setTempLang(lang.code as Language)}
+                           className={`px-5 py-2.5 rounded-xl text-sm font-bold transition-all ${tempLang === lang.code ? 'bg-bayanihan-teal text-white shadow-md' : 'bg-white border border-gray-200 text-gray-600 hover:border-bayanihan-teal'}`}
+                        >
+                           {lang.label}
+                        </button>
+                     ))}
+                  </div>
+               </div>
                
                <form onSubmit={async (e) => {
                  e.preventDefault();
+                 setIsSaving(true);
                  const fd = new FormData(e.currentTarget);
                  const updates = {
                    phoneNumber: fd.get('phoneNumber') as string,
@@ -1524,9 +1553,20 @@ function ProfileView({ onSelectListing }: { onSelectListing: (l: Listing) => voi
                    skills: (fd.get('skills') as string).split(',').map(s => s.trim()).filter(Boolean),
                    portfolio: (fd.get('portfolio') as string).split(',').map(s => s.trim()).filter(Boolean),
                  };
-                 await updateProfile(updates);
-                 setViewState('overview');
-                 alert('Profile updated successfully!');
+                 
+                 try {
+                   await updateProfile(updates);
+                   setLanguage(tempLang);
+                   
+                   // Simulate a slight delay so user sees the success animation
+                   setTimeout(() => {
+                     setIsSaving(false);
+                     setViewState('overview');
+                   }, 800);
+                 } catch (err) {
+                   setIsSaving(false);
+                   alert('Error saving profile changes.');
+                 }
                }} className="space-y-6">
                   <div className="space-y-2">
                     <label className="text-xs font-bold uppercase tracking-wider text-gray-400">Contact Number</label>
@@ -1546,8 +1586,14 @@ function ProfileView({ onSelectListing }: { onSelectListing: (l: Listing) => voi
                   </div>
                   
                   <div className="flex gap-4 pt-4">
-                     <button type="button" onClick={() => setViewState('overview')} className="flex-1 py-4 border border-gray-100 rounded-2xl font-bold text-gray-500 hover:bg-gray-50 transition-colors">Cancel</button>
-                     <button type="submit" className="flex-1 py-4 bg-bayanihan-teal text-white rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all">Save Changes</button>
+                     <button type="button" onClick={() => setViewState('overview')} className="flex-1 py-4 border border-gray-100 rounded-2xl font-bold text-gray-500 hover:bg-gray-50 transition-colors" disabled={isSaving}>Cancel</button>
+                     <button type="submit" disabled={isSaving} className="flex-1 py-4 bg-bayanihan-teal text-white rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2">
+                        {isSaving ? (
+                           <><div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> Saving...</>
+                        ) : (
+                           <><CheckCircle2 className="w-5 h-5" /> Save Changes</>
+                        )}
+                     </button>
                   </div>
                </form>
             </div>
