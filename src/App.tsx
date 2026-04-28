@@ -3,16 +3,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
-import { AppProvider, useApp, UserStatus } from './context/AppContext';
-import { KB_SegmentedControl, KB_BayanihanButton, KB_CategoryBar } from './components/Atoms';
-import { KB_ListingCard, Listing } from './components/ListingCard';
-import { MOCK_LISTINGS } from './MockData';
-import { ListingMap } from './components/ListingMap';
-import { LaborSidebar } from './components/LaborSidebar';
 import { Search, Wallet, Bell, ArrowLeft, ShieldCheck, User, Phone, MapPin, MessageSquare, AlertCircle, CheckCircle2, XCircle, Info, X, Heart, Star, Map as MapIcon, LayoutGrid, Filter, Menu, Plus, Send, Mail, PlusCircle, MoreVertical, Camera, ExternalLink, Zap, Award, Gavel, Handshake, Globe } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { collection, onSnapshot, query, where, serverTimestamp, setDoc, doc } from 'firebase/firestore';
+import React, { useState, useEffect } from 'react';
+
+import { KB_SegmentedControl, KB_BayanihanButton, KB_CategoryBar } from './components/Atoms';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { LaborSidebar } from './components/LaborSidebar';
+import { KB_ListingCard, Listing } from './components/ListingCard';
+import { ListingMap } from './components/ListingMap';
+import { AppProvider, useApp, UserStatus } from './context/AppContext';
 import { TranslationProvider, useTranslation } from './context/TranslationContext';
+import { db, handleFirestoreError, OperationType } from './lib/firebase';
 import { Language } from './locales/translations';
+import { MOCK_LISTINGS } from './MockData';
 
 // --- Featured Banner Component ---
 function FeaturedBanner({ type }: { type: 'top' | 'middle' }) {
@@ -121,10 +126,6 @@ function ReferralBanner({ uid }: { uid: string }) {
   );
 }
 
-import { motion, AnimatePresence } from 'motion/react';
-import { collection, onSnapshot, query, where, serverTimestamp, setDoc, doc } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './lib/firebase';
-
 // --- Helper for Haversine distance ---
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
@@ -147,7 +148,7 @@ function HomeView({ onSelectListing, unlockedIds }: { onSelectListing: (l: Listi
   const [maxPrice, setMaxPrice] = useState<number>(50000); // 50,000 PHP default
   const [showFilters, setShowFilters] = useState(false);
   const [listings, setListings] = useState<Listing[]>([]);
-  const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'map'>('map');
   const [userLocation, setUserLocation] = useState({ lat: 10.3397, lng: 123.9083 }); // Default Apas, Cebu City
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
 
@@ -164,7 +165,7 @@ function HomeView({ onSelectListing, unlockedIds }: { onSelectListing: (l: Listi
   }, []);
 
   useEffect(() => {
-    let q: any = collection(db, 'listings');
+    const q = collection(db, 'listings');
     
     // Only query Firestore if we're not in a fallback-only mode
     // (In This app, we always try Firestore first)
@@ -375,28 +376,33 @@ function HomeView({ onSelectListing, unlockedIds }: { onSelectListing: (l: Listi
               {user && <ReferralBanner uid={user.uid} />}
               <FeaturedBanner type="top" />
               
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-10">
-                {filteredListings.slice(0, 6).map(listing => (
-                  <KB_ListingCard 
-                    key={listing.id} 
-                    listing={{...listing, isUnlocked: unlockedIds.includes(listing.id)}} 
-                    onUnlock={() => onSelectListing(listing)}
-                  />
-                ))}
-              </div>
+
+              <ErrorBoundary fallback={<div className="text-red-500">Failed to load listings.</div>}>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-8 w-full">
+                  {filteredListings.slice(0, 6).map(listing => (
+                    <KB_ListingCard 
+                      key={listing.id} 
+                      listing={{...listing, isUnlocked: unlockedIds.includes(listing.id)}} 
+                      onUnlock={() => onSelectListing(listing)}
+                    />
+                  ))}
+                </div>
+              </ErrorBoundary>
 
               {filteredListings.length > 6 && (
                 <div className="mt-10">
                   <FeaturedBanner type="middle" />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-10">
-                    {filteredListings.slice(6).map(listing => (
-                      <KB_ListingCard 
-                        key={listing.id} 
-                        listing={{...listing, isUnlocked: unlockedIds.includes(listing.id)}} 
-                        onUnlock={() => onSelectListing(listing)}
-                      />
-                    ))}
-                  </div>
+                  <ErrorBoundary fallback={<div className="text-red-500">Failed to load listings.</div>}>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-8 w-full">
+                      {filteredListings.slice(6).map(listing => (
+                        <KB_ListingCard 
+                          key={listing.id} 
+                          listing={{...listing, isUnlocked: unlockedIds.includes(listing.id)}} 
+                          onUnlock={() => onSelectListing(listing)}
+                        />
+                      ))}
+                    </div>
+                  </ErrorBoundary>
                 </div>
               )}
             </motion.div>
@@ -408,11 +414,13 @@ function HomeView({ onSelectListing, unlockedIds }: { onSelectListing: (l: Listi
               exit={{ opacity: 0, scale: 0.98 }}
               className="mt-4"
             >
-              <ListingMap 
-                listings={filteredListings} 
-                userLocation={userLocation} 
-                onSelectListing={onSelectListing}
-              />
+              <ErrorBoundary fallback={<div className="text-red-500">Failed to load map.</div>}>
+                <ListingMap 
+                  listings={filteredListings} 
+                  userLocation={userLocation} 
+                  onSelectListing={onSelectListing}
+                />
+              </ErrorBoundary>
             </motion.div>
           )}
         </AnimatePresence>
@@ -620,7 +628,7 @@ function DetailView({ listing, isUnlocked, onBack, onUnlock }: { listing: Listin
                         <Star key={i} className={`w-3 h-3 ${i < review.rating ? 'fill-mango-yellow text-mango-yellow' : 'text-gray-200'}`} />
                       ))}
                     </div>
-                    <p className="text-sm text-gray-600 leading-relaxed italic">"{review.comment}"</p>
+                    <p className="text-sm text-gray-600 leading-relaxed italic">&quot;{review.comment}&quot;</p>
                   </div>
                 ))
               ) : (
@@ -655,7 +663,7 @@ function DetailView({ listing, isUnlocked, onBack, onUnlock }: { listing: Listin
                       Unlock Contact (₱15 KB)
                     </button>
                     <p className="text-[10px] text-gray-400 text-center uppercase font-bold tracking-tighter">
-                      100% Refund if neighbor doesn't reply in 48hrs
+                      100% Refund if neighbor doesn&apos;t reply in 48hrs
                     </p>
                   </div>
                   
@@ -747,7 +755,7 @@ function DetailView({ listing, isUnlocked, onBack, onUnlock }: { listing: Listin
                                         <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
                                         <span className="text-[10px] font-bold uppercase">Fair Listing</span>
                                     </div>
-                                    <p className="text-[10px] text-gray-400 font-medium max-w-[100px] leading-tight">Based on neighbor feedback in {listing.location}</p>
+                                    <p className="text-[10px] text-gray-400 font-medium max-w-[100px] leading-tight">Based on neighbor feedback in {listing.address ? listing.address : `${listing.location.lat.toFixed(3)}, ${listing.location.lng.toFixed(3)}`}</p>
                                 </div>
                             </div>
 
@@ -1077,7 +1085,7 @@ function CreateListingView({ onBack, onComplete }: { onBack: () => void, onCompl
               onChange={(e) => setFormData({...formData, isForFriend: e.target.checked})}
             />
             <label htmlFor="forFriend" className="text-sm font-bold text-gray-700 cursor-pointer">
-              I'm posting this for a friend/neighbor
+              I&apos;m posting this for a friend/neighbor
             </label>
           </div>
 
@@ -1268,7 +1276,7 @@ function ProfileView({ onSelectListing }: { onSelectListing: (l: Listing) => voi
         ].map(tab => (
           <button
             key={tab.id}
-            onClick={() => setViewState(tab.id as any)}
+            onClick={() => setViewState(tab.id as 'overview' | 'notifications' | 'favorites' | 'history' | 'moderation' | 'messages' | 'edit')}
             className={`flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold transition-all ${viewState === tab.id ? 'bg-bayanihan-teal text-white shadow-lg' : 'bg-white text-gray-500 border border-gray-100 hover:border-bayanihan-teal'}`}
           >
             {tab.icon}
@@ -1300,7 +1308,7 @@ function ProfileView({ onSelectListing }: { onSelectListing: (l: Listing) => voi
                     </div>
                   ) : (
                     <div className="text-center py-20 bg-white rounded-3xl border border-dashed border-gray-200">
-                      <p className="text-gray-400 mb-4 font-medium italic">You haven't posted any skills or items yet.</p>
+                      <p className="text-gray-400 mb-4 font-medium italic">You haven&apos;t posted any skills or items yet.</p>
                       <button onClick={() => alert('Feature coming soon!')} className="text-bayanihan-teal font-bold text-sm underline">Add your first listing</button>
                     </div>
                   )}
@@ -1620,7 +1628,7 @@ function ProfileView({ onSelectListing }: { onSelectListing: (l: Listing) => voi
                           <div className="flex gap-0.5 mb-2">
                              {[...Array(f.rating)].map((_, i) => <Star key={i} className="w-3 h-3 fill-mango-yellow text-mango-yellow" />)}
                           </div>
-                          <p className="text-xs text-gray-600 italic">"{f.text}"</p>
+                          <p className="text-xs text-gray-600 italic">&ldquo;{f.text}&rdquo;</p>
                        </div>
                      ))}
                   </div>
@@ -1842,7 +1850,8 @@ function AppContent() {
 
   useEffect(() => {
     if (!user) {
-      setUnlockedIds([]);
+      // clear unlocked IDs when no user; defer to avoid sync setState during render/effect
+      setTimeout(() => setUnlockedIds([]), 0);
       return;
     }
     const q = query(collection(db, 'unlocks'), where('userId', '==', user.uid));
@@ -1881,12 +1890,12 @@ function AppContent() {
     setIsUnlocking(true);
     try {
       const success = await deductCredits(15);
-      if (success) {
+        if (success) {
         const unlockRef = doc(collection(db, 'unlocks'));
         await setDoc(unlockRef, {
           userId: user.uid,
           listingId: selectedListing.id,
-          targetUserId: (selectedListing as any).ownerId || 'system',
+          targetUserId: selectedListing.ownerId || 'system',
           timestamp: serverTimestamp()
         });
         setShowModal(false);
@@ -2049,14 +2058,14 @@ function AppContent() {
               </p>
 
               <div className="space-y-4 mb-6">
-                <div className="flex gap-3 bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                 <div className="flex gap-3 bg-gray-50 p-4 rounded-2xl border border-gray-100">
                    <div className="w-2 h-2 rounded-full bg-bayanihan-teal mt-1.5 shrink-0" />
-                   <p className="text-xs text-gray-600 font-medium italic">"I will respect the neighbor's privacy and use their contact info ONLY for this service/rent request."</p>
-                </div>
-                <div className="flex gap-3 bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                   <p className="text-xs text-gray-600 font-medium italic">&ldquo;I will respect the neighbor&apos;s privacy and use their contact info ONLY for this service/rent request.&rdquo;</p>
+                 </div>
+                 <div className="flex gap-3 bg-gray-50 p-4 rounded-2xl border border-gray-100">
                    <div className="w-2 h-2 rounded-full bg-mango-yellow mt-1.5 shrink-0" />
-                   <p className="text-xs text-gray-600 font-medium italic">"I understand that payments for the service itself are handled directly between me and the neighbor."</p>
-                </div>
+                   <p className="text-xs text-gray-600 font-medium italic">&ldquo;I understand that payments for the service itself are handled directly between me and the neighbor.&rdquo;</p>
+                 </div>
               </div>
 
               <div className="bg-mango-yellow/5 border border-mango-yellow/20 rounded-2xl p-4 mb-6">

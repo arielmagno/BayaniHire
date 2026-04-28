@@ -3,10 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { motion } from 'motion/react';
 import { Check, Hammer, Drill, Pipette as Pipe, WashingMachine, Paintbrush, Tent } from 'lucide-react';
+import { motion } from 'motion/react';
 
-const CATEGORY_ICONS: any = {
+type CategoryIcons = Record<string, React.ReactNode | null>;
+
+const CATEGORY_ICONS: CategoryIcons = {
   'All': null,
   'Plumbing': <Pipe className="w-6 h-6" />,
   'Power Tools': <Drill className="w-6 h-6" />,
@@ -16,8 +18,13 @@ const CATEGORY_ICONS: any = {
   'Outdoor': <Tent className="w-6 h-6" />,
   'Tools': <Hammer className="w-6 h-6" />
 };
+interface KBCategoryBarProps {
+  categories: string[];
+  selected: string;
+  onSelect: (cat: string) => void;
+}
 
-export function KB_CategoryBar({ categories, selected, onSelect }: any) {
+export function KB_CategoryBar({ categories, selected, onSelect }: KBCategoryBarProps) {
   return (
     <div className="flex items-center gap-8 overflow-x-auto pb-4 no-scrollbar px-2">
       {categories.map((cat: string) => (
@@ -44,7 +51,14 @@ export function KB_CategoryBar({ categories, selected, onSelect }: any) {
   );
 }
 
-export function KB_BayanihanButton({ kids, onClick, disabled, className = '' }: any) {
+interface ButtonProps {
+  kids?: React.ReactNode;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
+  disabled?: boolean;
+  className?: string;
+}
+
+export function KB_BayanihanButton({ kids, onClick, disabled, className = '' }: ButtonProps) {
   return (
     <motion.button
       whileTap={{ scale: 0.98 }}
@@ -57,7 +71,7 @@ export function KB_BayanihanButton({ kids, onClick, disabled, className = '' }: 
   );
 }
 
-export function KB_HustleButton({ kids, onClick, disabled, className = '' }: any) {
+export function KB_HustleButton({ kids, onClick, disabled, className = '' }: ButtonProps) {
   return (
     <motion.button
       whileTap={{ scale: 0.96 }}
@@ -70,10 +84,13 @@ export function KB_HustleButton({ kids, onClick, disabled, className = '' }: any
   );
 }
 
-export function KB_SegmentedControl({ options, value, onChange, className = '' }: any) {
+interface SegmentedOption { value: string; label: React.ReactNode }
+interface SegmentedProps { options: SegmentedOption[]; value: string; onChange: (v: string) => void; className?: string }
+
+export function KB_SegmentedControl({ options, value, onChange, className = '' }: SegmentedProps) {
   return (
     <div className={`flex bg-gray-100 p-1 rounded-full w-full ${className}`}>
-      {options.map((option: any) => (
+      {options.map((option) => (
         <button
           key={option.value}
           onClick={() => onChange(option.value)}

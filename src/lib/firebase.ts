@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFirestore, initializeFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, doc, getDocFromServer, setLogLevel } from 'firebase/firestore';
+
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
@@ -9,9 +10,12 @@ const app = initializeApp(firebaseConfig);
 // Persistence is disabled to prevent locking issues in iframe/sandboxed browsers.
 export const db = initializeFirestore(app, {
   experimentalForceLongPolling: true,
-}, firebaseConfig.firestoreDatabaseId);
+});
 
 export const auth = getAuth(app);
+
+// Enable verbose Firestore SDK logs to help diagnose connectivity issues
+setLogLevel('debug');
 
 /**
  * Validates connection to Firestore. 
@@ -77,6 +81,7 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     operationType,
     path
   }
+  // Log the error for diagnostics but do not throw so UI code can handle offline/network cases
   console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  return errInfo;
 }

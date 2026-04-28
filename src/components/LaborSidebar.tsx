@@ -1,4 +1,3 @@
-import React, { useState } from 'react';
 import { 
   ChevronDown, 
   ChevronRight,
@@ -16,6 +15,7 @@ import {
   Layers,
   Heart
 } from 'lucide-react';
+import React, { useState } from 'react';
 
 interface CategoryItem {
   id: string;

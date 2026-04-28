@@ -1,7 +1,8 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, setDoc, onSnapshot, updateDoc, increment, getDocFromServer } from 'firebase/firestore';
+
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 
 export enum UserStatus {
   guest = 'guest',
@@ -87,7 +88,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
               status: UserStatus.registered,
               isVerified: false
             });
-          } catch (e) {
+          } catch (e: unknown) {
             handleFirestoreError(e, OperationType.WRITE, 'users/' + u.uid);
           }
         }
@@ -102,7 +103,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
             setIsVerified(data.isVerified);
           }
         }, (error) => {
-          handleFirestoreError(error, OperationType.GET, 'users/' + u.uid);
+          // Log and handle offline/network errors without throwing to avoid uncaught promise rejections
+          const info = handleFirestoreError(error, OperationType.GET, 'users/' + u.uid);
+          console.warn('Snapshot error for user document:', info);
+          // Update UI state so the app doesn't remain in a loading state
+          setLoading(false);
         });
 
         setLoading(false);
@@ -131,7 +136,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
-    } catch (error: any) {
+    } catch (err: unknown) {
+      type AuthError = { code?: string; message?: string };
+      const error = err as AuthError;
       if (error.code === 'auth/popup-closed-by-user') {
         console.log('Login popup closed by user');
         return;
@@ -141,7 +148,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return;
       }
       alert(`Login failed: ${error.message}`);
-      throw error;
+      throw err;
     }
   };
 
