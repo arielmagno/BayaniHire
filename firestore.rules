@@ -109,5 +109,211 @@ service cloud.firestore {
     match /admins/{adminId} {
       allow read: if isSignedIn();
     }
+
+    // --- MILESTONE 1: Matching System Collections ---
+    
+    // --- Likes (Swipe Actions) ---
+    function isValidLike(data) {
+      return data.userId == request.auth.uid
+        && data.targetId is string && data.targetId.size() > 0
+        && data.type in ['like', 'superlike', 'pass']
+        && data.mode in ['worker', 'rental']
+        && data.timestamp == request.time;
+    }
+
+    match /likes/{likeId} {
+      // Users can read their own likes
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      // Users can create their own like documents
+      allow create: if isSignedIn() && isEmailVerified() && isValidLike(incoming());
+      
+      // No updates or deletes (swipes are permanent)
+      allow update, delete: if false;
+    }
+
+    // --- Matches ---
+    function isValidMatch(data) {
+      return data.user1Id is string && data.user1Id.size() > 0
+        && data.user2Id is string && data.user2Id.size() > 0
+        && data.status in ['active', 'archived']
+        && data.mode in ['worker', 'rental']
+        && data.matchedAt is timestamp;
+    }
+
+    match /matches/{matchId} {
+      // Users can read matches they're part of
+      allow read: if isSignedIn() && (
+        resource.data.user1Id == request.auth.uid || 
+        resource.data.user2Id == request.auth.uid
+      );
+      
+      // System creates matches (via Cloud Function or client detection)
+      // Users can create if they're one of the matched users
+      allow create: if isSignedIn() && isValidMatch(incoming()) && (
+        incoming().user1Id == request.auth.uid || 
+        incoming().user2Id == request.auth.uid
+      );
+      
+      // Users can update status (archive/unarchive) for their matches
+      allow update: if isSignedIn() && (
+        resource.data.user1Id == request.auth.uid || 
+        resource.data.user2Id == request.auth.uid
+      ) && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      
+      // No deletes (matches are permanent records)
+      allow delete: if false;
+    }
+
+    // --- User Preferences ---
+    function isValidPreferences(data) {
+      return data.userId == request.auth.uid
+        && data.seekingSkills is list
+        && data.maxDistance is number && data.maxDistance > 0 && data.maxDistance <= 100
+        && (data.get('onlyVerified', false) is bool)
+        && (data.get('minRating', 0) is number && data.get('minRating', 0) >= 0 && data.get('minRating', 0) <= 5);
+    }
+
+    match /preferences/{userId} {
+      // Users can only read their own preferences
+      allow read: if isSignedIn() && userId == request.auth.uid;
+      
+      // Users can create/update their own preferences
+      allow create, update: if isSignedIn() && userId == request.auth.uid && isValidPreferences(incoming());
+      
+      // No deletes (preferences persist)
+      allow delete: if false;
+    }
+
+    // --- Card Stacks ---
+    function isValidCardStack(data) {
+      return data.userId == request.auth.uid
+        && data.cards is list
+        && data.mode in ['worker', 'rental']
+        && data.generatedAt is timestamp;
+    }
+
+    match /cardStacks/{stackId} {
+      // Users can only read their own card stack
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      // Users can create/update their own card stack
+      allow create, update: if isSignedIn() && isValidCardStack(incoming()) && incoming().userId == request.auth.uid;
+      
+      // Users can delete their own stack (for refresh)
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // --- MILESTONE 3: Trust & Safety Collections ---
+
+    // --- Reports (Safety) ---
+    function isValidReport(data) {
+      return data.reporterId == request.auth.uid
+        && data.reportedUserId is string && data.reportedUserId.size() > 0
+        && data.reason in ['harassment', 'fake-profile', 'inappropriate-content', 'spam', 'safety-concern', 'other']
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 1000
+        && data.status in ['pending', 'reviewed', 'resolved', 'dismissed']
+        && data.timestamp is timestamp;
+    }
+
+    match /reports/{reportId} {
+      // Users can read their own reports
+      allow read: if isSignedIn() && (
+        resource.data.reporterId == request.auth.uid || isAdmin()
+      );
+      
+      // Users can create reports
+      allow create: if isSignedIn() && isValidReport(incoming()) && incoming().reporterId == request.auth.uid;
+      
+      // Only admins can update reports (review status)
+      allow update: if isAdmin();
+      
+      // No deletes (reports are permanent records)
+      allow delete: if false;
+    }
+
+    // --- Blocks (User Blocking) ---
+    function isValidBlock(data) {
+      return data.blockerId == request.auth.uid
+        && data.blockedUserId is string && data.blockedUserId.size() > 0
+        && data.blockedUserId != request.auth.uid  // Can't block self
+        && data.timestamp is timestamp;
+    }
+
+    match /blocks/{blockId} {
+      // Users can read their own blocks
+      allow read: if isSignedIn() && resource.data.blockerId == request.auth.uid;
+      
+      // Users can create blocks
+      allow create: if isSignedIn() && isValidBlock(incoming());
+      
+      // Users can delete their own blocks (unblock)
+      allow delete: if isSignedIn() && resource.data.blockerId == request.auth.uid;
+      
+      // No updates (create/delete only)
+      allow update: if false;
+    }
+
+    // --- Reviews (Post-Job) ---
+    function isValidReview(data) {
+      return data.reviewerId == request.auth.uid
+        && data.reviewedUserId is string && data.reviewedUserId.size() > 0
+        && data.reviewedUserId != request.auth.uid  // Can't review self
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.wouldHireAgain is bool
+        && data.completedOnTime is bool
+        && data.communication is number && data.communication >= 1 && data.communication <= 5
+        && data.quality is number && data.quality >= 1 && data.quality <= 5
+        && (data.get('comment', '') is string && data.get('comment', '').size() <= 1000)
+        && data.timestamp is timestamp;
+    }
+
+    match /reviews/{reviewId} {
+      // Reviews are public (anyone can read)
+      allow read: if isSignedIn();
+      
+      // Users can create reviews for completed jobs
+      allow create: if isSignedIn() && isValidReview(incoming());
+      
+      // No updates or deletes (reviews are permanent)
+      allow update, delete: if false;
+    }
+
+    // --- Reputation Metrics (Calculated) ---
+    match /reputationMetrics/{userId} {
+      // Reputation metrics are public (anyone can read)
+      allow read: if isSignedIn();
+      
+      // Only system/admin can update reputation metrics
+      allow create, update: if isAdmin();
+      
+      // No deletes
+      allow delete: if false;
+    }
+
+    // --- Verification Documents ---
+    function isValidVerificationDoc(data) {
+      return data.userId == request.auth.uid
+        && data.type in ['phone', 'portfolio', 'government-id', 'business-permit']
+        && data.tier in [1, 2, 3, 4]
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.submittedAt is timestamp;
+    }
+
+    match /verificationDocuments/{docId} {
+      // Users can read their own verification documents
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      
+      // Users can create verification documents
+      allow create: if isSignedIn() && isValidVerificationDoc(incoming());
+      
+      // Only admins can update (approve/reject)
+      allow update: if isAdmin();
+      
+      // No deletes
+      allow delete: if false;
+    }
   }
 }

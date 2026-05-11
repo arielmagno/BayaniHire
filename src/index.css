@@ -88,3 +88,28 @@
   opacity: 0.7;
 }
 
+/* Leaflet custom marker styles */
+.custom-marker {
+  background: transparent !important;
+  border: none !important;
+  cursor: pointer;
+}
+
+.custom-marker:hover {
+  z-index: 1000 !important;
+}
+
+/* Remove default Leaflet marker shadow */
+.leaflet-marker-shadow {
+  display: none;
+}
+
+/* Ensure map controls are above markers */
+.leaflet-control-zoom {
+  z-index: 800 !important;
+}
+
+.leaflet-control-attribution {
+  z-index: 800 !important;
+}
+
