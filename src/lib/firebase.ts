@@ -1,6 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
-import { connectFirestoreEmulator, doc, getDocFromServer, initializeFirestore, setLogLevel } from 'firebase/firestore';
+import {
+  connectFirestoreEmulator,
+  doc,
+  getDocFromServer,
+  initializeFirestore,
+  setLogLevel,
+} from 'firebase/firestore';
 import { connectStorageEmulator, getStorage } from 'firebase/storage';
 
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -20,7 +26,7 @@ export const storage = getStorage(app);
 // To enable: Run `firebase emulators:start` in a separate terminal
 if (import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true') {
   console.log('🔧 Using Firebase Emulators (Firestore:8080, Auth:9099, Storage:9199)');
-  
+
   try {
     connectFirestoreEmulator(db, 'localhost', 8080);
     connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });

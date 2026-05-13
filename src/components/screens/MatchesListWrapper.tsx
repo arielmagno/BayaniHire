@@ -11,9 +11,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getUserMatches } from '../../lib/matchingAPI';
 import { subscribeToConversations } from '../../lib/messagingAPI';
+import { migrateMatchesToConversations } from '../../lib/migrateMatches';
 import { subscribeToMultipleUsersPresence } from '../../lib/presenceAPI';
 import { getUserProfile } from '../../lib/userAPI';
-import { migrateMatchesToConversations } from '../../lib/migrateMatches';
 import type { Match, UserProfile } from '../../types/matching';
 import type { Conversation, UserPresence } from '../../types/messaging';
 import { MatchesList } from './MatchesList';
@@ -61,8 +61,10 @@ export const MatchesListWrapper: React.FC<MatchesListWrapperProps> = ({
 
   // Subscribe to conversations
   useEffect(() => {
-    console.log('🔄 MatchesListWrapper: Setting up conversations subscription', { user: user?.uid });
-    
+    console.log('🔄 MatchesListWrapper: Setting up conversations subscription', {
+      user: user?.uid,
+    });
+
     if (!user) {
       // If no user, stop loading after auth finishes
       if (!authLoading) {
@@ -79,7 +81,7 @@ export const MatchesListWrapper: React.FC<MatchesListWrapperProps> = ({
       const unsubscribe = subscribeToConversations(user.uid, (convs) => {
         console.log('📨 Received conversations:', {
           count: convs.length,
-          conversations: convs.map(c => ({
+          conversations: convs.map((c) => ({
             id: c.id,
             participants: c.participants,
             lastMessage: c.lastMessage?.text?.substring(0, 30),
@@ -121,7 +123,7 @@ export const MatchesListWrapper: React.FC<MatchesListWrapperProps> = ({
         matches: matches.length,
         conversations: conversations.length,
       });
-      
+
       // Run migration asynchronously
       const runMigration = async () => {
         try {
@@ -284,24 +286,24 @@ export const MatchesListWrapper: React.FC<MatchesListWrapperProps> = ({
   if (transformedMatches.length === 0) {
     // Check if we have matches but no conversations (need migration)
     const hasMatchesWithoutConversations = matches && matches.length > 0;
-    
+
     console.log('📭 Empty state:', {
       hasMatches: hasMatchesWithoutConversations,
       matchCount: matches?.length || 0,
       conversationCount: conversations.length,
     });
-    
+
     const handleManualMigration = async () => {
       if (!user) return;
-      
+
       setLoading(true);
       setError(null);
-      
+
       try {
         console.log('🔄 Manual migration triggered...');
         const migratedCount = await migrateMatchesToConversations(user.uid);
         console.log(`✅ Migrated ${migratedCount} matches to conversations`);
-        
+
         // Refresh the page or show success message
         if (migratedCount > 0) {
           alert(`Successfully created ${migratedCount} conversation(s)! Refreshing...`);
@@ -310,7 +312,9 @@ export const MatchesListWrapper: React.FC<MatchesListWrapperProps> = ({
             window.location.reload();
           }, 1000);
         } else {
-          alert('No new conversations were created. You may need to create a match first by swiping right on profiles.');
+          alert(
+            'No new conversations were created. You may need to create a match first by swiping right on profiles.',
+          );
         }
       } catch (error) {
         console.error('❌ Migration failed:', error);
@@ -319,7 +323,7 @@ export const MatchesListWrapper: React.FC<MatchesListWrapperProps> = ({
         setLoading(false);
       }
     };
-    
+
     return (
       <div className="absolute inset-0 bg-[#F5F2EE] flex flex-col">
         {/* Header */}
@@ -345,7 +349,7 @@ export const MatchesListWrapper: React.FC<MatchesListWrapperProps> = ({
                 ? `You have ${matches.length} match${matches.length > 1 ? 'es' : ''}! Creating conversations now...`
                 : 'Start swiping to match with workers and hiring managers. Once you match, you can start chatting here!'}
             </p>
-            
+
             {hasMatchesWithoutConversations && (
               <button
                 onClick={handleManualMigration}

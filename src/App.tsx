@@ -144,18 +144,18 @@ function App({ currentUser }: AppProps) {
         ]);
         console.log('✅ Loaded profiles:', profiles.length);
         console.log('🤝 User matches:', matches.length);
-        
+
         // Get IDs of matched users to exclude them
         const matchedUserIds = getMatchedProfileIds(matches, currentUser.id);
         console.log('🚫 Excluding matched users:', matchedUserIds);
-        
+
         // TODO: Re-enable filtering once card stack refresh logic is fixed
         // For now, show all profiles to ensure cards appear
         // const filteredProfiles = profiles.filter(
         //   (profile) => !matchedUserIds.includes(profile.id)
         // );
         console.log('✅ Available profiles (unfiltered):', profiles.length);
-        
+
         setFirestoreProfiles(profiles);
       } catch (error) {
         console.error('❌ Error loading profiles:', error);
@@ -365,7 +365,8 @@ function AppInner({ currentUser, availableProfiles = [] }: AppInnerProps) {
             : mockProfiles;
 
         return (
-          <div className="h-screen flex flex-col pb-16">{/* Added pb-16 for bottom nav space */}
+          <div className="h-screen flex flex-col pb-16">
+            {/* Added pb-16 for bottom nav space */}
             {/* Conditionally render v1 or v2 UI */}
             {uiVersion === 'v2' ? (
               <CardStackViewV2
@@ -827,7 +828,8 @@ function AppInner({ currentUser, availableProfiles = [] }: AppInnerProps) {
 
       case 'komunidad':
         return (
-          <div className="h-screen flex flex-col pb-16">{/* Added pb-16 for bottom nav space */}
+          <div className="h-screen flex flex-col pb-16">
+            {/* Added pb-16 for bottom nav space */}
             <CommunityDashboard
               profiles={profiles}
               currentUser={currentUser}
@@ -878,7 +880,8 @@ function AppInner({ currentUser, availableProfiles = [] }: AppInnerProps) {
         }));
 
         return (
-          <div className="h-screen flex flex-col pb-16">{/* Added pb-16 for bottom nav space */}
+          <div className="h-screen flex flex-col pb-16">
+            {/* Added pb-16 for bottom nav space */}
             <GridMapViewV2
               profiles={gridMapProfiles}
               onProfileClick={(id) => {
@@ -1027,7 +1030,8 @@ function AppInner({ currentUser, availableProfiles = [] }: AppInnerProps) {
         };
 
         return (
-          <div className="h-screen flex flex-col pb-16">{/* Added pb-16 for bottom nav space */}
+          <div className="h-screen flex flex-col pb-16">
+            {/* Added pb-16 for bottom nav space */}
             {uiVersion === 'v2' ? (
               <UserProfileV2
                 user={userProfileData}
@@ -1142,7 +1146,8 @@ function AppInner({ currentUser, availableProfiles = [] }: AppInnerProps) {
 
       case 'accessibility-settings':
         return (
-          <div className="h-screen flex flex-col pb-16">{/* Added pb-16 for bottom nav space */}
+          <div className="h-screen flex flex-col pb-16">
+            {/* Added pb-16 for bottom nav space */}
             <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center">
               <button
                 onClick={() => setCurrentScreen('card-stack')}

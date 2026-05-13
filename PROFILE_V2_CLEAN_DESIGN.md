@@ -1,11 +1,13 @@
 # Profile UI Update - V2 Clean Design with Account Types
 
 ## Summary
+
 Updated UserProfile.v2.tsx to adopt the clean, sleek v1 design while integrating account-type-specific features for Freelancers and Hiring Managers.
 
 ## Key Changes
 
 ### Design Updates (v1 Style Adopted)
+
 ✅ **Simple gradient header** (no decorative patterns)
 ✅ **Clean white cards** with simple shadows  
 ✅ **Standard buttons** (using `Button` component from ui/)
@@ -16,6 +18,7 @@ Updated UserProfile.v2.tsx to adopt the clean, sleek v1 design while integrating
 ### Account-Type Features
 
 #### For Freelancers:
+
 - ✅ **Availability Status** - Shows "Available Now" or "Currently Unavailable" with visual indicator
 - ✅ **Manage Availability Button** - Quick access to availability calendar
 - ✅ **Hourly Rate Display** - Shows rate in stats section (₱500/hour)
@@ -23,6 +26,7 @@ Updated UserProfile.v2.tsx to adopt the clean, sleek v1 design while integrating
 - ✅ **Skills & Expertise** - Showcases freelancer skills
 
 #### For Hiring Managers:
+
 - ✅ **Company Information** - Displays company name with icon
 - ✅ **Post a Job Button** - Primary action button
 - ✅ **Active Jobs Count** - Shows in stats section instead of completed jobs
@@ -33,6 +37,7 @@ Updated UserProfile.v2.tsx to adopt the clean, sleek v1 design while integrating
 ### Conditional UI Elements
 
 **Both Account Types:**
+
 - Account type badge (Freelancer or Hiring Manager)
 - Simple account switcher link
 - About tab with bio and skills
@@ -40,11 +45,13 @@ Updated UserProfile.v2.tsx to adopt the clean, sleek v1 design while integrating
 - Stats grid (adapts based on account type)
 
 **Freelancer Only:**
+
 - Availability status card
 - Portfolio tab
 - Hourly rate in stats
 
-**Hiring Manager Only:**  
+**Hiring Manager Only:**
+
 - Company info card
 - Active jobs tab
 - Active jobs count in stats
@@ -70,12 +77,12 @@ interface UserProfileV2Props {
     responseTime: string;
     memberSince: string;
     portfolio: string[];
-    
+
     // Account-type specific (optional)
-    availableNow?: boolean;        // Freelancer
-    hourlyRate?: number;            // Freelancer
-    activeJobsCount?: number;       // Hiring Manager
-    companyName?: string;           // Hiring Manager
+    availableNow?: boolean; // Freelancer
+    hourlyRate?: number; // Freelancer
+    activeJobsCount?: number; // Hiring Manager
+    companyName?: string; // Hiring Manager
   };
   isOwnProfile?: boolean;
   currentAccountType?: AccountType;
@@ -83,9 +90,9 @@ interface UserProfileV2Props {
   onSettings?: () => void;
   onVerify?: () => void;
   onSwitchAccountType?: (type: AccountType) => void;
-  onManageAvailability?: () => void;  // Freelancer
-  onPostJob?: () => void;             // Hiring Manager
-  onViewJobs?: () => void;            // Hiring Manager
+  onManageAvailability?: () => void; // Freelancer
+  onPostJob?: () => void; // Hiring Manager
+  onViewJobs?: () => void; // Hiring Manager
 }
 ```
 
@@ -136,6 +143,7 @@ To fully implement these features:
 ## Testing
 
 Test the profile by:
+
 1. Navigate to Profile tab in app
 2. Toggle between UI v1 and v2
 3. Switch between Freelancer and Hiring Manager
@@ -145,6 +153,7 @@ Test the profile by:
 ## Screenshots Comparison
 
 **V1 Design Elements Now in V2:**
+
 - ✅ Simple gradient header (teal)
 - ✅ White cards with subtle shadows
 - ✅ Clean typography
@@ -153,6 +162,7 @@ Test the profile by:
 - ✅ Minimal decorations
 
 **New in V2:**
+
 - ✅ Account type switching
 - ✅ Conditional content
 - ✅ Account-specific features

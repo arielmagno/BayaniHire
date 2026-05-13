@@ -1,27 +1,26 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Camera,
-  Edit2,
-  MapPin,
-  Star,
-  CheckCircle,
-  Settings,
-  Calendar,
-  Briefcase,
   Award,
-  MessageSquare,
-  Clock,
-  TrendingUp,
-  Languages,
+  Briefcase,
+  Calendar,
+  Camera,
+  CheckCircle,
   ChevronRight,
+  Clock,
+  Edit2,
+  Languages,
+  MapPin,
+  MessageSquare,
   Plus,
-  X,
+  Settings,
+  Star,
+  TrendingUp,
 } from 'lucide-react';
-import { UserProfile, PortfolioItem, Certification, Testimonial } from '../../types/matching';
+import React, { useState } from 'react';
+import { formatPHP } from '../../lib/utils';
+import { Certification, PortfolioItem, Testimonial, UserProfile } from '../../types/matching';
 import { Avatar } from '../ui';
 import { GrabBtn, StatsCard } from '../ui/GrabUI';
-import { formatPHP } from '../../lib/utils';
 
 interface FreelancerProfileProps {
   profile: UserProfile;
@@ -48,7 +47,9 @@ export const FreelancerProfile: React.FC<FreelancerProfileProps> = ({
   onMessage,
   onBook,
 }) => {
-  const [activeTab, setActiveTab] = useState<'about' | 'portfolio' | 'certifications' | 'reviews'>('about');
+  const [activeTab, setActiveTab] = useState<'about' | 'portfolio' | 'certifications' | 'reviews'>(
+    'about',
+  );
 
   const memberSinceText = profile.memberSince
     ? new Date(profile.memberSince).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
@@ -106,21 +107,23 @@ export const FreelancerProfile: React.FC<FreelancerProfileProps> = ({
         <div className="text-center mb-4">
           <div className="flex items-center justify-center gap-2 mb-1">
             <h1 className="text-2xl font-brand font-bold text-i0">{profile.name}</h1>
-            {profile.age && <span className="text-2xl font-brand font-bold text-i1">, {profile.age}</span>}
+            {profile.age && (
+              <span className="text-2xl font-brand font-bold text-i1">, {profile.age}</span>
+            )}
           </div>
-          
+
           {profile.tagline && (
             <p className="text-sm text-d60 font-medium mb-2">{profile.tagline}</p>
           )}
-          
+
           <div className="flex items-center justify-center gap-1.5 text-i2 mb-1">
             <MapPin className="w-4 h-4" />
-            <span className="text-sm">{profile.location.address || profile.location.city || 'Location not set'}</span>
+            <span className="text-sm">
+              {profile.location.address || profile.location.city || 'Location not set'}
+            </span>
           </div>
 
-          {profile.memberSince && (
-            <p className="text-xs text-i3">Member since {memberSinceText}</p>
-          )}
+          {profile.memberSince && <p className="text-xs text-i3">Member since {memberSinceText}</p>}
         </div>
 
         {/* Account Type Badge */}
@@ -134,12 +137,7 @@ export const FreelancerProfile: React.FC<FreelancerProfileProps> = ({
         {/* Action Buttons */}
         {isOwnProfile ? (
           <div className="space-y-3 mb-6">
-            <GrabBtn
-              icon={Edit2}
-              color="dagat"
-              onClick={onEdit}
-              className="w-full"
-            >
+            <GrabBtn icon={Edit2} color="dagat" onClick={onEdit} className="w-full">
               Edit Profile
             </GrabBtn>
 
@@ -170,12 +168,7 @@ export const FreelancerProfile: React.FC<FreelancerProfileProps> = ({
               <MessageSquare className="w-5 h-5" />
               Message
             </button>
-            <GrabBtn
-              icon={Briefcase}
-              color="dagat"
-              onClick={onBook}
-              className="flex-1"
-            >
+            <GrabBtn icon={Briefcase} color="dagat" onClick={onBook} className="flex-1">
               Book Now
             </GrabBtn>
           </div>
@@ -183,19 +176,27 @@ export const FreelancerProfile: React.FC<FreelancerProfileProps> = ({
 
         {/* Availability Status */}
         {profile.availabilityCalendar && (
-          <div className={`mb-4 p-4 rounded-xl border-2 ${
-            profile.availabilityCalendar.availableNow
-              ? 'bg-pos/10 border-pos'
-              : 'bg-i4/20 border-i4'
-          }`}>
+          <div
+            className={`mb-4 p-4 rounded-xl border-2 ${
+              profile.availabilityCalendar.availableNow
+                ? 'bg-pos/10 border-pos'
+                : 'bg-i4/20 border-i4'
+            }`}
+          >
             <div className="flex items-center justify-center gap-2">
-              <div className={`w-2 h-2 rounded-full ${
-                profile.availabilityCalendar.availableNow ? 'bg-pos' : 'bg-i4'
-              }`} />
-              <span className={`text-sm font-semibold ${
-                profile.availabilityCalendar.availableNow ? 'text-pos' : 'text-i2'
-              }`}>
-                {profile.availabilityCalendar.availableNow ? 'Available Now' : 'Currently Unavailable'}
+              <div
+                className={`w-2 h-2 rounded-full ${
+                  profile.availabilityCalendar.availableNow ? 'bg-pos' : 'bg-i4'
+                }`}
+              />
+              <span
+                className={`text-sm font-semibold ${
+                  profile.availabilityCalendar.availableNow ? 'text-pos' : 'text-i2'
+                }`}
+              >
+                {profile.availabilityCalendar.availableNow
+                  ? 'Available Now'
+                  : 'Currently Unavailable'}
               </span>
             </div>
           </div>
@@ -235,7 +236,8 @@ export const FreelancerProfile: React.FC<FreelancerProfileProps> = ({
               <div>
                 <p className="text-sm text-i2 mb-1">Hourly Rate</p>
                 <p className="text-2xl font-brand font-bold text-d60">
-                  {formatPHP(profile.hourlyRate)}<span className="text-sm text-i2 font-normal">/hour</span>
+                  {formatPHP(profile.hourlyRate)}
+                  <span className="text-sm text-i2 font-normal">/hour</span>
                 </p>
               </div>
               <TrendingUp className="w-8 h-8 text-d60/30" />
@@ -267,11 +269,7 @@ export const FreelancerProfile: React.FC<FreelancerProfileProps> = ({
         {/* Tab Content */}
         <AnimatePresence mode="wait">
           {activeTab === 'about' && (
-            <AboutTab
-              profile={profile}
-              isOwnProfile={isOwnProfile}
-              onEdit={onEdit}
-            />
+            <AboutTab profile={profile} isOwnProfile={isOwnProfile} onEdit={onEdit} />
           )}
 
           {activeTab === 'portfolio' && (
@@ -368,7 +366,9 @@ const AboutTab: React.FC<AboutTabProps> = ({ profile, isOwnProfile, onEdit }) =>
             </div>
             <div>
               <p className="text-sm text-i2">Years of Experience</p>
-              <p className="text-xl font-brand font-bold text-i0">{profile.yearsOfExperience}+ years</p>
+              <p className="text-xl font-brand font-bold text-i0">
+                {profile.yearsOfExperience}+ years
+              </p>
             </div>
           </div>
         </div>
@@ -454,7 +454,11 @@ const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, isOwnProfile, onAdd 
               <div className="grid grid-cols-2 gap-2 mb-3">
                 {item.images.map((img, index) => (
                   <div key={index} className="aspect-square rounded-lg overflow-hidden bg-d5">
-                    <img src={img} alt={`${item.title} ${index + 1}`} className="w-full h-full object-cover" />
+                    <img
+                      src={img}
+                      alt={`${item.title} ${index + 1}`}
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                 ))}
               </div>
@@ -489,7 +493,11 @@ interface CertificationsTabProps {
   onAdd?: () => void;
 }
 
-const CertificationsTab: React.FC<CertificationsTabProps> = ({ certifications, isOwnProfile, onAdd }) => {
+const CertificationsTab: React.FC<CertificationsTabProps> = ({
+  certifications,
+  isOwnProfile,
+  onAdd,
+}) => {
   return (
     <motion.div
       key="certifications"
@@ -525,12 +533,10 @@ const CertificationsTab: React.FC<CertificationsTabProps> = ({ certifications, i
               <div className="flex-1">
                 <div className="flex items-start justify-between mb-1">
                   <h3 className="font-brand font-semibold text-i0">{cert.name}</h3>
-                  {cert.verified && (
-                    <CheckCircle className="w-5 h-5 text-pos flex-shrink-0" />
-                  )}
+                  {cert.verified && <CheckCircle className="w-5 h-5 text-pos flex-shrink-0" />}
                 </div>
                 <p className="text-sm text-i2 mb-2">{cert.issuer}</p>
-                
+
                 <div className="flex items-center gap-3 text-xs text-i3">
                   <span>Issued: {new Date(cert.issueDate).toLocaleDateString()}</span>
                   {cert.expiryDate && (
@@ -584,9 +590,7 @@ const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, rating, reviewCou
             {[1, 2, 3, 4, 5].map((star) => (
               <Star
                 key={star}
-                className={`w-6 h-6 ${
-                  rating && star <= rating ? 'fill-g50 text-g50' : 'text-i4'
-                }`}
+                className={`w-6 h-6 ${rating && star <= rating ? 'fill-g50 text-g50' : 'text-i4'}`}
               />
             ))}
           </div>
@@ -636,7 +640,11 @@ const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, rating, reviewCou
               <div className="grid grid-cols-3 gap-2 mt-3">
                 {testimonial.photos.map((photo, index) => (
                   <div key={index} className="aspect-square rounded-lg overflow-hidden bg-d5">
-                    <img src={photo} alt={`Review ${index + 1}`} className="w-full h-full object-cover" />
+                    <img
+                      src={photo}
+                      alt={`Review ${index + 1}`}
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                 ))}
               </div>

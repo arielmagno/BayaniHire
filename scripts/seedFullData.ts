@@ -14,10 +14,7 @@
  */
 
 import { initializeApp } from 'firebase/app';
-import {  connectAuthEmulator,
-  getAuth,
-  signInAnonymously,
-} from 'firebase/auth';
+import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
 import {
   addDoc,
   collection,
@@ -502,7 +499,7 @@ async function seedAll() {
   try {
     // Authenticate first for emulator
     await authenticateForSeeding();
-    
+
     const userIds = await seedUsers(50);
     const jobIds = await seedJobs(userIds, 20);
     await seedInvitations(userIds, jobIds, 10);

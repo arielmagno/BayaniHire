@@ -1,9 +1,21 @@
+import { motion } from 'framer-motion';
+import {
+  Award,
+  Briefcase,
+  Camera,
+  CheckCircle,
+  ChevronRight,
+  Edit2,
+  Grid3x3,
+  Image,
+  MapPin,
+  Settings,
+  Star,
+  Users,
+} from 'lucide-react';
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Camera, Edit2, MapPin, Star, CheckCircle, Award, Settings, Grid3x3, Image, Briefcase, Users, ChevronRight } from 'lucide-react';
-import { Button } from '../ui';
-import { SkillsSection } from './SkillsSection';
 import { AccountType } from '../../types/matching';
+import { SkillsSection } from './SkillsSection';
 
 interface UserProfileEnhancedProps {
   user: {
@@ -43,28 +55,32 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
   const [skills, setSkills] = useState(user.skills);
 
   const handleAddSkill = (skill: string) => {
-    setSkills(prev => [...prev, skill]);
+    setSkills((prev) => [...prev, skill]);
     // TODO: Save to backend
   };
 
   const handleRemoveSkill = (skill: string) => {
-    setSkills(prev => prev.filter(s => s !== skill));
+    setSkills((prev) => prev.filter((s) => s !== skill));
     // TODO: Save to backend
   };
 
   const accountTypeLabel = {
     freelancer: { label: 'Freelancer', sublabel: 'Nag-aalok ng Serbisyo', icon: Briefcase },
-    'hiring-manager': { label: 'Hiring Manager', sublabel: 'Naghahanap ng Manggagawa', icon: Users },
+    'hiring-manager': {
+      label: 'Hiring Manager',
+      sublabel: 'Naghahanap ng Manggagawa',
+      icon: Users,
+    },
   };
 
   const currentType = accountTypeLabel[currentAccountType];
   const CurrentIcon = currentType.icon;
-  
+
   return (
     <div className="min-h-screen bg-[#F8F9FA] overflow-y-auto pb-20">
       <div className="relative">
         <div className="h-48 bg-gradient-to-br from-[#16A696] to-[#0E7A6F]" />
-        
+
         <div className="absolute top-4 right-4 flex gap-2">
           {isOwnProfile && onSettings && (
             <button
@@ -75,19 +91,19 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
             </button>
           )}
         </div>
-        
+
         <div className="absolute left-1/2 -translate-x-1/2 -bottom-16">
           <div className="relative">
             <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-xl bg-gray-200">
               <img src={user.photo} alt={user.name} className="w-full h-full object-cover" />
             </div>
-            
+
             {isOwnProfile && (
               <button className="absolute bottom-0 right-0 w-10 h-10 bg-[#16A696] hover:bg-[#0E7A6F] rounded-full flex items-center justify-center shadow-lg transition-colors">
                 <Camera className="w-5 h-5 text-white" />
               </button>
             )}
-            
+
             {user.verified && (
               <div className="absolute -bottom-2 left-1/2 -translate-x-1/2">
                 <div className="flex items-center gap-1 px-3 py-1 bg-[#51CF66] text-white rounded-full text-xs font-semibold shadow-md">
@@ -99,7 +115,7 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
           </div>
         </div>
       </div>
-      
+
       <div className="mt-20 px-6">
         <div className="text-center mb-4">
           <div className="flex items-center justify-center gap-3 mb-2">
@@ -144,7 +160,11 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
                 </div>
               </div>
               <button
-                onClick={() => onSwitchAccountType(currentAccountType === 'freelancer' ? 'hiring-manager' : 'freelancer')}
+                onClick={() =>
+                  onSwitchAccountType(
+                    currentAccountType === 'freelancer' ? 'hiring-manager' : 'freelancer',
+                  )
+                }
                 className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium text-sm flex items-center gap-1 transition-colors"
               >
                 Switch
@@ -153,7 +173,7 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
             </div>
           </motion.div>
         )}
-        
+
         {isOwnProfile && !user.verified && onVerify && (
           <motion.div
             className="mb-6 p-4 bg-gradient-to-r from-yellow-50 to-orange-50 border-2 border-yellow-200 rounded-2xl shadow-sm"
@@ -177,7 +197,7 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
             </div>
           </motion.div>
         )}
-        
+
         <div className="grid grid-cols-3 gap-4 mb-6 p-5 bg-white rounded-2xl shadow-sm">
           <div className="text-center">
             <div className="flex items-center justify-center gap-1 text-yellow-500 mb-1">
@@ -195,7 +215,7 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
             <p className="text-xs text-gray-600 font-medium">Response</p>
           </div>
         </div>
-        
+
         <div className="flex gap-4 mb-6 border-b border-gray-200">
           <button
             onClick={() => setActiveTab('about')}
@@ -226,7 +246,7 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
             )}
           </button>
         </div>
-        
+
         {activeTab === 'about' ? (
           <div className="space-y-6">
             <div className="bg-white rounded-2xl p-6 shadow-sm">
@@ -243,7 +263,7 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
               </div>
               <p className="text-gray-700 leading-relaxed">{user.bio}</p>
             </div>
-            
+
             <div>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-semibold text-gray-900">Skills & Expertise</h3>
@@ -258,7 +278,7 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
                 onRemoveSkill={handleRemoveSkill}
               />
             </div>
-            
+
             <div className="bg-white rounded-2xl p-6 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 bg-[#16A696]/10 rounded-xl flex items-center justify-center">
@@ -283,10 +303,14 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
                     transition={{ delay: index * 0.05 }}
                     className="aspect-square rounded-xl overflow-hidden bg-gray-200 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
                   >
-                    <img src={photo} alt={`Portfolio ${index + 1}`} className="w-full h-full object-cover" />
+                    <img
+                      src={photo}
+                      alt={`Portfolio ${index + 1}`}
+                      className="w-full h-full object-cover"
+                    />
                   </motion.div>
                 ))}
-                
+
                 {isOwnProfile && (
                   <button className="aspect-square rounded-xl border-2 border-dashed border-gray-300 hover:border-[#16A696] hover:bg-[#16A696]/5 flex flex-col items-center justify-center gap-2 text-gray-400 hover:text-[#16A696] transition-colors">
                     <Image className="w-8 h-8" />

@@ -203,7 +203,7 @@ export async function updateUserProfile(
 
     // Filter out undefined values to prevent Firestore errors
     const cleanedUpdates = Object.fromEntries(
-      Object.entries(updates).filter(([_, value]) => value !== undefined)
+      Object.entries(updates).filter(([_, value]) => value !== undefined),
     );
 
     await updateDoc(userRef, {

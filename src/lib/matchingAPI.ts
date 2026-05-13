@@ -5,35 +5,29 @@
 import {
   collection,
   doc,
-  setDoc,
   getDoc,
   getDocs,
-  query,
-  where,
-  orderBy,
-  Timestamp,
   onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  Timestamp,
+  where,
 } from 'firebase/firestore';
-import { db } from './firebase';
-import { 
-  Like, 
-  Match, 
-  SwipeAction, 
-  SwipeResult, 
-  UserProfile, 
-  UserPreferences,
-  CardStack,
-} from '../types/matching';
-import {
-  generateCardStack,
-  shouldRefreshStack,
-  getAlreadySeenIds,
-  getMatchedProfileIds,
-  addDiversityToStack,
-} from './matchingAlgorithm';
-import { logger } from '../utils/logger';
 import config from '../config/app.config';
 import { COLLECTIONS } from '../constants/firestore';
+import {
+  CardStack,
+  Like,
+  Match,
+  SwipeAction,
+  SwipeResult,
+  UserPreferences,
+  UserProfile,
+} from '../types/matching';
+import { logger } from '../utils/logger';
+import { db } from './firebase';
+import { addDiversityToStack, generateCardStack, getAlreadySeenIds } from './matchingAlgorithm';
 import { getOrCreateConversation } from './messagingAPI';
 import { getUserProfile } from './userAPI';
 
@@ -44,12 +38,12 @@ export async function recordSwipe(
   userId: string,
   targetId: string,
   action: SwipeAction,
-  mode: 'worker' | 'rental' = 'worker'
+  mode: 'worker' | 'rental' = 'worker',
 ): Promise<SwipeResult> {
   try {
     const likeId = `${userId}_${targetId}`;
     const likeRef = doc(db, COLLECTIONS.LIKES, likeId);
-    
+
     const likeData: Omit<Like, 'id'> = {
       userId,
       targetId,
@@ -57,18 +51,18 @@ export async function recordSwipe(
       timestamp: new Date(),
       mode,
     };
-    
+
     await setDoc(likeRef, {
       ...likeData,
       timestamp: Timestamp.now(),
     });
-    
+
     logger.debug('Swipe recorded', { userId, targetId, action, mode });
-    
+
     // Check for mutual match (only if action is like or superlike)
     if (action === 'like' || action === 'superlike') {
       const isMatch = await checkForMutualMatch(userId, targetId, mode);
-      
+
       if (isMatch) {
         const matchId = await createMatch(userId, targetId, mode);
         logger.info('Match created', { userId, targetId, matchId });
@@ -80,7 +74,7 @@ export async function recordSwipe(
         };
       }
     }
-    
+
     return {
       action,
       targetId,
@@ -98,7 +92,7 @@ export async function recordSwipe(
 async function checkForMutualMatch(
   userId: string,
   targetId: string,
-  mode: 'worker' | 'rental'
+  mode: 'worker' | 'rental',
 ): Promise<boolean> {
   try {
     // Check if match simulation is enabled (development/demo only)
@@ -106,26 +100,25 @@ async function checkForMutualMatch(
       logger.debug('Match simulation enabled - auto-matching', { targetId });
       return true;
     }
-    
+
     // Production logic: Check if target user has liked current user
     const reverseLikeId = `${targetId}_${userId}`;
     const reverseLikeRef = doc(db, COLLECTIONS.LIKES, reverseLikeId);
     const reverseLikeSnap = await getDoc(reverseLikeRef);
-    
+
     if (!reverseLikeSnap.exists()) return false;
-    
+
     const reverseLike = reverseLikeSnap.data() as Like;
-    
+
     // Must be same mode and a like (not pass)
-    const isMatch = (
+    const isMatch =
       reverseLike.mode === mode &&
-      (reverseLike.type === 'like' || reverseLike.type === 'superlike')
-    );
-    
+      (reverseLike.type === 'like' || reverseLike.type === 'superlike');
+
     if (isMatch) {
       logger.debug('Mutual match detected', { userId, targetId });
     }
-    
+
     return isMatch;
   } catch (error) {
     logger.error('Failed to check mutual match', error, { userId, targetId });
@@ -139,21 +132,21 @@ async function checkForMutualMatch(
 async function createMatch(
   user1Id: string,
   user2Id: string,
-  mode: 'worker' | 'rental'
+  mode: 'worker' | 'rental',
 ): Promise<string> {
   try {
     // Create deterministic match ID (sorted user IDs)
     const sortedIds = [user1Id, user2Id].sort();
     const matchId = `${sortedIds[0]}_${sortedIds[1]}_${mode}`;
     const matchRef = doc(db, COLLECTIONS.MATCHES, matchId);
-    
+
     // Check if match already exists
     const existingMatch = await getDoc(matchRef);
     if (existingMatch.exists()) {
       logger.debug('Match already exists', { matchId });
       return matchId;
     }
-    
+
     const matchData: Omit<Match, 'id'> = {
       user1Id: sortedIds[0],
       user2Id: sortedIds[1],
@@ -161,24 +154,24 @@ async function createMatch(
       status: 'active',
       mode,
     };
-    
+
     await setDoc(matchRef, {
       ...matchData,
       matchedAt: Timestamp.now(),
     });
-    
+
     logger.info('Match created successfully', { matchId, user1Id, user2Id });
-    
+
     // 🆕 Create conversation for the match
     try {
       logger.debug('Creating conversation for match', { user1Id, user2Id });
-      
+
       // Fetch both users' profiles
       const [user1Profile, user2Profile] = await Promise.all([
         getUserProfile(sortedIds[0]),
         getUserProfile(sortedIds[1]),
       ]);
-      
+
       if (user1Profile && user2Profile) {
         const conversationId = await getOrCreateConversation(
           sortedIds[0],
@@ -192,9 +185,9 @@ async function createMatch(
             name: user2Profile.name,
             photoURL: user2Profile.photoURL || '',
             skills: user2Profile.skills || [],
-          }
+          },
         );
-        
+
         logger.info('Conversation created for match', { matchId, conversationId });
       } else {
         logger.warn('Could not create conversation - missing user profiles', {
@@ -206,7 +199,7 @@ async function createMatch(
       // Don't fail the match if conversation creation fails
       logger.error('Failed to create conversation for match', convError, { matchId });
     }
-    
+
     return matchId;
   } catch (error) {
     logger.error('Failed to create match', error, { user1Id, user2Id });
@@ -217,56 +210,50 @@ async function createMatch(
 /**
  * Get all matches for a user
  */
-export async function getUserMatches(
-  userId: string,
-  mode?: 'worker' | 'rental'
-): Promise<Match[]> {
+export async function getUserMatches(userId: string, mode?: 'worker' | 'rental'): Promise<Match[]> {
   try {
     const matchesRef = collection(db, COLLECTIONS.MATCHES);
-    
+
     // Need two queries since Firestore doesn't support OR on different fields
     const query1 = query(
       matchesRef,
       where('user1Id', '==', userId),
       where('status', '==', 'active'),
       mode ? where('mode', '==', mode) : where('mode', 'in', ['worker', 'rental']),
-      orderBy('matchedAt', 'desc')
+      orderBy('matchedAt', 'desc'),
     );
-    
+
     const query2 = query(
       matchesRef,
       where('user2Id', '==', userId),
       where('status', '==', 'active'),
       mode ? where('mode', '==', mode) : where('mode', 'in', ['worker', 'rental']),
-      orderBy('matchedAt', 'desc')
+      orderBy('matchedAt', 'desc'),
     );
-    
-    const [snap1, snap2] = await Promise.all([
-      getDocs(query1),
-      getDocs(query2),
-    ]);
-    
+
+    const [snap1, snap2] = await Promise.all([getDocs(query1), getDocs(query2)]);
+
     const matches: Match[] = [];
-    
-    snap1.forEach(doc => {
+
+    snap1.forEach((doc) => {
       matches.push({
         id: doc.id,
         ...doc.data(),
         matchedAt: doc.data().matchedAt.toDate(),
       } as Match);
     });
-    
-    snap2.forEach(doc => {
+
+    snap2.forEach((doc) => {
       matches.push({
         id: doc.id,
         ...doc.data(),
         matchedAt: doc.data().matchedAt.toDate(),
       } as Match);
     });
-    
+
     // Sort by date descending
     matches.sort((a, b) => b.matchedAt.getTime() - a.matchedAt.getTime());
-    
+
     logger.debug('Fetched user matches', { userId, count: matches.length });
     return matches;
   } catch (error) {
@@ -281,23 +268,19 @@ export async function getUserMatches(
 export async function getUserLikes(userId: string): Promise<Like[]> {
   try {
     const likesRef = collection(db, COLLECTIONS.LIKES);
-    const q = query(
-      likesRef,
-      where('userId', '==', userId),
-      orderBy('timestamp', 'desc')
-    );
-    
+    const q = query(likesRef, where('userId', '==', userId), orderBy('timestamp', 'desc'));
+
     const snapshot = await getDocs(q);
     const likes: Like[] = [];
-    
-    snapshot.forEach(doc => {
+
+    snapshot.forEach((doc) => {
       likes.push({
         id: doc.id,
         ...doc.data(),
         timestamp: doc.data().timestamp.toDate(),
       } as Like);
     });
-    
+
     logger.debug('Fetched user likes', { userId, count: likes.length });
     return likes;
   } catch (error) {
@@ -309,20 +292,18 @@ export async function getUserLikes(userId: string): Promise<Like[]> {
 /**
  * Get or create user preferences
  */
-export async function getUserPreferences(
-  userId: string
-): Promise<UserPreferences> {
+export async function getUserPreferences(userId: string): Promise<UserPreferences> {
   if (!userId || typeof userId !== 'string') {
     const error = new Error(`Invalid userId: ${userId}`);
     logger.error('Invalid userId provided', error, { userId });
     throw error;
   }
-  
+
   try {
     logger.debug('Fetching user preferences', { userId });
     const prefRef = doc(db, COLLECTIONS.PREFERENCES, userId);
     const prefSnap = await getDoc(prefRef);
-    
+
     if (prefSnap.exists()) {
       logger.debug('Found existing preferences', { userId });
       return {
@@ -330,7 +311,7 @@ export async function getUserPreferences(
         ...prefSnap.data(),
       } as UserPreferences;
     }
-    
+
     // Return default preferences
     logger.debug('No preferences found, returning defaults', { userId });
     return {
@@ -348,9 +329,7 @@ export async function getUserPreferences(
 /**
  * Update user preferences
  */
-export async function updateUserPreferences(
-  preferences: UserPreferences
-): Promise<void> {
+export async function updateUserPreferences(preferences: UserPreferences): Promise<void> {
   try {
     const prefRef = doc(db, COLLECTIONS.PREFERENCES, preferences.userId);
     await setDoc(prefRef, preferences, { merge: true });
@@ -366,52 +345,52 @@ export async function updateUserPreferences(
  * TODO: Implement pagination for production
  */
 export async function fetchCandidates(
-  mode: 'worker' | 'rental' = 'worker'
+  mode: 'worker' | 'rental' = 'worker',
 ): Promise<UserProfile[]> {
   try {
     logger.debug('Fetching candidates', { mode });
     const usersRef = collection(db, COLLECTIONS.USERS);
-    
+
     const snapshot = await getDocs(usersRef);
     logger.debug('Fetched documents from Firestore', { count: snapshot.size });
-    
+
     const candidates: UserProfile[] = [];
-    
-    snapshot.forEach(doc => {
+
+    snapshot.forEach((doc) => {
       const data = doc.data();
-      
+
       // Filter based on accountType (new field) or type (legacy field)
       // For 'worker' mode, include freelancers or legacy 'worker'/'both' types
       if (mode === 'worker') {
         const isFreelancer = data.accountType === 'freelancer';
         const isWorkerType = data.type === 'worker' || data.type === 'both';
-        
+
         if (!isFreelancer && !isWorkerType) {
           logger.debug('Skipping non-worker profile', {
             id: doc.id,
             accountType: data.accountType,
-            type: data.type
+            type: data.type,
           });
           return;
         }
       }
-      
+
       // Ensure location has valid data
-      const location = data.location || { 
-        lat: 10.3157, 
-        lng: 123.8854, 
-        address: 'Cebu City, Philippines' 
+      const location = data.location || {
+        lat: 10.3157,
+        lng: 123.8854,
+        address: 'Cebu City, Philippines',
       };
-      
+
       // Skip profiles without valid location coordinates
       if (!location.lat || !location.lng) {
-        logger.warn('Skipping candidate without valid location', { 
-          id: doc.id, 
-          name: data.name 
+        logger.warn('Skipping candidate without valid location', {
+          id: doc.id,
+          name: data.name,
         });
         return;
       }
-      
+
       candidates.push({
         id: doc.id,
         name: data.name,
@@ -434,7 +413,7 @@ export async function fetchCandidates(
         availabilityCalendar: data.availabilityCalendar,
       } as UserProfile);
     });
-    
+
     logger.info('Candidates fetched successfully', { count: candidates.length, mode });
     return candidates;
   } catch (error) {
@@ -452,7 +431,7 @@ export async function generateAndStoreCardStack(
   mode: 'worker' | 'rental' = 'worker',
   localSwipedIds: string[] = [],
   matchedProfileIds: string[] = [],
-  availableProfiles: UserProfile[] = []
+  availableProfiles: UserProfile[] = [],
 ): Promise<string[]> {
   try {
     logger.debug('Generating card stack', {
@@ -463,10 +442,10 @@ export async function generateAndStoreCardStack(
       matchedCount: matchedProfileIds.length,
       availableProfilesCount: availableProfiles.length,
     });
-    
+
     // Use provided profiles or fetch from Firestore as fallback
     let candidates: UserProfile[];
-    
+
     if (availableProfiles.length > 0) {
       console.log('✅ Using profiles from props:', availableProfiles.length);
       candidates = availableProfiles;
@@ -475,20 +454,23 @@ export async function generateAndStoreCardStack(
       candidates = await fetchCandidates(mode);
       console.log('✅ Fetched candidates:', candidates.length);
     }
-    
-    console.log('👥 First 3 candidates:', candidates.slice(0, 3).map(c => ({
-      id: c.id,
-      name: c.name,
-      accountType: c.accountType,
-      type: c.type,
-      skills: c.skills?.slice(0, 2),
-    })));
-    
+
+    console.log(
+      '👥 First 3 candidates:',
+      candidates.slice(0, 3).map((c) => ({
+        id: c.id,
+        name: c.name,
+        accountType: c.accountType,
+        type: c.type,
+        skills: c.skills?.slice(0, 2),
+      })),
+    );
+
     if (candidates.length === 0) {
       console.error('❌ No candidates available! Card stack will be empty.');
       return [];
     }
-    
+
     // Get already seen profiles with fallback
     let alreadySeenIds: string[] = [];
     try {
@@ -499,7 +481,7 @@ export async function generateAndStoreCardStack(
       logger.warn('Failed to fetch user likes, using local session data', error);
       alreadySeenIds = [];
     }
-    
+
     // Merge all seen profile IDs to prevent duplicates
     const allSeenIds = [...new Set([...alreadySeenIds, ...localSwipedIds, ...matchedProfileIds])];
     console.log('🔍 Total profiles to filter:', {
@@ -509,30 +491,30 @@ export async function generateAndStoreCardStack(
       totalFilteredCount: allSeenIds.length,
       filteredIds: allSeenIds.slice(0, 5),
     });
-    
+
     console.log('🎯 Generating card stack with algorithm...');
     let stack = generateCardStack(currentUser, candidates, preferences, allSeenIds);
     console.log('📊 Initial stack size:', stack.length);
-    
+
     console.log('🎲 Adding diversity to stack...');
     stack = addDiversityToStack(stack, candidates, alreadySeenIds);
     console.log('📊 Final stack size:', stack.length);
     console.log('🃏 Card IDs:', stack.slice(0, 10));
-    
+
     // Store in Firestore
     const stackId = `${currentUser.id}_${mode}`;
     const stackRef = doc(db, COLLECTIONS.CARD_STACKS, stackId);
-    
+
     const stackData: Omit<CardStack, 'generatedAt'> & { generatedAt: Timestamp } = {
       userId: currentUser.id,
       cards: stack,
       generatedAt: Timestamp.now(),
       mode,
     };
-    
+
     await setDoc(stackRef, stackData);
     console.log('💾 Card stack stored in Firestore');
-    
+
     logger.info('Card stack generated', { userId: currentUser.id, cardCount: stack.length });
     return stack;
   } catch (error) {
@@ -547,19 +529,19 @@ export async function generateAndStoreCardStack(
  */
 export async function getCardStack(
   userId: string,
-  mode: 'worker' | 'rental' = 'worker'
+  mode: 'worker' | 'rental' = 'worker',
 ): Promise<string[]> {
   try {
     const stackId = `${userId}_${mode}`;
     const stackRef = doc(db, COLLECTIONS.CARD_STACKS, stackId);
     const stackSnap = await getDoc(stackRef);
-    
+
     if (stackSnap.exists()) {
       const data = stackSnap.data() as CardStack;
       logger.debug('Found existing card stack', { userId, cardCount: data.cards?.length || 0 });
       return data.cards || [];
     }
-    
+
     logger.debug('No existing card stack found', { userId });
     return [];
   } catch (error) {
@@ -574,23 +556,23 @@ export async function getCardStack(
 export async function removeCardFromStack(
   userId: string,
   targetId: string,
-  mode: 'worker' | 'rental' = 'worker'
+  mode: 'worker' | 'rental' = 'worker',
 ): Promise<number> {
   try {
     const stackId = `${userId}_${mode}`;
     const stackRef = doc(db, COLLECTIONS.CARD_STACKS, stackId);
     const stackSnap = await getDoc(stackRef);
-    
+
     if (!stackSnap.exists()) {
       logger.warn('Stack not found when trying to remove card', { userId, targetId });
       return 0;
     }
-    
+
     const data = stackSnap.data() as CardStack;
-    const updatedCards = data.cards.filter(id => id !== targetId);
-    
+    const updatedCards = data.cards.filter((id) => id !== targetId);
+
     await setDoc(stackRef, { ...data, cards: updatedCards }, { merge: true });
-    
+
     logger.debug('Card removed from stack', { userId, targetId, remaining: updatedCards.length });
     return updatedCards.length;
   } catch (error) {
@@ -604,46 +586,44 @@ export async function removeCardFromStack(
  */
 export function subscribeToMatches(
   userId: string,
-  callback: (matches: Match[]) => void
+  callback: (matches: Match[]) => void,
 ): () => void {
   const matchesRef = collection(db, COLLECTIONS.MATCHES);
-  
-  const q1 = query(
-    matchesRef,
-    where('user1Id', '==', userId),
-    where('status', '==', 'active')
-  );
-  
-  const q2 = query(
-    matchesRef,
-    where('user2Id', '==', userId),
-    where('status', '==', 'active')
-  );
-  
+
+  const q1 = query(matchesRef, where('user1Id', '==', userId), where('status', '==', 'active'));
+
+  const q2 = query(matchesRef, where('user2Id', '==', userId), where('status', '==', 'active'));
+
   let allMatches: Match[] = [];
-  
-  const unsubscribe1 = onSnapshot(q1, snapshot => {
-    const matches1 = snapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-      matchedAt: doc.data().matchedAt.toDate(),
-    } as Match));
-    
+
+  const unsubscribe1 = onSnapshot(q1, (snapshot) => {
+    const matches1 = snapshot.docs.map(
+      (doc) =>
+        ({
+          id: doc.id,
+          ...doc.data(),
+          matchedAt: doc.data().matchedAt.toDate(),
+        }) as Match,
+    );
+
     allMatches = [...matches1];
     callback(allMatches);
   });
-  
-  const unsubscribe2 = onSnapshot(q2, snapshot => {
-    const matches2 = snapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-      matchedAt: doc.data().matchedAt.toDate(),
-    } as Match));
-    
+
+  const unsubscribe2 = onSnapshot(q2, (snapshot) => {
+    const matches2 = snapshot.docs.map(
+      (doc) =>
+        ({
+          id: doc.id,
+          ...doc.data(),
+          matchedAt: doc.data().matchedAt.toDate(),
+        }) as Match,
+    );
+
     allMatches = [...allMatches, ...matches2];
     callback(allMatches);
   });
-  
+
   // Return cleanup function
   return () => {
     unsubscribe1();
@@ -660,17 +640,17 @@ export async function getUsersWhoLikedYou(userId: string): Promise<string[]> {
     const q = query(
       likesRef,
       where('targetId', '==', userId),
-      where('type', 'in', ['like', 'superlike'])
+      where('type', 'in', ['like', 'superlike']),
     );
-    
+
     const snapshot = await getDocs(q);
     const likerIds: string[] = [];
-    
-    snapshot.forEach(doc => {
+
+    snapshot.forEach((doc) => {
       const data = doc.data() as Like;
       likerIds.push(data.userId);
     });
-    
+
     return likerIds;
   } catch (error) {
     console.error('Error getting users who liked you:', error);
@@ -698,15 +678,15 @@ export async function getDailyLikeCount(userId: string): Promise<number> {
   try {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    
+
     const likesRef = collection(db, COLLECTIONS.LIKES);
     const q = query(
       likesRef,
       where('userId', '==', userId),
       where('type', 'in', ['like', 'superlike']),
-      where('timestamp', '>=', Timestamp.fromDate(today))
+      where('timestamp', '>=', Timestamp.fromDate(today)),
     );
-    
+
     const snapshot = await getDocs(q);
     return snapshot.size;
   } catch (error) {

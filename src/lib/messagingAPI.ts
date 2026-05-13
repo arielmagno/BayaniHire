@@ -163,13 +163,10 @@ export function subscribeToConversations(
 ): Unsubscribe {
   console.log('🔔 Setting up conversation subscription for user:', userId);
   console.log('🔍 Auth state:', { userId, timestamp: new Date().toISOString() });
-  
+
   const conversationsRef = collection(db, CONVERSATIONS_COLLECTION);
   // Temporarily remove orderBy to avoid index/permissions issues
-  const q = query(
-    conversationsRef,
-    where('participants', 'array-contains', userId),
-  );
+  const q = query(conversationsRef, where('participants', 'array-contains', userId));
 
   console.log('📡 Executing Firestore query with array-contains filter');
 
@@ -192,40 +189,41 @@ export function subscribeToConversations(
           lastMessage: data.lastMessage
             ? {
                 text: data.lastMessage.text,
-              timestamp:
-                data.lastMessage.timestamp instanceof Timestamp
-                  ? data.lastMessage.timestamp.toDate()
-                  : new Date(),
-              senderId: data.lastMessage.senderId,
-            }
-          : undefined,
-        unreadCount: data.unreadCount || {},
-        createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(),
-        updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : new Date(),
-      };
-    });
+                timestamp:
+                  data.lastMessage.timestamp instanceof Timestamp
+                    ? data.lastMessage.timestamp.toDate()
+                    : new Date(),
+                senderId: data.lastMessage.senderId,
+              }
+            : undefined,
+          unreadCount: data.unreadCount || {},
+          createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(),
+          updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : new Date(),
+        };
+      });
 
-    // Sort by updatedAt on client side (since we removed orderBy from query)
-    conversations.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      // Sort by updatedAt on client side (since we removed orderBy from query)
+      conversations.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 
-    console.log('✅ Parsed conversations:', conversations.length);
-    callback(conversations);
-  },
-  (error) => {
-    console.error('❌ Error in conversation subscription:', {
-      error,
-      errorCode: error.code,
-      errorMessage: error.message,
-      userId,
-      timestamp: new Date().toISOString(),
-    });
-    console.error('💡 If you see permissions error, ensure:');
-    console.error('   1. Firebase emulators are running (firebase emulators:start)');
-    console.error('   2. You are logged in with a valid account');
-    console.error('   3. Firestore rules allow list queries for authenticated users');
-    // Still call callback with empty array on error
-    callback([]);
-  });
+      console.log('✅ Parsed conversations:', conversations.length);
+      callback(conversations);
+    },
+    (error) => {
+      console.error('❌ Error in conversation subscription:', {
+        error,
+        errorCode: error.code,
+        errorMessage: error.message,
+        userId,
+        timestamp: new Date().toISOString(),
+      });
+      console.error('💡 If you see permissions error, ensure:');
+      console.error('   1. Firebase emulators are running (firebase emulators:start)');
+      console.error('   2. You are logged in with a valid account');
+      console.error('   3. Firestore rules allow list queries for authenticated users');
+      // Still call callback with empty array on error
+      callback([]);
+    },
+  );
 }
 
 /**
@@ -352,6 +350,6 @@ export function subscribeToConversationCount(
     (error) => {
       console.error('❌ Error in conversation count subscription:', error);
       callback(0);
-    }
+    },
   );
 }

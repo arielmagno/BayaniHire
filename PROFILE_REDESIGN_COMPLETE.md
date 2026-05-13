@@ -1,7 +1,9 @@
 # Profile System Redesign - Implementation Summary
 
 ## Overview
+
 The profile system has been completely revamped to support two distinct account types instead of the previous provider/seeker system:
+
 - **Freelancer**: Offers skills/services with an availability calendar (like Airbnb)
 - **Hiring Manager**: Posts jobs and hires workers
 
@@ -10,6 +12,7 @@ The profile system has been completely revamped to support two distinct account 
 ### 1. Type System Updates (`src/types/matching.ts`)
 
 #### New Types Added:
+
 - `AccountType`: 'freelancer' | 'hiring-manager'
 - `AvailabilityCalendar`: Airbnb-style availability with blocked dates and weekly time slots
 - `TimeSlot`: Time slot definition (startTime, endTime)
@@ -19,6 +22,7 @@ The profile system has been completely revamped to support two distinct account 
 - `PastHire`: Completed hire records
 
 #### Updated UserProfile Interface:
+
 - **New field**: `accountType: AccountType` (required)
 - **New field**: `availabilityCalendar?: AvailabilityCalendar` (for freelancers)
 - **New field**: `companyInfo?: CompanyInfo` (for hiring managers)
@@ -28,9 +32,11 @@ The profile system has been completely revamped to support two distinct account 
 ### 2. New Components Created
 
 #### AvailabilityCalendar (`src/components/screens/AvailabilityCalendar.tsx`)
+
 **Purpose**: Airbnb-style calendar for freelancers to manage availability
 
 **Features**:
+
 - Visual calendar with blocked dates (red)
 - Weekly time slot editor (set hours per day of week)
 - Quick "Available Now" toggle
@@ -39,15 +45,18 @@ The profile system has been completely revamped to support two distinct account 
 - Month navigation
 
 **Props**:
+
 - `availability: AvailabilityCalendarType`
 - `isEditable?: boolean`
 - `onChange?: (availability) => void`
 - `onBack?: () => void`
 
 #### FreelancerProfile (`src/components/screens/FreelancerProfile.tsx`)
+
 **Purpose**: Dedicated profile view for freelancers offering services
 
 **Features**:
+
 - Profile header with avatar, name, tagline
 - Account type badge (Freelancer)
 - Availability status indicator
@@ -60,13 +69,16 @@ The profile system has been completely revamped to support two distinct account 
 - Testimonials with ratings
 
 **Action Buttons**:
+
 - Own profile: Edit Profile, Manage Availability, Switch to Hiring Manager
 - Viewing profile: Message, Book Now
 
 #### HiringManagerProfile (`src/components/screens/HiringManagerProfile.tsx`)
+
 **Purpose**: Dedicated profile view for hiring managers who post jobs
 
 **Features**:
+
 - Profile header with avatar, name, company
 - Account type badge (Hiring Manager)
 - Company information section
@@ -77,39 +89,50 @@ The profile system has been completely revamped to support two distinct account 
 - Past hires with ratings and reviews
 
 **Action Buttons**:
+
 - Own profile: Post a Job, Edit Profile, Switch to Freelancer
 - Viewing profile: Send Message
 
 ### 3. Updated Components
 
 #### UserProfileV2 (`src/components/screens/UserProfile.v2.tsx`)
+
 **Changes**:
+
 - Replaced `currentProfileType` prop with `currentAccountType: AccountType`
 - Replaced `onSwitchProfileType` with `onSwitchAccountType`
 - Updated profile switcher to show "Freelancer" vs "Hiring Manager" (not "Service Provider" vs "Looking for Work")
 - Updated icon from `User` to `Users` for hiring manager
 
 #### UserProfileEnhanced (`src/components/screens/UserProfileEnhanced.tsx`)
+
 **Changes**:
+
 - Replaced `currentProfileType` prop with `currentAccountType: AccountType`
 - Replaced `onSwitchProfileType` with `onSwitchAccountType`
 - Updated profile type labels and icons
 - Uses new account type system
 
 #### App.tsx
+
 **Changes**:
+
 - Replaced `profileType` state with `accountType: 'freelancer' | 'hiring-manager'`
 - Updated all references from provider/seeker to freelancer/hiring-manager
 - Updated alert messages to show new account type names
 - Updated bio text for hiring manager to reflect job posting role
 
 #### MatchingDemo.tsx
+
 **Changes**:
+
 - Added `accountType: 'hiring-manager'` to mock current user
 - Added comment explaining legacy `type` field
 
 ### 4. Exports Updated (`src/components/screens/index.ts`)
+
 Added new component exports:
+
 - `AvailabilityCalendar`
 - `FreelancerProfile`
 - `HiringManagerProfile`
@@ -117,6 +140,7 @@ Added new component exports:
 ## Key Features
 
 ### For Freelancers:
+
 1. **Availability Calendar** (Airbnb-style)
    - Block specific dates as unavailable
    - Set weekly time slots (e.g., Mon 9am-5pm, Tue 10am-6pm)
@@ -137,6 +161,7 @@ Added new component exports:
    - Switch to Hiring Manager account
 
 ### For Hiring Managers:
+
 1. **Company Information**:
    - Company name, industry, size
    - Website link
@@ -162,11 +187,13 @@ Added new component exports:
 ## Migration Notes
 
 ### Backward Compatibility:
+
 - The `type: 'worker' | 'client' | 'both'` field is still present but deprecated
 - The new `accountType` field is required
 - Existing code can gradually migrate to the new system
 
 ### Breaking Changes:
+
 - Components using `profileType` or `currentProfileType` props must update to `accountType`
 - Components using `onSwitchProfileType` must update to `onSwitchAccountType`
 - Values changed: 'provider' → 'freelancer', 'seeker' → 'hiring-manager'

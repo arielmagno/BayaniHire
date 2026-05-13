@@ -155,7 +155,7 @@ export interface UserProfile {
 
   // Payment preferences (Hiring Manager)
   preferredPaymentMethod?: 'gcash' | 'cash'; // How they prefer to pay
-  
+
   // Pending invitations count (for notification badge)
   pendingInvitations?: number;
 }

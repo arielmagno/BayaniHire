@@ -19,7 +19,14 @@ import {
   shouldRefreshStack,
 } from '../lib/matchingAlgorithm';
 import { getMatchingProfiles } from '../lib/skillMatching';
-import { Match, SwipeAction, SwipeFilters, SwipeResult, UserPreferences, UserProfile } from '../types/matching';
+import {
+  Match,
+  SwipeAction,
+  SwipeFilters,
+  SwipeResult,
+  UserPreferences,
+  UserProfile,
+} from '../types/matching';
 
 interface MatchContextType {
   // Card Stack
@@ -98,7 +105,7 @@ export function MatchProvider({
   useEffect(() => {
     console.log('📦 availableProfiles changed:', {
       count: availableProfiles.length,
-      firstThree: availableProfiles.slice(0, 3).map(p => ({ id: p.id, name: p.name })),
+      firstThree: availableProfiles.slice(0, 3).map((p) => ({ id: p.id, name: p.name })),
     });
   }, [availableProfiles.length]);
 
@@ -245,7 +252,7 @@ export function MatchProvider({
         // Priority skills filter
         if (filters.prioritySkills && filters.prioritySkills.length > 0) {
           const hasAnyPrioritySkill = filters.prioritySkills.some((skill) =>
-            profile.skills.includes(skill)
+            profile.skills.includes(skill),
           );
           if (!hasAnyPrioritySkill) {
             return false;
@@ -434,7 +441,7 @@ export function MatchProvider({
         if (stack.length === 0 || forceRefresh) {
           console.log('🔄 Generating new card stack...');
           console.log('📊 Using availableProfiles from props:', availableProfiles.length);
-          
+
           // Pass locally swiped IDs to ensure we never re-show them
           const localSwipedArray = Array.from(swipedInSession);
           console.log('🏠 Passing', localSwipedArray.length, 'locally swiped IDs to filter');
@@ -481,7 +488,16 @@ export function MatchProvider({
         setIsLoadingStack(false);
       }
     },
-    [currentUser, preferences, mode, demoMode, swipedInSession, currentCardIndex, matches, availableProfiles],
+    [
+      currentUser,
+      preferences,
+      mode,
+      demoMode,
+      swipedInSession,
+      currentCardIndex,
+      matches,
+      availableProfiles,
+    ],
   );
 
   /**

@@ -12,7 +12,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Badge, Button, useErrorToast, useSuccessToast } from '../ui';
 
 interface PostJobScreenProps {
@@ -351,7 +351,6 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
               exit={{ opacity: 0, x: -20 }}
               className="space-y-3"
             >
-
               {/* Selected Skills */}
               {formData.skillsRequired.length > 0 && (
                 <motion.div
@@ -472,8 +471,6 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                   })}
                 </div>
               )}
-
-
             </motion.div>
           )}
 

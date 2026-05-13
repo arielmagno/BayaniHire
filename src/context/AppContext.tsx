@@ -1,7 +1,20 @@
-import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, User as FirebaseUser } from 'firebase/auth';
-import { doc, getDoc, setDoc, onSnapshot, updateDoc, increment, getDocFromServer } from 'firebase/firestore';
+import {
+  User as FirebaseUser,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+} from 'firebase/auth';
+import {
+  doc,
+  getDoc,
+  getDocFromServer,
+  increment,
+  onSnapshot,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 
 export enum UserStatus {
@@ -10,7 +23,7 @@ export enum UserStatus {
   unverifiedPro = 'unverifiedPro',
   verifiedPro = 'verifiedPro',
   supportStaff = 'supportStaff',
-  admin = 'admin'
+  admin = 'admin',
 }
 
 interface UserPrivateData {
@@ -78,7 +91,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             kbCreditBalance: 500,
             status: UserStatus.registered,
             isVerified: false,
-            email: u.email || ''
+            email: u.email || '',
           };
           try {
             await setDoc(userRef, initialData);
@@ -86,7 +99,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
               displayName: u.displayName || 'Neighbor',
               photoURL: u.photoURL || '',
               status: UserStatus.registered,
-              isVerified: false
+              isVerified: false,
             });
           } catch (e: unknown) {
             handleFirestoreError(e, OperationType.WRITE, 'users/' + u.uid);
@@ -94,21 +107,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
 
         // Listen for updates
-        const unsubUser = onSnapshot(userRef, (doc) => {
-          if (doc.exists()) {
-            const data = doc.data() as UserPrivateData;
-            setUserPrivateData(data);
-            setBalance(data.kbCreditBalance);
-            setStatus(data.status);
-            setIsVerified(data.isVerified);
-          }
-        }, (error) => {
-          // Log and handle offline/network errors without throwing to avoid uncaught promise rejections
-          const info = handleFirestoreError(error, OperationType.GET, 'users/' + u.uid);
-          console.warn('Snapshot error for user document:', info);
-          // Update UI state so the app doesn't remain in a loading state
-          setLoading(false);
-        });
+        const unsubUser = onSnapshot(
+          userRef,
+          (doc) => {
+            if (doc.exists()) {
+              const data = doc.data() as UserPrivateData;
+              setUserPrivateData(data);
+              setBalance(data.kbCreditBalance);
+              setStatus(data.status);
+              setIsVerified(data.isVerified);
+            }
+          },
+          (error) => {
+            // Log and handle offline/network errors without throwing to avoid uncaught promise rejections
+            const info = handleFirestoreError(error, OperationType.GET, 'users/' + u.uid);
+            console.warn('Snapshot error for user document:', info);
+            // Update UI state so the app doesn't remain in a loading state
+            setLoading(false);
+          },
+        );
 
         setLoading(false);
         return () => unsubUser();
@@ -127,7 +144,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-        (err) => console.warn('Geolocation disabled')
+        (err) => console.warn('Geolocation disabled'),
       );
     }
   }, []);
@@ -144,7 +161,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (error.code === 'auth/unauthorized-domain') {
-        alert('Firebase Login Error:\nThe current domain is not authorized for OAuth operations. \n\nTo fix this: \n1. Go to your Firebase Console\n2. Open Authentication > Settings > Authorized domains\n3. Add your current URL/domain to the list.');
+        alert(
+          'Firebase Login Error:\nThe current domain is not authorized for OAuth operations. \n\nTo fix this: \n1. Go to your Firebase Console\n2. Open Authentication > Settings > Authorized domains\n3. Add your current URL/domain to the list.',
+        );
         return;
       }
       alert(`Login failed: ${error.message}`);
@@ -160,7 +179,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const userRef = doc(db, 'users', user.uid);
       try {
         await updateDoc(userRef, {
-          kbCreditBalance: increment(-amount)
+          kbCreditBalance: increment(-amount),
         });
         return true;
       } catch (e) {
@@ -176,7 +195,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const userRef = doc(db, 'users', user.uid);
     try {
       await updateDoc(userRef, {
-        kbCreditBalance: increment(amount)
+        kbCreditBalance: increment(amount),
       });
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, 'users/' + user.uid);
@@ -189,7 +208,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       // Filter out undefined values to prevent Firestore errors
       const cleanedData = Object.fromEntries(
-        Object.entries(data).filter(([_, value]) => value !== undefined)
+        Object.entries(data).filter(([_, value]) => value !== undefined),
       );
       await updateDoc(userRef, cleanedData);
     } catch (e) {
@@ -198,10 +217,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AppContext.Provider value={{ 
-      user, status, balance, isVerified, location, loading, userPrivateData,
-      login, logout, deductCredits, addCredits, updateProfile
-    }}>
+    <AppContext.Provider
+      value={{
+        user,
+        status,
+        balance,
+        isVerified,
+        location,
+        loading,
+        userPrivateData,
+        login,
+        logout,
+        deductCredits,
+        addCredits,
+        updateProfile,
+      }}
+    >
       {children}
     </AppContext.Provider>
   );

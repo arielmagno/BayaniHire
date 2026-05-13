@@ -1,29 +1,28 @@
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Camera,
-  Edit2,
-  MapPin,
-  Star,
-  Settings,
   Briefcase,
-  Users,
-  TrendingUp,
-  Plus,
-  ChevronRight,
   Building2,
-  Globe,
   Calendar,
-  Clock,
-  MessageSquare,
+  Camera,
   CheckCircle,
-  X,
+  ChevronRight,
+  Clock,
+  Edit2,
   Eye,
+  Globe,
+  MapPin,
+  MessageSquare,
+  Plus,
+  Settings,
+  Star,
+  Users,
+  X,
 } from 'lucide-react';
-import { UserProfile, JobPosting, PastHire } from '../../types/matching';
+import React, { useState } from 'react';
+import { formatPHP } from '../../lib/utils';
+import { JobPosting, PastHire, UserProfile } from '../../types/matching';
 import { Avatar } from '../ui';
 import { GrabBtn, StatsCard } from '../ui/GrabUI';
-import { formatPHP } from '../../lib/utils';
 
 interface HiringManagerProfileProps {
   profile: UserProfile;
@@ -107,22 +106,22 @@ export const HiringManagerProfile: React.FC<HiringManagerProfileProps> = ({
         {/* Name and Info */}
         <div className="text-center mb-4">
           <h1 className="text-2xl font-brand font-bold text-i0 mb-1">{profile.name}</h1>
-          
+
           {profile.companyInfo?.companyName && (
             <p className="text-sm text-a60 font-medium mb-2 flex items-center justify-center gap-1">
               <Building2 className="w-4 h-4" />
               {profile.companyInfo.companyName}
             </p>
           )}
-          
+
           <div className="flex items-center justify-center gap-1.5 text-i2 mb-1">
             <MapPin className="w-4 h-4" />
-            <span className="text-sm">{profile.location.address || profile.location.city || 'Location not set'}</span>
+            <span className="text-sm">
+              {profile.location.address || profile.location.city || 'Location not set'}
+            </span>
           </div>
 
-          {profile.memberSince && (
-            <p className="text-xs text-i3">Member since {memberSinceText}</p>
-          )}
+          {profile.memberSince && <p className="text-xs text-i3">Member since {memberSinceText}</p>}
         </div>
 
         {/* Account Type Badge */}
@@ -136,12 +135,7 @@ export const HiringManagerProfile: React.FC<HiringManagerProfileProps> = ({
         {/* Action Buttons */}
         {isOwnProfile ? (
           <div className="space-y-3 mb-6">
-            <GrabBtn
-              icon={Plus}
-              color="apoy"
-              onClick={onPostJob}
-              className="w-full"
-            >
+            <GrabBtn icon={Plus} color="apoy" onClick={onPostJob} className="w-full">
               Post a Job
             </GrabBtn>
 
@@ -165,12 +159,7 @@ export const HiringManagerProfile: React.FC<HiringManagerProfileProps> = ({
           </div>
         ) : (
           <div className="mb-6">
-            <GrabBtn
-              icon={MessageSquare}
-              color="apoy"
-              onClick={onMessage}
-              className="w-full"
-            >
+            <GrabBtn icon={MessageSquare} color="apoy" onClick={onMessage} className="w-full">
               Send Message
             </GrabBtn>
           </div>
@@ -210,7 +199,7 @@ export const HiringManagerProfile: React.FC<HiringManagerProfileProps> = ({
               <div>
                 <p className="text-sm text-i2 mb-1">Active Job Postings</p>
                 <p className="text-2xl font-brand font-bold text-a60">
-                  {activeJobs.filter(job => job.status === 'active').length}
+                  {activeJobs.filter((job) => job.status === 'active').length}
                 </p>
               </div>
               <Briefcase className="w-8 h-8 text-a60/30" />
@@ -254,9 +243,7 @@ export const HiringManagerProfile: React.FC<HiringManagerProfileProps> = ({
             />
           )}
 
-          {activeTab === 'history' && (
-            <HistoryTab pastHires={pastHires} />
-          )}
+          {activeTab === 'history' && <HistoryTab pastHires={pastHires} />}
         </AnimatePresence>
       </div>
     </div>
@@ -320,7 +307,9 @@ const AboutTab: React.FC<AboutTabProps> = ({ profile, isOwnProfile, onEdit }) =>
             {profile.companyInfo.companySize && (
               <div>
                 <p className="text-xs text-i2 mb-1">Company Size</p>
-                <p className="text-sm text-i0 font-medium">{profile.companyInfo.companySize} employees</p>
+                <p className="text-sm text-i0 font-medium">
+                  {profile.companyInfo.companySize} employees
+                </p>
               </div>
             )}
 
@@ -383,7 +372,7 @@ interface JobsTabProps {
 }
 
 const JobsTab: React.FC<JobsTabProps> = ({ jobs, isOwnProfile, onViewJob, onPostJob }) => {
-  const activeJobs = jobs.filter(job => job.status === 'active');
+  const activeJobs = jobs.filter((job) => job.status === 'active');
 
   return (
     <motion.div
@@ -424,10 +413,7 @@ const JobsTab: React.FC<JobsTabProps> = ({ jobs, isOwnProfile, onViewJob, onPost
             {/* Skills */}
             <div className="flex flex-wrap gap-2 mb-3">
               {job.skillsRequired.slice(0, 3).map((skill, index) => (
-                <span
-                  key={index}
-                  className="px-2 py-1 bg-d5 text-d70 rounded text-xs font-medium"
-                >
+                <span key={index} className="px-2 py-1 bg-d5 text-d70 rounded text-xs font-medium">
                   {skill}
                 </span>
               ))}
@@ -475,7 +461,9 @@ const JobsTab: React.FC<JobsTabProps> = ({ jobs, isOwnProfile, onViewJob, onPost
           <p className="text-i2 mb-2">No active jobs</p>
           {isOwnProfile && onPostJob && (
             <>
-              <p className="text-sm text-i3 mb-4">Post your first job to find skilled freelancers</p>
+              <p className="text-sm text-i3 mb-4">
+                Post your first job to find skilled freelancers
+              </p>
               <GrabBtn icon={Plus} color="apoy" onClick={onPostJob}>
                 Post a Job
               </GrabBtn>
@@ -505,19 +493,16 @@ const HistoryTab: React.FC<HistoryTabProps> = ({ pastHires }) => {
         pastHires.map((hire) => (
           <div key={hire.id} className="card-grab p-5">
             <div className="flex items-start gap-3 mb-3">
-              <Avatar
-                src={hire.freelancerPhoto}
-                name={hire.freelancerName}
-                size={48}
-              />
+              <Avatar src={hire.freelancerPhoto} name={hire.freelancerName} size={48} />
               <div className="flex-1">
                 <h3 className="font-brand font-semibold text-i0 mb-1">{hire.freelancerName}</h3>
                 <p className="text-sm text-i2 mb-2">{hire.jobTitle}</p>
-                
+
                 <div className="flex items-center gap-3 text-xs text-i3">
                   <span className="flex items-center gap-1">
                     <Calendar className="w-3 h-3" />
-                    {new Date(hire.startDate).toLocaleDateString()} - {new Date(hire.endDate).toLocaleDateString()}
+                    {new Date(hire.startDate).toLocaleDateString()} -{' '}
+                    {new Date(hire.endDate).toLocaleDateString()}
                   </span>
                 </div>
               </div>

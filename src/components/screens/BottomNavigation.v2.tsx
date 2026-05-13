@@ -4,8 +4,8 @@
  * Redesigned bottom navigation with new styling
  */
 
+import { Map, MessageCircle, User, Zap } from 'lucide-react';
 import type { FC } from 'react';
-import { Zap, Map, MessageCircle, User } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 type Tab = 'for-you' | 'komunidad' | 'matches' | 'profile';
