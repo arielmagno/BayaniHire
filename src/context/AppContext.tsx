@@ -187,7 +187,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     const userRef = doc(db, 'users', user.uid);
     try {
-      await updateDoc(userRef, data);
+      // Filter out undefined values to prevent Firestore errors
+      const cleanedData = Object.fromEntries(
+        Object.entries(data).filter(([_, value]) => value !== undefined)
+      );
+      await updateDoc(userRef, cleanedData);
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, 'users/' + user.uid);
     }

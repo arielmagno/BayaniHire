@@ -1,5 +1,13 @@
+/**
+ * LoginScreen (Grab-style)
+ * Clean authentication flow with Bayani branding
+ */
+
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
+import { LogoBadge } from '../ui/Logo';
+import { AlertCircle } from 'lucide-react';
 
 export function LoginScreen() {
   const { signInWithGoogle } = useAuth();
@@ -11,7 +19,6 @@ export function LoginScreen() {
     setError('');
     try {
       await signInWithGoogle();
-      // User will be redirected automatically by AuthContext
     } catch (err) {
       setError('Failed to sign in. Please try again.');
       console.error(err);
@@ -21,24 +28,60 @@ export function LoginScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-teal-400 to-blue-500 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full">
-        <div className="text-center mb-8">
-          <div className="text-6xl mb-4">🛠️</div>
-          <h1 className="text-4xl font-bold text-gray-800 mb-2">BayaniHire</h1>
-          <p className="text-gray-600">Find trusted workers near you</p>
+    <div
+      className="absolute inset-0 flex flex-col"
+      style={{
+        background: 'linear-gradient(165deg, #042E29 0%, #08574D 60%, #12A898 100%)',
+      }}
+    >
+      {/* Top section with logo */}
+      <motion.div
+        className="flex-1 flex flex-col items-center justify-center px-6 pb-12"
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6 }}
+      >
+        <div className="mb-6">
+          <LogoBadge size={80} />
         </div>
+        <h1 className="font-brand font-bold text-[38px] text-white tracking-[-1.2px] leading-none mb-2.5">
+          Bayani<span style={{ color: '#FFAA82' }}>Hire</span>
+        </h1>
+        <p className="font-body text-[15px] text-white/75 text-center leading-[1.6] max-w-[280px]">
+          Connect with skilled Filipino workers in your area
+        </p>
+      </motion.div>
 
-        <div className="space-y-4">
+      {/* Bottom card */}
+      <motion.div
+        className="bg-white rounded-t-[28px] p-6 pt-8 pb-10"
+        initial={{ y: 100, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.5, delay: 0.2 }}
+        style={{ boxShadow: '0 -4px 32px rgba(0,0,0,.13)' }}
+      >
+        <div className="max-w-md mx-auto">
+          <h2 className="font-brand font-bold text-[22px] text-[#1A1209] mb-1.5">Welcome back!</h2>
+          <p className="font-body text-[14px] text-[#7A6E63] mb-6">
+            Sign in to continue your search
+          </p>
+
+          {/* Google Sign In Button */}
           <button
             onClick={handleGoogleSignIn}
             disabled={loading}
-            className="w-full bg-white border-2 border-gray-300 text-gray-700 px-6 py-3 rounded-lg font-semibold hover:bg-gray-50 transition flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full bg-white border-2 border-[#E2DDD8] rounded-[16px] px-6 py-4 
+                     flex items-center justify-center gap-3 cursor-pointer transition-all duration-200
+                     hover:bg-[#F5F2EE] hover:border-[#12A898] active:scale-[0.98]
+                     disabled:opacity-50 disabled:cursor-not-allowed
+                     shadow-[0_2px_8px_rgba(0,0,0,.08)]"
           >
             {loading ? (
               <>
-                <div className="animate-spin rounded-full h-5 w-5 border-2 border-gray-300 border-t-gray-700"></div>
-                Signing in...
+                <div className="w-5 h-5 border-2 border-[#B5AFA8] border-t-[#12A898] rounded-full animate-spin" />
+                <span className="font-body font-semibold text-[15px] text-[#36291A]">
+                  Signing in...
+                </span>
               </>
             ) : (
               <>
@@ -60,32 +103,53 @@ export function LoginScreen() {
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                   />
                 </svg>
-                Continue with Google
+                <span className="font-body font-bold text-[16px] text-[#36291A]">
+                  Continue with Google
+                </span>
               </>
             )}
           </button>
 
+          {/* Error message */}
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-              {error}
-            </div>
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-4 bg-[#FCECEA] border border-[#D9302544] rounded-[14px] p-3.5 flex items-start gap-2.5"
+            >
+              <AlertCircle
+                size={18}
+                strokeWidth={2}
+                className="text-[#D93025] flex-shrink-0 mt-0.5"
+              />
+              <p className="font-body text-[13px] text-[#D93025] leading-[1.5]">{error}</p>
+            </motion.div>
           )}
-        </div>
 
-        <div className="mt-8 text-center text-sm text-gray-600">
-          <p>By continuing, you agree to our</p>
-          <p className="mt-1">
-            <a href="#" className="text-teal-500 hover:underline">Terms of Service</a>
-            {' & '}
-            <a href="#" className="text-teal-500 hover:underline">Privacy Policy</a>
+          {/* Terms */}
+          <p className="font-body text-[11.5px] text-[#7A6E63] text-center mt-6 leading-[1.6]">
+            By continuing, you agree to our{' '}
+            <button className="text-[#12A898] font-semibold">Terms</button> &{' '}
+            <button className="text-[#12A898] font-semibold">Privacy Policy</button>
           </p>
-        </div>
 
-        <div className="mt-8 p-4 bg-teal-50 rounded-lg text-sm text-gray-700">
-          <p className="font-semibold mb-1">🚀 New to BayaniHire?</p>
-          <p>Sign in to start matching with trusted local workers in your area.</p>
+          {/* Features */}
+          <div className="mt-8 pt-6 border-t border-[#E2DDD8]">
+            <div className="space-y-3">
+              {[
+                { emoji: '⚡', text: 'Find verified workers nearby' },
+                { emoji: '🛡️', text: 'Safe & secure platform' },
+                { emoji: '💬', text: 'Direct messaging with workers' },
+              ].map(({ emoji, text }) => (
+                <div key={text} className="flex items-center gap-3">
+                  <span className="text-[18px]">{emoji}</span>
+                  <span className="font-body text-[13px] text-[#36291A]">{text}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

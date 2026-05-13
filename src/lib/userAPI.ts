@@ -3,21 +3,25 @@
  */
 
 import {
+  collection,
   doc,
   getDoc,
-  setDoc,
-  updateDoc,
-  collection,
-  query,
-  where,
   getDocs,
+  query,
   serverTimestamp,
-  GeoPoint,
+  setDoc,
   Timestamp,
+  updateDoc,
+  where,
 } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import type {
+  AccountType,
+  AvailabilityCalendar,
+  PortfolioItem,
+  UserProfile,
+} from '../types/matching';
 import { db, storage } from './firebase';
-import type { UserProfile } from '../types/matching';
 
 /**
  * Create a new user profile in Firestore
@@ -28,30 +32,57 @@ export async function createUserProfile(
     name: string;
     email: string;
     photoURL?: string;
-  }
+  },
 ): Promise<void> {
   const userRef = doc(db, 'users', userId);
-  
+
   const profile: Partial<UserProfile> = {
     id: userId,
     name: data.name,
-    photoURL: data.photoURL,
+    ...(data.photoURL && { photoURL: data.photoURL }), // Only include if defined
     skills: [],
     location: {
       lat: 10.3157, // Default to Cebu City
       lng: 123.8854,
       address: 'Cebu City, Philippines',
     },
-    type: 'both',
+    type: 'both', // Legacy field for backward compatibility
+    accountType: 'freelancer', // Default to freelancer account type
     createdAt: new Date(),
     lastActive: new Date(),
     verificationTier: 1,
+    // Initialize availability calendar
+    availabilityCalendar: {
+      availableNow: false,
+      blockedDates: [],
+      weeklySchedule: {
+        monday: [],
+        tuesday: [],
+        wednesday: [],
+        thursday: [],
+        friday: [],
+        saturday: [],
+        sunday: [],
+      },
+      lastUpdated: new Date(),
+    },
+    isAvailable: false,
+    reviewCount: 0,
   };
 
+  // Required fields for Firestore security rules
   await setDoc(userRef, {
     ...profile,
+    // Private user data fields required by rules
+    kbCreditBalance: 500, // Initial credit balance
+    status: 'registered',
+    isVerified: false,
+    email: data.email || '',
+    phoneNumber: '',
+    address: 'Cebu City, Philippines',
     createdAt: serverTimestamp(),
     lastActive: serverTimestamp(),
+    'availabilityCalendar.lastUpdated': serverTimestamp(),
   });
 
   console.log('✅ User profile created:', userId);
@@ -70,17 +101,23 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
     }
 
     const data = userSnap.data();
-    
+
     // Ensure location has valid data - use default if missing
-    const location = data.location || { lat: 10.3157, lng: 123.8854, address: 'Cebu City, Philippines' };
-    
+    const location = data.location || {
+      lat: 10.3157,
+      lng: 123.8854,
+      address: 'Cebu City, Philippines',
+    };
+
     // Convert Firestore Timestamp to Date and ensure id is set
     return {
       id: userSnap.id, // Always use the document ID
       ...data,
       location: location, // Ensure location is always present
-      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(data.createdAt),
-      lastActive: data.lastActive instanceof Timestamp ? data.lastActive.toDate() : new Date(data.lastActive),
+      createdAt:
+        data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(data.createdAt),
+      lastActive:
+        data.lastActive instanceof Timestamp ? data.lastActive.toDate() : new Date(data.lastActive),
     } as UserProfile;
   } catch (error) {
     console.error('Error fetching user profile:', error);
@@ -89,17 +126,88 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
 }
 
 /**
+ * Ensure user profile exists and has all required fields
+ * This is a helper to prevent "No document to update" errors
+ */
+export async function ensureUserProfileExists(
+  userId: string,
+  userEmail?: string,
+  userName?: string,
+): Promise<boolean> {
+  try {
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      console.warn(`⚠️ User profile not found for ${userId}, creating basic profile...`);
+
+      // Create a basic profile
+      await createUserProfile(userId, {
+        name: userName || 'User',
+        email: userEmail || '',
+      });
+
+      return true;
+    }
+
+    const data = userSnap.data();
+
+    // Check if accountType field exists, if not, add it
+    if (!data.accountType) {
+      console.log(`📝 Adding missing accountType field for user ${userId}`);
+      await updateDoc(userRef, {
+        accountType: 'freelancer',
+        lastActive: serverTimestamp(),
+      });
+    }
+
+    // Check if availabilityCalendar exists, if not, initialize it
+    if (!data.availabilityCalendar) {
+      console.log(`📝 Initializing availabilityCalendar for user ${userId}`);
+      await updateDoc(userRef, {
+        availabilityCalendar: {
+          availableNow: false,
+          blockedDates: [],
+          weeklySchedule: {
+            monday: [],
+            tuesday: [],
+            wednesday: [],
+            thursday: [],
+            friday: [],
+            saturday: [],
+            sunday: [],
+          },
+          lastUpdated: serverTimestamp(),
+        },
+        isAvailable: false,
+        lastActive: serverTimestamp(),
+      });
+    }
+
+    return true;
+  } catch (error) {
+    console.error('Error ensuring user profile exists:', error);
+    return false;
+  }
+}
+
+/**
  * Update a user profile
  */
 export async function updateUserProfile(
   userId: string,
-  updates: Partial<UserProfile>
+  updates: Partial<UserProfile>,
 ): Promise<void> {
   try {
     const userRef = doc(db, 'users', userId);
-    
+
+    // Filter out undefined values to prevent Firestore errors
+    const cleanedUpdates = Object.fromEntries(
+      Object.entries(updates).filter(([_, value]) => value !== undefined)
+    );
+
     await updateDoc(userRef, {
-      ...updates,
+      ...cleanedUpdates,
       lastActive: serverTimestamp(),
     });
 
@@ -115,20 +223,19 @@ export async function updateUserProfile(
  */
 export async function updateUserLocation(
   userId: string,
-  location: { lat: number; lng: number; address?: string }
+  location: { lat: number; lng: number; address?: string },
 ): Promise<void> {
   try {
     const userRef = doc(db, 'users', userId);
-    
+
     await updateDoc(userRef, {
       location: {
         lat: location.lat,
         lng: location.lng,
-        address: location.address,
+        address: location.address || 'Cebu City, Philippines', // Default if undefined
       },
       lastActive: serverTimestamp(),
     });
-
 
     console.log('✅ User location updated:', userId);
   } catch (error) {
@@ -140,13 +247,10 @@ export async function updateUserLocation(
 /**
  * Update user skills
  */
-export async function updateUserSkills(
-  userId: string,
-  skills: string[]
-): Promise<void> {
+export async function updateUserSkills(userId: string, skills: string[]): Promise<void> {
   try {
     const userRef = doc(db, 'users', userId);
-    
+
     await updateDoc(userRef, {
       skills,
       lastActive: serverTimestamp(),
@@ -162,18 +266,15 @@ export async function updateUserSkills(
 /**
  * Upload profile photo to Firebase Storage
  */
-export async function uploadProfilePhoto(
-  userId: string,
-  file: File
-): Promise<string> {
+export async function uploadProfilePhoto(userId: string, file: File): Promise<string> {
   try {
     const storageRef = ref(storage, `profile-photos/${userId}/${Date.now()}_${file.name}`);
     await uploadBytes(storageRef, file);
     const downloadURL = await getDownloadURL(storageRef);
-    
+
     // Update user profile with new photo URL
     await updateUserProfile(userId, { photoURL: downloadURL });
-    
+
     console.log('✅ Profile photo uploaded:', downloadURL);
     return downloadURL;
   } catch (error) {
@@ -194,13 +295,21 @@ export async function searchUsersBySkills(skills: string[]): Promise<UserProfile
     const users: UserProfile[] = [];
     querySnapshot.forEach((doc) => {
       const data = doc.data();
-      const location = data.location || { lat: 10.3157, lng: 123.8854, address: 'Cebu City, Philippines' };
+      const location = data.location || {
+        lat: 10.3157,
+        lng: 123.8854,
+        address: 'Cebu City, Philippines',
+      };
       users.push({
         id: doc.id, // Always use the document ID
         ...data,
         location: location,
-        createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(data.createdAt),
-        lastActive: data.lastActive instanceof Timestamp ? data.lastActive.toDate() : new Date(data.lastActive),
+        createdAt:
+          data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(data.createdAt),
+        lastActive:
+          data.lastActive instanceof Timestamp
+            ? data.lastActive.toDate()
+            : new Date(data.lastActive),
       } as UserProfile);
     });
 
@@ -217,7 +326,7 @@ export async function searchUsersBySkills(skills: string[]): Promise<UserProfile
 export async function getNearbyUsers(
   lat: number,
   lng: number,
-  radiusKm: number
+  radiusKm: number,
 ): Promise<UserProfile[]> {
   try {
     // For MVP, fetch all users and filter by distance client-side
@@ -228,18 +337,26 @@ export async function getNearbyUsers(
     const users: UserProfile[] = [];
     querySnapshot.forEach((doc) => {
       const data = doc.data();
-      const location = data.location || { lat: 10.3157, lng: 123.8854, address: 'Cebu City, Philippines' };
+      const location = data.location || {
+        lat: 10.3157,
+        lng: 123.8854,
+        address: 'Cebu City, Philippines',
+      };
       const user = {
         id: doc.id, // Always use the document ID
         ...data,
         location: location,
-        createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(data.createdAt),
-        lastActive: data.lastActive instanceof Timestamp ? data.lastActive.toDate() : new Date(data.lastActive),
+        createdAt:
+          data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(data.createdAt),
+        lastActive:
+          data.lastActive instanceof Timestamp
+            ? data.lastActive.toDate()
+            : new Date(data.lastActive),
       } as UserProfile;
 
       // Calculate distance
       const distance = calculateDistance(lat, lng, user.location.lat, user.location.lng);
-      
+
       if (distance <= radiusKm) {
         users.push(user);
       }
@@ -282,5 +399,264 @@ export async function updateLastActive(userId: string): Promise<void> {
   } catch (error) {
     console.error('Error updating last active:', error);
     // Don't throw - this is a non-critical operation
+  }
+}
+
+// ============================================================================
+// NEW FUNCTIONS FOR USERPROFILE V2 BACKEND INTEGRATION
+// ============================================================================
+
+/**
+ * Update user availability status (simple on/off toggle)
+ */
+export async function updateAvailability(userId: string, availableNow: boolean): Promise<void> {
+  try {
+    // Ensure profile exists and is properly initialized
+    await ensureUserProfileExists(userId);
+
+    const userRef = doc(db, 'users', userId);
+
+    await updateDoc(userRef, {
+      'availabilityCalendar.availableNow': availableNow,
+      'availabilityCalendar.lastUpdated': serverTimestamp(),
+      isAvailable: availableNow, // Mirror flag for UI convenience
+      lastActive: serverTimestamp(),
+    });
+
+    console.log(
+      `✅ Availability updated for ${userId}: ${availableNow ? 'Available' : 'Unavailable'}`,
+    );
+  } catch (error) {
+    console.error('Error updating availability:', error);
+    throw error;
+  }
+}
+
+/**
+ * Update full availability calendar (for future Phase 2 implementation)
+ */
+export async function updateAvailabilityCalendar(
+  userId: string,
+  calendar: Partial<AvailabilityCalendar>,
+): Promise<void> {
+  try {
+    // Ensure profile exists and is properly initialized
+    await ensureUserProfileExists(userId);
+
+    const userRef = doc(db, 'users', userId);
+
+    await updateDoc(userRef, {
+      availabilityCalendar: {
+        ...calendar,
+        lastUpdated: serverTimestamp(),
+      },
+      lastActive: serverTimestamp(),
+    });
+
+    console.log('✅ Availability calendar updated:', userId);
+  } catch (error) {
+    console.error('Error updating availability calendar:', error);
+    throw error;
+  }
+}
+
+/**
+ * Switch account type view (Dual profile: both active, just changes view)
+ */
+export async function switchAccountType(userId: string, accountType: AccountType): Promise<void> {
+  try {
+    // Ensure profile exists and is properly initialized
+    await ensureUserProfileExists(userId);
+
+    const userRef = doc(db, 'users', userId);
+
+    await updateDoc(userRef, {
+      accountType, // Update current active view
+      lastActive: serverTimestamp(),
+    });
+
+    console.log(`✅ Account type switched to: ${accountType}`);
+  } catch (error) {
+    console.error('Error switching account type:', error);
+    throw error;
+  }
+}
+
+/**
+ * Add a portfolio item to user's portfolio
+ */
+export async function addPortfolioItem(
+  userId: string,
+  item: Omit<PortfolioItem, 'id'>,
+): Promise<string> {
+  try {
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      throw new Error('User not found');
+    }
+
+    const portfolioId = `portfolio_${Date.now()}`;
+    const newItem: PortfolioItem = {
+      ...item,
+      id: portfolioId,
+    };
+
+    const currentPortfolio = userSnap.data().portfolioItems || [];
+
+    await updateDoc(userRef, {
+      portfolioItems: [...currentPortfolio, newItem],
+      lastActive: serverTimestamp(),
+    });
+
+    console.log('✅ Portfolio item added:', portfolioId);
+    return portfolioId;
+  } catch (error) {
+    console.error('Error adding portfolio item:', error);
+    throw error;
+  }
+}
+
+/**
+ * Update an existing portfolio item
+ */
+export async function updatePortfolioItem(
+  userId: string,
+  itemId: string,
+  updates: Partial<PortfolioItem>,
+): Promise<void> {
+  try {
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      throw new Error('User not found');
+    }
+
+    const currentPortfolio = (userSnap.data().portfolioItems || []) as PortfolioItem[];
+    const itemIndex = currentPortfolio.findIndex((item) => item.id === itemId);
+
+    if (itemIndex === -1) {
+      throw new Error('Portfolio item not found');
+    }
+
+    currentPortfolio[itemIndex] = {
+      ...currentPortfolio[itemIndex],
+      ...updates,
+      id: itemId, // Ensure ID doesn't change
+    };
+
+    await updateDoc(userRef, {
+      portfolioItems: currentPortfolio,
+      lastActive: serverTimestamp(),
+    });
+
+    console.log('✅ Portfolio item updated:', itemId);
+  } catch (error) {
+    console.error('Error updating portfolio item:', error);
+    throw error;
+  }
+}
+
+/**
+ * Delete a portfolio item
+ */
+export async function deletePortfolioItem(userId: string, itemId: string): Promise<void> {
+  try {
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      throw new Error('User not found');
+    }
+
+    const currentPortfolio = (userSnap.data().portfolioItems || []) as PortfolioItem[];
+    const updatedPortfolio = currentPortfolio.filter((item) => item.id !== itemId);
+
+    await updateDoc(userRef, {
+      portfolioItems: updatedPortfolio,
+      lastActive: serverTimestamp(),
+    });
+
+    console.log('✅ Portfolio item deleted:', itemId);
+  } catch (error) {
+    console.error('Error deleting portfolio item:', error);
+    throw error;
+  }
+}
+
+/**
+ * Upload portfolio image to Firebase Storage
+ */
+export async function uploadPortfolioImage(userId: string, file: File): Promise<string> {
+  try {
+    const storageRef = ref(storage, `portfolio-images/${userId}/${Date.now()}_${file.name}`);
+    await uploadBytes(storageRef, file);
+    const downloadURL = await getDownloadURL(storageRef);
+
+    console.log('✅ Portfolio image uploaded:', downloadURL);
+    return downloadURL;
+  } catch (error) {
+    console.error('Error uploading portfolio image:', error);
+    throw error;
+  }
+}
+
+/**
+ * Increment job count for user (internal use after job completion)
+ */
+export async function incrementJobCount(userId: string, accountType: AccountType): Promise<void> {
+  try {
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      throw new Error('User not found');
+    }
+
+    const userData = userSnap.data();
+    const updateData: Record<string, any> = {
+      lastActive: serverTimestamp(),
+    };
+
+    if (accountType === 'freelancer') {
+      updateData.completedJobs = (userData.completedJobs || 0) + 1;
+    } else {
+      updateData.totalJobsPosted = (userData.totalJobsPosted || 0) + 1;
+    }
+
+    await updateDoc(userRef, updateData);
+
+    console.log(`✅ Job count incremented for ${accountType}:`, userId);
+  } catch (error) {
+    console.error('Error incrementing job count:', error);
+    throw error;
+  }
+}
+
+/**
+ * Update total earnings for freelancer (internal use after payment confirmation)
+ */
+export async function updateTotalEarnings(userId: string, amount: number): Promise<void> {
+  try {
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      throw new Error('User not found');
+    }
+
+    const currentEarnings = userSnap.data().totalEarnings || 0;
+
+    await updateDoc(userRef, {
+      totalEarnings: currentEarnings + amount,
+      lastActive: serverTimestamp(),
+    });
+
+    console.log(`✅ Total earnings updated: +₱${amount}`, userId);
+  } catch (error) {
+    console.error('Error updating total earnings:', error);
+    throw error;
   }
 }

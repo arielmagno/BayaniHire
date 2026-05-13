@@ -1,0 +1,234 @@
+import React, { useEffect, useState, useMemo } from 'react';
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import L from 'leaflet';
+import { MapIcon } from 'lucide-react';
+import { UserProfile } from '../../types/matching';
+import { formatPHP } from '../../lib/utils';
+
+interface LeafletMapProps {
+  profiles: UserProfile[];
+  currentUser: UserProfile;
+  onProfileClick: (profileId: string) => void;
+}
+
+const LeafletMapComponent: React.FC<LeafletMapProps> = ({
+  profiles,
+  currentUser,
+  onProfileClick,
+}) => {
+  // Generate unique key for this component instance to avoid double-init
+  const [instanceKey] = useState(() => `map-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
+  const [isReady, setIsReady] = useState(false);
+
+  // Create custom marker icons
+  const createCustomIcon = (profile: UserProfile) => {
+    const isAvailable = profile.availability === 'available' || profile.isAvailable;
+
+    return L.divIcon({
+      className: 'custom-marker',
+      html: `
+        <div class="relative flex items-center justify-center">
+          <div class="w-12 h-12 rounded-full border-3 shadow-lg overflow-hidden ${
+            isAvailable ? 'border-[#16A696] ring-2 ring-[#16A696]/30' : 'border-[#B5AFA8]'
+          }">
+            ${
+              profile.photoURL
+                ? `<img src="${profile.photoURL}" class="w-full h-full object-cover" alt="${profile.name}" />`
+                : `<div class="w-full h-full bg-[#12A898] flex items-center justify-center text-white font-bold text-lg">${profile.initials || profile.name[0]}</div>`
+            }
+          </div>
+          ${
+            isAvailable
+              ? '<div class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-[#16A057] rounded-full border-2 border-white"></div>'
+              : ''
+          }
+        </div>
+      `,
+      iconSize: [48, 48],
+      iconAnchor: [24, 24],
+    });
+  };
+
+  // Get center point (user's location or default to Cebu)
+  const centerLat = currentUser?.location?.lat || 10.3157;
+  const centerLng = currentUser?.location?.lng || 123.8854;
+
+  // Memoize center position to prevent unnecessary re-renders
+  const centerPosition: [number, number] = useMemo(
+    () => [centerLat, centerLng],
+    [centerLat, centerLng]
+  );
+
+  // Simple mount delay to avoid initial race conditions
+  useEffect(() => {
+    console.log('🗺️ LeafletMap instance:', instanceKey, 'profiles:', profiles.length);
+    
+    const timer = setTimeout(() => {
+      setIsReady(true);
+      console.log('🗺️ Map ready to render');
+    }, 100);
+
+    return () => {
+      clearTimeout(timer);
+      console.log('🗺️ LeafletMap instance cleanup:', instanceKey);
+    };
+  }, [instanceKey, profiles.length]);
+
+  if (profiles.length === 0) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-bg">
+        <div className="text-center p-4">
+          <div className="w-16 h-16 bg-d5 rounded-full flex items-center justify-center mx-auto mb-3">
+            <MapIcon className="w-8 h-8 text-d40" />
+          </div>
+          <p className="text-i1 font-medium mb-2">No workers found</p>
+          <p className="text-sm text-i2">Try adjusting your filters</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full h-full" ref={containerRef}>
+      {!mapReady && (
+        <div className="w-full h-full flex items-center justify-center bg-bg">
+          <div className="text-center">
+            <div className="text-i2 text-sm mb-2">Loading map...</div>
+            <div className="text-xs text-i3">Profiles to load: {profiles.length}</div>
+          </div>
+        </div>
+      )}
+      {mapReady && (
+        <MapContainer
+          center={[centerLat, centerLng]}
+          zoom={13}
+          className="w-full h-full z-0"
+          zoomControl={true}
+          scrollWheelZoom={true}
+          whenReady={(map) => {
+            console.log('🗺️ Leaflet map instance ready');
+            mapInstanceRef.current = map.target;
+      instanceKey, profiles.length]);
+
+  // Loading state
+  if (!isReady) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-bg">
+        <div className="text-center">
+          <div className="text-i2 text-sm mb-2">Loading map...</div>
+          <div className="text-xs text-i3">Profiles to load: {profiles.length}</div>
+        </div>
+      </div>
+    );
+  }
+
+  // Empty state
+  if (profiles.length === 0) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-bg">
+        <div className="text-center p-4">
+          <div className="w-16 h-16 bg-d5 rounded-full flex items-center justify-center mx-auto mb-3">
+            <MapIcon className="w-8 h-8 text-d40" />
+          </div>
+          <p className="text-i1 font-medium mb-2">No workers found</p>
+          <p className="text-sm text-i2">Try adjusting your filters</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Render map with unique key to prevent double-initialization
+  return (
+    <div key={instanceKey} className="w-full h-full">
+      <MapContainer
+        center={centerPosition}
+        zoom={13}
+        className="w-full h-full z-0"
+        zoomControl={true}
+        scrollWheelZoom={true}
+        whenCreated={(map) => {
+          console.log('🗺️ Map created successfully');
+        }}
+
+            if (profile.location?.lat && profile.location?.lng) {
+              lat = profile.location.lat;
+              lng = profile.location.lng;
+              console.log(`📍 Profile ${profile.name} has location:`, { lat, lng });
+            } else {
+              // Fallback: create positions in a circle around center
+              const angle = (index / profiles.length) * Math.PI * 2;
+              const distance = (profile.distance || 2) / 111; // Convert km to degrees
+              lat = centerLat + Math.cos(angle) * distance;
+              lng =
+                centerLng + (Math.sin(angle) * distance) / Math.cos((centerLat * Math.PI) / 180);
+              console.log(`📍 Profile ${profile.name} calculated location:`, { lat, lng });
+            }
+
+            const position: [number, number] = [lat, lng];
+
+            return (
+              <Marker
+                key={profile.id}
+                position={position}
+                icon={createCustomIcon(profile)}
+                eventHandlers={{
+                  click: () => {
+                    console.log('Clicked profile:', profile.name);
+                    onProfileClick(profile.id);
+                  },
+                }}
+              >
+                <Popup>
+                  <div className="p-2 min-w-[180px]">
+                    <div className="flex items-center gap-2 mb-2">
+                      {profile.photoURL ? (
+                        <img
+                          src={profile.photoURL}
+                          alt={profile.name}
+                          className="w-12 h-12 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-full bg-[#12A898] flex items-center justify-center text-white font-bold">
+                          {profile.initials || profile.name[0]}
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-brand font-bold text-sm">{profile.name}</p>
+                        <p className="text-xs text-gray-600">
+                          {profile.skill || profile.skills?.[0]}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="text-gray-600">Rating:</span>
+                      <span className="font-semibold">
+                        ⭐ {profile.rating?.toFixed(1) || 'N/A'}
+                      </span>
+                    </div>
+                    {profile.hourlyRate && (
+                      <div className="flex items-center justify-between text-xs mb-2">
+                        <span className="text-gray-600">Rate:</span>
+                        <span className="font-semibold text-[#12A898]">
+                          {formatPHP(profile.hourlyRate)}/hr
+                        </span>
+                      </div>
+                    )}
+                    <button
+                      onClick={() => onProfileClick(profile.id)}
+                      className="w-full py-1.5 bg-[#12A898] text-white rounded-lg text-xs font-semibold hover:bg-[#0D8073]"
+                    >
+                      View Profile
+                    </button>
+                  </div>
+                </Popup>
+              </Marker>
+            );
+          })}
+      </MapContainer>
+      )}
+    </div>
+  );
+};
+
+// Export without memo to avoid StrictMode issues
+export const LeafletMap = LeafletMapComponent;

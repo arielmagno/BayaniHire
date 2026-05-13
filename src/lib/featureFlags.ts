@@ -1,14 +1,14 @@
 /**
  * Feature Flags for BayaniHire
- * 
+ *
  * Strategy: Build community first (0-1000 users), monetize at scale (1000+)
- * 
+ *
  * Phase 1 (0-1000 users): FREE FOR ALL
  * - No daily like limits
  * - No paywall
  * - Focus on user growth & engagement
  * - Collect feedback & improve matching algorithm
- * 
+ *
  * Phase 2 (1000+ users): FREEMIUM MODEL
  * - Enable daily like limits (10/day for free)
  * - Enable premium subscriptions (₱129/₱219)
@@ -29,13 +29,13 @@ export const FEATURE_FLAGS = {
   /**
    * PAYMENTS_ENABLED
    * Controls whether premium features and paywalls are active
-   * 
+   *
    * When FALSE (0-999 users):
    * - No daily like limits
    * - No upgrade prompts
    * - "Early Access" badge shown
    * - All features free
-   * 
+   *
    * When TRUE (1000+ users):
    * - Daily limits enforced
    * - Premium tiers available
@@ -46,7 +46,7 @@ export const FEATURE_FLAGS = {
   /**
    * DAILY_LIKE_LIMIT_ENFORCED
    * Controls whether free users have daily swipe limits
-   * 
+   *
    * Disabled during early access phase (0-999 users)
    */
   DAILY_LIKE_LIMIT_ENFORCED: CURRENT_USER_COUNT >= MONETIZATION_THRESHOLD,
@@ -54,7 +54,7 @@ export const FEATURE_FLAGS = {
   /**
    * SHOW_PRICING_PAGE
    * Controls whether pricing/upgrade options are visible
-   * 
+   *
    * Hidden during early access, shown at 1000+ users
    */
   SHOW_PRICING_PAGE: CURRENT_USER_COUNT >= MONETIZATION_THRESHOLD,
@@ -62,7 +62,7 @@ export const FEATURE_FLAGS = {
   /**
    * SHOW_EARLY_ACCESS_BADGE
    * Shows "Early Access - Free Forever*" badge for first 1000 users
-   * 
+   *
    * *Free forever = First 1000 users get lifetime Pro features
    */
   SHOW_EARLY_ACCESS_BADGE: CURRENT_USER_COUNT < MONETIZATION_THRESHOLD,
@@ -70,13 +70,50 @@ export const FEATURE_FLAGS = {
   /**
    * PREMIUM_FEATURES_FREE
    * Grants premium features to all users during early access
-   * 
+   *
    * - See who liked you
    * - Unlimited likes
    * - Priority in recommendations
    * - All filters available
    */
   PREMIUM_FEATURES_FREE: CURRENT_USER_COUNT < MONETIZATION_THRESHOLD,
+
+  /**
+   * UI_VERSION
+   * Controls which UI design system to use
+   *
+   * 'v1' = Original design (Sora font, #16A696 colors)
+   * 'v2' = Redesigned UI (Bricolage Grotesque + Figtree, new tokens)
+   *
+   * Stored in localStorage to persist across sessions
+   */
+  UI_VERSION: (typeof window !== 'undefined'
+    ? localStorage.getItem('bayanihire_ui_version') || 'v1'
+    : 'v1') as 'v1' | 'v2',
+
+  /**
+   * ENABLE_QR_CHECKIN
+   * Enable QR code check-in feature for job start/completion
+   */
+  ENABLE_QR_CHECKIN: true,
+
+  /**
+   * ENABLE_PASABOG_BROADCAST
+   * Enable GPS radius job broadcast feature
+   */
+  ENABLE_PASABOG_BROADCAST: true,
+
+  /**
+   * ENABLE_SALAMAT_TIP
+   * Enable in-app tipping system
+   */
+  ENABLE_SALAMAT_TIP: true,
+
+  /**
+   * ENABLE_TRABAHO_TRACKER
+   * Enable time tracking with GPS verification
+   */
+  ENABLE_TRABAHO_TRACKER: true,
 } as const;
 
 /**
@@ -122,7 +159,7 @@ export function hasPremiumAccess(userTier: 'free' | 'pro' | 'premier'): boolean 
   if (FEATURE_FLAGS.PREMIUM_FEATURES_FREE) {
     return true;
   }
-  
+
   // After 1000 users, only paid tiers have premium access
   return userTier === 'pro' || userTier === 'premier';
 }
@@ -135,12 +172,12 @@ export function getDailyLikeLimit(userTier: 'free' | 'pro' | 'premier'): number 
   if (!FEATURE_FLAGS.DAILY_LIKE_LIMIT_ENFORCED) {
     return Infinity;
   }
-  
+
   // After 1000 users, enforce limits
   if (userTier === 'free') {
     return 10; // 10 likes/day for free users
   }
-  
+
   return Infinity; // Unlimited for Pro/Premier
 }
 
@@ -162,11 +199,50 @@ export const EARLY_ACCESS_PERKS = {
 };
 
 /**
+ * UI Version Management
+ * Allows toggling between v1 (original) and v2 (redesigned) UI
+ */
+
+export type UIVersion = 'v1' | 'v2';
+
+/**
+ * Get current UI version from localStorage
+ */
+export function getUIVersion(): UIVersion {
+  if (typeof window === 'undefined') return 'v1';
+  return (localStorage.getItem('bayanihire_ui_version') as UIVersion) || 'v1';
+}
+
+/**
+ * Set UI version and persist to localStorage
+ */
+export function setUIVersion(version: UIVersion): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem('bayanihire_ui_version', version);
+  // Reload page to apply new UI
+  window.location.reload();
+}
+
+/**
+ * Toggle between UI versions
+ */
+export function toggleUIVersion(): void {
+  const current = getUIVersion();
+  setUIVersion(current === 'v1' ? 'v2' : 'v1');
+}
+
+/**
+ * Check if v2 UI is active
+ */
+export function isV2UI(): boolean {
+  return getUIVersion() === 'v2';
+}
+
+/**
  * Admin Override (for testing payments before 1000 users)
  * Set this to true in .env to test payment flows
  */
-export const FORCE_ENABLE_PAYMENTS = 
-  import.meta.env.VITE_FORCE_ENABLE_PAYMENTS === 'true' || false;
+export const FORCE_ENABLE_PAYMENTS = import.meta.env.VITE_FORCE_ENABLE_PAYMENTS === 'true' || false;
 
 // Apply admin override
 if (FORCE_ENABLE_PAYMENTS) {
@@ -184,7 +260,7 @@ if (FORCE_ENABLE_PAYMENTS) {
  */
 export function logFeatureFlagStatus(): void {
   const progress = getMonetizationProgress();
-  
+
   console.log('🚩 Feature Flags Status:', {
     userCount: `${progress.current}/${progress.target} (${progress.percentage.toFixed(1)}%)`,
     remaining: `${progress.remaining} users until monetization`,

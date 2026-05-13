@@ -47,6 +47,44 @@ export interface WorkHistory {
   isCurrentJob: boolean;
 }
 
+// Account Type: Freelancer offers services, Hiring Manager posts jobs
+export type AccountType = 'freelancer' | 'hiring-manager';
+
+// Availability Calendar for Freelancers (Airbnb-style)
+export interface AvailabilityCalendar {
+  // Date-based availability (blocked dates)
+  blockedDates: string[]; // ISO date strings (e.g., '2026-05-15')
+
+  // Time slot availability per day of week
+  weeklySchedule: {
+    monday: TimeSlot[];
+    tuesday: TimeSlot[];
+    wednesday: TimeSlot[];
+    thursday: TimeSlot[];
+    friday: TimeSlot[];
+    saturday: TimeSlot[];
+    sunday: TimeSlot[];
+  };
+
+  // Quick flags
+  availableNow: boolean; // Available for immediate booking
+  lastUpdated: Date;
+}
+
+export interface TimeSlot {
+  startTime: string; // '09:00'
+  endTime: string; // '17:00'
+}
+
+// Company information for Hiring Managers
+export interface CompanyInfo {
+  companyName?: string;
+  industry?: string;
+  companySize?: string; // 'Solo', '2-10', '11-50', '51-200', '200+'
+  website?: string;
+  description?: string;
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -56,6 +94,7 @@ export interface UserProfile {
     lat: number;
     lng: number;
     address?: string;
+    city?: string; // Added for v2 UI
   };
   rating?: number;
   responseTime?: number; // in hours
@@ -63,12 +102,31 @@ export interface UserProfile {
   verificationTier?: 1 | 2 | 3 | 4;
   lastActive?: Date;
   createdAt: Date;
-  type: 'worker' | 'client' | 'both';
+
+  // New: Account Type (replaces old 'type' field)
+  accountType: AccountType; // 'freelancer' | 'hiring-manager'
+
+  // Legacy field for backward compatibility
+  type?: 'worker' | 'client' | 'both'; // Deprecated
+
+  // Freelancer-specific: Availability Calendar
+  availabilityCalendar?: AvailabilityCalendar;
+
+  // Legacy availability (deprecated, use availabilityCalendar instead)
   availability?: {
     availableNow: boolean;
     schedule?: { [key: string]: boolean }; // day of week
   };
-  
+
+  // Hiring Manager-specific: Company Info
+  companyInfo?: CompanyInfo;
+
+  // Hiring Manager stats
+  totalJobsPosted?: number;
+  activeJobsCount?: number;
+  totalHires?: number;
+  ratingAsHirer?: number; // Rating from freelancers who worked with them
+
   // Enhanced Profile Fields
   yearsOfExperience?: number;
   bio?: string;
@@ -79,6 +137,27 @@ export interface UserProfile {
   workHistory?: WorkHistory[];
   languages?: string[]; // ['Cebuano', 'Tagalog', 'English']
   serviceAreas?: string[]; // ['Cebu City', 'Mandaue', 'Lapu-Lapu']
+  memberSince?: Date;
+
+  // V2 UI Fields (for redesigned components)
+  age?: number; // User's age
+  accentColor?: string; // Hex color for avatar/card theming (e.g., '#12A898')
+  initials?: string; // Two-letter initials for avatar fallback (e.g., 'JD')
+  matchScore?: number; // Dynamic match percentage (0-100) for current user
+  hourlyRate?: number; // Hourly rate in PHP
+  reviewCount?: number; // Total number of reviews
+  distance?: number; // Calculated distance from current user (in km)
+  skill?: string; // Primary/featured skill for card display
+  isAvailable?: boolean; // Quick availability flag (mirrors availability.availableNow)
+
+  // Payment details (Freelancer)
+  paymentMethods?: PaymentMethod[]; // GCash, Bank QR codes
+
+  // Payment preferences (Hiring Manager)
+  preferredPaymentMethod?: 'gcash' | 'cash'; // How they prefer to pay
+  
+  // Pending invitations count (for notification badge)
+  pendingInvitations?: number;
 }
 
 export interface Like {
@@ -113,6 +192,23 @@ export interface UserPreferences {
   minRating?: number;
 }
 
+// Swipe Filters for Para Sa Iyo tab
+export interface SwipeFilters {
+  // Role filter - who to show (workers/freelancers or hiring managers)
+  accountType?: 'freelancer' | 'hiring-manager' | 'all';
+
+  // Quick filters (Tier 1)
+  verifiedOnly: boolean;
+  availableNow: boolean;
+  minRating?: number; // e.g., 4.5 (show 4.5+ ratings)
+  maxDistance: number; // in km
+
+  // Advanced filters (Tier 2 - modal)
+  yearsOfExperience?: { min?: number; max?: number };
+  prioritySkills?: string[]; // Up to 3 priority skills
+  hidePassedProfiles?: boolean; // Don't show profiles swiped left
+}
+
 export interface MatchScore {
   targetId: string;
   totalScore: number;
@@ -139,4 +235,186 @@ export interface SwipeResult {
   targetId: string;
   isMatch: boolean;
   matchId?: string;
+}
+
+// Job Posting Types for Hiring Managers
+export interface JobPosting {
+  id: string;
+  hirerId: string; // User ID of hiring manager
+  hirerName: string;
+  hirerPhoto?: string;
+  hirerCompany?: string;
+
+  // Job details
+  title: string;
+  description: string;
+  skillsRequired: string[];
+
+  // Location and timing
+  location: {
+    lat: number;
+    lng: number;
+    address?: string;
+    city?: string;
+  };
+  duration?: string; // "2 days", "1 week", "ongoing"
+  startDate?: Date;
+
+  // Budget
+  budget: {
+    min: number;
+    max: number;
+    currency: 'PHP';
+    type: 'hourly' | 'fixed' | 'daily';
+  };
+
+  // Requirements (optional)
+  yearsOfExperienceRequired?: number;
+  portfolioRequired?: boolean;
+  certificationsRequired?: string[];
+
+  // Status and metadata
+  status: 'active' | 'filled' | 'expired' | 'cancelled';
+  postedAt: Date;
+  expiresAt?: Date;
+  applicantsCount?: number;
+  viewsCount?: number;
+
+  // Hired freelancer (once filled)
+  hiredFreelancerId?: string;
+  completedAt?: Date;
+}
+
+export interface JobApplication {
+  id: string;
+  jobId: string;
+  freelancerId: string;
+  freelancerName: string;
+  freelancerPhoto?: string;
+
+  // Application details
+  coverLetter?: string;
+  proposedRate?: number;
+  availableStartDate?: Date;
+
+  // Status
+  status: 'pending' | 'accepted' | 'rejected' | 'withdrawn';
+  appliedAt: Date;
+  respondedAt?: Date;
+}
+
+// Hiring Manager - Past Hire record
+export interface PastHire {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  freelancerId: string;
+  freelancerName: string;
+  freelancerPhoto?: string;
+
+  // Work details
+  startDate: Date;
+  endDate: Date;
+  amountPaid: number;
+
+  // Rating and feedback
+  ratingFromHirer?: number; // Rating hirer gave to freelancer
+  ratingFromFreelancer?: number; // Rating freelancer gave to hirer
+  reviewFromHirer?: string;
+  reviewFromFreelancer?: string;
+
+  status: 'completed' | 'cancelled';
+}
+
+// Job Invitation - When hiring manager invites a freelancer
+export interface JobInvitation {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  jobDescription: string;
+  hirerId: string;
+  hirerName: string;
+  hirerPhoto?: string;
+  freelancerId: string;
+
+  // Job details
+  skillsRequired: string[];
+  location: {
+    lat: number;
+    lng: number;
+    address?: string;
+    city?: string;
+  };
+  budget: {
+    min: number;
+    max: number;
+    currency: 'PHP';
+    type: 'hourly' | 'fixed' | 'daily';
+  };
+  duration?: string;
+  startDate?: Date;
+
+  // Invitation status
+  status: 'pending' | 'accepted' | 'declined' | 'expired';
+  invitedAt: Date;
+  respondedAt?: Date;
+  message?: string; // Personal message from hirer
+}
+
+// Payment Method - For freelancers to receive payments
+export interface PaymentMethod {
+  type: 'gcash' | 'bank' | 'cash';
+  qrCodeUrl?: string; // For GCash or Bank QR code
+  accountName?: string;
+  accountNumber?: string;
+  bankName?: string;
+}
+
+// Transaction/Payment Record
+export interface Transaction {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  hirerId: string;
+  hirerName: string;
+  hirerPhoto?: string;
+  freelancerId: string;
+  freelancerName: string;
+  freelancerPhoto?: string;
+
+  // Payment details
+  amount: number;
+  currency: 'PHP';
+  paymentMethod: 'gcash' | 'bank' | 'cash';
+
+  // Status tracking
+  status: 'pending' | 'paid' | 'confirmed' | 'disputed';
+  initiatedAt: Date;
+  paidAt?: Date; // When hirer marks as paid
+  confirmedAt?: Date; // When freelancer confirms receipt
+
+  // Notes
+  hirerNotes?: string; // Notes from hirer when marking as paid
+  freelancerNotes?: string; // Notes from freelancer when confirming
+
+  // For cash payments
+  isCashPayment: boolean;
+}
+
+// Earnings Summary for Freelancer
+export interface EarningsSummary {
+  totalEarnings: number;
+  pendingPayments: number;
+  confirmedPayments: number;
+  thisMonth: number;
+  thisWeek: number;
+  byMonth: {
+    month: string; // 'May 2026'
+    earnings: number;
+  }[];
+  bySkill: {
+    skill: string;
+    earnings: number;
+    jobCount: number;
+  }[];
 }

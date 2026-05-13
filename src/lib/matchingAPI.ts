@@ -34,6 +34,8 @@ import {
 import { logger } from '../utils/logger';
 import config from '../config/app.config';
 import { COLLECTIONS } from '../constants/firestore';
+import { getOrCreateConversation } from './messagingAPI';
+import { getUserProfile } from './userAPI';
 
 /**
  * Record a swipe action (like, superlike, or pass)
@@ -166,6 +168,45 @@ async function createMatch(
     });
     
     logger.info('Match created successfully', { matchId, user1Id, user2Id });
+    
+    // 🆕 Create conversation for the match
+    try {
+      logger.debug('Creating conversation for match', { user1Id, user2Id });
+      
+      // Fetch both users' profiles
+      const [user1Profile, user2Profile] = await Promise.all([
+        getUserProfile(sortedIds[0]),
+        getUserProfile(sortedIds[1]),
+      ]);
+      
+      if (user1Profile && user2Profile) {
+        const conversationId = await getOrCreateConversation(
+          sortedIds[0],
+          sortedIds[1],
+          {
+            name: user1Profile.name,
+            photoURL: user1Profile.photoURL || '',
+            skills: user1Profile.skills || [],
+          },
+          {
+            name: user2Profile.name,
+            photoURL: user2Profile.photoURL || '',
+            skills: user2Profile.skills || [],
+          }
+        );
+        
+        logger.info('Conversation created for match', { matchId, conversationId });
+      } else {
+        logger.warn('Could not create conversation - missing user profiles', {
+          user1Exists: !!user1Profile,
+          user2Exists: !!user2Profile,
+        });
+      }
+    } catch (convError) {
+      // Don't fail the match if conversation creation fails
+      logger.error('Failed to create conversation for match', convError, { matchId });
+    }
+    
     return matchId;
   } catch (error) {
     logger.error('Failed to create match', error, { user1Id, user2Id });
@@ -339,9 +380,20 @@ export async function fetchCandidates(
     snapshot.forEach(doc => {
       const data = doc.data();
       
-      // Filter for workers/both on client side
-      if (data.type !== 'worker' && data.type !== 'both') {
-        return;
+      // Filter based on accountType (new field) or type (legacy field)
+      // For 'worker' mode, include freelancers or legacy 'worker'/'both' types
+      if (mode === 'worker') {
+        const isFreelancer = data.accountType === 'freelancer';
+        const isWorkerType = data.type === 'worker' || data.type === 'both';
+        
+        if (!isFreelancer && !isWorkerType) {
+          logger.debug('Skipping non-worker profile', {
+            id: doc.id,
+            accountType: data.accountType,
+            type: data.type
+          });
+          return;
+        }
       }
       
       // Ensure location has valid data
@@ -373,13 +425,17 @@ export async function fetchCandidates(
         lastActive: data.lastActive?.toDate(),
         createdAt: data.createdAt?.toDate() || new Date(),
         type: data.type || 'worker',
+        accountType: data.accountType || 'freelancer',
         availability: data.availability,
         bio: data.bio,
         yearsOfExperience: data.yearsOfExperience,
+        hourlyRate: data.hourlyRate,
+        isAvailable: data.isAvailable,
+        availabilityCalendar: data.availabilityCalendar,
       } as UserProfile);
     });
     
-    logger.info('Candidates fetched successfully', { count: candidates.length });
+    logger.info('Candidates fetched successfully', { count: candidates.length, mode });
     return candidates;
   } catch (error) {
     logger.error('Failed to fetch candidates', error, { mode });
@@ -395,17 +451,43 @@ export async function generateAndStoreCardStack(
   preferences: UserPreferences,
   mode: 'worker' | 'rental' = 'worker',
   localSwipedIds: string[] = [],
-  matchedProfileIds: string[] = []
+  matchedProfileIds: string[] = [],
+  availableProfiles: UserProfile[] = []
 ): Promise<string[]> {
   try {
     logger.debug('Generating card stack', {
       userId: currentUser.id,
+      userName: currentUser.name,
       mode,
       localSwipedCount: localSwipedIds.length,
       matchedCount: matchedProfileIds.length,
+      availableProfilesCount: availableProfiles.length,
     });
     
-    const candidates = await fetchCandidates(mode);
+    // Use provided profiles or fetch from Firestore as fallback
+    let candidates: UserProfile[];
+    
+    if (availableProfiles.length > 0) {
+      console.log('✅ Using profiles from props:', availableProfiles.length);
+      candidates = availableProfiles;
+    } else {
+      console.log('📥 No profiles provided, fetching from Firestore...');
+      candidates = await fetchCandidates(mode);
+      console.log('✅ Fetched candidates:', candidates.length);
+    }
+    
+    console.log('👥 First 3 candidates:', candidates.slice(0, 3).map(c => ({
+      id: c.id,
+      name: c.name,
+      accountType: c.accountType,
+      type: c.type,
+      skills: c.skills?.slice(0, 2),
+    })));
+    
+    if (candidates.length === 0) {
+      console.error('❌ No candidates available! Card stack will be empty.');
+      return [];
+    }
     
     // Get already seen profiles with fallback
     let alreadySeenIds: string[] = [];
@@ -420,15 +502,22 @@ export async function generateAndStoreCardStack(
     
     // Merge all seen profile IDs to prevent duplicates
     const allSeenIds = [...new Set([...alreadySeenIds, ...localSwipedIds, ...matchedProfileIds])];
-    logger.debug('Total profiles to filter', {
-      firestoreCount: alreadySeenIds.length,
-      localCount: localSwipedIds.length,
+    console.log('🔍 Total profiles to filter:', {
+      firestoreSeenCount: alreadySeenIds.length,
+      localSwipedCount: localSwipedIds.length,
       matchedCount: matchedProfileIds.length,
-      totalFiltered: allSeenIds.length,
+      totalFilteredCount: allSeenIds.length,
+      filteredIds: allSeenIds.slice(0, 5),
     });
     
+    console.log('🎯 Generating card stack with algorithm...');
     let stack = generateCardStack(currentUser, candidates, preferences, allSeenIds);
+    console.log('📊 Initial stack size:', stack.length);
+    
+    console.log('🎲 Adding diversity to stack...');
     stack = addDiversityToStack(stack, candidates, alreadySeenIds);
+    console.log('📊 Final stack size:', stack.length);
+    console.log('🃏 Card IDs:', stack.slice(0, 10));
     
     // Store in Firestore
     const stackId = `${currentUser.id}_${mode}`;
@@ -442,10 +531,12 @@ export async function generateAndStoreCardStack(
     };
     
     await setDoc(stackRef, stackData);
+    console.log('💾 Card stack stored in Firestore');
     
     logger.info('Card stack generated', { userId: currentUser.id, cardCount: stack.length });
     return stack;
   } catch (error) {
+    console.error('❌ Failed to generate card stack:', error);
     logger.error('Failed to generate card stack', error, { userId: currentUser.id });
     return [];
   }

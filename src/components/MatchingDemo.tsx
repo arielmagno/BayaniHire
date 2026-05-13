@@ -2,10 +2,10 @@
 // This component demonstrates the basic integration of Milestone 1
 // Can be used as reference for building Milestone 2 UI components
 
-import React, { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { MatchProvider, useMatch } from '../context/MatchContext';
-import { UserProfile } from '../types/matching';
 import { runAlgorithmTests } from '../lib/matchingAlgorithm.test';
+import { UserProfile } from '../types/matching';
 
 /**
  * Sample component showing how to use the matching system
@@ -39,7 +39,7 @@ function MatchingDemo() {
       console.log('Swipe result:', result);
 
       if (result.isMatch) {
-        console.log('🎉 It\'s a Match!', result.matchId);
+        console.log("🎉 It's a Match!", result.matchId);
       }
     } catch (error: any) {
       if (error.message === 'DAILY_LIMIT_REACHED') {
@@ -71,7 +71,7 @@ function MatchingDemo() {
       console.log('Super like result:', result);
 
       if (result.isMatch) {
-        console.log('🎉 It\'s a Super Match!', result.matchId);
+        console.log("🎉 It's a Super Match!", result.matchId);
       }
     } catch (error: any) {
       if (error.message === 'DAILY_LIMIT_REACHED') {
@@ -85,18 +85,28 @@ function MatchingDemo() {
   return (
     <div style={{ padding: '20px', maxWidth: '600px', margin: '0 auto' }}>
       <h1>🔥 BayaniHire Matching Demo</h1>
-      
+
       {/* Status Bar */}
-      <div style={{ 
-        background: '#f0f0f0', 
-        padding: '10px', 
-        borderRadius: '8px',
-        marginBottom: '20px' 
-      }}>
-        <p><strong>Remaining Cards:</strong> {getRemainingCards()}</p>
-        <p><strong>Daily Likes:</strong> {dailyLikeCount}/10</p>
-        <p><strong>Can Like More:</strong> {canLikeMore() ? '✅' : '❌'}</p>
-        <p><strong>Total Matches:</strong> {matches.length}</p>
+      <div
+        style={{
+          background: '#f0f0f0',
+          padding: '10px',
+          borderRadius: '8px',
+          marginBottom: '20px',
+        }}
+      >
+        <p>
+          <strong>Remaining Cards:</strong> {getRemainingCards()}
+        </p>
+        <p>
+          <strong>Daily Likes:</strong> {dailyLikeCount}/10
+        </p>
+        <p>
+          <strong>Can Like More:</strong> {canLikeMore() ? '✅' : '❌'}
+        </p>
+        <p>
+          <strong>Total Matches:</strong> {matches.length}
+        </p>
       </div>
 
       {/* Loading State */}
@@ -108,52 +118,55 @@ function MatchingDemo() {
 
       {/* Card Display */}
       {!isLoadingStack && currentProfile && (
-        <div style={{
-          border: '2px solid #16A696',
-          borderRadius: '16px',
-          padding: '20px',
-          marginBottom: '20px',
-          boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
-        }}>
+        <div
+          style={{
+            border: '2px solid #16A696',
+            borderRadius: '16px',
+            padding: '20px',
+            marginBottom: '20px',
+            boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
+          }}
+        >
           <div style={{ marginBottom: '16px' }}>
             {currentProfile.photoURL && (
-              <img 
-                src={currentProfile.photoURL} 
+              <img
+                src={currentProfile.photoURL}
                 alt={currentProfile.name}
-                style={{ 
-                  width: '100%', 
-                  height: '300px', 
+                style={{
+                  width: '100%',
+                  height: '300px',
                   objectFit: 'cover',
-                  borderRadius: '12px' 
+                  borderRadius: '12px',
                 }}
               />
             )}
           </div>
-          
+
           <h2>{currentProfile.name}</h2>
-          
+
           <div style={{ marginBottom: '12px' }}>
             <strong>Skills:</strong> {currentProfile.skills.join(', ')}
           </div>
-          
+
           {currentProfile.location.address && (
             <div style={{ marginBottom: '12px' }}>
               <strong>Location:</strong> {currentProfile.location.address}
             </div>
           )}
-          
+
           {currentProfile.rating && (
             <div style={{ marginBottom: '12px' }}>
-              <strong>Rating:</strong> {'⭐'.repeat(Math.round(currentProfile.rating))} ({currentProfile.rating.toFixed(1)})
+              <strong>Rating:</strong> {'⭐'.repeat(Math.round(currentProfile.rating))} (
+              {currentProfile.rating.toFixed(1)})
             </div>
           )}
-          
+
           {currentProfile.verificationTier && (
             <div style={{ marginBottom: '12px' }}>
               <strong>Verification:</strong> Tier {currentProfile.verificationTier} ✓
             </div>
           )}
-          
+
           {currentProfile.completionRate && (
             <div style={{ marginBottom: '12px' }}>
               <strong>Completion Rate:</strong> {currentProfile.completionRate}%
@@ -172,12 +185,14 @@ function MatchingDemo() {
 
       {/* Action Buttons */}
       {currentProfile && (
-        <div style={{ 
-          display: 'flex', 
-          gap: '12px', 
-          justifyContent: 'center',
-          marginBottom: '20px' 
-        }}>
+        <div
+          style={{
+            display: 'flex',
+            gap: '12px',
+            justifyContent: 'center',
+            marginBottom: '20px',
+          }}
+        >
           <button
             onClick={handlePass}
             style={{
@@ -188,13 +203,13 @@ function MatchingDemo() {
               background: 'white',
               cursor: 'pointer',
               width: '70px',
-              height: '70px'
+              height: '70px',
             }}
             title="Pass"
           >
             ✕
           </button>
-          
+
           <button
             onClick={handleSuperLike}
             disabled={!canLikeMore()}
@@ -207,13 +222,13 @@ function MatchingDemo() {
               cursor: canLikeMore() ? 'pointer' : 'not-allowed',
               width: '70px',
               height: '70px',
-              opacity: canLikeMore() ? 1 : 0.5
+              opacity: canLikeMore() ? 1 : 0.5,
             }}
             title="Super Like"
           >
             ⭐
           </button>
-          
+
           <button
             onClick={handleLike}
             disabled={!canLikeMore()}
@@ -226,7 +241,7 @@ function MatchingDemo() {
               cursor: canLikeMore() ? 'pointer' : 'not-allowed',
               width: '70px',
               height: '70px',
-              opacity: canLikeMore() ? 1 : 0.5
+              opacity: canLikeMore() ? 1 : 0.5,
             }}
             title="Like"
           >
@@ -237,25 +252,29 @@ function MatchingDemo() {
 
       {/* Match Notification Modal */}
       {newMatchId && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.8)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000
-        }}>
-          <div style={{
-            background: 'white',
-            padding: '40px',
-            borderRadius: '16px',
-            textAlign: 'center',
-            maxWidth: '400px'
-          }}>
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0,0,0,0.8)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+          }}
+        >
+          <div
+            style={{
+              background: 'white',
+              padding: '40px',
+              borderRadius: '16px',
+              textAlign: 'center',
+              maxWidth: '400px',
+            }}
+          >
             <div style={{ fontSize: '64px', marginBottom: '20px' }}>🎉</div>
             <h2>It's a Match!</h2>
             <p>You and {currentProfile?.name} liked each other!</p>
@@ -269,7 +288,7 @@ function MatchingDemo() {
                 borderRadius: '8px',
                 cursor: 'pointer',
                 fontSize: '16px',
-                marginTop: '20px'
+                marginTop: '20px',
               }}
             >
               Send Message
@@ -283,13 +302,13 @@ function MatchingDemo() {
         <div style={{ marginTop: '40px' }}>
           <h3>Your Matches ({matches.length})</h3>
           <div style={{ display: 'grid', gap: '12px' }}>
-            {matches.map(match => (
-              <div 
+            {matches.map((match) => (
+              <div
                 key={match.id}
                 style={{
                   padding: '12px',
                   border: '1px solid #ddd',
-                  borderRadius: '8px'
+                  borderRadius: '8px',
                 }}
               >
                 <p>Match ID: {match.id}</p>
@@ -314,7 +333,7 @@ function MatchingDemo() {
             color: 'white',
             border: 'none',
             borderRadius: '8px',
-            cursor: 'pointer'
+            cursor: 'pointer',
           }}
         >
           🧪 Run Algorithm Tests
@@ -339,7 +358,8 @@ export default function MatchingDemoWrapper() {
       lng: 123.8854,
       address: 'Cebu City',
     },
-    type: 'client',
+    type: 'client', // Legacy field for backward compatibility
+    accountType: 'hiring-manager', // New field: hiring manager looking for workers
     createdAt: new Date(),
   };
 
@@ -352,9 +372,9 @@ export default function MatchingDemoWrapper() {
 
 /**
  * Usage in your main App.tsx:
- * 
+ *
  * import MatchingDemo from './components/MatchingDemo';
- * 
+ *
  * function App() {
  *   return (
  *     <div>

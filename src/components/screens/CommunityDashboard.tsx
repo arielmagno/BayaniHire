@@ -1,11 +1,22 @@
 import React, { useState, useMemo } from 'react';
-import { Map as MapIcon, Grid3x3, Filter, MapPin, Star, Search, ChevronDown, X, Lock } from 'lucide-react';
+import {
+  Map as MapIcon,
+  Grid3x3,
+  Filter,
+  MapPin,
+  Star,
+  Search,
+  ChevronDown,
+  X,
+  Lock,
+} from 'lucide-react';
 import { Badge, Button } from '../ui';
 import { UserProfile } from '../../types/matching';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
 import { FEATURE_FLAGS } from '../../lib/featureFlags';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LeafletMap } from './LeafletMap';
+import MapErrorBoundary from '../MapErrorBoundary';
 
 // Fix Leaflet default marker icon issue
 import L from 'leaflet';
@@ -67,34 +78,33 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
   // Get all unique skills
   const allSkills = useMemo(() => {
     const skillSet = new Set<string>();
-    profiles.forEach(p => p.skills.forEach(s => skillSet.add(s)));
+    profiles.forEach((p) => p.skills.forEach((s) => skillSet.add(s)));
     return Array.from(skillSet).sort();
   }, [profiles]);
 
   // Filter and sort profiles
   const filteredProfiles = useMemo(() => {
-    let filtered = profiles.map(profile => ({
+    let filtered = profiles.map((profile) => ({
       ...profile,
-      distance: (currentUser?.location?.lat && profile?.location?.lat)
-        ? calculateDistance(
-            currentUser.location.lat,
-            currentUser.location.lng,
-            profile.location.lat,
-            profile.location.lng
-          )
-        : 0, // Default to 0 if location data is missing
+      distance:
+        currentUser?.location?.lat && profile?.location?.lat
+          ? calculateDistance(
+              currentUser.location.lat,
+              currentUser.location.lng,
+              profile.location.lat,
+              profile.location.lng,
+            )
+          : 0, // Default to 0 if location data is missing
     }));
 
     // Apply filters
-    filtered = filtered.filter(profile => {
+    filtered = filtered.filter((profile) => {
       // Distance filter
       if (profile.distance > filters.maxDistance) return false;
 
       // Skills filter
       if (filters.skills.length > 0) {
-        const hasMatchingSkill = filters.skills.some(skill => 
-          profile.skills.includes(skill)
-        );
+        const hasMatchingSkill = filters.skills.some((skill) => profile.skills.includes(skill));
         if (!hasMatchingSkill) return false;
       }
 
@@ -117,7 +127,7 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
         const nameMatch = profile.name.toLowerCase().includes(query);
-        const skillMatch = profile.skills.some(s => s.toLowerCase().includes(query));
+        const skillMatch = profile.skills.some((s) => s.toLowerCase().includes(query));
         const locationMatch = profile.location.address?.toLowerCase().includes(query);
         if (!nameMatch && !skillMatch && !locationMatch) return false;
       }
@@ -145,7 +155,7 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
       onProfileClick(profileId);
       return;
     }
-    
+
     if (viewedToday >= dailyLimit) {
       onUpgrade();
     } else {
@@ -154,11 +164,11 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
   };
 
   const toggleSkillFilter = (skill: string) => {
-    setFilters(prev => ({
+    setFilters((prev) => ({
       ...prev,
       skills: prev.skills.includes(skill)
-        ? prev.skills.filter(s => s !== skill)
-        : [...prev.skills, skill]
+        ? prev.skills.filter((s) => s !== skill)
+        : [...prev.skills, skill],
     }));
   };
 
@@ -174,10 +184,11 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
     setSearchQuery('');
   };
 
-  const hasActiveFilters = filters.skills.length > 0 || 
-    filters.maxDistance < 25 || 
-    filters.minRating > 0 || 
-    filters.availableOnly || 
+  const hasActiveFilters =
+    filters.skills.length > 0 ||
+    filters.maxDistance < 25 ||
+    filters.minRating > 0 ||
+    filters.availableOnly ||
     filters.verifiedOnly ||
     filters.sortBy !== 'nearest' ||
     searchQuery.length > 0;
@@ -221,9 +232,7 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
           <button
             onClick={() => setViewMode('grid')}
             className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-              viewMode === 'grid'
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600'
+              viewMode === 'grid' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'
             }`}
           >
             <Grid3x3 className="w-4 h-4" />
@@ -233,12 +242,10 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
             onClick={() => {
               setViewMode('map');
               // Increment key to force fresh map mount
-              setMapMountKey(prev => prev + 1);
+              setMapMountKey((prev) => prev + 1);
             }}
             className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-              viewMode === 'map'
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600'
+              viewMode === 'map' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600'
             }`}
           >
             <MapIcon className="w-4 h-4" />
@@ -251,7 +258,10 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
           <div className="mt-4 flex items-center justify-between px-4 py-2 bg-blue-50 border border-blue-200 rounded-xl">
             <div>
               <span className="text-sm text-blue-900">
-                Tingin ngayong araw: <strong>{viewedToday}/{dailyLimit}</strong>
+                Tingin ngayong araw:{' '}
+                <strong>
+                  {viewedToday}/{dailyLimit}
+                </strong>
               </span>
               <p className="text-xs text-blue-700 mt-0.5">
                 Profiles after #{dailyLimit} are blurred - upgrade to view all
@@ -286,11 +296,9 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
 
           {/* Skills Filter */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Skills
-            </label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Skills</label>
             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
-              {allSkills.slice(0, 20).map(skill => (
+              {allSkills.slice(0, 20).map((skill) => (
                 <button
                   key={skill}
                   onClick={() => toggleSkillFilter(skill)}
@@ -316,7 +324,9 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
               min="1"
               max="50"
               value={filters.maxDistance}
-              onChange={(e) => setFilters(prev => ({ ...prev, maxDistance: parseInt(e.target.value) }))}
+              onChange={(e) =>
+                setFilters((prev) => ({ ...prev, maxDistance: parseInt(e.target.value) }))
+              }
               className="w-full"
             />
             <div className="flex justify-between text-xs text-gray-500 mt-1">
@@ -327,14 +337,12 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
 
           {/* Rating Filter */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Minimum Rating
-            </label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Minimum Rating</label>
             <div className="flex gap-2">
-              {[0, 3, 4, 4.5, 5].map(rating => (
+              {[0, 3, 4, 4.5, 5].map((rating) => (
                 <button
                   key={rating}
-                  onClick={() => setFilters(prev => ({ ...prev, minRating: rating }))}
+                  onClick={() => setFilters((prev) => ({ ...prev, minRating: rating }))}
                   className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
                     filters.minRating === rating
                       ? 'bg-[#16A696] text-white'
@@ -350,7 +358,9 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
           {/* Toggle Filters */}
           <div className="flex gap-3">
             <button
-              onClick={() => setFilters(prev => ({ ...prev, availableOnly: !prev.availableOnly }))}
+              onClick={() =>
+                setFilters((prev) => ({ ...prev, availableOnly: !prev.availableOnly }))
+              }
               className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
                 filters.availableOnly
                   ? 'bg-[#16A696] text-white'
@@ -360,7 +370,7 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
               Available Now
             </button>
             <button
-              onClick={() => setFilters(prev => ({ ...prev, verifiedOnly: !prev.verifiedOnly }))}
+              onClick={() => setFilters((prev) => ({ ...prev, verifiedOnly: !prev.verifiedOnly }))}
               className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
                 filters.verifiedOnly
                   ? 'bg-[#16A696] text-white'
@@ -373,12 +383,10 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
 
           {/* Sort Order */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Sort By Distance
-            </label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Sort By Distance</label>
             <div className="flex gap-2">
               <button
-                onClick={() => setFilters(prev => ({ ...prev, sortBy: 'nearest' }))}
+                onClick={() => setFilters((prev) => ({ ...prev, sortBy: 'nearest' }))}
                 className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
                   filters.sortBy === 'nearest'
                     ? 'bg-[#16A696] text-white'
@@ -388,7 +396,7 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
                 📍 Nearest First
               </button>
               <button
-                onClick={() => setFilters(prev => ({ ...prev, sortBy: 'farthest' }))}
+                onClick={() => setFilters((prev) => ({ ...prev, sortBy: 'farthest' }))}
                 className={`flex-1 py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
                   filters.sortBy === 'farthest'
                     ? 'bg-[#16A696] text-white'
@@ -408,9 +416,7 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
           <div className="flex items-center justify-center h-full p-6">
             <div className="text-center">
               <MapPin className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                Walang nakita
-              </h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Walang nakita</h3>
               <p className="text-gray-600 mb-4">
                 Try adjusting your filters or expanding the search area
               </p>
@@ -426,11 +432,11 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
             <div className="grid grid-cols-2 gap-4 max-w-2xl mx-auto">
               {filteredProfiles.map((profile, index) => {
                 const isLocked = FEATURE_FLAGS.SHOW_PRICING_PAGE && index >= dailyLimit;
-                
+
                 return (
                   <button
                     key={profile.id}
-                    onClick={() => isLocked ? onUpgrade() : handleProfileClick(profile.id)}
+                    onClick={() => (isLocked ? onUpgrade() : handleProfileClick(profile.id))}
                     className="rounded-2xl overflow-hidden shadow-md hover:shadow-lg transition-shadow bg-white relative"
                   >
                     {isLocked && (
@@ -448,27 +454,35 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
                         alt={profile.name}
                         className={`w-full h-full object-cover ${isLocked ? 'blur-md' : ''}`}
                       />
-                      
+
                       <div className="absolute top-2 right-2">
                         <Badge variant={profile.availability?.availableNow ? 'success' : 'default'}>
                           {profile.availability?.availableNow ? 'Available' : 'Busy'}
                         </Badge>
                       </div>
-                      
+
                       <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/60" />
-                      
+
                       <div className="absolute bottom-2 left-2 flex items-center gap-1 text-white text-xs">
                         <MapPin className="w-3 h-3" />
                         <span>{profile.distance.toFixed(1)} km</span>
                       </div>
                     </div>
-                    
+
                     <div className="p-3">
-                      <h3 className={`font-semibold text-gray-900 truncate ${isLocked ? 'blur-sm' : ''}`}>{profile.name}</h3>
+                      <h3
+                        className={`font-semibold text-gray-900 truncate ${isLocked ? 'blur-sm' : ''}`}
+                      >
+                        {profile.name}
+                      </h3>
                       {profile.yearsOfExperience && (
-                        <p className={`text-xs text-gray-500 mb-1 ${isLocked ? 'blur-sm' : ''}`}>{profile.yearsOfExperience} years exp</p>
+                        <p className={`text-xs text-gray-500 mb-1 ${isLocked ? 'blur-sm' : ''}`}>
+                          {profile.yearsOfExperience} years exp
+                        </p>
                       )}
-                      <div className={`flex items-center gap-2 text-sm text-gray-600 mb-2 ${isLocked ? 'blur-sm' : ''}`}>
+                      <div
+                        className={`flex items-center gap-2 text-sm text-gray-600 mb-2 ${isLocked ? 'blur-sm' : ''}`}
+                      >
                         {profile.rating && (
                           <>
                             <Star className="w-3 h-3 text-yellow-500 fill-current" />
@@ -495,124 +509,131 @@ export const CommunityDashboard: React.FC<CommunityDashboardProps> = ({
         ) : (
           // Leaflet Map View
           <div className="relative w-full h-full">
-            <LeafletMap
-              key={`map-${mapMountKey}`}
-              profiles={filteredProfiles}
-              dailyLimit={dailyLimit}
-              onMarkerClick={(profileId) => setSelectedMarkerId(profileId)}
-              onUpgrade={onUpgrade}
-            />
+            <MapErrorBoundary>
+              <LeafletMap
+                key={`map-${mapMountKey}`}
+                profiles={filteredProfiles}
+                currentUser={currentUser}
+                onProfileClick={(profileId) => {
+                  setSelectedMarkerId(profileId);
+                  onProfileClick(profileId);
+                }}
+              />
+            </MapErrorBoundary>
 
             {/* Profile Preview Card */}
             <AnimatePresence>
-              {selectedMarkerId && (() => {
-                const profile = filteredProfiles.find(p => p.id === selectedMarkerId);
-                if (!profile) return null;
+              {selectedMarkerId &&
+                (() => {
+                  const profile = filteredProfiles.find((p) => p.id === selectedMarkerId);
+                  if (!profile) return null;
 
-                return (
-                  <>
-                    {/* Backdrop */}
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="fixed inset-0 bg-black/30 z-[1000]"
-                      onClick={() => setSelectedMarkerId(null)}
-                    />
-                    
-                    {/* Preview Card */}
-                    <motion.div
-                      initial={{ opacity: 0, y: 20, scale: 0.9 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 20, scale: 0.9 }}
-                      transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                      className="fixed z-[1001] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[20rem] max-w-[90vw]"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-200 max-h-[85vh] overflow-y-auto">
-                        {/* Close button */}
-                        <button
-                          onClick={() => setSelectedMarkerId(null)}
-                          className="absolute top-2 right-2 z-10 w-10 h-10 bg-white rounded-full shadow-lg flex items-center justify-center hover:bg-gray-100 transition-colors"
-                        >
-                          <X className="w-5 h-5 text-gray-700" />
-                        </button>
-                        
-                        {/* Profile Image */}
-                        <div className="relative h-48 bg-gray-200">
-                          <img
-                            src={profile.photoURL || 'https://via.placeholder.com/400x300'}
-                            alt={profile.name}
-                            className="w-full h-full object-cover"
-                          />
-                          {profile.availability?.availableNow && (
-                            <div className="absolute top-3 right-3">
-                              <Badge variant="success" className="font-semibold shadow-lg">
-                                Available Now
-                              </Badge>
-                            </div>
-                          )}
-                        </div>
+                  return (
+                    <>
+                      {/* Backdrop */}
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 bg-black/30 z-[1000]"
+                        onClick={() => setSelectedMarkerId(null)}
+                      />
 
-                        {/* Profile Info */}
-                        <div className="p-4">
-                          <h3 className="font-bold text-lg text-gray-900 mb-1">{profile.name}</h3>
-                          {profile.tagline && (
-                            <p className="text-sm text-gray-600 mb-3">{profile.tagline}</p>
-                          )}
+                      {/* Preview Card */}
+                      <motion.div
+                        initial={{ opacity: 0, y: 20, scale: 0.9 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 20, scale: 0.9 }}
+                        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+                        className="fixed z-[1001] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[20rem] max-w-[90vw]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-200 max-h-[85vh] overflow-y-auto">
+                          {/* Close button */}
+                          <button
+                            onClick={() => setSelectedMarkerId(null)}
+                            className="absolute top-2 right-2 z-10 w-10 h-10 bg-white rounded-full shadow-lg flex items-center justify-center hover:bg-gray-100 transition-colors"
+                          >
+                            <X className="w-5 h-5 text-gray-700" />
+                          </button>
 
-                          {/* Stats */}
-                          <div className="flex items-center gap-4 mb-3 text-sm">
-                            <div className="flex items-center gap-1 text-gray-600">
-                              <MapPin className="w-4 h-4" />
-                              <span>{profile.distance.toFixed(1)} km</span>
-                            </div>
-                            {profile.rating && (
-                              <div className="flex items-center gap-1 text-yellow-600">
-                                <Star className="w-4 h-4 fill-current" />
-                                <span className="font-semibold">{profile.rating.toFixed(1)}</span>
+                          {/* Profile Image */}
+                          <div className="relative h-48 bg-gray-200">
+                            <img
+                              src={profile.photoURL || 'https://via.placeholder.com/400x300'}
+                              alt={profile.name}
+                              className="w-full h-full object-cover"
+                            />
+                            {profile.availability?.availableNow && (
+                              <div className="absolute top-3 right-3">
+                                <Badge variant="success" className="font-semibold shadow-lg">
+                                  Available Now
+                                </Badge>
                               </div>
                             )}
-                            {profile.yearsOfExperience && (
-                              <span className="text-gray-600">{profile.yearsOfExperience}y exp</span>
+                          </div>
+
+                          {/* Profile Info */}
+                          <div className="p-4">
+                            <h3 className="font-bold text-lg text-gray-900 mb-1">{profile.name}</h3>
+                            {profile.tagline && (
+                              <p className="text-sm text-gray-600 mb-3">{profile.tagline}</p>
                             )}
-                          </div>
 
-                          {/* Skills */}
-                          <div className="flex flex-wrap gap-2 mb-4">
-                            {profile.skills.slice(0, 3).map((skill, idx) => {
-                              const colors = [
-                                'bg-[#FDB913] text-gray-900',
-                                'bg-[#16A696] text-white',
-                                'bg-[#51CF66] text-gray-900'
-                              ];
-                              return (
-                                <span
-                                  key={skill}
-                                  className={`text-xs px-3 py-1 rounded-full font-semibold ${colors[idx % 3]}`}
-                                >
-                                  {skill}
+                            {/* Stats */}
+                            <div className="flex items-center gap-4 mb-3 text-sm">
+                              <div className="flex items-center gap-1 text-gray-600">
+                                <MapPin className="w-4 h-4" />
+                                <span>{profile.distance.toFixed(1)} km</span>
+                              </div>
+                              {profile.rating && (
+                                <div className="flex items-center gap-1 text-yellow-600">
+                                  <Star className="w-4 h-4 fill-current" />
+                                  <span className="font-semibold">{profile.rating.toFixed(1)}</span>
+                                </div>
+                              )}
+                              {profile.yearsOfExperience && (
+                                <span className="text-gray-600">
+                                  {profile.yearsOfExperience}y exp
                                 </span>
-                              );
-                            })}
-                          </div>
+                              )}
+                            </div>
 
-                          {/* Action Button */}
-                          <Button
-                            onClick={() => {
-                              handleProfileClick(profile.id);
-                              setSelectedMarkerId(null);
-                            }}
-                            className="w-full bg-[#16A696] hover:bg-[#138F7E] text-white"
-                          >
-                            View Full Profile
-                          </Button>
+                            {/* Skills */}
+                            <div className="flex flex-wrap gap-2 mb-4">
+                              {profile.skills.slice(0, 3).map((skill, idx) => {
+                                const colors = [
+                                  'bg-[#FDB913] text-gray-900',
+                                  'bg-[#16A696] text-white',
+                                  'bg-[#51CF66] text-gray-900',
+                                ];
+                                return (
+                                  <span
+                                    key={skill}
+                                    className={`text-xs px-3 py-1 rounded-full font-semibold ${colors[idx % 3]}`}
+                                  >
+                                    {skill}
+                                  </span>
+                                );
+                              })}
+                            </div>
+
+                            {/* Action Button */}
+                            <Button
+                              onClick={() => {
+                                handleProfileClick(profile.id);
+                                setSelectedMarkerId(null);
+                              }}
+                              className="w-full bg-[#16A696] hover:bg-[#138F7E] text-white"
+                            >
+                              View Full Profile
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    </motion.div>
-                  </>
-                );
-              })()}
+                      </motion.div>
+                    </>
+                  );
+                })()}
             </AnimatePresence>
 
             {/* Profile Count */}

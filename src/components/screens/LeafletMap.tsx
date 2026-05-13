@@ -1,141 +1,225 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 import L from 'leaflet';
+import { MapIcon } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
+import { formatPHP } from '../../lib/utils';
 import { UserProfile } from '../../types/matching';
-import { FEATURE_FLAGS } from '../../lib/featureFlags';
 
 interface LeafletMapProps {
   profiles: UserProfile[];
-  dailyLimit: number;
-  onMarkerClick: (profileId: string) => void;
-  onUpgrade: () => void;
+  currentUser: UserProfile;
+  onProfileClick: (profileId: string) => void;
 }
 
 const LeafletMapComponent: React.FC<LeafletMapProps> = ({
   profiles,
-  dailyLimit,
-  onMarkerClick,
-  onUpgrade,
+  currentUser,
+  onProfileClick,
 }) => {
-  const [mounted, setMounted] = useState(false);
-  const [containerId] = useState(() => `leaflet-map-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const isCleaningUp = useRef(false);
+  // Generate unique key for this component instance to avoid double-init
+  const [instanceKey] = useState(
+    () => `map-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+  );
+  const [isReady, setIsReady] = useState(false);
 
   // Create custom marker icons
-  const createCustomIcon = (profile: UserProfile, isLocked: boolean) => {
+  const createCustomIcon = (profile: UserProfile) => {
+    const isAvailable = profile.availability?.availableNow || false;
+
     return L.divIcon({
       className: 'custom-marker',
       html: `
-        <div class="relative flex items-center justify-center ${isLocked ? 'opacity-50' : ''}">
-          <div class="w-10 h-10 rounded-full border-3 shadow-xl overflow-hidden ${
-            profile.availability?.availableNow 
-              ? 'border-[#16A696]' 
-              : 'border-gray-500'
+        <div class="relative flex items-center justify-center">
+          <div class="w-12 h-12 rounded-full border-3 shadow-lg overflow-hidden ${
+            isAvailable ? 'border-[#16A696] ring-2 ring-[#16A696]/30' : 'border-[#B5AFA8]'
           }">
-            <img src="${profile.photoURL || 'https://via.placeholder.com/100'}" 
-                 class="w-full h-full object-cover ${isLocked ? 'blur-sm' : ''}" 
-                 alt="${profile.name}" />
+            ${
+              profile.photoURL
+                ? `<img src="${profile.photoURL}" class="w-full h-full object-cover" alt="${profile.name}" />`
+                : `<div class="w-full h-full bg-[#12A898] flex items-center justify-center text-white font-bold text-lg">${profile.initials || profile.name[0]}</div>`
+            }
           </div>
-          ${profile.availability?.availableNow && !isLocked ? 
-            '<div class="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>' 
-            : ''}
-          ${isLocked ? 
-            '<div class="absolute inset-0 flex items-center justify-center"><svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"></path></svg></div>' 
-            : ''}
+          ${
+            isAvailable
+              ? '<div class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-[#16A057] rounded-full border-2 border-white"></div>'
+              : ''
+          }
         </div>
       `,
-      iconSize: [40, 40],
-      iconAnchor: [20, 20],
+      iconSize: [48, 48],
+      iconAnchor: [24, 24],
     });
   };
 
-  // Delay mount to avoid StrictMode double-mount issues and HMR conflicts
-  useEffect(() => {
-    if (isCleaningUp.current) return;
-    
-    console.log('🗺️ LeafletMap mounting, profiles count:', profiles.length);
-    
-    const timer = setTimeout(() => {
-      if (!isCleaningUp.current) {
-        console.log('🗺️ LeafletMap mounted successfully');
-        setMounted(true);
-      }
-    }, 100);
-    
-    return () => {
-      isCleaningUp.current = true;
-      clearTimeout(timer);
-      setMounted(false);
-      
-      // Clear the container completely to prevent reinitialization errors
-      if (containerRef.current) {
-        const container = containerRef.current;
-        // Remove all children
-        while (container.firstChild) {
-          container.removeChild(container.firstChild);
-        }
-        // Remove Leaflet-specific attributes and classes
-        container.removeAttribute('data-leaflet-id');
-        container.className = 'w-full h-full';
-      }
-      
-      // Small delay before allowing remount
-      setTimeout(() => {
-        isCleaningUp.current = false;
-      }, 200);
-    };
-  }, []);
+  // Get center point (user's location or default to Cebu)
+  const centerLat = currentUser?.location?.lat || 10.3157;
+  const centerLng = currentUser?.location?.lng || 123.8854;
 
-  if (!mounted) {
+  // Memoize center position to prevent unnecessary re-renders
+  const centerPosition: [number, number] = useMemo(
+    () => [centerLat, centerLng],
+    [centerLat, centerLng],
+  );
+
+  // Simple mount delay to avoid initial race conditions
+  useEffect(() => {
+    console.log('🗺️ LeafletMap instance:', instanceKey, 'profiles:', profiles.length);
+
+    const timer = setTimeout(() => {
+      setIsReady(true);
+      console.log('🗺️ Map ready to render');
+    }, 100);
+
+    return () => {
+      clearTimeout(timer);
+      console.log('🗺️ LeafletMap instance cleanup:', instanceKey);
+    };
+  }, [instanceKey, profiles.length]);
+
+  // Loading state
+  if (!isReady) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-gray-100">
-        <div className="text-gray-500 text-sm">Loading map...</div>
+      <div className="w-full h-full flex items-center justify-center bg-bg">
+        <div className="text-center">
+          <div className="text-i2 text-sm mb-2">Loading map...</div>
+          <div className="text-xs text-i3">Profiles to load: {profiles.length}</div>
+        </div>
       </div>
     );
   }
 
+  // Empty state
+  if (profiles.length === 0) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-bg">
+        <div className="text-center p-4">
+          <div className="w-16 h-16 bg-d5 rounded-full flex items-center justify-center mx-auto mb-3">
+            <MapIcon className="w-8 h-8 text-d40" />
+          </div>
+          <p className="text-i1 font-medium mb-2">No workers found</p>
+          <p className="text-sm text-i2">Try adjusting your filters</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Render map with unique key to prevent double-initialization
   return (
-    <div key={containerId} className="w-full h-full" ref={containerRef}>
+    <div key={instanceKey} className="w-full h-full">
       <MapContainer
-        center={[10.3157, 123.8854]}
+        center={centerPosition}
         zoom={13}
         className="w-full h-full z-0"
         zoomControl={true}
         scrollWheelZoom={true}
+        whenReady={() => {
+          console.log('🗺️ Map ready');
+        }}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        
+
+        {/* Current user marker */}
+        {currentUser?.location?.lat && currentUser?.location?.lng && (
+          <Marker
+            position={[currentUser.location.lat, currentUser.location.lng]}
+            icon={L.divIcon({
+              className: 'current-user-marker',
+              html: `
+                <div class="relative">
+                  <div class="w-8 h-8 rounded-full bg-[#E54D0D] border-3 border-white shadow-lg animate-pulse"></div>
+                  <div class="absolute inset-0 w-8 h-8 rounded-full bg-[#E54D0D] opacity-30 animate-ping"></div>
+                </div>
+              `,
+              iconSize: [32, 32],
+              iconAnchor: [16, 16],
+            })}
+          >
+            <Popup>
+              <div className="text-center p-2">
+                <p className="font-brand font-bold text-sm">Your Location</p>
+              </div>
+            </Popup>
+          </Marker>
+        )}
+
+        {/* Worker markers */}
         {profiles.map((profile, index) => {
-          const isLocked = FEATURE_FLAGS.SHOW_PRICING_PAGE && index >= dailyLimit;
-          
-          // Calculate offset from center based on distance and angle
-          const angle = (index / profiles.length) * Math.PI * 2;
-          const latOffset = (Math.cos(angle) * profile.distance) / 111;
-          const lngOffset = (Math.sin(angle) * profile.distance) / (111 * Math.cos(10.3157 * Math.PI / 180));
-          const position: [number, number] = [
-            10.3157 + latOffset,
-            123.8854 + lngOffset
-          ];
+          // Use actual profile location if available, otherwise calculate offset
+          let lat: number;
+          let lng: number;
+
+          if (profile.location?.lat && profile.location?.lng) {
+            lat = profile.location.lat;
+            lng = profile.location.lng;
+            console.log(`📍 Profile ${profile.name} has location:`, { lat, lng });
+          } else {
+            // Fallback: create positions in a circle around center
+            const angle = (index / profiles.length) * Math.PI * 2;
+            const distance = (profile.distance || 2) / 111; // Convert km to degrees
+            lat = centerLat + Math.cos(angle) * distance;
+            lng = centerLng + (Math.sin(angle) * distance) / Math.cos((centerLat * Math.PI) / 180);
+            console.log(`📍 Profile ${profile.name} calculated location:`, { lat, lng });
+          }
+
+          const position: [number, number] = [lat, lng];
 
           return (
             <Marker
               key={profile.id}
               position={position}
-              icon={createCustomIcon(profile, isLocked)}
+              icon={createCustomIcon(profile)}
               eventHandlers={{
                 click: () => {
-                  if (!isLocked) {
-                    onMarkerClick(profile.id);
-                  } else {
-                    onUpgrade();
-                  }
+                  console.log('Clicked profile:', profile.name);
+                  onProfileClick(profile.id);
                 },
               }}
-            />
+            >
+              <Popup>
+                <div className="p-2 min-w-[180px]">
+                  <div className="flex items-center gap-2 mb-2">
+                    {profile.photoURL ? (
+                      <img
+                        src={profile.photoURL}
+                        alt={profile.name}
+                        className="w-12 h-12 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-full bg-[#12A898] flex items-center justify-center text-white font-bold">
+                        {profile.initials || profile.name[0]}
+                      </div>
+                    )}
+                    <div>
+                      <p className="font-brand font-bold text-sm">{profile.name}</p>
+                      <p className="text-xs text-gray-600">
+                        {profile.skill || profile.skills?.[0]}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs mb-1">
+                    <span className="text-gray-600">Rating:</span>
+                    <span className="font-semibold">⭐ {profile.rating?.toFixed(1) || 'N/A'}</span>
+                  </div>
+                  {profile.hourlyRate && (
+                    <div className="flex items-center justify-between text-xs mb-2">
+                      <span className="text-gray-600">Rate:</span>
+                      <span className="font-semibold text-[#12A898]">
+                        {formatPHP(profile.hourlyRate)}/hr
+                      </span>
+                    </div>
+                  )}
+                  <button
+                    onClick={() => onProfileClick(profile.id)}
+                    className="w-full py-1.5 bg-[#12A898] text-white rounded-lg text-xs font-semibold hover:bg-[#0D8073]"
+                  >
+                    View Profile
+                  </button>
+                </div>
+              </Popup>
+            </Marker>
           );
         })}
       </MapContainer>
@@ -143,6 +227,5 @@ const LeafletMapComponent: React.FC<LeafletMapProps> = ({
   );
 };
 
-// Wrap with React.memo to prevent unnecessary re-renders during HMR
 // Export without memo to avoid StrictMode issues
 export const LeafletMap = LeafletMapComponent;

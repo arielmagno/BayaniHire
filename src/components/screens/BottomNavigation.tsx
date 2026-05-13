@@ -23,7 +23,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   ];
   
   return (
-    <div className="bg-white border-t border-gray-200 px-2 pb-safe">
+    <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-2 z-50">
       <div className="flex items-center justify-around h-16 max-w-2xl mx-auto">
         {tabs.map(({ id, label, icon: Icon, badge }) => (
           <button

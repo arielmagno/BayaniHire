@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Camera, Edit2, MapPin, Star, CheckCircle, Award, Settings, Grid3x3, Image, Briefcase, User, ChevronRight } from 'lucide-react';
+import { Camera, Edit2, MapPin, Star, CheckCircle, Award, Settings, Grid3x3, Image, Briefcase, Users, ChevronRight } from 'lucide-react';
 import { Button } from '../ui';
 import { SkillsSection } from './SkillsSection';
+import { AccountType } from '../../types/matching';
 
 interface UserProfileEnhancedProps {
   user: {
@@ -25,8 +26,8 @@ interface UserProfileEnhancedProps {
   onEdit?: () => void;
   onSettings?: () => void;
   onVerify?: () => void;
-  onSwitchProfileType?: (type: 'seeker' | 'provider') => void;
-  currentProfileType?: 'seeker' | 'provider';
+  onSwitchAccountType?: (type: AccountType) => void;
+  currentAccountType?: AccountType;
 }
 
 export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
@@ -35,8 +36,8 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
   onEdit,
   onSettings,
   onVerify,
-  onSwitchProfileType,
-  currentProfileType = 'provider',
+  onSwitchAccountType,
+  currentAccountType = 'freelancer',
 }) => {
   const [activeTab, setActiveTab] = useState<'about' | 'portfolio'>('about');
   const [skills, setSkills] = useState(user.skills);
@@ -51,12 +52,12 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
     // TODO: Save to backend
   };
 
-  const profileTypeLabel = {
-    provider: { label: 'Service Provider', sublabel: 'Nag-aalok ng Serbisyo', icon: Briefcase },
-    seeker: { label: 'Looking for Work', sublabel: 'Naghahanap ng Trabaho', icon: User },
+  const accountTypeLabel = {
+    freelancer: { label: 'Freelancer', sublabel: 'Nag-aalok ng Serbisyo', icon: Briefcase },
+    'hiring-manager': { label: 'Hiring Manager', sublabel: 'Naghahanap ng Manggagawa', icon: Users },
   };
 
-  const currentType = profileTypeLabel[currentProfileType];
+  const currentType = accountTypeLabel[currentAccountType];
   const CurrentIcon = currentType.icon;
   
   return (
@@ -126,7 +127,7 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
         )}
 
         {/* Profile Type Switcher */}
-        {isOwnProfile && onSwitchProfileType && (
+        {isOwnProfile && onSwitchAccountType && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -143,7 +144,7 @@ export const UserProfileEnhanced: React.FC<UserProfileEnhancedProps> = ({
                 </div>
               </div>
               <button
-                onClick={() => onSwitchProfileType(currentProfileType === 'provider' ? 'seeker' : 'provider')}
+                onClick={() => onSwitchAccountType(currentAccountType === 'freelancer' ? 'hiring-manager' : 'freelancer')}
                 className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium text-sm flex items-center gap-1 transition-colors"
               >
                 Switch

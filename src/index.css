@@ -1,23 +1,77 @@
 @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap');
-@import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+@import 'leaflet/dist/leaflet.css';
 
 @font-face {
   font-family: 'Sora';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(https://fonts.gstatic.com/s/sora/v17/xMQ9uFFYT72X5wkB_18qmnndmSdSnh2BAfO5mnuyOo1lfiQwWa-xo6eeI7fM.woff2) format('woff2');
+  src: url(https://fonts.gstatic.com/s/sora/v17/xMQ9uFFYT72X5wkB_18qmnndmSdSnh2BAfO5mnuyOo1lfiQwWa-xo6eeI7fM.woff2)
+    format('woff2');
 }
 
 @theme {
-  --font-sans: "Sora", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Sora", sans-serif;
-  
+  --font-sans: 'Sora', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Sora', sans-serif;
+  --font-brand: 'Bricolage Grotesque', sans-serif;
+  --font-body: 'Figtree', sans-serif;
+
+  /* V1 Colors (Original) */
   --color-bayanihan-teal: #008080;
   --color-bayanihan-teal-light: #009696;
-  --color-mango-yellow: #FFB100;
-  --color-mango-yellow-dark: #E69F00;
+  --color-mango-yellow: #ffb100;
+  --color-mango-yellow-dark: #e69f00;
+
+  /* V2 Colors (Redesign) - Dagat (Sea) Primary */
+  --color-d5: #ebf9f7;
+  --color-d10: #c4ede9;
+  --color-d30: #6dd4c9;
+  --color-d50: #22bfb0;
+  --color-d60: #12a898;
+  --color-d70: #0d8073;
+  --color-d80: #08574d;
+  --color-d90: #042e29;
+
+  /* V2 Colors - Apoy (Fire) Urgency/Accent */
+  --color-a10: #ffe8dc;
+  --color-a30: #ffaa82;
+  --color-a50: #ff5f1f;
+  --color-a60: #e54d0d;
+
+  /* V2 Colors - Araw (Sun) Premium/Gold */
+  --color-g10: #fef4e0;
+  --color-g50: #f0a500;
+  --color-g60: #c88600;
+
+  /* V2 Colors - Status */
+  --color-pos: #16a057;
+  --color-pos-bg: #e3f6ed;
+  --color-neg: #d93025;
+  --color-neg-bg: #fcecea;
+
+  /* V2 Colors - Neutral (warm-tinted) */
+  --color-bg: #f5f2ee;
+  --color-i0: #1a1209;
+  --color-i1: #36291a;
+  --color-i2: #7a6e63;
+  --color-i3: #b5afa8;
+  --color-line: #e2ddd8;
+
+  /* V2 Spacing */
+  --spacing-safe-bottom: env(safe-area-inset-bottom);
+  --spacing-nav: 68px;
+  --spacing-card: 852px;
+
+  /* V2 Border Radius */
+  --radius-card: 28px;
+  --radius-modal: 20px;
+
+  /* V2 Shadows */
+  --shadow-card: 0 12px 40px rgba(8, 87, 77, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
+  --shadow-button: 0 6px 22px rgba(12, 168, 152, 0.4);
+  --shadow-apoy: 0 6px 20px rgba(255, 95, 31, 0.4);
 }
 
 @layer base {
@@ -28,16 +82,21 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  
+
   body {
     @apply font-sans bg-gray-50 text-gray-800;
     /* Generous line height (1.6) and slight letter spacing for older demographic readability */
     line-height: 1.6;
     letter-spacing: 0.015em;
   }
-  
+
   /* Brand-optimized Heading Hierarchy */
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     @apply font-display text-gray-900;
   }
 
@@ -45,16 +104,19 @@
     @apply font-extrabold tracking-tighter leading-tight;
   }
 
-  h2, h3 {
+  h2,
+  h3 {
     @apply font-bold tracking-tight leading-snug;
   }
 
-  h4, h5 {
+  h4,
+  h5 {
     @apply font-semibold tracking-normal leading-snug;
   }
 
   /* Emphasis & Highlights */
-  strong, b {
+  strong,
+  b {
     @apply font-bold text-gray-900;
   }
 
@@ -65,20 +127,22 @@
 }
 
 .kb-card-shadow {
-  box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
 }
 
 .kb-card-hover {
-  transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1);
+  transition:
+    transform 0.2s cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .kb-card-hover:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 20px rgba(0,0,0,0.16);
+  box-shadow: 0 12px 20px rgba(0, 0, 0, 0.16);
 }
 
 .airbnb-gradient {
-  background: linear-gradient(to right, #E61E4D 0%, #E31C5F 50%, #D70466 100%);
+  background: linear-gradient(to right, #e61e4d 0%, #e31c5f 50%, #d70466 100%);
 }
 
 .blurred-content {
@@ -113,3 +177,236 @@
   z-index: 800 !important;
 }
 
+/* ========================================
+   V2 UI Utilities
+   ======================================== */
+
+/* V2 Font Classes */
+.font-brand {
+  font-family: 'Bricolage Grotesque', sans-serif;
+}
+
+.font-body {
+  font-family: 'Figtree', sans-serif;
+}
+
+/* Safe area padding for bottom nav */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Card grab cursor */
+.card-grab {
+  cursor: grab;
+}
+
+.card-grab:active {
+  cursor: grabbing;
+}
+
+/* Gradient overlays used on swipe cards */
+.card-gradient {
+  background: linear-gradient(
+    to top,
+    rgba(26, 18, 9, 0.97) 0%,
+    rgba(26, 18, 9, 0.72) 52%,
+    transparent 100%
+  );
+}
+
+/* Tinder-style LIKE/PASS stamps */
+.stamp-like {
+  @apply absolute top-16 left-4 rotate-[-14deg] border-[3px] border-white
+         bg-pos text-white font-brand font-bold text-xl px-4 py-2 rounded-xl;
+}
+
+.stamp-pass {
+  @apply absolute top-16 right-4 rotate-[14deg] border-[3px] border-white
+         bg-neg text-white font-brand font-bold text-xl px-4 py-2 rounded-xl;
+}
+
+/* V2 Animations */
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(18, 168, 152, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(18, 168, 152, 0);
+  }
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-10px) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(110vh) rotate(600deg);
+    opacity: 0;
+  }
+}
+
+@keyframes heart-beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.3);
+  }
+}
+
+/* Grab-style animations */
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.8;
+  }
+}
+
+@keyframes ping2 {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes scan-line {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(160px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up {
+  animation: slide-up 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.3s ease both;
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 1.4s ease-in-out infinite;
+}
+
+.animate-heart-beat {
+  animation: heart-beat 1.2s ease-in-out infinite;
+}
+
+.animate-confetti {
+  animation: confetti-fall var(--dur) var(--delay) infinite linear;
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.4s ease both;
+}
+
+.animate-pulse {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.animate-ping2 {
+  animation: ping2 1.2s ease-in-out infinite;
+}
+
+.animate-scan-line {
+  animation: scan-line 1.4s ease-in-out infinite;
+}
+
+/* Hide scrollbar everywhere for v2 UI */
+.v2-ui ::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* Scrollbar hide utility */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Prevent iOS text size adjustment */
+.v2-ui html {
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Minimum touch target for v2 */
+.v2-ui button,
+.v2-ui [role='button'] {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+/* Input font size >= 16px prevents iOS zoom */
+.v2-ui input,
+.v2-ui textarea,
+.v2-ui select {
+  font-size: 16px;
+}

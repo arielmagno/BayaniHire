@@ -1,6 +1,11 @@
-import React, { useState } from 'react';
+/**
+ * SplashScreen (Grab-style)
+ * Progressive animation with Bayani branding
+ */
+
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Button } from '../ui';
+import { Logo, LogoBadge } from '../ui/Logo';
 
 interface SplashScreenProps {
   onContinue: () => void;
@@ -8,116 +13,114 @@ interface SplashScreenProps {
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onContinue, onLanguageSelect }) => {
+  const [phase, setPhase] = useState(0);
   const [language, setLanguage] = useState('en');
-  
+
   const languages = [
     { code: 'en', label: 'English' },
     { code: 'tl', label: 'Tagalog' },
     { code: 'ceb', label: 'Cebuano' },
   ];
-  
+
+  useEffect(() => {
+    const timers = [
+      setTimeout(() => setPhase(1), 300),
+      setTimeout(() => setPhase(2), 900),
+      setTimeout(() => onContinue(), 2800),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, [onContinue]);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#16A696] to-[#0E7A6F] flex flex-col items-center justify-center p-6 relative overflow-hidden">
-      {/* Decorative Background Pattern */}
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute top-20 left-10 w-32 h-32 bg-white rounded-full blur-3xl" />
-        <div className="absolute bottom-32 right-10 w-40 h-40 bg-white rounded-full blur-3xl" />
-      </div>
-      
-      {/* Content */}
-      <motion.div 
-        className="relative z-10 flex flex-col items-center"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
+    <div
+      className="absolute inset-0 flex flex-col items-center justify-center"
+      style={{
+        background: 'linear-gradient(170deg, #042E29 0%, #08574D 45%, #12A898 100%)',
+      }}
+    >
+      {/* Main content */}
+      <motion.div
+        className="text-center"
+        initial={{ opacity: 0, scale: 0.65, y: 28 }}
+        animate={{
+          opacity: phase >= 1 ? 1 : 0,
+          scale: phase >= 1 ? 1 : 0.65,
+          y: phase >= 1 ? 0 : 28,
+        }}
+        transition={{
+          duration: 0.6,
+          ease: [0.34, 1.56, 0.64, 1],
+        }}
       >
-        {/* Logo */}
-        <motion.div 
-          className="mb-8"
-          initial={{ scale: 0.8 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-        >
-          <div className="w-24 h-24 bg-white rounded-3xl flex items-center justify-center shadow-2xl">
-            <span className="text-5xl font-bold text-[#16A696]">B</span>
-          </div>
-        </motion.div>
-        
-        {/* Brand Name */}
-        <motion.h1 
-          className="text-5xl font-bold text-white mb-3"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-        >
-          BayaniHire
-        </motion.h1>
-        
-        {/* Tagline */}
-        <motion.p 
-          className="text-xl text-white/90 text-center mb-12 max-w-sm"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.6 }}
-        >
-          Connect with Skilled Workers Nearby
-        </motion.p>
-        
-        {/* Get Started Button */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8 }}
-          className="w-full max-w-sm"
-        >
-          <Button
-            size="lg"
-            fullWidth
-            onClick={onContinue}
-            className="bg-white text-[#16A696] hover:bg-gray-50 shadow-xl text-lg h-14"
+        <div className="mb-4.5">
+          <LogoBadge size={76} />
+        </div>
+        <h1 className="font-brand font-bold text-[42px] text-white tracking-[-1.5px] leading-none mb-2.5">
+          Bayani<span style={{ color: '#FFAA82' }}>Hire</span>
+        </h1>
+        <p className="font-body text-[14px] text-white/65 leading-[1.65] tracking-[0.2px]">
+          Connecting Filipino Workers
+          <br />
+          with Opportunities
+        </p>
+      </motion.div>
+
+      {/* Language selector */}
+      <motion.div
+        className="flex gap-2 mt-9"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{
+          opacity: phase >= 2 ? 1 : 0,
+          y: phase >= 2 ? 0 : 16,
+        }}
+        transition={{
+          duration: 0.4,
+          delay: 0.1,
+          ease: 'easeOut',
+        }}
+      >
+        {languages.map(({ code, label }) => (
+          <button
+            key={code}
+            onClick={() => {
+              setLanguage(code);
+              onLanguageSelect(code);
+            }}
+            className="font-body font-semibold text-[12.5px] text-white px-4 py-2 rounded-full cursor-pointer transition-all duration-200"
+            style={{
+              background: language === code ? 'rgba(255,255,255,.24)' : 'rgba(255,255,255,.1)',
+              border:
+                language === code
+                  ? '1.5px solid rgba(255,255,255,.52)'
+                  : '1.5px solid rgba(255,255,255,.2)',
+            }}
           >
-            Get Started
-          </Button>
-        </motion.div>
-        
-        {/* Language Selector */}
-        <motion.div 
-          className="mt-8"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1 }}
-        >
-          <div className="flex gap-3">
-            {languages.map((lang) => (
-              <button
-                key={lang.code}
-                onClick={() => {
-                  setLanguage(lang.code);
-                  onLanguageSelect(lang.code);
-                }}
-                className={`
-                  px-4 py-2 rounded-full text-sm font-medium transition-all
-                  ${language === lang.code 
-                    ? 'bg-white text-[#16A696]' 
-                    : 'bg-white/20 text-white hover:bg-white/30'
-                  }
-                `}
-              >
-                {lang.label}
-              </button>
-            ))}
-          </div>
-        </motion.div>
-        
-        {/* Version */}
-        <motion.p 
-          className="absolute bottom-8 text-white/60 text-sm"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.2 }}
-        >
-          v1.0.0
-        </motion.p>
+            {label}
+          </button>
+        ))}
+      </motion.div>
+
+      {/* Progress dots */}
+      <motion.div
+        className="absolute bottom-11 flex gap-1.5 items-center"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: phase >= 1 ? 1 : 0 }}
+        transition={{
+          duration: 0.5,
+          delay: 0.8,
+        }}
+      >
+        {[28, 7, 7].map((w, i) => (
+          <div
+            key={i}
+            style={{
+              width: w,
+              height: 7,
+              borderRadius: 99,
+              background: i === 0 ? '#fff' : 'rgba(255,255,255,.35)',
+            }}
+          />
+        ))}
       </motion.div>
     </div>
   );

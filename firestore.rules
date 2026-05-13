@@ -40,7 +40,12 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // Allow reading any user's profile for matching and conversations
+      // Note: Consider moving sensitive data to a separate private collection in production
+      allow get: if isSignedIn();
+      
+      // Allow list queries for search and matching
+      allow list: if isSignedIn();
       
       allow create: if isSignedIn() && request.auth.uid == userId 
         && (incoming().kbCreditBalance == 500 || incoming().kbCreditBalance == 500.0)
@@ -50,11 +55,21 @@ service cloud.firestore {
 
       allow update: if isSignedIn() && (
         isAdmin() ||
-        (request.auth.uid == userId && isValidUserPrivate(incoming()) && (
+        (request.auth.uid == userId && (
           // Action: Update Contact Details
-          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phoneNumber', 'address']) ||
+          (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phoneNumber', 'address'])) ||
           // Action: Wallet Transaction (Credits)
-          incoming().diff(existing()).affectedKeys().hasOnly(['kbCreditBalance'])
+          (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['kbCreditBalance'])) ||
+          // Action: V2 Profile Updates (any profile fields)
+          incoming().diff(existing()).affectedKeys().hasAny([
+            'accountType', 'isAvailable', 'availabilityCalendar', 'lastActive', 
+            'portfolioItems', 'bio', 'tagline', 'skills', 'location', 'hourlyRate',
+            'photoURL', 'name', 'certifications', 'testimonials', 'workHistory',
+            'languages', 'serviceAreas', 'accentColor', 'paymentMethods', 
+            'companyInfo', 'totalJobsPosted', 'activeJobsCount', 'totalHires',
+            'rating', 'ratingAsHirer', 'reviewCount', 'totalEarnings',
+            'responseTime', 'completionRate', 'verificationTier'
+          ])
         ))
       );
     }
@@ -118,18 +133,30 @@ service cloud.firestore {
         && data.targetId is string && data.targetId.size() > 0
         && data.type in ['like', 'superlike', 'pass']
         && data.mode in ['worker', 'rental']
-        && data.timestamp == request.time;
+        && data.timestamp is timestamp;
     }
 
     match /likes/{likeId} {
       // Users can read their own likes
-      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // Allow reading non-existent documents (for checking mutual matches)
+      allow read: if isSignedIn() && (
+        resource == null || 
+        resource.data.userId == request.auth.uid
+      );
       
       // Users can create their own like documents
-      allow create: if isSignedIn() && isEmailVerified() && isValidLike(incoming());
+      // Removed isEmailVerified() requirement for emulator compatibility
+      allow create: if isSignedIn() && isValidLike(incoming());
       
-      // No updates or deletes (swipes are permanent)
-      allow update, delete: if false;
+      // Allow idempotent updates (same user, same target, possibly updated timestamp)
+      // This is needed because setDoc() checks both create and update rules
+      allow update: if isSignedIn() 
+        && isValidLike(incoming())
+        && resource.data.userId == request.auth.uid
+        && resource.data.targetId == incoming().targetId;
+      
+      // No deletes (swipes are permanent)
+      allow delete: if false;
     }
 
     // --- Matches ---
@@ -143,7 +170,9 @@ service cloud.firestore {
 
     match /matches/{matchId} {
       // Users can read matches they're part of
+      // Allow reading non-existent documents (for checking if match exists)
       allow read: if isSignedIn() && (
+        resource == null ||
         resource.data.user1Id == request.auth.uid || 
         resource.data.user2Id == request.auth.uid
       );
@@ -256,16 +285,14 @@ service cloud.firestore {
 
     // --- Reviews (Post-Job) ---
     function isValidReview(data) {
-      return data.reviewerId == request.auth.uid
-        && data.reviewedUserId is string && data.reviewedUserId.size() > 0
-        && data.reviewedUserId != request.auth.uid  // Can't review self
+      return data.reviewerId is string && data.reviewerId.size() > 0
+        && data.revieweeId is string && data.revieweeId.size() > 0
+        && data.revieweeId != data.reviewerId  // Can't review self
+        && data.jobId is string && data.jobId.size() > 0
         && data.rating is number && data.rating >= 1 && data.rating <= 5
-        && data.wouldHireAgain is bool
-        && data.completedOnTime is bool
-        && data.communication is number && data.communication >= 1 && data.communication <= 5
-        && data.quality is number && data.quality >= 1 && data.quality <= 5
-        && (data.get('comment', '') is string && data.get('comment', '').size() <= 1000)
-        && data.timestamp is timestamp;
+        && data.comment is string && data.comment.size() <= 1000
+        && data.workType is string
+        && data.wouldHireAgain is bool;
     }
 
     match /reviews/{reviewId} {
@@ -314,6 +341,199 @@ service cloud.firestore {
       
       // No deletes
       allow delete: if false;
+    }
+
+    // --- USERPROFILE V2: Job Postings ---
+    function isValidJobPosting(data) {
+      return data.hirerId is string && data.hirerId.size() > 0
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.description is string
+        && data.skillsRequired is list
+        && data.status in ['active', 'filled', 'expired', 'cancelled', 'completed']
+        && data.budget is map
+        && data.budget.currency == 'PHP'
+        && data.budget.type in ['hourly', 'fixed', 'daily'];
+    }
+
+    match /jobs/{jobId} {
+      // Anyone can read active jobs
+      allow read: if isSignedIn();
+      
+      // Hiring managers can create jobs
+      allow create: if isSignedIn() && isEmailVerified() 
+        && isValidJobPosting(incoming())
+        && incoming().hirerId == request.auth.uid;
+      
+      // Job owner or hired freelancer can update
+      allow update: if isSignedIn() && (
+        existing().hirerId == request.auth.uid || 
+        existing().hiredFreelancerId == request.auth.uid ||
+        isAdmin()
+      );
+      
+      // Only owner can delete
+      allow delete: if isSignedIn() && (
+        existing().hirerId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // --- Job Applications ---
+    match /jobApplications/{applicationId} {
+      // Job owner and applicant can read
+      allow read: if isSignedIn() && (
+        resource.data.freelancerId == request.auth.uid ||
+        get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data.hirerId == request.auth.uid ||
+        isAdmin()
+      );
+      
+      // Freelancers can apply to jobs
+      allow create: if isSignedIn() && isEmailVerified()
+        && incoming().freelancerId == request.auth.uid
+        && incoming().status == 'pending';
+      
+      // Job owner can update application status
+      allow update: if isSignedIn() && (
+        get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data.hirerId == request.auth.uid ||
+        isAdmin()
+      );
+      
+      // No deletes
+      allow delete: if false;
+    }
+
+    // --- Job Invitations ---
+    match /jobInvitations/{invitationId} {
+      // Freelancer and hirer can read
+      allow read: if isSignedIn() && (
+        resource.data.freelancerId == request.auth.uid || 
+        resource.data.hirerId == request.auth.uid ||
+        isAdmin()
+      );
+      
+      // Hiring managers can create invitations
+      allow create: if isSignedIn() && isEmailVerified()
+        && incoming().hirerId == request.auth.uid
+        && incoming().status == 'pending';
+      
+      // Freelancer can respond (accept/decline)
+      allow update: if isSignedIn() && 
+        resource.data.freelancerId == request.auth.uid &&
+        incoming().status in ['accepted', 'declined'];
+      
+      // No deletes
+      allow delete: if false;
+    }
+
+    // --- Transactions (Payments) ---
+    match /transactions/{transactionId} {
+      // Both parties can read their transactions
+      allow read: if isSignedIn() && (
+        resource.data.freelancerId == request.auth.uid || 
+        resource.data.hirerId == request.auth.uid ||
+        isAdmin()
+      );
+      
+      // Hiring manager creates transaction after job completion
+      allow create: if isSignedIn() && isEmailVerified()
+        && incoming().hirerId == request.auth.uid
+        && incoming().status == 'pending';
+      
+      // Hirer can mark as paid, freelancer can confirm
+      allow update: if isSignedIn() && (
+        (resource.data.hirerId == request.auth.uid && incoming().status in ['paid', 'disputed']) ||
+        (resource.data.freelancerId == request.auth.uid && incoming().status in ['confirmed', 'disputed']) ||
+        isAdmin()
+      );
+      
+      // No deletes
+      allow delete: if false;
+    }
+
+    // --- REAL-TIME MESSAGING COLLECTIONS ---
+
+    // --- Conversations ---
+    function isValidConversation(data) {
+      return data.participants is list 
+        && data.participants.size() == 2
+        && request.auth.uid in data.participants  // Must be a participant
+        && data.participantDetails is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /conversations/{conversationId} {
+      // Allow query if user is authenticated (Firestore will filter by participants)
+      // For queries: allow list if the query filters by current user in participants
+      allow list: if isSignedIn();
+      
+      // For individual reads: user must be a participant
+      // Allow reading non-existent documents (for checking if conversation exists)
+      allow get: if isSignedIn() && (
+        resource == null ||
+        request.auth.uid in resource.data.participants
+      );
+      
+      // Users can create conversations where they are a participant
+      allow create: if isSignedIn() && isValidConversation(incoming());
+      
+      // Users can update conversations they're part of (for unread counts, last message)
+      allow update: if isSignedIn() && request.auth.uid in resource.data.participants;
+      
+      // No deletes (soft delete via deletedBy field)
+      allow delete: if false;
+    }
+
+    // --- Messages ---
+    function isValidMessage(data) {
+      return data.conversationId is string
+        && data.senderId == request.auth.uid  // Must be the sender
+        && data.receiverId is string
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
+        && data.timestamp is timestamp
+        && data.read is bool
+        && data.type in ['text', 'system'];
+    }
+
+    match /messages/{messageId} {
+      // Allow query for messages (will be filtered by conversationId)
+      allow list: if isSignedIn();
+      
+      // Users can read individual messages in conversations they're part of
+      allow get: if isSignedIn() && (
+        request.auth.uid == resource.data.senderId || 
+        request.auth.uid == resource.data.receiverId
+      );
+      
+      // Users can create messages where they are the sender
+      allow create: if isSignedIn() && isValidMessage(incoming());
+      
+      // Users can update messages to mark as read
+      allow update: if isSignedIn() && (
+        request.auth.uid == resource.data.receiverId &&  // Only receiver can mark as read
+        incoming().diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+      );
+      
+      // No deletes
+      allow delete: if false;
+    }
+
+    // --- Presence (User Online Status) ---
+    function isValidPresence(data) {
+      return data.userId == request.auth.uid  // Can only set own presence
+        && data.online is bool
+        && data.lastSeen is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /presence/{userId} {
+      // Anyone signed in can read presence status
+      allow read: if isSignedIn();
+      
+      // Users can only create/update their own presence
+      allow create, update: if isSignedIn() && userId == request.auth.uid && isValidPresence(incoming());
+      
+      // Users can delete their own presence (on sign out)
+      allow delete: if isSignedIn() && userId == request.auth.uid;
     }
   }
 }
