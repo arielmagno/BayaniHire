@@ -3,11 +3,11 @@
  * Message-centric list with recent conversations
  */
 
+import { Plus, Search } from 'lucide-react';
 import React, { useState } from 'react';
-import { Search, Plus } from 'lucide-react';
+import { cn } from '../../lib/utils';
 import { Avatar } from '../ui/Avatar';
 import { GrabTopBar } from '../ui/GrabUI';
-import { cn } from '../../lib/utils';
 
 interface Match {
   id: string;

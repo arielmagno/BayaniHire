@@ -1,6 +1,6 @@
 /**
  * MatchesList V2 - Community Job Board Edition
- * 
+ *
  * Features:
  * - Active/All/Archived filters
  * - Match quality scores
@@ -14,7 +14,6 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Award,
   Briefcase,
   Calendar,
   CheckCircle2,
@@ -26,7 +25,6 @@ import {
   Search,
   Sparkles,
   Star,
-  User,
   Zap,
 } from 'lucide-react';
 import React, { useState } from 'react';
@@ -184,7 +182,10 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
                 >
                   <div className="flex items-start gap-3">
                     {/* Avatar */}
-                    <button onClick={() => onProfileClick(match.userId)} className="relative flex-shrink-0">
+                    <button
+                      onClick={() => onProfileClick(match.userId)}
+                      className="relative flex-shrink-0"
+                    >
                       <Avatar src={match.photo} name={match.name} size={56} />
                       {match.availability?.availableNow && (
                         <div className="absolute bottom-0 right-0 w-4 h-4 bg-pos rounded-full border-2 border-wh flex items-center justify-center">
@@ -329,7 +330,10 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
                         )}
                       >
                         <Pin
-                          className={cn('w-4 h-4', match.isPinned ? 'text-a50 fill-a50' : 'text-i1')}
+                          className={cn(
+                            'w-4 h-4',
+                            match.isPinned ? 'text-a50 fill-a50' : 'text-i1',
+                          )}
                         />
                       </button>
                     )}

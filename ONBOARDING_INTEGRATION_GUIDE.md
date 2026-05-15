@@ -1,4 +1,5 @@
 # Onboarding & Authentication Integration Guide
+
 ## Step-by-Step Implementation for App.tsx
 
 **Created:** May 14, 2026  
@@ -9,6 +10,7 @@
 ## 📦 What We've Built
 
 ### New Components
+
 1. ✅ **OnboardingCarousel** - 3-slide splash screens
 2. ✅ **AuthModal** - Email/password + Google authentication
 3. ✅ **RoleSelectionScreen** - Worker/Employer/Both selection
@@ -16,6 +18,7 @@
 5. ✅ **GuestModePrompt** - Conversion modal for guests
 
 ### New Utilities
+
 1. ✅ **guestMode.ts** - Guest state management
 2. ✅ **authGuards.ts** - Protection helpers
 3. ✅ **AuthContext** - Updated with email/password methods
@@ -48,11 +51,7 @@ import {
   isGuestMode,
 } from './lib/guestMode';
 
-import {
-  isProfileComplete,
-  needsRoleSelection,
-  canAccessFeature,
-} from './lib/authGuards';
+import { isProfileComplete, needsRoleSelection, canAccessFeature } from './lib/authGuards';
 ```
 
 ### Step 2: Add New Screen Types
@@ -61,13 +60,13 @@ Update the Screen type union:
 
 ```typescript
 type Screen =
-  | 'onboarding-carousel'  // NEW
-  | 'auth-modal'           // NEW
-  | 'role-selection'       // NEW
-  | 'profile-setup'        // NEW
+  | 'onboarding-carousel' // NEW
+  | 'auth-modal' // NEW
+  | 'role-selection' // NEW
+  | 'profile-setup' // NEW
   | 'splash'
-  | 'mode-selector'
-  // ... existing screens
+  | 'mode-selector';
+// ... existing screens
 ```
 
 ### Step 3: Add New State Variables
@@ -92,7 +91,7 @@ function App({ currentUser }: AppProps) {
 
   // Onboarding state
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState(
-    localStorage.getItem('bayani_seen_onboarding') === 'true'
+    localStorage.getItem('bayani_seen_onboarding') === 'true',
   );
   const [selectedRole, setSelectedRole] = useState<AccountType | 'both' | null>(null);
 
@@ -159,11 +158,7 @@ const handleSkipOnboarding = () => {
   setCurrentScreen('card-stack');
 };
 
-const handleSignUpWithEmail = async (
-  email: string,
-  password: string,
-  name: string
-) => {
+const handleSignUpWithEmail = async (email: string, password: string, name: string) => {
   await signUpWithEmail(email, password, name);
   // After signup, show role selection
   setShowAuthModal(false);
@@ -173,7 +168,7 @@ const handleSignUpWithEmail = async (
 const handleLoginWithEmail = async (email: string, password: string) => {
   await signInWithEmail(email, password);
   setShowAuthModal(false);
-  
+
   // Check if profile is complete
   if (profile && isProfileComplete(profile)) {
     setCurrentScreen('card-stack');
@@ -187,7 +182,7 @@ const handleLoginWithEmail = async (email: string, password: string) => {
 const handleGoogleAuth = async () => {
   await signInWithGoogle();
   setShowAuthModal(false);
-  
+
   // Check if profile is complete
   if (profile && isProfileComplete(profile)) {
     setCurrentScreen('card-stack');
@@ -206,11 +201,11 @@ const handleRoleSelected = (role: AccountType | 'both') => {
 const handleProfileSetupComplete = async (profileData: Partial<UserProfile>) => {
   // Save profile data to Firestore
   await updateUserProfile(user!.uid, profileData);
-  
+
   // Clear guest state if was browsing as guest
   clearGuestState();
   setIsGuest(false);
-  
+
   // Refresh profile and go to main app
   await refreshProfile();
   setCurrentScreen('card-stack');
@@ -332,7 +327,7 @@ const handleSwipe = (direction: 'left' | 'right') => {
     handleGuestSwipe(direction);
     return;
   }
-  
+
   // Normal swipe logic
   // ...
 };
@@ -343,7 +338,7 @@ const handleViewFullProfile = () => {
     handleGuestViewProfile();
     return;
   }
-  
+
   setCurrentScreen('worker-detail');
 };
 
@@ -353,7 +348,7 @@ const handleMessage = () => {
     handleGuestMessage();
     return;
   }
-  
+
   // Open chat
   setCurrentScreen('chat');
 };
@@ -364,7 +359,7 @@ const handleBook = () => {
     handleGuestBooking();
     return;
   }
-  
+
   setCurrentScreen('booking');
 };
 ```
@@ -417,6 +412,7 @@ Add a profile completion nudge in the user profile screen:
 After integration, test these flows:
 
 ### New User Flow
+
 - [ ] See onboarding carousel (3 slides)
 - [ ] Click "Simulan Ngayon" on last slide
 - [ ] See auth modal
@@ -428,6 +424,7 @@ After integration, test these flows:
 - [ ] Complete profile → enter main app
 
 ### Guest Mode Flow
+
 - [ ] Skip onboarding
 - [ ] Browse map as guest
 - [ ] Swipe up to 10 profiles
@@ -437,11 +434,13 @@ After integration, test these flows:
 - [ ] Sign up from prompt → complete flow
 
 ### Returning User Flow
+
 - [ ] Already logged in → go straight to main app
 - [ ] Logged in but incomplete profile → see profile setup
 - [ ] Complete profile → access all features
 
 ### Auth Methods
+
 - [ ] Email/password signup works
 - [ ] Email verification sent
 - [ ] Email/password login works

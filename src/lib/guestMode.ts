@@ -58,7 +58,7 @@ export function incrementProfileView(): boolean {
   const state = getGuestState();
   state.profilesViewed += 1;
   saveGuestState(state);
-  
+
   return state.profilesViewed >= MAX_GUEST_SWIPES;
 }
 

@@ -4,20 +4,8 @@
  * Collects necessary fields for Worker/Employer profiles
  */
 
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  User,
-  Camera,
-  MapPin,
-  Wrench,
-  FileText,
-  DollarSign,
-  Building2,
-  ArrowRight,
-  ArrowLeft,
-  CheckCircle,
-  Briefcase,
-} from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowLeft, ArrowRight, Camera, CheckCircle, DollarSign, User } from 'lucide-react';
 import React, { useState } from 'react';
 import type { AccountType, UserProfile } from '../../types/matching';
 
@@ -66,7 +54,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
   // Define step flow based on account type
   const getStepFlow = (): Step[] => {
     const baseSteps: Step[] = ['photo', 'basic', 'location'];
-    
+
     if (isWorker && isEmployer) {
       return [...baseSteps, 'skills', 'rate', 'company'];
     } else if (isWorker) {
@@ -168,11 +156,9 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
             </button>
           )}
           <div className={currentStepIndex === 0 ? 'w-9' : ''} />
-          
-          <h1 className="font-brand font-bold text-lg text-i0">
-            Setup Profile
-          </h1>
-          
+
+          <h1 className="font-brand font-bold text-lg text-i0">Setup Profile</h1>
+
           <div className="w-9" />
         </div>
 
@@ -202,18 +188,14 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
             transition={{ duration: 0.3 }}
             className="p-6"
           >
-            {currentStep === 'photo' && (
-              <PhotoStep photoURL={photoURL} setPhotoURL={setPhotoURL} />
-            )}
+            {currentStep === 'photo' && <PhotoStep photoURL={photoURL} setPhotoURL={setPhotoURL} />}
             {currentStep === 'basic' && (
               <BasicInfoStep name={name} setName={setName} bio={bio} setBio={setBio} />
             )}
             {currentStep === 'location' && (
               <LocationStep location={location} setLocation={setLocation} />
             )}
-            {currentStep === 'skills' && (
-              <SkillsStep skills={skills} setSkills={setSkills} />
-            )}
+            {currentStep === 'skills' && <SkillsStep skills={skills} setSkills={setSkills} />}
             {currentStep === 'rate' && (
               <RateStep
                 hourlyRate={hourlyRate}
@@ -329,9 +311,7 @@ const BasicInfoStep: React.FC<{
 
     <div className="space-y-5">
       <div>
-        <label className="block font-body text-sm font-semibold text-i0 mb-2">
-          Full Name *
-        </label>
+        <label className="block font-body text-sm font-semibold text-i0 mb-2">Full Name *</label>
         <input
           type="text"
           value={name}
@@ -352,9 +332,7 @@ const BasicInfoStep: React.FC<{
           rows={5}
           className="w-full px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none resize-none"
         />
-        <p className="font-body text-xs text-i3 mt-1">
-          {bio.length}/20 characters
-        </p>
+        <p className="font-body text-xs text-i3 mt-1">{bio.length}/20 characters</p>
       </div>
     </div>
   </div>
@@ -372,9 +350,7 @@ const LocationStep: React.FC<{
 
     <div className="space-y-5">
       <div>
-        <label className="block font-body text-sm font-semibold text-i0 mb-2">
-          City *
-        </label>
+        <label className="block font-body text-sm font-semibold text-i0 mb-2">City *</label>
         <input
           type="text"
           value={location.city}
@@ -385,9 +361,7 @@ const LocationStep: React.FC<{
       </div>
 
       <div>
-        <label className="block font-body text-sm font-semibold text-i0 mb-2">
-          Full Address *
-        </label>
+        <label className="block font-body text-sm font-semibold text-i0 mb-2">Full Address *</label>
         <textarea
           value={location.address}
           onChange={(e) => setLocation({ ...location, address: e.target.value })}
@@ -407,8 +381,16 @@ const SkillsStep: React.FC<{
   const [inputValue, setInputValue] = useState('');
 
   const commonSkills = [
-    'Electrician', 'Plumber', 'Carpenter', 'Painter', 'Mason',
-    'Welder', 'A/C Repair', 'Driver', 'Cleaner', 'Cook',
+    'Electrician',
+    'Plumber',
+    'Carpenter',
+    'Painter',
+    'Mason',
+    'Welder',
+    'A/C Repair',
+    'Driver',
+    'Cleaner',
+    'Cook',
   ];
 
   const addSkill = (skill: string) => {
@@ -520,9 +502,7 @@ const RateStep: React.FC<{
             className="w-full pl-11 pr-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
           />
         </div>
-        <p className="font-body text-xs text-i3 mt-1">
-          Average rate in your area: ₱300-500/hour
-        </p>
+        <p className="font-body text-xs text-i3 mt-1">Average rate in your area: ₱300-500/hour</p>
       </div>
 
       <div>
@@ -565,9 +545,7 @@ const CompanyStep: React.FC<{
 
     <div className="space-y-5">
       <div>
-        <label className="block font-body text-sm font-semibold text-i0 mb-2">
-          Company Name *
-        </label>
+        <label className="block font-body text-sm font-semibold text-i0 mb-2">Company Name *</label>
         <input
           type="text"
           value={companyName}
@@ -578,9 +556,7 @@ const CompanyStep: React.FC<{
       </div>
 
       <div>
-        <label className="block font-body text-sm font-semibold text-i0 mb-2">
-          Industry
-        </label>
+        <label className="block font-body text-sm font-semibold text-i0 mb-2">Industry</label>
         <input
           type="text"
           value={companyIndustry}

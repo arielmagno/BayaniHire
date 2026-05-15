@@ -1,11 +1,11 @@
 // Export all screen components
 
 // Authentication & Onboarding
-export { default as OnboardingCarousel } from './OnboardingCarousel';
 export { default as AuthModal } from './AuthModal';
-export { default as RoleSelectionScreen } from './RoleSelectionScreen';
-export { default as ProfileSetupWizard } from './ProfileSetupWizard';
 export { default as GuestModePrompt } from './GuestModePrompt';
+export { default as OnboardingCarousel } from './OnboardingCarousel';
+export { default as ProfileSetupWizard } from './ProfileSetupWizard';
+export { default as RoleSelectionScreen } from './RoleSelectionScreen';
 
 export { AccessibilitySettings } from './AccessibilitySettings';
 // ❌ V1 removed: export { BottomNavigation } from './BottomNavigation';

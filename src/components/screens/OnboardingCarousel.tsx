@@ -4,17 +4,17 @@
  * 100% aligned with brand guidelines
  */
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  QrCode,
+  ArrowRight,
+  ChevronLeft,
   DollarSign,
   MessageSquare,
+  QrCode,
+  Shield,
   TrendingUp,
   Users,
-  Shield,
-  ArrowRight,
   Zap,
-  ChevronLeft,
 } from 'lucide-react';
 import React, { useState } from 'react';
 
@@ -23,10 +23,7 @@ interface OnboardingCarouselProps {
   onSkip?: () => void;
 }
 
-export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
-  onComplete,
-  onSkip,
-}) => {
+export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({ onComplete, onSkip }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
 
   const slides = [
@@ -37,11 +34,7 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
       description: 'Find carpenters, plumbers, electricians in your area',
       gradient: 'from-d80 via-d60 to-d50',
       illustration: 'connection',
-      features: [
-        'Walang middleman',
-        'Walang komisyon',
-        'Direct messaging',
-      ],
+      features: ['Walang middleman', 'Walang komisyon', 'Direct messaging'],
     },
     {
       id: 2,
@@ -67,8 +60,16 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
       gradient: 'from-g50 via-d60 to-a50',
       illustration: 'community',
       features: [
-        { role: 'worker', label: 'Mag-alok ng serbisyo', benefits: ['Set your own rates', 'Build your reputation', 'Get hired faster'] },
-        { role: 'employer', label: 'Humanap ng tulong', benefits: ['Find verified workers', 'Book instantly', 'No commission fees'] },
+        {
+          role: 'worker',
+          label: 'Mag-alok ng serbisyo',
+          benefits: ['Set your own rates', 'Build your reputation', 'Get hired faster'],
+        },
+        {
+          role: 'employer',
+          label: 'Humanap ng tulong',
+          benefits: ['Find verified workers', 'Book instantly', 'No commission fees'],
+        },
       ],
     },
   ];
@@ -126,8 +127,8 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
               index === currentSlide
                 ? 'w-8 bg-d60'
                 : index < currentSlide
-                ? 'w-4 bg-d60/50'
-                : 'w-4 bg-line'
+                  ? 'w-4 bg-d60/50'
+                  : 'w-4 bg-line'
             }`}
           />
         ))}
@@ -167,8 +168,7 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
             transition={{ delay: 0.3 }}
             className="text-center text-xs text-i3 mt-3 font-body"
           >
-            By continuing, you agree to our{' '}
-            <span className="text-d60 font-semibold">Terms</span> &{' '}
+            By continuing, you agree to our <span className="text-d60 font-semibold">Terms</span> &{' '}
             <span className="text-d60 font-semibold">Privacy Policy</span>
           </motion.p>
         )}
@@ -189,12 +189,8 @@ const Slide1: React.FC<{ data: any }> = ({ data }) => (
       <h1 className="font-brand font-bold text-[38px] leading-[1.1] text-wh mb-3 tracking-tight">
         {data.title}
       </h1>
-      <p className="font-body text-[17px] text-wh/90 leading-relaxed mb-2">
-        {data.subtitle}
-      </p>
-      <p className="font-body text-[15px] text-wh/70">
-        {data.description}
-      </p>
+      <p className="font-body text-[17px] text-wh/90 leading-relaxed mb-2">{data.subtitle}</p>
+      <p className="font-body text-[15px] text-wh/70">{data.description}</p>
     </motion.div>
 
     {/* Illustration: Handshake */}
@@ -208,7 +204,7 @@ const Slide1: React.FC<{ data: any }> = ({ data }) => (
         {/* Decorative circles */}
         <div className="absolute -top-4 -left-4 w-24 h-24 bg-wh/10 rounded-full blur-2xl" />
         <div className="absolute -bottom-4 -right-4 w-32 h-32 bg-a30/20 rounded-full blur-2xl" />
-        
+
         {/* Main illustration */}
         <div className="relative bg-wh/20 backdrop-blur-sm rounded-3xl p-8 border border-wh/30">
           <Users size={80} strokeWidth={1.5} className="text-wh" />
@@ -247,12 +243,8 @@ const Slide2: React.FC<{ data: any }> = ({ data }) => (
       <h1 className="font-brand font-bold text-[38px] leading-[1.1] text-i0 mb-3 tracking-tight">
         {data.title}
       </h1>
-      <p className="font-body text-[17px] text-i1 leading-relaxed mb-2">
-        {data.subtitle}
-      </p>
-      <p className="font-body text-[15px] text-i2">
-        {data.description}
-      </p>
+      <p className="font-body text-[17px] text-i1 leading-relaxed mb-2">{data.subtitle}</p>
+      <p className="font-body text-[15px] text-i2">{data.description}</p>
     </motion.div>
 
     {/* Feature grid */}
@@ -273,9 +265,7 @@ const Slide2: React.FC<{ data: any }> = ({ data }) => (
             <h3 className="font-body font-bold text-sm text-i0 mb-1 leading-tight">
               {feature.text}
             </h3>
-            <p className="font-body text-xs text-i3 leading-snug">
-              {feature.subtext}
-            </p>
+            <p className="font-body text-xs text-i3 leading-snug">{feature.subtext}</p>
           </motion.div>
         );
       })}
@@ -295,12 +285,8 @@ const Slide3: React.FC<{ data: any }> = ({ data }) => (
       <h1 className="font-brand font-bold text-[38px] leading-[1.1] text-wh mb-3 tracking-tight">
         {data.title}
       </h1>
-      <p className="font-body text-[17px] text-wh/90 leading-relaxed mb-2">
-        {data.subtitle}
-      </p>
-      <p className="font-body text-[15px] text-wh/80">
-        {data.description}
-      </p>
+      <p className="font-body text-[17px] text-wh/90 leading-relaxed mb-2">{data.subtitle}</p>
+      <p className="font-body text-[15px] text-wh/80">{data.description}</p>
     </motion.div>
 
     {/* Role cards */}
@@ -313,9 +299,7 @@ const Slide3: React.FC<{ data: any }> = ({ data }) => (
           transition={{ delay: 0.3 + index * 0.2 }}
           className="bg-wh/95 backdrop-blur-sm rounded-2xl p-5 border border-wh shadow-lg flex-1"
         >
-          <h3 className="font-brand font-bold text-xl text-i0 mb-3">
-            {item.label}
-          </h3>
+          <h3 className="font-brand font-bold text-xl text-i0 mb-3">{item.label}</h3>
           <ul className="space-y-2">
             {item.benefits.map((benefit: string, i: number) => (
               <li key={i} className="flex items-start gap-2">
@@ -328,9 +312,7 @@ const Slide3: React.FC<{ data: any }> = ({ data }) => (
                     <Users size={12} strokeWidth={3} className="text-wh" />
                   </motion.div>
                 </div>
-                <span className="font-body text-sm text-i1 leading-snug">
-                  {benefit}
-                </span>
+                <span className="font-body text-sm text-i1 leading-snug">{benefit}</span>
               </li>
             ))}
           </ul>
@@ -347,12 +329,8 @@ const Slide3: React.FC<{ data: any }> = ({ data }) => (
     >
       <Shield size={24} strokeWidth={2} className="text-wh" />
       <div className="text-left">
-        <p className="font-body font-bold text-sm text-wh">
-          Trusted by 50,000+ Filipinos
-        </p>
-        <p className="font-body text-xs text-wh/80">
-          Join the community today
-        </p>
+        <p className="font-body font-bold text-sm text-wh">Trusted by 50,000+ Filipinos</p>
+        <p className="font-body text-xs text-wh/80">Join the community today</p>
       </div>
     </motion.div>
   </div>

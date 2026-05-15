@@ -1,4 +1,3 @@
-
 /**
  * RoleSelectionScreen Component
  * Ask user to choose between Worker, Employer, or Both roles
@@ -6,7 +5,7 @@
  */
 
 import { motion } from 'framer-motion';
-import { Wrench, Briefcase, Users, ArrowRight } from 'lucide-react';
+import { ArrowRight, Briefcase, Users, Wrench } from 'lucide-react';
 import React, { useState } from 'react';
 import type { AccountType } from '../../types/matching';
 
@@ -17,10 +16,7 @@ interface RoleSelectionScreenProps {
 
 type RoleOption = AccountType | 'both';
 
-export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
-  onSelect,
-  userName,
-}) => {
+export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSelect, userName }) => {
   const [selected, setSelected] = useState<RoleOption | null>(null);
 
   const roles = [
@@ -28,8 +24,8 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
       id: 'freelancer' as RoleOption,
       icon: Wrench,
       title: "I'm a Worker",
-      tagalog: "Manggagawa ako",
-      description: "Offer services and get hired",
+      tagalog: 'Manggagawa ako',
+      description: 'Offer services and get hired',
       gradient: 'from-d60 to-d80',
       benefits: [
         'Set your own rates',
@@ -42,8 +38,8 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
       id: 'hiring-manager' as RoleOption,
       icon: Briefcase,
       title: "I'm Hiring",
-      tagalog: "Nangangailangan ako",
-      description: "Find and hire skilled workers",
+      tagalog: 'Nangangailangan ako',
+      description: 'Find and hire skilled workers',
       gradient: 'from-a50 to-a60',
       benefits: [
         'Find verified workers',
@@ -55,9 +51,9 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
     {
       id: 'both' as RoleOption,
       icon: Users,
-      title: "Both",
-      tagalog: "Pareho",
-      description: "Offer services and hire workers",
+      title: 'Both',
+      tagalog: 'Pareho',
+      description: 'Offer services and hire workers',
       gradient: 'from-g50 to-g60',
       benefits: [
         'Dual profile access',
@@ -119,7 +115,7 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
                 <div className={`bg-gradient-to-br ${role.gradient} px-5 py-5 relative`}>
                   {/* Decorative elements */}
                   <div className="absolute -top-10 -right-10 w-32 h-32 bg-wh/10 rounded-full blur-2xl" />
-                  
+
                   <div className="relative flex items-center justify-between">
                     <div className="flex items-center gap-4">
                       <div className="w-14 h-14 bg-wh/20 backdrop-blur-sm rounded-2xl flex items-center justify-center border border-wh/30">
@@ -129,9 +125,7 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
                         <h3 className="font-brand font-bold text-xl text-wh mb-0.5">
                           {role.title}
                         </h3>
-                        <p className="font-body text-sm text-wh/80">
-                          {role.tagalog}
-                        </p>
+                        <p className="font-body text-sm text-wh/80">{role.tagalog}</p>
                       </div>
                     </div>
                     <ArrowRight
@@ -146,15 +140,10 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
 
                 {/* Benefits list */}
                 <div className="bg-wh px-5 py-4">
-                  <p className="font-body text-sm text-i2 mb-3">
-                    {role.description}
-                  </p>
+                  <p className="font-body text-sm text-i2 mb-3">{role.description}</p>
                   <div className="grid grid-cols-2 gap-2">
                     {role.benefits.map((benefit, i) => (
-                      <div
-                        key={i}
-                        className="flex items-start gap-2"
-                      >
+                      <div key={i} className="flex items-start gap-2">
                         <div className="mt-1 w-1 h-1 rounded-full bg-d60 flex-shrink-0" />
                         <span className="font-body text-xs text-i1 text-left leading-tight">
                           {benefit}

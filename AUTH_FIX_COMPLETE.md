@@ -8,6 +8,7 @@
 ## 🐛 Problem
 
 Google and email authentication were failing with Firestore permission errors:
+
 ```
 PERMISSION_DENIED: false for 'create' @ L6
 Property kbCreditBalance is undefined on object.
@@ -16,10 +17,12 @@ Property kbCreditBalance is undefined on object.
 ## 🔍 Root Cause
 
 **Field name mismatch between code and Firestore security rules:**
+
 - Security rules required: `kbCreditBalance`
 - Code was using: `bhCreditBalance` (BayaniHire Credit Balance)
 
 The Firestore rules explicitly check for `kbCreditBalance` to exist and be exactly 500 on user creation:
+
 ```javascript
 allow create: if incoming().kbCreditBalance == 500 || incoming().kbCreditBalance == 500.0
 ```
@@ -49,6 +52,7 @@ Updated all occurrences of `bhCreditBalance` to `kbCreditBalance` to match secur
 ## 🎯 Authentication Flow Now Works
 
 ### Email/Password Signup
+
 1. User enters email, password, name
 2. Firebase creates auth user
 3. Firestore profile created with:
@@ -59,11 +63,13 @@ Updated all occurrences of `bhCreditBalance` to `kbCreditBalance` to match secur
    - All other required fields ✅
 
 ### Google Sign-In
+
 1. User clicks Google button
 2. Firebase handles OAuth
 3. Firestore profile auto-created with same fields as above
 
 ### Email/Password Login
+
 1. User enters credentials
 2. Firebase authenticates
 3. Profile loaded from Firestore
@@ -72,6 +78,7 @@ Updated all occurrences of `bhCreditBalance` to `kbCreditBalance` to match secur
 ## 🧪 Testing
 
 Build successful - no errors:
+
 ```bash
 npm run build
 ✓ 2280 modules transformed
@@ -91,6 +98,7 @@ npm run build
 ## 🚀 Next Steps
 
 Authentication is now fully functional. Users can:
+
 - ✅ Sign up with email/password
 - ✅ Sign in with Google
 - ✅ Login with existing credentials

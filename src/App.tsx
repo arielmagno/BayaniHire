@@ -23,11 +23,9 @@ import {
   JobDetailScreenWrapper,
   JobInvitations,
   JobSelectionModal,
-  LoginScreen,
   MatchesListWrapperV2,
   MatchNotificationModal,
   ModeSelector,
-  OnboardingCarousel,
   OnboardingLocation,
   OnboardingPurpose,
   OnboardingSkills,
@@ -54,13 +52,11 @@ import type { UserMode } from './components/screens/ModeToggle';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { MatchProvider, useMatch } from './context/MatchContext';
-import { canAccessFeature, isProfileComplete, needsRoleSelection } from './lib/authGuards';
+import { isProfileComplete, needsRoleSelection } from './lib/authGuards';
 import {
   clearGuestState,
   getRemainingSwipes,
-  hasReachedSwipeLimit,
   incrementProfileView,
-  isGuestMode,
   recordPromptShown,
 } from './lib/guestMode';
 import { createJobPosting } from './lib/jobAPI';
@@ -219,7 +215,8 @@ function App({ currentUser }: AppProps) {
     <AccessibilityProvider>
       <MatchProvider
         currentUser={
-          currentUser || ({
+          currentUser ||
+          ({
             id: 'guest',
             name: 'Guest',
             location: { lat: 14.5995, lng: 120.9842, address: 'Manila, Philippines' },
@@ -232,7 +229,11 @@ function App({ currentUser }: AppProps) {
         demoMode={true}
         availableProfiles={availableProfiles}
       >
-        <AppInner currentUser={currentUser} availableProfiles={availableProfiles} isGuest={isGuestUser} />
+        <AppInner
+          currentUser={currentUser}
+          availableProfiles={availableProfiles}
+          isGuest={isGuestUser}
+        />
       </MatchProvider>
     </AccessibilityProvider>
   );
@@ -248,7 +249,13 @@ interface AppInnerProps {
 function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProps) {
   // Get swipe function from MatchContext (now inside MatchProvider)
   const { swipe: matchContextSwipe } = useMatch();
-  const { user, profile: authProfile, signUpWithEmail, signInWithEmail, signInWithGoogle } = useAuth();
+  const {
+    user,
+    profile: authProfile,
+    signUpWithEmail,
+    signInWithEmail,
+    signInWithGoogle,
+  } = useAuth();
 
   // Guest mode state
   const [showGuestPrompt, setShowGuestPrompt] = useState(false);
@@ -538,7 +545,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               {/* Added pb-16 for bottom nav space */}
               <CardStackViewV2
                 currentUser={
-                  currentUser || ({
+                  currentUser ||
+                  ({
                     id: 'guest',
                     name: 'Guest',
                     location: { lat: 14.5995, lng: 120.9842, address: 'Manila, Philippines' },
@@ -1804,12 +1812,12 @@ function AppContent() {
 
   // Onboarding state
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState(
-    localStorage.getItem('bayani_seen_onboarding') === 'true'
+    localStorage.getItem('bayani_seen_onboarding') === 'true',
   );
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'signup' | 'login'>('signup');
   const [selectedRole, setSelectedRole] = useState<'freelancer' | 'hiring-manager' | 'both' | null>(
-    null
+    null,
   );
   const [onboardingScreen, setOnboardingScreen] = useState<
     'carousel' | 'auth' | 'role' | 'profile-setup' | 'complete'
@@ -1817,7 +1825,14 @@ function AppContent() {
 
   // Show loading spinner while checking auth state or loading profile
   if (loading || (user && !profile)) {
-    console.log('⏳ Showing loading screen - loading:', loading, 'user:', !!user, 'profile:', !!profile);
+    console.log(
+      '⏳ Showing loading screen - loading:',
+      loading,
+      'user:',
+      !!user,
+      'profile:',
+      !!profile,
+    );
     return (
       <div className="min-h-screen bg-gradient-to-br from-teal-400 to-blue-500 flex items-center justify-center">
         <div className="text-center">

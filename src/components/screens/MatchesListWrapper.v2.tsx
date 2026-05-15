@@ -67,7 +67,7 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
         otherUserIds.map(async (uid) => {
           try {
             const profile = await getUserProfile(uid);
-            return profile ? [uid, profile] as [string, UserProfile] : null;
+            return profile ? ([uid, profile] as [string, UserProfile]) : null;
           } catch (error) {
             console.warn(`⚠️ Failed to fetch profile for ${uid}:`, error);
             return null;
@@ -152,7 +152,9 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
             ? formatRelativeTime(conversation.lastMessage.timestamp)
             : undefined,
           unread: conversation.unreadCount?.[user.uid] || 0,
-          matchedAt: conversation.createdAt ? new Date(conversation.createdAt).toISOString() : new Date().toISOString(),
+          matchedAt: conversation.createdAt
+            ? new Date(conversation.createdAt).toISOString()
+            : new Date().toISOString(),
           skills: profile.skills || [],
           rating: profile.rating,
           distance: undefined, // TODO: Calculate from user's location

@@ -1,4 +1,5 @@
 # BayaniHire Onboarding & Authentication Plan
+
 ## Product Manager: Implementation Roadmap
 
 **Date:** May 14, 2026  
@@ -10,6 +11,7 @@
 ## 🎯 Executive Summary
 
 Implement a comprehensive onboarding and authentication experience that:
+
 - Allows guest exploration with strategic conversion prompts
 - Showcases BayaniHire's unique value propositions
 - Collects necessary profile data for optimal matching
@@ -63,12 +65,13 @@ Implement a comprehensive onboarding and authentication experience that:
 
 ### Splash Screens (3 Slides)
 
-#### Slide 1: "Trabaho Dito, Bayani Rito" 
+#### Slide 1: "Trabaho Dito, Bayani Rito"
+
 **Hero Message:** What BayaniHire Is
 
 - **Visual:** Illustrated Filipino worker + employer shaking hands
 - **Colors:** Gradient from Dagat 60 (#12A898) to Dagat 80 (#08574D)
-- **Typography:** 
+- **Typography:**
   - Headline: Bricolage Grotesque Bold, 32px, text-wh
   - Body: Figtree Regular, 16px, text-wh/80
 - **Content:**
@@ -77,6 +80,7 @@ Implement a comprehensive onboarding and authentication experience that:
   - "Walang middleman, walang komisyon"
 
 #### Slide 2: "What Makes Us Different"
+
 **Hero Message:** Unique Features
 
 - **Visual:** QR code scan animation + ₱ symbols
@@ -90,6 +94,7 @@ Implement a comprehensive onboarding and authentication experience that:
   - 🤝 **Community Trust** - Real reviews from real people
 
 #### Slide 3: "Join the Bayani Community"
+
 **Hero Message:** Who It's For
 
 - **Visual:** Split screen - Worker on left, Employer on right
@@ -104,6 +109,7 @@ Implement a comprehensive onboarding and authentication experience that:
 ## 🔐 Authentication Specifications
 
 ### Email & Password Signup
+
 ```typescript
 // New fields to add to UserProfile
 interface SignupData {
@@ -121,6 +127,7 @@ interface SignupData {
 ```
 
 ### Google OAuth (Existing)
+
 - Keep current implementation
 - After Google auth, still show role selection
 
@@ -129,9 +136,11 @@ interface SignupData {
 ## 👤 Profile Fields Audit
 
 ### Worker Profile (Required Fields)
+
 Based on `UnifiedProfile.tsx` and `UserProfile` interface:
 
 #### Critical (Block app access if missing):
+
 - ✅ `name` - Full name
 - ✅ `photoURL` - Profile photo
 - ✅ `skills` - Array of skills (min 1)
@@ -139,12 +148,14 @@ Based on `UnifiedProfile.tsx` and `UserProfile` interface:
 - ✅ `accountType` - Set to 'freelancer'
 
 #### Important (Nudge completion to 50%+):
+
 - ⚠️ `bio` - Personal description (min 50 chars)
 - ⚠️ `hourlyRate` - Price per hour (number)
 - ⚠️ `yearsOfExperience` - Number of years
 - ⚠️ `tagline` - Short catchphrase (e.g., "20 Years Master Electrician")
 
 #### Optional (Increase to 100%):
+
 - 📋 `portfolioItems` - Work samples
 - 📋 `certifications` - TESDA, licenses
 - 📋 `languages` - ['Tagalog', 'Cebuano', 'English']
@@ -154,17 +165,20 @@ Based on `UnifiedProfile.tsx` and `UserProfile` interface:
 ### Employer Profile (Required Fields)
 
 #### Critical (Block app access if missing):
+
 - ✅ `name` - Full name or company name
 - ✅ `photoURL` - Profile/company logo
 - ✅ `location` - { lat, lng, address, city }
 - ✅ `accountType` - Set to 'hiring-manager'
 
 #### Important (Nudge completion):
+
 - ⚠️ `companyInfo.companyName` - Business name
 - ⚠️ `companyInfo.industry` - Type of business
 - ⚠️ `companyInfo.description` - About the company
 
 #### Optional:
+
 - 📋 `companyInfo.companySize` - '2-10', '11-50', etc.
 - 📋 `companyInfo.website` - Company website URL
 
@@ -173,6 +187,7 @@ Based on `UnifiedProfile.tsx` and `UserProfile` interface:
 ## 🚧 Guest Mode Implementation
 
 ### Storage Strategy
+
 ```typescript
 // Use localStorage to track guest state
 interface GuestState {
@@ -183,15 +198,19 @@ interface GuestState {
 }
 
 // Example
-localStorage.setItem('bayani_guest_state', JSON.stringify({
-  isGuest: true,
-  profilesViewed: 7,
-  firstVisit: '2026-05-14T10:30:00Z',
-  conversionPromptShown: 2
-}));
+localStorage.setItem(
+  'bayani_guest_state',
+  JSON.stringify({
+    isGuest: true,
+    profilesViewed: 7,
+    firstVisit: '2026-05-14T10:30:00Z',
+    conversionPromptShown: 2,
+  }),
+);
 ```
 
 ### Blocked Actions (Show signup prompt)
+
 1. **View Full Profile** - When clicking "View Profile" from card
 2. **Message Worker** - Any messaging attempt
 3. **Book/Hire** - Any booking action
@@ -199,6 +218,7 @@ localStorage.setItem('bayani_guest_state', JSON.stringify({
 5. **Post Job** - Employers only feature
 
 ### Allowed Actions (No signup needed)
+
 1. ✅ Browse Tahanan map
 2. ✅ See worker cards (limited info)
 3. ✅ Swipe up to 10 profiles
@@ -210,33 +230,35 @@ localStorage.setItem('bayani_guest_state', JSON.stringify({
 ## 📐 Profile Completion Tracking
 
 ### Calculation Logic (Upwork-style)
+
 ```typescript
 function calculateProfileCompletion(profile: UserProfile): number {
   let score = 0;
-  
+
   // Photo (20 points)
   if (profile.photoURL) score += 20;
-  
+
   // Bio (20 points)
   if (profile.bio && profile.bio.length > 50) score += 20;
-  
+
   // Skills (15 points)
   if (profile.skills && profile.skills.length >= 3) score += 15;
-  
+
   // Hourly Rate (15 points) - Workers only
   if (profile.hourlyRate) score += 15;
-  
+
   // Portfolio (15 points) - Workers only
   if (profile.portfolioItems && profile.portfolioItems.length > 0) score += 15;
-  
+
   // Verification (15 points)
   if (profile.verificationTier && profile.verificationTier >= 2) score += 15;
-  
+
   return score; // Max 100
 }
 ```
 
 ### UI Display
+
 - **Progress bar** in profile header (0-100%)
 - **Color coding:**
   - 0-30%: text-neg (red)
@@ -284,11 +306,13 @@ function calculateProfileCompletion(profile: UserProfile): number {
 ## 📊 Success Metrics
 
 ### Conversion Targets
+
 - **Guest → Signup:** 30% within 7 days
 - **Signup → Profile 50%:** 70% within 24 hours
 - **Profile 50% → 100%:** 40% within 30 days
 
 ### User Experience Metrics
+
 - **Time to First Swipe:** < 30 seconds (guest)
 - **Time to Signup:** < 5 minutes from prompt
 - **Profile Setup Completion:** < 10 minutes

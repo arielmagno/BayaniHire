@@ -136,7 +136,9 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
           {/* Content */}
           <div className="flex-1 min-w-0">
             <h4 className="font-body font-semibold text-base text-wh mb-0.5">{toast.title}</h4>
-            {toast.message && <p className="font-body text-sm text-wh/90 leading-relaxed">{toast.message}</p>}
+            {toast.message && (
+              <p className="font-body text-sm text-wh/90 leading-relaxed">{toast.message}</p>
+            )}
           </div>
 
           {/* Close Button */}

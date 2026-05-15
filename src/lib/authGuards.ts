@@ -54,7 +54,7 @@ export function needsRoleSelection(profile: UserProfile | null): boolean {
 export function canAccessFeature(
   feature: 'message' | 'booking' | 'post-job' | 'view-profile' | 'match',
   isAuthenticated: boolean,
-  profile: UserProfile | null
+  profile: UserProfile | null,
 ): string | null {
   // Must be authenticated
   if (!isAuthenticated) {

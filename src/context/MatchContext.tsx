@@ -92,12 +92,18 @@ const isTestModeEnabled = () => {
 
 const getTestUserIds = (): string[] => {
   const ids = import.meta.env.VITE_TEST_USER_IDS || '';
-  return ids.split(',').map((id: string) => id.trim()).filter(Boolean);
+  return ids
+    .split(',')
+    .map((id: string) => id.trim())
+    .filter(Boolean);
 };
 
 const getTestProfileIds = (): string[] => {
   const ids = import.meta.env.VITE_TEST_PROFILE_IDS || '';
-  return ids.split(',').map((id: string) => id.trim()).filter(Boolean);
+  return ids
+    .split(',')
+    .map((id: string) => id.trim())
+    .filter(Boolean);
 };
 
 const isTestUser = (userId: string | undefined): boolean => {
@@ -701,7 +707,10 @@ export function MatchProvider({
             setSwipedInSession((prev) => new Set(prev).add(targetId));
           }
 
-          console.log('✅ Demo swipe complete:', { simulateMatch, isTestProfile: isTestProfile(targetId) });
+          console.log('✅ Demo swipe complete:', {
+            simulateMatch,
+            isTestProfile: isTestProfile(targetId),
+          });
           console.log('👆 ===== SWIPE ACTION END (demo) =====');
           return {
             action,

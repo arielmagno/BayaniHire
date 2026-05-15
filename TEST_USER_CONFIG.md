@@ -3,6 +3,7 @@
 ## Overview
 
 BayaniHire includes a test mode configuration that allows specific users to:
+
 - **Bypass daily swipe limits** (unlimited swipes)
 - **Auto-match with designated test profiles** (instant matches for testing workflow)
 
@@ -26,20 +27,26 @@ VITE_TEST_PROFILE_IDS=4,5,6,7,8,9,10
 ### How It Works
 
 #### 1. Test Users (Unlimited Swipes)
+
 Any user ID listed in `VITE_TEST_USER_IDS` will:
+
 - ✅ Bypass daily swipe limits (can swipe unlimited times)
 - ✅ Not count against the FREE_TIER_DAILY_LIMIT (10 swipes/day)
 - ✅ See console logs: `🧪 Test user detected - unlimited swipes enabled`
 
 #### 2. Test Profiles (Auto-Match)
+
 When a **test user** likes a **test profile**:
+
 - ✅ Automatically creates a match (100% match rate)
 - ✅ Shows match notification modal
 - ✅ Unlocks messaging tab
 - ✅ Console logs: `🧪 Auto-matching test user with test profile: [ID]`
 
 #### 3. Regular Match Simulation
+
 If `VITE_MATCH_SIMULATION=true` and profiles are NOT test profiles:
+
 - Uses existing 30% random match simulation
 - Falls back to standard matching logic
 
@@ -54,6 +61,7 @@ VITE_TEST_PROFILE_IDS=4,5,6,7,8,9,10
 ```
 
 With mock data profiles (IDs 1-60):
+
 - User with ID "1", "2", or "3" = **unlimited swipes**
 - When user "1" likes profile "4" = **instant match**
 - When user "1" likes profile "15" = **30% chance match** (not a test profile)
@@ -67,6 +75,7 @@ VITE_TEST_PROFILE_IDS=ghi789rst,jkl012mno
 ```
 
 With Firebase user IDs:
+
 - User "abc123xyz" = **unlimited swipes**
 - When user "abc123xyz" likes "ghi789rst" = **instant match**
 
@@ -80,6 +89,7 @@ With Firebase user IDs:
 ```
 
 Test mode features are disabled:
+
 - All users subject to daily limits
 - Standard matching algorithm applies
 
@@ -103,6 +113,7 @@ When test mode is enabled, you'll see:
 ## Testing the Hiring Workflow
 
 ### Step 1: Set up test users
+
 ```env
 VITE_TEST_MODE_ENABLED=true
 VITE_TEST_USER_IDS=1,2  # Your test accounts
@@ -110,20 +121,24 @@ VITE_TEST_PROFILE_IDS=3,4,5,6,7,8,9,10  # Test worker profiles
 ```
 
 ### Step 2: Login as test user (ID: 1)
+
 - Navigate to Swipe tab
 - See 60+ profiles loaded
 
 ### Step 3: Swipe right on test profiles (4, 5, 6)
+
 - Instant match notification
 - "Send Message" button appears
 - Messaging tab unlocked
 
 ### Step 4: Test unlimited swipes
+
 - Swipe 20+ times (normally limited to 10/day)
 - No daily limit modal appears
 - Can continue testing workflow
 
 ### Step 5: Test job hiring flow
+
 - Message matched profiles
 - Negotiate rates
 - Book/hire workers
@@ -140,17 +155,20 @@ VITE_TEST_PROFILE_IDS=3,4,5,6,7,8,9,10  # Test worker profiles
 ## Troubleshooting
 
 ### "Test mode not working"
+
 1. Check `.env` file has `VITE_TEST_MODE_ENABLED=true`
 2. Restart dev server (Vite needs restart for .env changes)
 3. Check console for test mode logs
 4. Verify user ID matches exactly (case-sensitive)
 
 ### "Still hitting daily limits"
+
 1. Confirm current user ID is in `VITE_TEST_USER_IDS`
 2. Check console for `🧪 Test user detected` message
 3. Verify `.env` syntax (comma-separated, no spaces around commas)
 
 ### "Auto-match not working"
+
 1. Both user AND profile must be in test lists
 2. Only works for "like" actions (not "pass")
 3. Only works in demo mode (`demoMode={true}`)

@@ -55,17 +55,17 @@ Quick visual reference for all implemented features with component locations.
 
 ### Feature Locations
 
-| Feature | Location | Color/Style |
-|---------|----------|-------------|
-| **Active Badge** | Header right | `bg-pos/10 border-pos/20` green |
-| **Filter Tabs** | Below header | `bg-d60 text-wh` when active |
-| **Match Quality** | Card top | `bg-g10 border-g30` gold badge (≥80%) |
-| **Pin Icon** | Card top | `text-a50 fill-a50` orange |
-| **Online Dot** | Avatar bottom-right | `bg-pos` green with Zap icon |
-| **Verification Badge** | Avatar top-right | `bg-d60` teal CheckCircle |
-| **Unread Badge** | Card top-right | `bg-neg` red circle |
-| **Quick Actions** | Card bottom | d60/i0 4-button bar |
-| **Job Status** | Below actions | Red (urgent), Orange (ongoing), Green (completed) |
+| Feature                | Location            | Color/Style                                       |
+| ---------------------- | ------------------- | ------------------------------------------------- |
+| **Active Badge**       | Header right        | `bg-pos/10 border-pos/20` green                   |
+| **Filter Tabs**        | Below header        | `bg-d60 text-wh` when active                      |
+| **Match Quality**      | Card top            | `bg-g10 border-g30` gold badge (≥80%)             |
+| **Pin Icon**           | Card top            | `text-a50 fill-a50` orange                        |
+| **Online Dot**         | Avatar bottom-right | `bg-pos` green with Zap icon                      |
+| **Verification Badge** | Avatar top-right    | `bg-d60` teal CheckCircle                         |
+| **Unread Badge**       | Card top-right      | `bg-neg` red circle                               |
+| **Quick Actions**      | Card bottom         | d60/i0 4-button bar                               |
+| **Job Status**         | Below actions       | Red (urgent), Orange (ongoing), Green (completed) |
 
 ---
 
@@ -135,38 +135,42 @@ Quick visual reference for all implemented features with component locations.
 
 ### Feature Locations
 
-| Feature | Location | Color/Style |
-|---------|----------|-------------|
-| **Worker Preview** | Header | 48px avatar, name (text-lg), online status |
-| **Quick Info** | Below header | `bg-d10 border-d30` teal tinted bar |
-| **Action Bar** | Below quick info | Horizontal scroll, d60/i1/g50/a50 buttons |
-| **Job Tracker** | Below actions | Orange pulse (in-progress), green (complete) |
-| **Safety Alert** | First message | `bg-a50/10 border-a50/30` orange with Shield icon |
-| **Messages** | Main area | d60 for me, white for them, 74% max-width |
-| **Rate Offers** | Inline | `bg-g10 border-g30` gold cards with actions |
-| **Quick Replies** | Above input | d60 chips, slides up animated |
-| **Start Job CTA** | Above input | `bg-pos` green, full-width, only if not started |
-| **Input Bar** | Bottom | 2px focus ring, animated send button |
+| Feature            | Location         | Color/Style                                       |
+| ------------------ | ---------------- | ------------------------------------------------- |
+| **Worker Preview** | Header           | 48px avatar, name (text-lg), online status        |
+| **Quick Info**     | Below header     | `bg-d10 border-d30` teal tinted bar               |
+| **Action Bar**     | Below quick info | Horizontal scroll, d60/i1/g50/a50 buttons         |
+| **Job Tracker**    | Below actions    | Orange pulse (in-progress), green (complete)      |
+| **Safety Alert**   | First message    | `bg-a50/10 border-a50/30` orange with Shield icon |
+| **Messages**       | Main area        | d60 for me, white for them, 74% max-width         |
+| **Rate Offers**    | Inline           | `bg-g10 border-g30` gold cards with actions       |
+| **Quick Replies**  | Above input      | d60 chips, slides up animated                     |
+| **Start Job CTA**  | Above input      | `bg-pos` green, full-width, only if not started   |
+| **Input Bar**      | Bottom           | 2px focus ring, animated send button              |
 
 ---
 
 ## 🎨 Color Reference
 
 ### Primary Actions
+
 - **d60 (Dagat #12A898)**: Chat button, send button, user messages, primary actions
 - **d10/d20/d30**: Lighter tints for backgrounds, borders
 
-### Secondary Actions  
+### Secondary Actions
+
 - **i0/5 to i0/20**: Neutral gray backgrounds for secondary buttons
 - **i1/i2/i3**: Text hierarchy (darkest to lightest)
 
 ### Accent Colors
+
 - **a50 (Apoy #FF5F1F)**: Urgent jobs, safety alerts, negotiate action, pin
 - **g50 (Araw #F0A500)**: Match quality, rates, tip action, gold accents
 - **pos (Green #16A057)**: Available, completed, success, start job
 - **neg (Red #D93025)**: Urgent, unread badges, errors
 
 ### Surfaces
+
 - **wh (White #FFFFFF)**: Card backgrounds, message bubbles
 - **bg (Lupa #F5F2EE)**: Screen background
 - **line (Border #E2DDD8)**: Subtle borders
@@ -176,11 +180,12 @@ Quick visual reference for all implemented features with component locations.
 ## 📏 Spacing & Sizing
 
 ### Typography
+
 ```css
 Headings (font-brand Bricolage Grotesque):
   - text-3xl (30px): Large emphasis
   - text-2xl (24px): Rate amounts
-  - text-xl (20px): Worker names  
+  - text-xl (20px): Worker names
   - text-lg (18px): Section headers
 
 Body (font-body Figtree):
@@ -196,6 +201,7 @@ Font Weights:
 ```
 
 ### Touch Targets
+
 ```css
 Minimum Sizes:
   - 44px: iOS standard (icons, small buttons)
@@ -209,6 +215,7 @@ Padding:
 ```
 
 ### Spacing Scale
+
 ```css
 Gaps & Margins:
   - gap-2 (8px): Icon + text
@@ -224,6 +231,7 @@ Gaps & Margins:
 ## 🎯 Interactive States
 
 ### Buttons
+
 ```tsx
 Default:      bg-d60 text-wh
 Hover:        bg-d50 (slightly darker)
@@ -232,6 +240,7 @@ Disabled:     bg-i0/10 text-i3 cursor-not-allowed
 ```
 
 ### Cards
+
 ```tsx
 Default:      border-line shadow-sm
 Unread:       border-d30 shadow-lg (emphasized)
@@ -239,6 +248,7 @@ Hover:        border-d20 (subtle feedback)
 ```
 
 ### Inputs
+
 ```tsx
 Default:      border-line
 Focus:        border-d60 ring-2 ring-d10
@@ -251,45 +261,47 @@ Empty:        Send button: bg-i0/10 (disabled)
 ## 🔧 Component Props Quick Reference
 
 ### MatchesListV2
+
 ```tsx
 interface MatchesListV2Props {
-  matches: Match[]              // Array of conversations
-  onMatchClick: (id) => void   // Open chat
-  onProfileClick: (id) => void // Open profile
-  onPinToggle?: (id) => void   // Toggle pin
+  matches: Match[]; // Array of conversations
+  onMatchClick: (id) => void; // Open chat
+  onProfileClick: (id) => void; // Open profile
+  onPinToggle?: (id) => void; // Toggle pin
 }
 ```
 
 ### ChatInterfaceV2
+
 ```tsx
 interface ChatInterfaceV2Props {
   // Worker info
-  matchName: string
-  matchPhoto: string
-  matchSkill?: string
-  matchRating?: number
-  matchYearsExp?: number
-  matchHourlyRate?: number
-  matchPortfolioCount?: number
-  
+  matchName: string;
+  matchPhoto: string;
+  matchSkill?: string;
+  matchRating?: number;
+  matchYearsExp?: number;
+  matchHourlyRate?: number;
+  matchPortfolioCount?: number;
+
   // Messages
-  messages: Message[]
-  available?: boolean
-  verified?: number
-  
+  messages: Message[];
+  available?: boolean;
+  verified?: number;
+
   // Job tracking
-  jobStatus?: 'not-started' | 'in-progress' | 'completed'
-  
+  jobStatus?: 'not-started' | 'in-progress' | 'completed';
+
   // Callbacks
-  onSendMessage: (text, type?, metadata?) => void
-  onBack: () => void
-  onViewProfile: () => void
-  onViewPortfolio?: () => void      // Opens portfolio tab
-  onSchedule?: () => void           // Calendar integration
-  onShareLocation?: () => void      // Location sharing
-  onSendTip?: () => void           // Navigate to tip screen
-  onStartJob?: () => void          // Navigate to QR check-in
-  onCompleteJob?: () => void       // Mark job complete
+  onSendMessage: (text, type?, metadata?) => void;
+  onBack: () => void;
+  onViewProfile: () => void;
+  onViewPortfolio?: () => void; // Opens portfolio tab
+  onSchedule?: () => void; // Calendar integration
+  onShareLocation?: () => void; // Location sharing
+  onSendTip?: () => void; // Navigate to tip screen
+  onStartJob?: () => void; // Navigate to QR check-in
+  onCompleteJob?: () => void; // Mark job complete
 }
 ```
 
@@ -298,10 +310,11 @@ interface ChatInterfaceV2Props {
 ## 📊 Data Flow
 
 ### Messages Tab
+
 ```
 MatchesListWrapper.v2
   ↓ subscribeToConversations()
-  ↓ subscribeToMultipleUsersPresence()  
+  ↓ subscribeToMultipleUsersPresence()
   ↓ getUserMatches()
   ↓ getUserProfile() × N
   ↓
@@ -319,6 +332,7 @@ App.tsx
 ```
 
 ### Chat Interface
+
 ```
 ChatInterfaceWrapper.v2
   ↓ subscribeToMessages()
@@ -345,6 +359,7 @@ Firebase
 ## ✅ Testing Scenarios
 
 ### Messages Tab
+
 1. **Empty State**: Delete all matches → See engaging placeholder
 2. **Active Filter**: Toggle filters → Count updates, cards filter
 3. **Search**: Type name → Results filter in real-time
@@ -355,6 +370,7 @@ Firebase
 8. **Online Status**: Worker comes online → Green dot + "Available now"
 
 ### Chat Interface
+
 1. **Worker Header**: Check all info → Name, skill, rating, rate visible
 2. **Quick Actions**: Click Portfolio → Opens at portfolio tab ✨
 3. **Rate Negotiation**: Click Negotiate → Widget slides up, send offer

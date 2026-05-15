@@ -1,8 +1,17 @@
-import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Handshake, MessageCircle, Sparkles, CheckCircle, MapPin, Briefcase, User, Calendar, Eye, Star } from 'lucide-react';
-import { Button } from '../ui';
+import {
+  Briefcase,
+  CheckCircle,
+  Eye,
+  Handshake,
+  MapPin,
+  MessageCircle,
+  Star,
+  User,
+} from 'lucide-react';
+import React, { useEffect } from 'react';
 import type { UserProfile } from '../../types/matching';
+import { Button } from '../ui';
 
 interface MatchNotificationModalProps {
   yourPhoto: string;
@@ -24,7 +33,7 @@ const Confetti: React.FC = () => {
     duration: 2 + Math.random() * 2,
     color: ['#16A696', '#FDB913', '#FF6B6B', '#51CF66'][Math.floor(Math.random() * 4)],
   }));
-  
+
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none">
       {confettiPieces.map((piece) => (
@@ -69,17 +78,17 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
     const timer = setTimeout(() => {
       onKeepSwiping();
     }, 10000);
-    
+
     return () => clearTimeout(timer);
   }, [onKeepSwiping]);
-  
+
   // Use matchedProfile data if available
   const skills = matchedProfile?.skills || matchedUserSkills;
   const location = matchedProfile?.location?.address || matchedUserLocation;
   const rating = matchedProfile?.rating;
   const portfolioCount = matchedProfile?.portfolioItems?.length || 0;
   const yearsExp = matchedProfile?.yearsOfExperience;
-  
+
   return (
     <motion.div
       className="fixed inset-0 z-50 bg-gradient-to-br from-[#16A696] to-[#0E7A6F] flex items-center justify-center p-6"
@@ -88,7 +97,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
       exit={{ opacity: 0 }}
     >
       <Confetti />
-      
+
       <motion.div
         className="relative z-10 text-center max-w-sm w-full"
         initial={{ scale: 0.8, opacity: 0 }}
@@ -106,7 +115,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
             <CheckCircle className="w-16 h-16 text-[#16A696]" strokeWidth={3} />
           </div>
         </motion.div>
-        
+
         {/* Heading */}
         <motion.h1
           className="text-5xl font-bold text-white mb-4"
@@ -116,7 +125,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
         >
           It's a Match!
         </motion.h1>
-        
+
         {/* Message */}
         <motion.p
           className="text-xl text-white/90 mb-6"
@@ -126,7 +135,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
         >
           You and <span className="font-bold">{matchedUserName}</span> are both interested!
         </motion.p>
-        
+
         {/* Photos */}
         <motion.div
           className="flex items-center justify-center gap-4 mb-6"
@@ -140,7 +149,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
               <img src={yourPhoto} alt="You" className="w-full h-full object-cover" />
             </div>
           </div>
-          
+
           {/* Handshake Icon */}
           <motion.div
             animate={{
@@ -157,15 +166,19 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
               <Handshake className="w-8 h-8 text-[#16A696]" />
             </div>
           </motion.div>
-          
+
           {/* Matched User Photo */}
           <div className="relative">
             <div className="w-28 h-28 rounded-full overflow-hidden border-4 border-white shadow-2xl">
-              <img src={matchedUserPhoto} alt={matchedUserName} className="w-full h-full object-cover" />
+              <img
+                src={matchedUserPhoto}
+                alt={matchedUserName}
+                className="w-full h-full object-cover"
+              />
             </div>
           </div>
         </motion.div>
-        
+
         {/* Profile Preview Card */}
         {(skills.length > 0 || location || rating || portfolioCount > 0) && (
           <motion.div
@@ -192,7 +205,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
                   )}
                 </div>
               )}
-              
+
               {/* Location */}
               {location && (
                 <div className="flex items-center gap-2 text-white/90">
@@ -200,7 +213,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
                   <span className="text-sm">{location}</span>
                 </div>
               )}
-              
+
               {/* Skills */}
               {skills.length > 0 && (
                 <div className="flex items-start gap-2">
@@ -222,7 +235,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
                   </div>
                 </div>
               )}
-              
+
               {/* Portfolio count */}
               {portfolioCount > 0 && (
                 <div className="flex items-center gap-2 text-white/90">
@@ -233,7 +246,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
             </div>
           </motion.div>
         )}
-        
+
         {/* Actions - Simplified to 2 primary CTAs */}
         <motion.div
           className="space-y-3"
@@ -251,7 +264,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
           >
             Send Message
           </Button>
-          
+
           {/* Secondary CTA: View Full Profile */}
           {onViewProfile && (
             <Button
@@ -264,7 +277,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
               View Full Profile
             </Button>
           )}
-          
+
           <button
             onClick={onKeepSwiping}
             className="w-full text-white/80 hover:text-white font-body text-base underline py-3"
@@ -272,7 +285,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
             Keep Swiping
           </button>
         </motion.div>
-        
+
         {/* Auto-dismiss countdown */}
         <motion.p
           className="mt-6 text-white/60 text-sm font-body"
