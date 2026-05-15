@@ -1,0 +1,185 @@
+
+/**
+ * RoleSelectionScreen Component
+ * Ask user to choose between Worker, Employer, or Both roles
+ * Shown after successful authentication
+ */
+
+import { motion } from 'framer-motion';
+import { Wrench, Briefcase, Users, ArrowRight } from 'lucide-react';
+import React, { useState } from 'react';
+import type { AccountType } from '../../types/matching';
+
+interface RoleSelectionScreenProps {
+  onSelect: (role: AccountType | 'both') => void;
+  userName?: string;
+}
+
+type RoleOption = AccountType | 'both';
+
+export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
+  onSelect,
+  userName,
+}) => {
+  const [selected, setSelected] = useState<RoleOption | null>(null);
+
+  const roles = [
+    {
+      id: 'freelancer' as RoleOption,
+      icon: Wrench,
+      title: "I'm a Worker",
+      tagalog: "Manggagawa ako",
+      description: "Offer services and get hired",
+      gradient: 'from-d60 to-d80',
+      benefits: [
+        'Set your own rates',
+        'Build your portfolio',
+        'Get hired faster',
+        'Track your earnings',
+      ],
+    },
+    {
+      id: 'hiring-manager' as RoleOption,
+      icon: Briefcase,
+      title: "I'm Hiring",
+      tagalog: "Nangangailangan ako",
+      description: "Find and hire skilled workers",
+      gradient: 'from-a50 to-a60',
+      benefits: [
+        'Find verified workers',
+        'Book instantly',
+        'Zero commission',
+        'Direct communication',
+      ],
+    },
+    {
+      id: 'both' as RoleOption,
+      icon: Users,
+      title: "Both",
+      tagalog: "Pareho",
+      description: "Offer services and hire workers",
+      gradient: 'from-g50 to-g60',
+      benefits: [
+        'Dual profile access',
+        'Switch roles anytime',
+        'Full platform features',
+        'Community networking',
+      ],
+    },
+  ];
+
+  const handleSelect = (role: RoleOption) => {
+    setSelected(role);
+    // Auto-advance after short delay
+    setTimeout(() => onSelect(role), 400);
+  };
+
+  return (
+    <div className="min-h-screen bg-bg flex flex-col p-6">
+      {/* Header */}
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-center mb-8 mt-8"
+      >
+        <h1 className="font-brand font-bold text-[32px] text-i0 mb-2 leading-tight">
+          {userName ? `Kumusta, ${userName.split(' ')[0]}!` : 'Welcome!'}
+        </h1>
+        <p className="font-body text-base text-i2 leading-relaxed">
+          Paano mo gagamitin ang BayaniHire?
+        </p>
+      </motion.div>
+
+      {/* Role cards */}
+      <div className="flex-1 flex flex-col gap-4 max-w-md mx-auto w-full">
+        {roles.map((role, index) => {
+          const Icon = role.icon;
+          const isSelected = selected === role.id;
+
+          return (
+            <motion.div
+              key={role.id}
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: index * 0.15 }}
+            >
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                onClick={() => handleSelect(role.id)}
+                className={`
+                  w-full overflow-hidden rounded-3xl border-2 transition-all duration-300
+                  ${
+                    isSelected
+                      ? 'border-d60 shadow-xl scale-[1.02]'
+                      : 'border-line hover:border-d30 hover:shadow-lg'
+                  }
+                `}
+              >
+                {/* Gradient header */}
+                <div className={`bg-gradient-to-br ${role.gradient} px-5 py-5 relative`}>
+                  {/* Decorative elements */}
+                  <div className="absolute -top-10 -right-10 w-32 h-32 bg-wh/10 rounded-full blur-2xl" />
+                  
+                  <div className="relative flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div className="w-14 h-14 bg-wh/20 backdrop-blur-sm rounded-2xl flex items-center justify-center border border-wh/30">
+                        <Icon size={28} strokeWidth={2} className="text-wh" />
+                      </div>
+                      <div className="text-left">
+                        <h3 className="font-brand font-bold text-xl text-wh mb-0.5">
+                          {role.title}
+                        </h3>
+                        <p className="font-body text-sm text-wh/80">
+                          {role.tagalog}
+                        </p>
+                      </div>
+                    </div>
+                    <ArrowRight
+                      size={24}
+                      strokeWidth={2.5}
+                      className={`text-wh transition-transform ${
+                        isSelected ? 'translate-x-1' : ''
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {/* Benefits list */}
+                <div className="bg-wh px-5 py-4">
+                  <p className="font-body text-sm text-i2 mb-3">
+                    {role.description}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {role.benefits.map((benefit, i) => (
+                      <div
+                        key={i}
+                        className="flex items-start gap-2"
+                      >
+                        <div className="mt-1 w-1 h-1 rounded-full bg-d60 flex-shrink-0" />
+                        <span className="font-body text-xs text-i1 text-left leading-tight">
+                          {benefit}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </motion.button>
+            </motion.div>
+          );
+        })}
+      </div>
+
+      {/* Helper text */}
+      <motion.p
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.6 }}
+        className="text-center font-body text-xs text-i3 mt-6 leading-relaxed"
+      >
+        You can change this later in your profile settings
+      </motion.p>
+    </div>
+  );
+};
+
+export default RoleSelectionScreen;

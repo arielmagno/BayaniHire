@@ -36,6 +36,7 @@ interface ProfileDetailModalProps {
   onPass: () => void;
   isMatched?: boolean; // New prop to show Messages tab
   onUnmatch?: () => void; // Unmatch callback for matched profiles
+  defaultTab?: string; // Default tab to show (overview, portfolio, certifications, reviews)
 }
 
 export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
@@ -46,6 +47,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   onPass,
   isMatched = false,
   onUnmatch,
+  defaultTab = 'overview',
 }) => {
   // Safely calculate distance with fallback
   const distance =
@@ -66,7 +68,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   // Auto-switch to messages tab if viewing a matched profile
   const [activeTab, setActiveTab] = useState<
     'overview' | 'portfolio' | 'certifications' | 'reviews' | 'messages'
-  >(isMatched ? 'messages' : 'overview');
+  >((defaultTab as any) || (isMatched ? 'messages' : 'overview'));
   const [showReportModal, setShowReportModal] = useState(false);
   const [showBlockConfirm, setShowBlockConfirm] = useState(false);
   const [reportReason, setReportReason] = useState<string>('');
@@ -114,7 +116,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 bg-black/50"
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -132,22 +134,22 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 w-10 h-10 bg-white/90 backdrop-blur rounded-full flex items-center justify-center shadow-lg"
+          className="absolute top-4 right-4 z-10 w-12 h-12 bg-wh backdrop-blur rounded-full flex items-center justify-center shadow-lg hover:bg-i0/5 transition-colors"
         >
-          <X className="w-6 h-6 text-gray-700" />
+          <X className="w-6 h-6 text-i1" />
         </button>
 
         {/* Report Button */}
         <button
           onClick={() => setShowReportModal(true)}
-          className="absolute top-4 left-4 z-10 w-10 h-10 bg-white/90 backdrop-blur rounded-full flex items-center justify-center shadow-lg hover:bg-red-50 transition-colors"
+          className="absolute top-4 left-4 z-10 w-12 h-12 bg-wh backdrop-blur rounded-full flex items-center justify-center shadow-lg hover:bg-neg/10 transition-colors"
           title="Report user"
         >
-          <Flag className="w-5 h-5 text-gray-700" />
+          <Flag className="w-5 h-5 text-i1" />
         </button>
 
         {/* Photo Gallery */}
-        <div className="relative h-80 bg-gray-200">
+        <div className="relative h-80 bg-i1/10">
           <img
             src={photos[currentPhotoIndex]}
             alt={profile.name}
@@ -160,8 +162,8 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               {photos.map((_, index) => (
                 <div
                   key={index}
-                  className={`flex-1 h-1 rounded-full ${
-                    index === currentPhotoIndex ? 'bg-white' : 'bg-white/30'
+                  className={`flex-1 h-1.5 rounded-full ${
+                    index === currentPhotoIndex ? 'bg-wh' : 'bg-wh/30'
                   }`}
                 />
               ))}
@@ -186,63 +188,63 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="border-b border-gray-200 bg-white">
+        <div className="border-b border-line bg-wh">
           <div className="flex overflow-x-auto">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`flex items-center gap-2 px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+              className={`flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap border-b-2 transition-colors ${
                 activeTab === 'overview'
-                  ? 'border-[#16A696] text-[#16A696]'
-                  : 'border-transparent text-gray-600 hover:text-gray-900'
+                  ? 'border-d60 text-d60'
+                  : 'border-transparent text-i2 hover:text-i0'
               }`}
             >
-              <FileText className="w-4 h-4" />
+              <FileText className="w-5 h-5" />
               Overview
             </button>
             <button
               onClick={() => setActiveTab('portfolio')}
-              className={`flex items-center gap-2 px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+              className={`flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap border-b-2 transition-colors ${
                 activeTab === 'portfolio'
-                  ? 'border-[#16A696] text-[#16A696]'
-                  : 'border-transparent text-gray-600 hover:text-gray-900'
+                  ? 'border-d60 text-d60'
+                  : 'border-transparent text-i2 hover:text-i0'
               }`}
             >
-              <Image className="w-4 h-4" />
+              <Image className="w-5 h-5" />
               Portfolio
               {profile.portfolioItems && profile.portfolioItems.length > 0 && (
-                <span className="ml-1 px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">
+                <span className="ml-1 px-2.5 py-1 bg-d10 text-d60 text-sm font-bold rounded-full">
                   {profile.portfolioItems.length}
                 </span>
               )}
             </button>
             <button
               onClick={() => setActiveTab('certifications')}
-              className={`flex items-center gap-2 px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+              className={`flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap border-b-2 transition-colors ${
                 activeTab === 'certifications'
-                  ? 'border-[#16A696] text-[#16A696]'
-                  : 'border-transparent text-gray-600 hover:text-gray-900'
+                  ? 'border-d60 text-d60'
+                  : 'border-transparent text-i2 hover:text-i0'
               }`}
             >
-              <Award className="w-4 h-4" />
+              <Award className="w-5 h-5" />
               Certifications
               {profile.certifications && profile.certifications.length > 0 && (
-                <span className="ml-1 px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">
+                <span className="ml-1 px-2.5 py-1 bg-d10 text-d60 text-sm font-bold rounded-full">
                   {profile.certifications.length}
                 </span>
               )}
             </button>
             <button
               onClick={() => setActiveTab('reviews')}
-              className={`flex items-center gap-2 px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+              className={`flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap border-b-2 transition-colors ${
                 activeTab === 'reviews'
-                  ? 'border-[#16A696] text-[#16A696]'
-                  : 'border-transparent text-gray-600 hover:text-gray-900'
+                  ? 'border-d60 text-d60'
+                  : 'border-transparent text-i2 hover:text-i0'
               }`}
             >
-              <MessageSquare className="w-4 h-4" />
+              <MessageSquare className="w-5 h-5" />
               Reviews
               {profile.testimonials && profile.testimonials.length > 0 && (
-                <span className="ml-1 px-2 py-0.5 bg-gray-100 text-gray-600 text-xs rounded-full">
+                <span className="ml-1 px-2.5 py-1 bg-d10 text-d60 text-sm font-bold rounded-full">
                   {profile.testimonials.length}
                 </span>
               )}
@@ -250,16 +252,16 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             {isMatched && (
               <button
                 onClick={() => setActiveTab('messages')}
-                className={`flex items-center gap-2 px-6 py-4 text-sm font-medium whitespace-nowrap border-b-2 transition-colors relative ${
+                className={`flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap border-b-2 transition-colors relative ${
                   activeTab === 'messages'
-                    ? 'border-[#16A696] text-[#16A696]'
-                    : 'border-transparent text-[#16A696] hover:text-[#138876]'
+                    ? 'border-d60 text-d60'
+                    : 'border-transparent text-d60 hover:text-d50'
                 }`}
               >
-                <MessageSquare className="w-4 h-4" />
+                <MessageSquare className="w-5 h-5" />
                 Messages
                 {activeTab !== 'messages' && (
-                  <span className="absolute top-2 right-2 w-2 h-2 bg-[#16A696] rounded-full animate-pulse"></span>
+                  <span className="absolute top-2 right-2 w-2 h-2 bg-d60 rounded-full animate-pulse"></span>
                 )}
               </button>
             )}
@@ -273,12 +275,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             {activeTab === 'overview' && (
               <div className="space-y-6">
                 {/* Safe Meetup Guidelines Banner */}
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                <div className="bg-a50/10 border border-a50/30 rounded-2xl p-4">
                   <div className="flex items-start gap-3">
-                    <Shield className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <Shield className="w-6 h-6 text-a50 flex-shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="font-semibold text-amber-900 text-sm mb-1">Safety First</h4>
-                      <p className="text-xs text-amber-800 leading-relaxed">
+                      <h4 className="font-brand font-bold text-i0 text-lg mb-1">Safety First</h4>
+                      <p className="font-body text-base text-i1 leading-relaxed">
                         Always meet in public places, verify credentials, and share your location
                         with trusted contacts.
                       </p>
@@ -290,18 +292,22 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 <div>
                   <div className="flex items-start justify-between mb-2">
                     <div>
-                      <h2 className="text-3xl font-bold text-gray-900">{profile.name}</h2>
-                      <div className="flex items-center gap-2 mt-1 text-gray-600">
-                        <MapPin className="w-4 h-4" />
-                        <span>{distance.toFixed(1)} km away</span>
+                      <h2 className="font-brand text-3xl font-extrabold text-i0">{profile.name}</h2>
+                      <div className="flex items-center gap-2 mt-2 text-i2">
+                        <MapPin className="w-5 h-5" />
+                        <span className="font-body text-base font-semibold">
+                          {distance.toFixed(1)} km away
+                        </span>
                       </div>
                       {profile.location.address && (
-                        <p className="text-sm text-gray-500 mt-1">{profile.location.address}</p>
+                        <p className="font-body text-base text-i2 mt-1">
+                          {profile.location.address}
+                        </p>
                       )}
                     </div>
                     {profile.verificationTier && profile.verificationTier >= 2 && (
                       <Badge variant="success">
-                        <CheckCircle className="w-3 h-3 mr-1" />
+                        <CheckCircle className="w-4 h-4 mr-1" />
                         Tier {profile.verificationTier}
                       </Badge>
                     )}
@@ -313,19 +319,21 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   <div>
                     {profile.tagline && (
                       <div className="flex items-center gap-2 mb-2">
-                        <Briefcase className="w-4 h-4 text-gray-500" />
-                        <p className="text-sm font-medium text-gray-700">{profile.tagline}</p>
+                        <Briefcase className="w-5 h-5 text-i2" />
+                        <p className="font-body text-base font-bold text-i0">{profile.tagline}</p>
                       </div>
                     )}
-                    {profile.bio && <p className="text-gray-700 leading-relaxed">{profile.bio}</p>}
+                    {profile.bio && (
+                      <p className="font-body text-base text-i1 leading-relaxed">{profile.bio}</p>
+                    )}
                   </div>
                 )}
 
                 {/* Years of Experience */}
                 {profile.yearsOfExperience && (
-                  <div className="flex items-center gap-2 px-4 py-3 bg-blue-50 rounded-xl">
-                    <Award className="w-5 h-5 text-blue-600" />
-                    <span className="font-semibold text-blue-900">
+                  <div className="flex items-center gap-3 px-5 py-4 bg-d10 rounded-2xl">
+                    <Award className="w-6 h-6 text-d60" />
+                    <span className="font-body font-bold text-base text-d60">
                       {profile.yearsOfExperience}{' '}
                       {profile.yearsOfExperience === 1 ? 'Year' : 'Years'} of Experience
                     </span>
@@ -334,7 +342,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
                 {/* Skills */}
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-3">Skills</h3>
+                  <h3 className="font-brand text-xl font-bold text-i0 mb-3">Skills</h3>
                   <div className="flex flex-wrap gap-2">
                     {profile.skills.map((skill, idx) => {
                       // Alternate between brand colors for better visual hierarchy
@@ -355,12 +363,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 {/* Availability */}
                 {profile.availability && (
                   <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                      <Calendar className="w-5 h-5" />
+                    <h3 className="font-brand text-xl font-bold text-i0 mb-3 flex items-center gap-2">
+                      <Calendar className="w-6 h-6" />
                       Availability
                     </h3>
                     {profile.availability.availableNow && (
-                      <div className="px-3 py-2 bg-green-50 text-green-700 rounded-lg text-sm font-medium inline-block">
+                      <div className="px-4 py-3 bg-pos/10 text-pos rounded-2xl text-base font-body font-bold inline-block">
                         Available Now
                       </div>
                     )}
@@ -370,46 +378,50 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 {/* Stats/Reputation */}
                 {(profile.rating || profile.completionRate || profile.responseTime) && (
                   <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                      <TrendingUp className="w-5 h-5" />
+                    <h3 className="font-brand text-xl font-bold text-i0 mb-3 flex items-center gap-2">
+                      <TrendingUp className="w-6 h-6" />
                       Reputation
                     </h3>
                     <div className="grid grid-cols-2 gap-4">
                       {profile.rating && (
-                        <div className="p-4 bg-gray-50 rounded-xl text-center">
-                          <div className="flex items-center justify-center gap-1 text-yellow-500 mb-1">
-                            <Star className="w-5 h-5 fill-current" />
-                            <span className="text-2xl font-bold text-gray-900">
+                        <div className="p-5 bg-i0/5 rounded-2xl text-center">
+                          <div className="flex items-center justify-center gap-1 text-g50 mb-2">
+                            <Star className="w-6 h-6 fill-current" />
+                            <span className="font-brand text-3xl font-extrabold text-i0">
                               {profile.rating.toFixed(1)}
                             </span>
                           </div>
-                          <p className="text-xs text-gray-600">Average Rating</p>
+                          <p className="font-body text-base font-semibold text-i2">
+                            Average Rating
+                          </p>
                         </div>
                       )}
                       {profile.completionRate !== undefined && (
-                        <div className="p-4 bg-gray-50 rounded-xl text-center">
-                          <p className="text-2xl font-bold text-gray-900 mb-1">
+                        <div className="p-5 bg-i0/5 rounded-2xl text-center">
+                          <p className="font-brand text-3xl font-extrabold text-i0 mb-2">
                             {profile.completionRate}%
                           </p>
-                          <p className="text-xs text-gray-600">Completion Rate</p>
+                          <p className="font-body text-base font-semibold text-i2">
+                            Completion Rate
+                          </p>
                         </div>
                       )}
                       {profile.responseTime !== undefined && (
-                        <div className="p-4 bg-gray-50 rounded-xl text-center">
-                          <div className="flex items-center justify-center gap-1 mb-1">
-                            <Clock className="w-4 h-4 text-gray-500" />
-                            <span className="text-2xl font-bold text-gray-900">
+                        <div className="p-5 bg-i0/5 rounded-2xl text-center">
+                          <div className="flex items-center justify-center gap-1 mb-2">
+                            <Clock className="w-5 h-5 text-i2" />
+                            <span className="font-brand text-3xl font-extrabold text-i0">
                               {profile.responseTime}h
                             </span>
                           </div>
-                          <p className="text-xs text-gray-600">Response Time</p>
+                          <p className="font-body text-base font-semibold text-i2">Response Time</p>
                         </div>
                       )}
                       {/* Would hire again placeholder - will be calculated from reviews */}
                       {profile.completionRate && profile.completionRate > 90 && (
-                        <div className="p-4 bg-green-50 rounded-xl text-center border border-green-200">
-                          <p className="text-2xl font-bold text-green-700 mb-1">95%</p>
-                          <p className="text-xs text-green-700 font-medium">Would Hire Again</p>
+                        <div className="p-5 bg-pos/10 rounded-2xl text-center border-2 border-pos/30">
+                          <p className="font-brand text-3xl font-extrabold text-pos mb-2">95%</p>
+                          <p className="font-body text-base font-bold text-pos">Would Hire Again</p>
                         </div>
                       )}
                     </div>
@@ -421,13 +433,13 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   <div className="grid grid-cols-1 gap-4">
                     {profile.languages && profile.languages.length > 0 && (
                       <div>
-                        <h4 className="text-sm font-semibold text-gray-700 mb-2">Languages</h4>
+                        <h4 className="font-body text-base font-bold text-i0 mb-2">Languages</h4>
                         <div className="flex flex-wrap gap-2">
                           {profile.languages.map((lang) => (
                             <Badge
                               key={lang}
                               variant="default"
-                              className="bg-gray-100 text-gray-700"
+                              className="bg-i0/5 text-i0 font-body font-semibold"
                             >
                               {lang}
                             </Badge>
@@ -437,15 +449,17 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                     )}
                     {profile.serviceAreas && profile.serviceAreas.length > 0 && (
                       <div>
-                        <h4 className="text-sm font-semibold text-gray-700 mb-2">Service Areas</h4>
+                        <h4 className="font-body text-base font-bold text-i0 mb-2">
+                          Service Areas
+                        </h4>
                         <div className="flex flex-wrap gap-2">
                           {profile.serviceAreas.map((area) => (
                             <Badge
                               key={area}
                               variant="default"
-                              className="bg-gray-100 text-gray-700"
+                              className="bg-i0/5 text-i0 font-body font-semibold"
                             >
-                              <MapPin className="w-3 h-3 mr-1" />
+                              <MapPin className="w-4 h-4 mr-1" />
                               {area}
                             </Badge>
                           ))}
@@ -458,18 +472,18 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 {/* Work History */}
                 {profile.workHistory && profile.workHistory.length > 0 && (
                   <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                      <Briefcase className="w-5 h-5" />
+                    <h3 className="font-brand text-xl font-bold text-i0 mb-3 flex items-center gap-2">
+                      <Briefcase className="w-6 h-6" />
                       Work History
                     </h3>
                     <div className="space-y-3">
                       {profile.workHistory.map((work) => (
-                        <div key={work.id} className="p-4 bg-gray-50 rounded-xl">
+                        <div key={work.id} className="p-5 bg-i0/5 rounded-2xl">
                           <div className="flex items-start justify-between mb-2">
                             <div>
-                              <h4 className="font-semibold text-gray-900">{work.role}</h4>
+                              <h4 className="font-body font-bold text-base text-i0">{work.role}</h4>
                               {work.company && (
-                                <p className="text-sm text-gray-600">{work.company}</p>
+                                <p className="font-body text-base text-i2">{work.company}</p>
                               )}
                             </div>
                             {work.isCurrentJob && (
@@ -478,12 +492,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                               </Badge>
                             )}
                           </div>
-                          <p className="text-sm text-gray-600 mb-2">
+                          <p className="font-body text-sm text-i2 mb-2">
                             {work.startDate.toLocaleDateString()} -{' '}
                             {work.endDate ? work.endDate.toLocaleDateString() : 'Present'}
                           </p>
                           {work.description && (
-                            <p className="text-sm text-gray-700">{work.description}</p>
+                            <p className="font-body text-base text-i1">{work.description}</p>
                           )}
                         </div>
                       ))}
@@ -492,7 +506,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 )}
 
                 {/* Member Since */}
-                <div className="text-center text-sm text-gray-500">
+                <div className="text-center font-body text-base text-i2">
                   Member since {profile.createdAt.toLocaleDateString()}
                 </div>
               </div>
@@ -519,14 +533,14 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             {/* Messages Tab - Only for matched users */}
             {activeTab === 'messages' && isMatched && (
               <div className="space-y-4">
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                <div className="bg-d10 border border-d30 rounded-2xl p-4">
                   <div className="flex items-start gap-3">
-                    <MessageSquare className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                    <MessageSquare className="w-6 h-6 text-d60 flex-shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="font-semibold text-blue-900 text-sm mb-1">
+                      <h4 className="font-brand font-bold text-d60 text-lg mb-1">
                         Start a Conversation
                       </h4>
-                      <p className="text-xs text-blue-800 leading-relaxed">
+                      <p className="font-body text-base text-i1 leading-relaxed">
                         You matched with {profile.name}! Send them a message to get started.
                       </p>
                     </div>
@@ -535,7 +549,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
                 {/* Simple Message Interface */}
                 <div className="space-y-3">
-                  <div className="bg-gray-100 rounded-xl p-4 text-center text-gray-600 text-sm">
+                  <div className="bg-i0/5 rounded-2xl p-5 text-center font-body text-base text-i2">
                     No messages yet. Say hello! 👋
                   </div>
 
@@ -544,7 +558,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                     <input
                       type="text"
                       placeholder="Type a message..."
-                      className="flex-1 h-12 px-4 bg-gray-100 rounded-xl text-gray-900 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#16A696]"
+                      className="flex-1 h-14 px-5 bg-i0/5 rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 border-2 border-transparent focus:border-d60"
                       onKeyPress={(e) => {
                         if (e.key === 'Enter' && e.currentTarget.value.trim()) {
                           console.log('Send message:', e.currentTarget.value);
@@ -553,7 +567,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                       }}
                     />
                     <button
-                      className="px-6 h-12 bg-[#16A696] text-white rounded-xl font-medium hover:bg-[#138876] transition-colors"
+                      className="px-6 h-14 bg-d60 text-wh rounded-2xl font-body font-bold text-base hover:bg-d50 transition-colors shadow-lg"
                       onClick={() => {
                         const input = document.querySelector(
                           'input[placeholder="Type a message..."]',
@@ -568,7 +582,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                     </button>
                   </div>
 
-                  <p className="text-xs text-gray-500 text-center">
+                  <p className="font-body text-sm text-i2 text-center">
                     💡 Tip: Start by introducing yourself and your project needs
                   </p>
                 </div>
@@ -578,7 +592,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="p-6 bg-white border-t border-gray-200 space-y-3">
+        <div className="p-6 bg-wh border-t border-line space-y-3">
           {isMatched ? (
             // Matched Profile Actions
             <>
@@ -587,7 +601,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 fullWidth
                 onClick={() => setActiveTab('messages')}
                 icon={<MessageSquare className="w-5 h-5" />}
-                className="bg-[#16A696] text-white hover:bg-[#138876] shadow-lg"
+                className="bg-d60 text-wh hover:bg-d50 shadow-lg font-body font-bold text-base"
               >
                 Send Message
               </Button>
@@ -604,9 +618,9 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                       onUnmatch();
                     }
                   }}
-                  className="w-full py-3 text-sm text-red-600 hover:text-red-700 hover:bg-red-50 font-medium flex items-center justify-center gap-2 rounded-lg transition-colors"
+                  className="w-full py-3 text-base text-neg hover:text-neg/80 hover:bg-neg/10 font-body font-bold flex items-center justify-center gap-2 rounded-2xl transition-colors"
                 >
-                  <UserX className="w-4 h-4" />
+                  <UserX className="w-5 h-5" />
                   Unmatch
                 </button>
               )}
@@ -618,7 +632,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 <Button
                   size="lg"
                   variant="outline"
-                  className="flex-1"
+                  className="flex-1 font-body font-bold text-base border-2 border-line hover:border-i2 hover:bg-i0/5"
                   onClick={onPass}
                   icon={<Ban className="w-5 h-5" />}
                 >
@@ -626,7 +640,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 </Button>
                 <Button
                   size="lg"
-                  className="flex-1"
+                  className="flex-1 bg-d60 text-wh hover:bg-d50 font-body font-bold text-base shadow-lg"
                   onClick={onLike}
                   icon={<Handshake className="w-5 h-5" />}
                 >
@@ -637,9 +651,9 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               {/* Block Button */}
               <button
                 onClick={() => setShowBlockConfirm(true)}
-                className="w-full py-2 text-sm text-red-600 hover:text-red-700 font-medium flex items-center justify-center gap-2"
+                className="w-full py-3 text-base text-neg hover:text-neg/80 font-body font-bold flex items-center justify-center gap-2 hover:bg-neg/10 rounded-2xl transition-colors"
               >
-                <UserX className="w-4 h-4" />
+                <UserX className="w-5 h-5" />
                 Block {profile.name}
               </button>
             </>
@@ -650,14 +664,14 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         {isMatched && activeTab !== 'messages' && (
           <motion.button
             onClick={() => setActiveTab('messages')}
-            className="fixed bottom-24 right-6 w-14 h-14 bg-[#16A696] text-white rounded-full shadow-2xl flex items-center justify-center z-30 hover:bg-[#138876] transition-all"
+            className="fixed bottom-24 right-6 w-16 h-16 bg-d60 text-wh rounded-full shadow-2xl flex items-center justify-center z-30 hover:bg-d50 transition-all"
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
           >
-            <MessageSquare className="w-6 h-6" />
-            <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full border-2 border-white animate-pulse"></span>
+            <MessageSquare className="w-7 h-7" />
+            <span className="absolute -top-1 -right-1 w-5 h-5 bg-neg rounded-full border-2 border-wh animate-pulse"></span>
           </motion.button>
         )}
 
@@ -721,7 +735,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
                     <div className="flex gap-2">
                       <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <p className="text-xs text-amber-800">
+                      <p className="text-sm text-amber-800">
                         False reports may result in account suspension. Please only report genuine
                         concerns.
                       </p>
@@ -773,7 +787,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                     <UserX className="w-6 h-6 text-red-600" />
                   </div>
                   <h3 className="text-xl font-bold text-gray-900 mb-2">Block {profile.name}?</h3>
-                  <p className="text-sm text-gray-600 mb-6">
+                  <p className="text-base text-gray-600 mb-6">
                     They won't be able to see your profile or contact you. You can unblock them
                     later in settings.
                   </p>

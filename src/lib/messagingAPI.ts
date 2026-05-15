@@ -79,7 +79,14 @@ export async function sendMessage(
   senderId: string,
   receiverId: string,
   text: string,
-  metadata?: { jobId?: string; invitationId?: string },
+  type: 'text' | 'location' | 'rate-offer' = 'text',
+  metadata?: {
+    jobId?: string;
+    invitationId?: string;
+    location?: { lat: number; lng: number; address: string };
+    amount?: number;
+    status?: 'pending' | 'accepted' | 'declined';
+  },
 ): Promise<string> {
   const batch = writeBatch(db);
 
@@ -94,7 +101,7 @@ export async function sendMessage(
     text,
     timestamp: serverTimestamp(),
     read: false,
-    type: 'text',
+    type,
     ...(metadata && { metadata }),
   };
 
@@ -269,6 +276,8 @@ export function messageToUI(message: Message, currentUserId: string): MessageUI 
     sender: message.senderId === currentUserId ? 'me' : 'them',
     timestamp: message.timestamp.toISOString(),
     read: message.read,
+    type: (message as any).type || 'text', // Default to 'text' if not specified
+    metadata: (message as any).metadata,
   };
 }
 
@@ -333,7 +342,7 @@ export async function getTotalUnreadCount(userId: string): Promise<number> {
 }
 
 /**
- * Subscribe to total conversation count for badge
+ * Subscribe to unread conversation count for badge
  */
 export function subscribeToConversationCount(
   userId: string,
@@ -345,7 +354,16 @@ export function subscribeToConversationCount(
   return onSnapshot(
     q,
     (snapshot) => {
-      callback(snapshot.size);
+      // Count only conversations with unread messages for this user
+      let unreadCount = 0;
+      snapshot.forEach((doc) => {
+        const data = doc.data();
+        const userUnreadCount = data.unreadCount?.[userId] || 0;
+        if (userUnreadCount > 0) {
+          unreadCount++;
+        }
+      });
+      callback(unreadCount);
     },
     (error) => {
       console.error('❌ Error in conversation count subscription:', error);

@@ -1,9 +1,6 @@
-import { MapPin, Star, Heart, ShieldCheck, AlertCircle } from 'lucide-react';
-import * as React from 'react';
-import { useState } from 'react';
+import { AlertCircle, Heart, MapPin, ShieldCheck, Star } from 'lucide-react';
 import type { FC } from 'react';
-
-import { KB_TrustBadge, KB_HustleButton } from './Atoms';
+import { useState } from 'react';
 
 export interface Listing {
   id: string;
@@ -14,7 +11,7 @@ export interface Listing {
   priceUnit: 'hr' | 'day' | 'service';
   image: string;
   distance: string;
-  location: { lat: number, lng: number };
+  location: { lat: number; lng: number };
   rating: number;
   isVerified: boolean;
   isUnlocked: boolean;
@@ -59,13 +56,22 @@ export const KB_ListingCard: FC<ListingCardProps> = ({ listing, onUnlock }) => {
           referrerPolicy="no-referrer"
         />
         {/* Verified Badge */}
-        <div className={`absolute top-2 left-2 px-2 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow ${listing.isVerified ? 'bg-bayanihan-teal text-white' : 'bg-red-500 text-white'}`}>
-          {listing.isVerified ? <ShieldCheck className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+        <div
+          className={`absolute top-2 left-2 px-2 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow ${listing.isVerified ? 'bg-bayanihan-teal text-white' : 'bg-red-500 text-white'}`}
+        >
+          {listing.isVerified ? (
+            <ShieldCheck className="w-4 h-4" />
+          ) : (
+            <AlertCircle className="w-4 h-4" />
+          )}
           {listing.isVerified ? 'Verified' : 'Unverified'}
         </div>
         {/* Favorite */}
         <button
-          onClick={e => { e.stopPropagation(); setIsLiked(!isLiked); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsLiked(!isLiked);
+          }}
           className="absolute top-2 right-2 p-1.5 rounded-full bg-white/80 hover:bg-white transition"
         >
           <Heart className={`w-5 h-5 ${isLiked ? 'fill-red-500 text-red-500' : 'text-gray-400'}`} />
@@ -74,7 +80,9 @@ export const KB_ListingCard: FC<ListingCardProps> = ({ listing, onUnlock }) => {
 
       {/* Content */}
       <div className="flex flex-col grow px-4 py-3 gap-1">
-        <h3 className="font-display font-semibold text-lg leading-tight text-gray-900 line-clamp-2">{listing.title}</h3>
+        <h3 className="font-brand font-semibold text-lg leading-tight text-gray-900 line-clamp-2">
+          {listing.title}
+        </h3>
         <span className="text-xs text-gray-400 font-medium">{listing.category}</span>
         <div className="flex items-center justify-between mt-2">
           <div className="flex items-center gap-2 text-xs text-gray-500">
@@ -88,12 +96,10 @@ export const KB_ListingCard: FC<ListingCardProps> = ({ listing, onUnlock }) => {
             <span className="text-xs text-gray-400">/{listing.priceUnit}</span>
           </div>
         </div>
-        <button
-          className="mt-4 w-full py-2 rounded-xl bg-bayanihan-teal text-white font-bold text-sm shadow hover:bg-bayanihan-teal-light transition"
-        >
-          {listing.isUnlocked ? 'View Details' : (isLabor ? 'View Job' : 'View Item')}
+        <button className="mt-4 w-full py-2 rounded-xl bg-bayanihan-teal text-white font-bold text-sm shadow hover:bg-bayanihan-teal-light transition">
+          {listing.isUnlocked ? 'View Details' : isLabor ? 'View Job' : 'View Item'}
         </button>
       </div>
     </div>
   );
-}
+};

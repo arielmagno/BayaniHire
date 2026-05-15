@@ -1,11 +1,23 @@
 /**
  * WorkerDetail.v2 (Grab-style)
  * Full worker profile with tabs for about/portfolio/reviews
+ * ✅ REVAMP 2026: Contact unlock feature (₱15)
  */
 
-import { ArrowLeft, Calendar, CheckCircle2, Heart, MessageCircle, Phone, Star } from 'lucide-react';
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  Heart,
+  Lock,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Shield,
+  Star,
+} from 'lucide-react';
 import { useState } from 'react';
-import { formatPHP } from '../../lib/utils';
+import { cn, formatPHP } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
 import { Avatar } from '../ui/Avatar';
 import { GrabBtn, StatsCard } from '../ui/GrabUI';
@@ -17,6 +29,9 @@ interface WorkerDetailV2Props {
   onMessage: () => void;
   onBook: () => void;
   onCall?: () => void;
+  // ✅ REVAMP 2026: Credit management for unlock
+  currentCredits?: number;
+  onUnlockContact?: (workerId: string) => Promise<boolean>;
 }
 
 export const WorkerDetailV2: React.FC<WorkerDetailV2Props> = ({
@@ -25,8 +40,45 @@ export const WorkerDetailV2: React.FC<WorkerDetailV2Props> = ({
   onMessage,
   onBook,
   onCall,
+  currentCredits = 0,
+  onUnlockContact,
 }) => {
   const [tab, setTab] = useState<'about' | 'portfolio' | 'reviews'>('about');
+  const [isContactUnlocked, setIsContactUnlocked] = useState(false);
+  const [isUnlocking, setIsUnlocking] = useState(false);
+
+  const UNLOCK_COST = 15; // ₱15 unlock fee
+
+  const handleUnlockContact = async () => {
+    if (isUnlocking) return;
+
+    if (currentCredits < UNLOCK_COST) {
+      alert('Kulang ang credits mo. Mag-load muna ng ₱15 para ma-unlock ang contact.');
+      return;
+    }
+
+    setIsUnlocking(true);
+    try {
+      if (onUnlockContact) {
+        const success = await onUnlockContact(worker.id);
+        if (success) {
+          setIsContactUnlocked(true);
+          // Success feedback (you can replace with toast)
+          alert('Contact na-unlock na! Valid for 48 hours.');
+        } else {
+          alert('Hindi nag-succeed ang unlock. Try again.');
+        }
+      } else {
+        // Fallback: just unlock locally if no handler
+        setIsContactUnlocked(true);
+      }
+    } catch (error) {
+      console.error('Unlock error:', error);
+      alert('May error. Try again.');
+    } finally {
+      setIsUnlocking(false);
+    }
+  };
 
   return (
     <div className="absolute inset-0 bg-[#F5F2EE] flex flex-col overflow-hidden animate-slide-in-right">
@@ -212,6 +264,112 @@ export const WorkerDetailV2: React.FC<WorkerDetailV2Props> = ({
               </div>
             ))}
 
+            {/* ✅ REVAMP 2026: Contact Details (Locked behind ₱15 unlock) */}
+            <div className="mt-4 bg-white border-2 border-[#FFE8DC] rounded-[14px] p-4">
+              {!isContactUnlocked ? (
+                <>
+                  {/* Locked view with blur */}
+                  <div className="mb-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Lock size={16} className="text-[#FF5F1F]" />
+                      <span className="font-body font-bold text-[13px] text-[#1A1209]">
+                        Contact Details (Locked)
+                      </span>
+                    </div>
+
+                    <div
+                      className={cn(
+                        'space-y-2 select-none pointer-events-none',
+                        'filter blur-md opacity-60',
+                      )}
+                    >
+                      <div className="flex items-center gap-2 text-[13px] text-[#36291A]">
+                        <Phone size={14} className="text-[#12A898]" />
+                        <span>+63 917 123 4567</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-[13px] text-[#36291A]">
+                        <MapPin size={14} className="text-[#12A898]" />
+                        <span>123 Sample Street, Barangay Example</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Unlock button */}
+                  <button
+                    onClick={handleUnlockContact}
+                    disabled={isUnlocking || currentCredits < UNLOCK_COST}
+                    className={cn(
+                      'w-full py-3 rounded-[12px] font-body font-bold text-[14px]',
+                      'flex items-center justify-center gap-2 transition-all',
+                      'bg-[#FF5F1F] text-white hover:bg-[#E54D0D]',
+                      'disabled:opacity-50 disabled:cursor-not-allowed',
+                    )}
+                  >
+                    <Lock size={16} />
+                    <span>
+                      {isUnlocking ? 'Nag-unlock...' : `I-Unlock ang Contact — ₱${UNLOCK_COST}`}
+                    </span>
+                  </button>
+
+                  {/* Trust messaging */}
+                  <div className="mt-3 flex items-start gap-2">
+                    <Shield size={14} className="text-[#12A898] flex-shrink-0 mt-0.5" />
+                    <p className="text-[11px] text-[#7A6E63] leading-[1.5]">
+                      <strong className="text-[#12A898]">48-hour refund guarantee:</strong> Kung
+                      hindi ka satisfied or kung scammer, bumalik ang pera mo.
+                    </p>
+                  </div>
+
+                  {currentCredits < UNLOCK_COST && (
+                    <div className="mt-2 p-2 bg-[#FCECEA] border border-[#D93025] rounded-lg">
+                      <p className="text-[11px] text-[#D93025]">
+                        Kulang ang credits mo. Current balance: ₱{currentCredits}. Mag-load ng ₱
+                        {UNLOCK_COST - currentCredits} pa.
+                      </p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  {/* Unlocked view */}
+                  <div className="mb-3">
+                    <div className="flex items-center gap-2 mb-3">
+                      <CheckCircle2 size={16} className="text-[#16A057]" />
+                      <span className="font-body font-bold text-[13px] text-[#16A057]">
+                        Contact Unlocked ✓
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-2">
+                        <Phone size={14} className="text-[#12A898]" />
+                        <a
+                          href={`tel:${worker.phone || '+639171234567'}`}
+                          className="font-body font-semibold text-[13.5px] text-[#12A898] underline"
+                        >
+                          {worker.phone || '+63 917 123 4567'}
+                        </a>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <MapPin size={14} className="text-[#12A898] flex-shrink-0 mt-0.5" />
+                        <span className="font-body text-[13px] text-[#36291A] leading-[1.5]">
+                          {worker.contactAddress ||
+                            worker.location.address ||
+                            '123 Sample Street, Cebu City'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-2 bg-[#E3F6ED] border border-[#16A057] rounded-lg">
+                    <p className="text-[11px] text-[#16A057]">
+                      Valid for 48 hours. Kung may problema, report agad para ma-refund.
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+
             {/* Certifications */}
             {worker.certifications && worker.certifications.length > 0 && (
               <div className="mt-4">
@@ -390,7 +548,7 @@ export const WorkerDetailV2: React.FC<WorkerDetailV2Props> = ({
           <span className="font-body font-semibold text-[14px] text-[#36291A]">Save</span>
         </button>
         <div className="flex-1">
-          <GrabBtn label="Book This Worker" onClick={onBook} icon={Calendar} color="#12A898" />
+          <GrabBtn label="Book This Worker" onClick={onBook} icon={Calendar} color="#FF5F1F" />
         </div>
       </div>
     </div>

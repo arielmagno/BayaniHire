@@ -13,5 +13,7 @@ export { ToggleSwitch } from './ToggleSwitch';
 
 // V2 Components
 export { Avatar, AvatarGroup } from './Avatar';
+export { Confetti } from './Confetti';
+export { JobPostSuccessModal } from './JobPostSuccessModal';
 export { Logo, LogoBadge } from './Logo';
 export { VerificationBadge, VerificationCheckmark, VerificationLevel } from './VerificationBadge';

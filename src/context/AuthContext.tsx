@@ -4,6 +4,10 @@ import {
   signOut as firebaseSignOut,
   onAuthStateChanged,
   signInWithPopup,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendEmailVerification,
+  updateProfile,
 } from 'firebase/auth';
 import { ReactNode, createContext, useContext, useEffect, useState } from 'react';
 import { auth } from '../lib/firebase';
@@ -19,6 +23,8 @@ interface AuthContextType {
   loading: boolean;
   refreshProfile: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
+  signUpWithEmail: (email: string, password: string, name: string) => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -82,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      console.log('🔄 Auth state changed:', firebaseUser ? firebaseUser.email : 'null');
       setUser(firebaseUser);
 
       if (firebaseUser) {
@@ -112,8 +119,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               pendingInvitations: fullProfile?.pendingInvitations || 0,
               hasAllFields: !!(fullProfile?.id && fullProfile?.name && fullProfile?.location),
             });
+            console.log('📝 Setting profile state...', fullProfile);
             setProfile(fullProfile);
+            console.log('✅ Profile state set successfully');
           } else {
+            console.log('⚠️ Profile is null after loading');
             setProfile(null);
           }
         } catch (error) {
@@ -125,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null);
       }
 
+      console.log('🏁 Setting loading to false');
       setLoading(false);
     });
 
@@ -166,6 +177,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const signUpWithEmail = async (email: string, password: string, name: string) => {
+    try {
+      // Create user account
+      const result = await createUserWithEmailAndPassword(auth, email, password);
+      console.log('✅ Email signup successful:', result.user.email);
+
+      // Update display name
+      await updateProfile(result.user, { displayName: name });
+
+      // Send verification email
+      await sendEmailVerification(result.user);
+      console.log('📧 Verification email sent to:', result.user.email);
+
+      // Create user profile in Firestore
+      await createUserProfile(result.user.uid, {
+        name,
+        email,
+      });
+    } catch (error: any) {
+      console.error('❌ Email signup error:', error);
+      // Provide user-friendly error messages
+      if (error.code === 'auth/email-already-in-use') {
+        throw new Error('This email is already registered. Please log in instead.');
+      } else if (error.code === 'auth/weak-password') {
+        throw new Error('Password should be at least 6 characters.');
+      } else if (error.code === 'auth/invalid-email') {
+        throw new Error('Please enter a valid email address.');
+      }
+      throw error;
+    }
+  };
+
+  const signInWithEmail = async (email: string, password: string) => {
+    try {
+      const result = await signInWithEmailAndPassword(auth, email, password);
+      console.log('✅ Email sign in successful:', result.user.email);
+    } catch (error: any) {
+      console.error('❌ Email sign in error:', error);
+      // Provide user-friendly error messages
+      if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+        throw new Error('Invalid email or password. Please try again.');
+      } else if (error.code === 'auth/invalid-email') {
+        throw new Error('Please enter a valid email address.');
+      } else if (error.code === 'auth/too-many-requests') {
+        throw new Error('Too many failed attempts. Please try again later.');
+      }
+      throw error;
+    }
+  };
+
+
   const signOut = async () => {
     try {
       await firebaseSignOut(auth);
@@ -178,7 +240,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, profile, loading, refreshProfile, signInWithGoogle, signOut }}
+      value={{
+        user,
+        profile,
+        loading,
+        refreshProfile,
+        signInWithGoogle,
+        signUpWithEmail,
+        signInWithEmail,
+        signOut,
+      }}
     >
       {children}
     </AuthContext.Provider>

@@ -47,7 +47,7 @@ export const MatchesList: React.FC<MatchesListProps> = ({
   const recentMatches = matches.slice(0, 5);
 
   return (
-    <div className="absolute inset-0 bg-[#F5F2EE] flex flex-col">
+    <div className="absolute inset-0 bg-bg flex flex-col">
       {/* Header */}
       <GrabTopBar
         title="Messages"
@@ -56,24 +56,24 @@ export const MatchesList: React.FC<MatchesListProps> = ({
           onNewMessage && (
             <button
               onClick={onNewMessage}
-              className="w-[38px] h-[38px] rounded-full bg-white border border-[#E2DDD8] flex items-center justify-center"
+              className="w-11 h-11 rounded-full bg-d60 hover:bg-d70 border border-d60 flex items-center justify-center shadow-md transition-all active:scale-95"
             >
-              <Plus size={18} strokeWidth={2.5} className="text-[#12A898]" />
+              <Plus size={20} strokeWidth={2.5} className="text-wh" />
             </button>
           )
         }
       />
 
       {/* Search bar */}
-      <div className="px-4 py-2.5 bg-white border-b border-[#E2DDD8] flex-shrink-0">
-        <div className="flex items-center gap-2 bg-[#F5F2EE] border border-[#E2DDD8] rounded-[12px] px-3.5 py-2.5">
-          <Search size={16} strokeWidth={2} className="text-[#7A6E63]" />
+      <div className="px-5 py-3 bg-wh border-b border-line flex-shrink-0">
+        <div className="flex items-center gap-2.5 bg-bg border border-line rounded-2xl px-4 py-3 focus-within:border-d60 focus-within:ring-2 focus-within:ring-d10 transition-all">
+          <Search size={18} strokeWidth={2.5} className="text-i2" />
           <input
             type="text"
             placeholder="Search messages…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1 bg-transparent font-body text-[14px] text-[#1A1209] outline-none placeholder:text-[#B5AFA8]"
+            className="flex-1 bg-transparent font-body text-base text-i0 outline-none placeholder:text-i3"
           />
         </div>
       </div>

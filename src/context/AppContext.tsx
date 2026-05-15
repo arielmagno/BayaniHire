@@ -27,7 +27,7 @@ export enum UserStatus {
 }
 
 interface UserPrivateData {
-  kbCreditBalance: number;
+  kbCreditBalance: number; // Credit balance required by Firestore rules
   status: UserStatus;
   isVerified: boolean;
   email?: string;
@@ -88,7 +88,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
         if (!userSnap.exists()) {
           const initialData: UserPrivateData = {
-            kbCreditBalance: 500,
+            kbCreditBalance: 500, // Initial credit balance
             status: UserStatus.registered,
             isVerified: false,
             email: u.email || '',

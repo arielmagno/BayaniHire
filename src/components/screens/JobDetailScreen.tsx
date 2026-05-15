@@ -10,7 +10,9 @@ import {
   Eye,
   MapPin,
   MessageSquare,
+  MoreVertical,
   Trash2,
+  TrendingUp,
   Users,
   X,
 } from 'lucide-react';
@@ -102,24 +104,24 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] pb-32">
-      {/* Header */}
-      <div className="sticky top-0 z-10 bg-wh border-b border-i4">
-        <div className="px-5 py-4">
+    <div className="min-h-screen bg-bg pb-32">
+      {/* Header with Gradient */}
+      <div className="sticky top-0 z-10 bg-gradient-to-br from-d60 via-d50 to-d60 shadow-xl">
+        <div className="px-5 py-5">
           <div className="flex items-center gap-3 mb-3">
             <button
               onClick={onBack}
-              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-i5 transition-colors"
+              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors"
             >
-              <ArrowLeft className="w-5 h-5 text-i1" />
+              <ArrowLeft className="w-5 h-5 text-white" />
             </button>
-            <h1 className="text-xl font-brand font-bold text-i0 flex-1">Job Details</h1>
+            <h1 className="text-2xl font-brand font-extrabold text-white flex-1">📄 Job Details</h1>
             {job.status === 'active' && (
               <button
                 onClick={() => setShowActions(!showActions)}
-                className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-i5 transition-colors"
+                className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors"
               >
-                <Edit2 className="w-5 h-5 text-i1" />
+                <MoreVertical className="w-5 h-5 text-white" />
               </button>
             )}
           </div>
@@ -133,34 +135,36 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
                 exit={{ opacity: 0, height: 0 }}
                 className="overflow-hidden"
               >
-                <div className="space-y-2 pb-3">
+                <div className="space-y-2 bg-white/10 p-2 rounded-xl">
                   <button
                     onClick={onEdit}
-                    className="w-full flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-i5 transition-colors text-left"
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/20 transition-colors text-left"
                   >
-                    <Edit2 className="w-4 h-4 text-d60" />
-                    <span className="text-sm font-medium text-i0">Edit Job</span>
+                    <Edit2 className="w-5 h-5 text-white" />
+                    <span className="font-body text-sm font-semibold text-white">Edit Job</span>
                   </button>
                   <button
                     onClick={onMarkAsFilled}
-                    className="w-full flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-i5 transition-colors text-left"
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/20 transition-colors text-left"
                   >
-                    <CheckCircle className="w-4 h-4 text-pos" />
-                    <span className="text-sm font-medium text-i0">Mark as Filled</span>
+                    <CheckCircle className="w-5 h-5 text-white" />
+                    <span className="font-body text-sm font-semibold text-white">
+                      Mark as Filled
+                    </span>
                   </button>
                   <button
                     onClick={onCancel}
-                    className="w-full flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-i5 transition-colors text-left"
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/20 transition-colors text-left"
                   >
-                    <X className="w-4 h-4 text-i2" />
-                    <span className="text-sm font-medium text-i0">Cancel Job</span>
+                    <X className="w-5 h-5 text-white" />
+                    <span className="font-body text-sm font-semibold text-white">Cancel Job</span>
                   </button>
                   <button
                     onClick={onDelete}
-                    className="w-full flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-neg/10 transition-colors text-left"
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-neg/20 transition-colors text-left"
                   >
-                    <Trash2 className="w-4 h-4 text-neg" />
-                    <span className="text-sm font-medium text-neg">Delete Job</span>
+                    <Trash2 className="w-5 h-5 text-white" />
+                    <span className="font-body text-sm font-semibold text-white">Delete Job</span>
                   </button>
                 </div>
               </motion.div>
@@ -171,14 +175,27 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
 
       {/* Content */}
       <div className="px-5 py-5 space-y-4">
-        {/* Job Info Card */}
-        <div className="bg-wh rounded-2xl p-5 shadow-md">
-          <div className="flex items-start justify-between mb-3">
-            <h2 className="text-2xl font-brand font-bold text-i0 flex-1 pr-3">{job.title}</h2>
+        {/* Job Info Card with vibrant design */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-white rounded-2xl p-6 shadow-lg border-2 border-d60/20"
+        >
+          <div className="flex items-start justify-between mb-4">
+            <div className="flex-1 pr-3">
+              <h2 className="text-2xl font-brand font-extrabold text-i0 mb-2 flex items-center gap-2">
+                {job.title}
+                {job.status === 'active' && <TrendingUp className="w-6 h-6 text-pos" />}
+              </h2>
+            </div>
             {getStatusBadge(job.status)}
           </div>
 
-          <p className="text-i2 mb-4 leading-relaxed">{job.description}</p>
+          {job.description && (
+            <p className="font-body text-base text-i1 mb-5 leading-relaxed bg-d5 p-4 rounded-xl">
+              {job.description}
+            </p>
+          )}
 
           {/* Skills */}
           <div className="flex flex-wrap gap-2 mb-4">
@@ -252,39 +269,73 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
               )}
             </div>
           )}
-        </div>
+        </motion.div>
 
-        {/* Stats */}
+        {/* Stats with modern gradient cards */}
         <div className="grid grid-cols-3 gap-3">
-          <div className="bg-wh rounded-2xl p-4 shadow-md text-center">
-            <div className="flex items-center justify-center gap-1 mb-1">
-              <Eye className="w-4 h-4 text-i3" />
-              <p className="text-2xl font-bold text-i0">{job.viewsCount || 0}</p>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.1 }}
+            className="bg-gradient-to-br from-d10 to-d5 rounded-2xl p-4 shadow-md border border-d60/20"
+          >
+            <div className="flex flex-col items-center">
+              <div className="w-10 h-10 bg-d60 rounded-xl flex items-center justify-center mb-2">
+                <Eye className="w-5 h-5 text-white" />
+              </div>
+              <p className="text-2xl font-brand font-extrabold text-d60">{job.viewsCount || 0}</p>
+              <p className="text-xs font-body font-semibold text-i2">Views</p>
             </div>
-            <p className="text-xs text-i2">Views</p>
-          </div>
-          <div className="bg-wh rounded-2xl p-4 shadow-md text-center">
-            <div className="flex items-center justify-center gap-1 mb-1">
-              <Users className="w-4 h-4 text-i3" />
-              <p className="text-2xl font-bold text-i0">{applications.length}</p>
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.15 }}
+            className="bg-gradient-to-br from-a10 to-a10/50 rounded-2xl p-4 shadow-md border border-a50/20"
+          >
+            <div className="flex flex-col items-center">
+              <div className="w-10 h-10 bg-a50 rounded-xl flex items-center justify-center mb-2">
+                <Users className="w-5 h-5 text-white" />
+              </div>
+              <p className="text-2xl font-brand font-extrabold text-a50">{applications.length}</p>
+              <p className="text-xs font-body font-semibold text-i2">Applicants</p>
             </div>
-            <p className="text-xs text-i2">Applicants</p>
-          </div>
-          <div className="bg-wh rounded-2xl p-4 shadow-md text-center">
-            <div className="flex items-center justify-center gap-1 mb-1">
-              <CheckCircle className="w-4 h-4 text-pos" />
-              <p className="text-2xl font-bold text-i0">{acceptedCount}</p>
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.2 }}
+            className="bg-gradient-to-br from-pos-bg to-pos-bg/50 rounded-2xl p-4 shadow-md border border-pos/20"
+          >
+            <div className="flex flex-col items-center">
+              <div className="w-10 h-10 bg-pos rounded-xl flex items-center justify-center mb-2">
+                <CheckCircle className="w-5 h-5 text-white" />
+              </div>
+              <p className="text-2xl font-brand font-extrabold text-pos">{acceptedCount}</p>
+              <p className="text-xs font-body font-semibold text-i2">Accepted</p>
             </div>
-            <p className="text-xs text-i2">Accepted</p>
-          </div>
+          </motion.div>
         </div>
 
-        {/* Applicants Section */}
-        <div className="bg-wh rounded-2xl p-5 shadow-md">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-brand font-bold text-lg text-i0">
-              Applicants ({applications.length})
-            </h3>
+        {/* Applicants Section with vibrant header */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25 }}
+          className="bg-white rounded-2xl p-5 shadow-lg border-2 border-line"
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-12 h-12 bg-gradient-to-br from-d60 to-d50 rounded-xl flex items-center justify-center">
+              <Users className="w-6 h-6 text-white" />
+            </div>
+            <div className="flex-1">
+              <h3 className="font-brand font-extrabold text-xl text-i0 flex items-center gap-2">
+                Mga Applicants 👥
+              </h3>
+              <p className="font-body text-sm text-i2">
+                {applications.length} nag-apply • {pendingCount} pending
+              </p>
+            </div>
           </div>
 
           {/* Filter */}
@@ -415,7 +466,7 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
               ))}
             </div>
           )}
-        </div>
+        </motion.div>
       </div>
     </div>
   );

@@ -59,18 +59,18 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
   ].filter(Boolean).length;
 
   return (
-    <div className="bg-white border-b border-gray-200 px-4 py-3">
-      {/* Role Selector (Primary Filter) */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="relative">
+    <div className="bg-wh border-b border-line px-4 py-4 shadow-sm">
+      {/* ✅ TINDER-STYLE: Large prominent role selector */}
+      <div className="flex items-center justify-between mb-4">
+        <div className="relative flex-1 mr-3">
           <button
             onClick={() => setIsRoleDropdownOpen(!isRoleDropdownOpen)}
-            className="flex items-center gap-2 px-4 py-2 bg-d60 text-white rounded-full font-semibold text-sm hover:bg-d60/90 transition-colors"
+            className="w-full flex items-center justify-center gap-3 px-5 py-3.5 bg-gradient-to-r from-d60 to-d50 text-wh rounded-2xl font-brand font-bold text-lg shadow-md hover:shadow-lg active:scale-[0.98] transition-all"
           >
-            <span>{currentRoleOption.icon}</span>
-            <span>{currentRoleOption.label}</span>
+            <span className="text-2xl">{currentRoleOption.icon}</span>
+            <span className="flex-1 text-left">Show: {currentRoleOption.label}</span>
             <svg
-              className={cn('w-4 h-4 transition-transform', isRoleDropdownOpen && 'rotate-180')}
+              className={cn('w-5 h-5 transition-transform', isRoleDropdownOpen && 'rotate-180')}
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -78,47 +78,61 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                strokeWidth={2}
+                strokeWidth={2.5}
                 d="M19 9l-7 7-7-7"
               />
             </svg>
           </button>
 
-          {/* Role Dropdown */}
+          {/* Role Dropdown - Solid opaque background for visibility */}
           <AnimatePresence>
             {isRoleDropdownOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="absolute top-full left-0 mt-2 bg-white rounded-lg shadow-lg border border-gray-200 py-2 min-w-[160px] z-50"
-              >
-                {roleOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    onClick={() => handleRoleChange(option.value)}
-                    className={cn(
-                      'w-full flex items-center gap-3 px-4 py-2 text-left hover:bg-gray-50 transition-colors',
-                      option.value === filters.accountType && 'bg-teal-50',
-                    )}
-                  >
-                    <span className="text-xl">{option.icon}</span>
-                    <span className="flex-1 font-medium text-gray-900">{option.label}</span>
-                    {option.value === filters.accountType && <Check className="w-4 h-4 text-d60" />}
-                  </button>
-                ))}
-              </motion.div>
+              <>
+                {/* Backdrop to prevent background interference */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="fixed inset-0 z-40"
+                  onClick={() => setIsRoleDropdownOpen(false)}
+                />
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border-2 border-d60 py-2 z-50 overflow-hidden"
+                >
+                  {roleOptions.map((option) => (
+                    <button
+                      key={option.value}
+                      onClick={() => handleRoleChange(option.value)}
+                      className={cn(
+                        'w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-d10 transition-colors bg-wh',
+                        option.value === filters.accountType && 'bg-d10 border-l-4 border-d60',
+                      )}
+                    >
+                      <span className="text-3xl">{option.icon}</span>
+                      <span className="flex-1 font-brand font-bold text-base text-i0">
+                        {option.label}
+                      </span>
+                      {option.value === filters.accountType && (
+                        <Check className="w-6 h-6 text-d60" />
+                      )}
+                    </button>
+                  ))}
+                </motion.div>
+              </>
             )}
           </AnimatePresence>
         </div>
 
-        {/* Advanced Settings Button */}
+        {/* Advanced Settings Button - Larger for mobile */}
         <button
           onClick={onOpenAdvancedFilters}
-          className="relative p-2 hover:bg-gray-100 rounded-full transition-colors"
+          className="relative p-3.5 hover:bg-d10 rounded-2xl transition-colors bg-d5 shadow-sm"
           aria-label="Advanced filters"
         >
-          <Settings className="w-5 h-5 text-gray-600" />
+          <Settings className="w-6 h-6 text-d60" />
           {activeFilterCount > 0 && (
             <span className="absolute -top-1 -right-1 bg-a50 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
               {activeFilterCount}
@@ -127,11 +141,11 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
         </button>
       </div>
 
-      {/* Quick Filters (Scrollable Pills) */}
-      <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1">
+      {/* Quick Filters (Scrollable Pills) - Larger for mobile */}
+      <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-hide pb-1">
         {/* Verified Only Filter */}
         <FilterPill
-          icon={<UserCheck className="w-3.5 h-3.5" />}
+          icon={<UserCheck className="w-4 h-4" />}
           label="Verified"
           active={filters.verifiedOnly}
           onClick={() => toggleFilter('verifiedOnly')}
@@ -139,7 +153,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
 
         {/* Available Now Filter */}
         <FilterPill
-          icon={<Clock className="w-3.5 h-3.5" />}
+          icon={<Clock className="w-4 h-4" />}
           label="Available"
           active={filters.availableNow}
           onClick={() => toggleFilter('availableNow')}
@@ -147,7 +161,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
 
         {/* Rating Filter */}
         <FilterPill
-          icon={<Star className="w-3.5 h-3.5" />}
+          icon={<Star className="w-4 h-4" />}
           label={filters.minRating ? `${filters.minRating}★+` : 'Rating'}
           active={filters.minRating !== undefined}
           onClick={() => {
@@ -164,7 +178,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
 
         {/* Distance Filter */}
         <FilterPill
-          icon={<MapPin className="w-3.5 h-3.5" />}
+          icon={<MapPin className="w-4 h-4" />}
           label={`${filters.maxDistance}km`}
           active={true}
           variant="info"
@@ -172,15 +186,15 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
         />
       </div>
 
-      {/* Profile Count Indicator */}
+      {/* Profile Count Indicator - Larger text */}
       {profileCount !== undefined && (
         <motion.div
           initial={{ opacity: 0, y: -5 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mt-2 text-xs text-gray-500 text-center"
+          className="mt-3 text-sm text-i1 text-center font-body font-medium"
         >
           {profileCount === 0 ? (
-            <span className="text-neg">No profiles match your filters</span>
+            <span className="text-neg font-semibold">No profiles match your filters</span>
           ) : profileCount === 1 ? (
             <span>{profileCount} profile matches</span>
           ) : (
@@ -213,10 +227,12 @@ const FilterPill: React.FC<FilterPillProps> = ({
       whileTap={{ scale: 0.95 }}
       onClick={onClick}
       className={cn(
-        'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all',
-        variant === 'info' && 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50',
-        variant === 'default' && !active && 'bg-gray-100 text-gray-700 hover:bg-gray-200',
-        variant === 'default' && active && 'bg-d60 text-white shadow-sm',
+        'flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-bold whitespace-nowrap transition-all font-body shadow-sm',
+        variant === 'info' && 'bg-wh border-2 border-line text-i1 hover:bg-bg',
+        variant === 'default' &&
+          !active &&
+          'bg-bg text-i1 hover:bg-d10 border-2 border-line bg-white',
+        variant === 'default' && active && 'bg-d60 text-wh shadow-md border-2 border-d60',
       )}
     >
       {icon}

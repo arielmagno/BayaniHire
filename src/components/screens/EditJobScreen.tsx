@@ -157,18 +157,35 @@ const SKILLS_DATABASE = {
 // Flatten all skills for auto-suggest
 const ALL_SKILLS = Object.values(SKILLS_DATABASE).flat();
 
+// ✅ REVAMP 2026: Reduced to 12 most popular skills
+const COMMON_SKILLS = [
+  'Plumbing',
+  'Electrical',
+  'Carpentry',
+  'House Cleaning',
+  'Aircon Repair',
+  'Painting',
+  'Masonry',
+  'Driver',
+  'Cook/Catering',
+  'Laundry',
+  'Childcare',
+  'Gardening',
+];
+
 const steps = [
-  { id: 1, title: 'Job Title', icon: Briefcase },
-  { id: 2, title: 'Skills', icon: Award },
-  { id: 3, title: 'Location', icon: MapPin },
-  { id: 4, title: 'Budget', icon: DollarSign },
-  { id: 5, title: 'Details', icon: FileText },
-  { id: 6, title: 'Review', icon: Check },
+  { id: 1, title: 'Job Title', icon: Briefcase, color: 'd60', emoji: '🎯' },
+  { id: 2, title: 'Skills', icon: Award, color: 'a50', emoji: '⚡' },
+  { id: 3, title: 'Location', icon: MapPin, color: 'g50', emoji: '📍' },
+  { id: 4, title: 'Budget', icon: DollarSign, color: 'pos', emoji: '💰' },
+  { id: 5, title: 'Details', icon: FileText, color: 'a50', emoji: '📝' },
+  { id: 6, title: 'Review', icon: Check, color: 'pos', emoji: '✨' },
 ];
 
 export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSubmit }) => {
   const [currentStep, setCurrentStep] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
 
@@ -187,29 +204,34 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
     certificationsRequired: job.certificationsRequired,
   });
 
+  // Get categories or skills based on selection
+  const categories = useMemo(() => Object.keys(SKILLS_DATABASE), []);
+
+  // Get skills for selected category
+  const categorySkills = useMemo(() => {
+    if (!selectedCategory) return [];
+    return SKILLS_DATABASE[selectedCategory as keyof typeof SKILLS_DATABASE] || [];
+  }, [selectedCategory]);
+
   // Filter skills based on search query
   const filteredSkills = useMemo(() => {
-    if (!searchQuery.trim()) return ALL_SKILLS;
+    if (!searchQuery.trim()) {
+      return selectedCategory ? categorySkills : [];
+    }
     const query = searchQuery.toLowerCase();
+    if (selectedCategory) {
+      return categorySkills.filter((skill) => skill.toLowerCase().includes(query));
+    }
     return ALL_SKILLS.filter((skill) => skill.toLowerCase().includes(query));
-  }, [searchQuery]);
+  }, [searchQuery, selectedCategory, categorySkills]);
 
-  // Get top suggestions (popular skills)
+  // Top suggestions for when no search query
   const topSuggestions = useMemo(() => {
-    const popularSkills = [
-      'Carpentry',
-      'Plumbing',
-      'Electrical',
-      'House Cleaning',
-      'Driver',
-      'Painting',
-      'Aircon Cleaning',
-      'Cook',
-      'Nanny',
-      'Gardening',
-    ];
-    return popularSkills.filter((skill) => !formData.skillsRequired.includes(skill));
-  }, [formData.skillsRequired]);
+    if (selectedCategory) {
+      return categorySkills;
+    }
+    return COMMON_SKILLS;
+  }, [selectedCategory, categorySkills]);
 
   const canProceed = () => {
     switch (currentStep) {
@@ -261,8 +283,11 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
     const trimmedSkill = skill.trim();
     if (trimmedSkill && !formData.skillsRequired.includes(trimmedSkill)) {
       setFormData({ ...formData, skillsRequired: [...formData.skillsRequired, trimmedSkill] });
+      setSearchQuery(''); // Clear search after adding
     }
   };
+
+  const currentStepData = steps[currentStep - 1];
 
   const removeSkill = (skill: string) => {
     setFormData({
@@ -272,9 +297,21 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-a50 to-a60 shadow-lg px-5 py-4 sticky top-0 z-10">
+    <div className="min-h-screen bg-bg flex flex-col">
+      {/* Header with dynamic color theme */}
+      <div
+        className={`bg-gradient-to-r shadow-lg px-5 py-4 sticky top-0 z-10 ${
+          currentStepData.color === 'd60'
+            ? 'from-d60 to-d50'
+            : currentStepData.color === 'a50'
+              ? 'from-a50 to-a60'
+              : currentStepData.color === 'g50'
+                ? 'from-g50 to-g60'
+                : currentStepData.color === 'pos'
+                  ? 'from-pos to-pos/90'
+                  : 'from-i1 to-i0'
+        }`}
+      >
         <div className="flex items-center gap-3 mb-4">
           <button
             onClick={handleBack}
@@ -283,20 +320,31 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
             <ArrowLeft className="w-5 h-5 text-wh" />
           </button>
           <div className="flex-1">
-            <h1 className="text-xl font-brand font-bold text-wh">Edit Job</h1>
+            <h1 className="text-xl font-brand font-bold text-wh flex items-center gap-2">
+              {currentStepData.emoji} {currentStepData.title}
+            </h1>
             <p className="text-sm text-wh/80">
-              Step {currentStep} of {steps.length}
+              Step {currentStep} of {steps.length} • Update mo lang!
             </p>
           </div>
         </div>
 
-        {/* Progress Bar */}
-        <div className="flex gap-1.5">
+        {/* Animated Progress Dots */}
+        <div className="flex gap-2 justify-center">
           {steps.map((step) => (
-            <div
+            <motion.div
               key={step.id}
-              className={`h-1 flex-1 rounded-full transition-all ${
-                step.id <= currentStep ? 'bg-wh' : 'bg-wh/30'
+              initial={false}
+              animate={{
+                scale: step.id === currentStep ? 1.2 : 1,
+                opacity: step.id <= currentStep ? 1 : 0.3,
+              }}
+              className={`h-2 rounded-full transition-all ${
+                step.id < currentStep
+                  ? 'bg-white w-8'
+                  : step.id === currentStep
+                    ? 'bg-white w-12'
+                    : 'bg-white/40 w-2'
               }`}
             />
           ))}
@@ -594,8 +642,8 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
               className="space-y-4"
             >
               <div className="text-center mb-6">
-                <div className="w-16 h-16 bg-i5 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <FileText className="w-8 h-8 text-i1" />
+                <div className="w-16 h-16 bg-gradient-to-br from-a50 to-a60 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
+                  <FileText className="w-8 h-8 text-white" />
                 </div>
                 <h2 className="text-2xl font-brand font-bold text-i0 mb-2">Additional Details</h2>
                 <p className="text-i2">Optional information (can skip)</p>
@@ -622,6 +670,30 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                   <label className="text-sm font-semibold text-i2 mb-2 block">
                     Start Date (Optional)
                   </label>
+
+                  {/* Quick presets */}
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    {[
+                      { label: '⚡ ASAP', days: 0 },
+                      { label: '📅 After 1 week', days: 7 },
+                      { label: '📆 In 2 weeks', days: 14 },
+                      { label: '🗓️ Next month', days: 30 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          const date = new Date();
+                          date.setDate(date.getDate() + preset.days);
+                          setFormData({ ...formData, startDate: date.toISOString().split('T')[0] });
+                        }}
+                        className="px-3 py-2 rounded-xl bg-d5 text-d60 text-xs font-semibold hover:bg-d10 active:bg-d60 active:text-white transition-all"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
                   <input
                     type="date"
                     value={formData.startDate}

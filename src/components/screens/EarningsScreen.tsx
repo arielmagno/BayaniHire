@@ -93,7 +93,7 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
         : summary.totalEarnings;
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] pb-32">
+    <div className="min-h-screen bg-bg pb-32">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-gradient-to-br from-d60 to-d70">
         <div className="px-5 py-4">

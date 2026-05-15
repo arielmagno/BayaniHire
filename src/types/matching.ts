@@ -158,6 +158,18 @@ export interface UserProfile {
 
   // Pending invitations count (for notification badge)
   pendingInvitations?: number;
+
+  // ✅ REVAMP 2026: Contact details (locked behind ₱15 unlock)
+  phone?: string; // Phone number (e.g., '+639171234567')
+  contactAddress?: string; // Full contact address (more detailed than location.address)
+
+  // ✅ REVAMP 2026 Phase 2.4: Referral system
+  referralCode?: string; // Human-readable code (e.g., 'BAYANI-ROLLY47')
+  referredBy?: string; // User ID of referrer
+  referralSignupBonus?: boolean; // Whether user received signup bonus from referral
+  referralActionBonus?: boolean; // Whether referrer received action bonus (first booking/unlock)
+  totalReferrals?: number; // Count of successful referrals
+  referralCreditsEarned?: number; // Total credits earned from referrals
 }
 
 export interface Like {
@@ -288,6 +300,16 @@ export interface JobPosting {
 export interface JobApplication {
   id: string;
   jobId: string;
+  jobTitle: string; // Denormalized for easy display
+
+  // Employer info (denormalized)
+  employerId: string;
+  employerName: string;
+  employerPhoto?: string;
+  employerPhone?: string; // Only populated after acceptance
+  employerVerified?: boolean;
+
+  // Freelancer info
   freelancerId: string;
   freelancerName: string;
   freelancerPhoto?: string;
@@ -297,10 +319,33 @@ export interface JobApplication {
   proposedRate?: number;
   availableStartDate?: Date;
 
-  // Status
-  status: 'pending' | 'accepted' | 'rejected' | 'withdrawn';
-  appliedAt: Date;
-  respondedAt?: Date;
+  // Job details (denormalized for offline access)
+  location: {
+    lat: number;
+    lng: number;
+    address?: string;
+    city?: string;
+  };
+  budget: {
+    min: number;
+    max: number;
+    type: 'hourly' | 'fixed' | 'daily';
+  };
+  skillsRequired?: string[];
+
+  // Status tracking
+  status: 'pending' | 'viewed' | 'shortlisted' | 'accepted' | 'rejected' | 'withdrawn';
+  appliedAt: any; // Firestore Timestamp
+  viewedAt?: any; // When employer viewed the application
+  respondedAt?: any; // When employer made final decision
+
+  // Enhanced tracking for 40-year-old driver UX
+  isRead: boolean; // Worker has read employer's response
+  unreadMessages?: number; // Count of unread messages in conversation
+  applicantPosition?: number; // e.g., 3 (you're #3)
+  totalApplicants?: number; // e.g., 8 (out of 8 total)
+  estimatedResponseTime?: number; // in hours (e.g., 4)
+  rejectionReason?: string; // Employer's feedback if rejected
 }
 
 // Hiring Manager - Past Hire record

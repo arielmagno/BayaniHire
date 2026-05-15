@@ -62,6 +62,18 @@ export interface MessageUI {
   sender: 'me' | 'them';
   timestamp: string;
   read?: boolean;
+  type?: 'text' | 'system' | 'rate-offer' | 'location';
+  metadata?: {
+    amount?: number;
+    status?: 'pending' | 'accepted' | 'declined';
+    jobId?: string;
+    invitationId?: string;
+    location?: {
+      lat: number;
+      lng: number;
+      address: string;
+    };
+  };
 }
 
 export interface ConversationWithPresence extends Conversation {

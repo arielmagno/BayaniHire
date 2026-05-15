@@ -1,17 +1,17 @@
 /**
- * SwipeCard Component (V2)
+ * SwipeCard Component (V2) - Revamp 2026
  *
- * Tinder-style swipeable card with Framer Motion
+ * Tinder-style swipeable card with solid backgrounds and full profile images
+ * ✅ Top 60%: Full profile photo
+ * ✅ Bottom 40%: Info overlay with portfolio, skills, bio
  */
 
-import { type FC, useRef } from 'react';
 import { motion, useMotionValue, useTransform } from 'framer-motion';
-import { Heart, X, Star, MapPin } from 'lucide-react';
-import { cn } from '../../lib/utils';
-import { Avatar } from '../ui/Avatar';
-import { VerificationBadge } from '../ui/VerificationBadge';
-import { formatPHP } from '../../lib/utils';
+import { Briefcase, Heart, MapPin, Star, X } from 'lucide-react';
+import { type FC } from 'react';
+import { cn, formatPHP } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
+import { VerificationBadge } from '../ui/VerificationBadge';
 
 interface SwipeCardProps {
   profile: UserProfile;
@@ -40,6 +40,10 @@ export const SwipeCard: FC<SwipeCardProps> = ({ profile, stackIndex, onSwipe, on
     else if (swipePower < -10_000) onSwipe(profile.id, 'pass');
   }
 
+  // Get first portfolio image or use placeholder
+  const portfolioImage = profile.portfolioItems?.[0]?.images?.[0];
+  const displayImage = profile.photoURL || portfolioImage;
+
   return (
     <motion.div
       drag={isTop ? 'x' : false}
@@ -56,51 +60,49 @@ export const SwipeCard: FC<SwipeCardProps> = ({ profile, stackIndex, onSwipe, on
         zIndex: 10 - stackIndex,
       }}
       className={cn(
-        'absolute inset-3.5 rounded-[28px] bg-white overflow-hidden',
+        'absolute inset-3.5 rounded-[28px] bg-wh overflow-hidden',
         'shadow-[0_12px_40px_rgba(8,87,77,.16),_0_2px_8px_rgba(0,0,0,.08)] select-none',
         isTop ? 'card-grab' : 'pointer-events-none',
       )}
     >
-      {/* Hero area — worker photo or gradient avatar */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background: `radial-gradient(ellipse at 65% 28%, ${profile.accentColor || '#12A898'}16, transparent 62%)`,
-        }}
-      />
-
-      <div className="absolute top-[22%] left-0 right-0 flex justify-center">
-        <Avatar
-          src={profile.photoURL}
-          initials={profile.initials}
-          accentColor={profile.accentColor || '#12A898'}
-          size={130}
-        />
-      </div>
-
-      {/* Skills chips — top left */}
-      <div className="absolute top-4 left-3.5 flex flex-wrap gap-1.5">
-        {profile.skills.slice(0, 2).map((skill) => (
-          <span
-            key={skill}
-            className="bg-white/90 text-[#0D8073] border border-[#C4EDE9] font-body font-semibold
-                       text-[10.5px] px-2.5 py-0.5 rounded-full"
+      {/* ✅ TOP 60%: Full Profile Photo */}
+      <div className="absolute top-0 left-0 right-0 h-[60%] bg-d5 overflow-hidden">
+        {displayImage ? (
+          <img src={displayImage} alt={profile.name} className="w-full h-full object-cover" />
+        ) : (
+          <div
+            className="w-full h-full flex items-center justify-center"
+            style={{
+              background: `linear-gradient(135deg, ${profile.accentColor || '#12A898'}40, ${profile.accentColor || '#12A898'}60)`,
+            }}
           >
-            {skill}
-          </span>
-        ))}
-      </div>
+            <span className="font-brand font-extrabold text-6xl text-wh/80">
+              {profile.initials || profile.name[0]}
+            </span>
+          </div>
+        )}
 
-      {/* Available badge — top right */}
-      {profile.isAvailable && (
-        <div
-          className="absolute top-4 right-3.5 bg-[#16A057] text-white font-body font-bold
-                      text-[10px] px-2.5 py-1 rounded-full flex items-center gap-1"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-white" />
-          Available
-        </div>
-      )}
+        {/* Available badge — top right */}
+        {profile.isAvailable && (
+          <div
+            className="absolute top-4 right-4 bg-pos text-wh font-body font-extrabold
+                        text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg"
+          >
+            <span className="w-2 h-2 rounded-full bg-wh animate-pulse" />
+            AVAILABLE
+          </div>
+        )}
+
+        {/* Verification badge - top left */}
+        {profile.verificationTier && profile.verificationTier >= 2 && (
+          <div className="absolute top-4 left-4">
+            <VerificationBadge tier={profile.verificationTier as 1 | 2 | 3 | 4} size="md" />
+          </div>
+        )}
+
+        {/* Gradient overlay for readability */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/60" />
+      </div>
 
       {/* LIKE stamp */}
       {isTop && (
@@ -116,73 +118,95 @@ export const SwipeCard: FC<SwipeCardProps> = ({ profile, stackIndex, onSwipe, on
         </motion.div>
       )}
 
-      {/* Info gradient overlay */}
-      <div
-        className="absolute bottom-0 left-0 right-0 card-gradient
-                    pt-14 pb-5 px-4.5 rounded-b-[28px]"
-      >
-        {/* Name + Skill */}
-        <div className="flex justify-between items-end mb-2">
-          <div>
-            <h2 className="font-brand font-bold text-[23px] text-white leading-tight">
+      {/* ✅ BOTTOM 40%: Info Section with solid white background */}
+      <div className="absolute bottom-0 left-0 right-0 bg-white h-[40%] bg-wh px-5 pt-4 pb-5 flex flex-col">
+        {/* Name + Age Row */}
+        <div className="flex items-start justify-between mb-2">
+          <div className="flex-1 min-w-0 pr-2">
+            <h2 className="font-brand font-extrabold text-3xl text-i0 leading-tight tracking-tight truncate">
               {profile.name.split(' ')[0]}
               {profile.age ? `, ${profile.age}` : ''}
             </h2>
-            <p className="font-body font-medium text-[13px] text-[#6DD4C9] mt-0.5">
+            <p className="font-body font-semibold text-base text-i2 mt-0.5 truncate">
               {profile.skill || profile.skills[0] || 'Skilled Worker'}
+              {profile.yearsOfExperience && ` • ${profile.yearsOfExperience} yrs exp`}
             </p>
           </div>
-          {profile.verificationTier && (
-            <VerificationBadge tier={profile.verificationTier as 1 | 2 | 3 | 4} />
-          )}
         </div>
 
-        {/* Rating + Distance */}
-        <div className="flex items-center gap-2.5 mb-2.5">
+        {/* Trust signals: Rating + Distance + Portfolio count */}
+        <div className="flex items-center gap-3 mb-3">
           {profile.rating && (
-            <>
-              <div className="flex items-center gap-1">
-                <Star size={11} fill="#F0A500" color="#F0A500" />
-                <span className="font-body font-semibold text-[12px] text-white">
-                  {profile.rating.toFixed(1)}
-                </span>
-                {profile.reviewCount && (
-                  <span className="font-body text-[11px] text-white/50">
-                    ({profile.reviewCount})
-                  </span>
-                )}
-              </div>
-              <span className="text-white/30 text-xs">·</span>
-            </>
-          )}
-          {profile.distance !== undefined && (
-            <div className="flex items-center gap-1">
-              <MapPin size={11} color="rgba(255,255,255,.65)" strokeWidth={2} />
-              <span className="font-body text-[12px] text-white/65">
-                {profile.distance.toFixed(1)} km
+            <div className="flex items-center gap-1.5">
+              <Star size={15} fill="#F0A500" color="#F0A500" />
+              <span className="font-body font-bold text-base text-i0">
+                {profile.rating.toFixed(1)}
               </span>
+              {profile.reviewCount && (
+                <span className="font-body text-sm text-i3">({profile.reviewCount})</span>
+              )}
             </div>
           )}
+
+          {profile.distance !== undefined && (
+            <>
+              <span className="text-i3 text-sm">·</span>
+              <div className="flex items-center gap-1">
+                <MapPin size={14} className="text-i3" strokeWidth={2.5} />
+                <span className="font-body text-sm text-i2 font-medium">
+                  {profile.distance.toFixed(1)}km
+                </span>
+              </div>
+            </>
+          )}
+
+          {profile.portfolioItems && profile.portfolioItems.length > 0 && (
+            <>
+              <span className="text-i3 text-sm">·</span>
+              <div className="flex items-center gap-1">
+                <Briefcase size={14} className="text-d60" strokeWidth={2.5} />
+                <span className="font-body text-sm text-d60 font-bold">
+                  {profile.portfolioItems.length} projects
+                </span>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* Rate pill + Match score */}
-        <div className="flex gap-2">
+        {/* Skills chips - max 3 */}
+        <div className="flex flex-wrap gap-1.5 mb-2.5">
+          {profile.skills.slice(0, 3).map((skill) => (
+            <span
+              key={skill}
+              className="bg-d10 text-d60 font-body font-semibold
+                         text-xs px-3 py-1.5 rounded-full border border-d30"
+            >
+              {skill}
+            </span>
+          ))}
+          {profile.skills.length > 3 && (
+            <span className="bg-i1/10 text-i2 font-body font-semibold text-xs px-3 py-1.5 rounded-full">
+              +{profile.skills.length - 3}
+            </span>
+          )}
+        </div>
+
+        {/* Bio snippet - 2 lines max */}
+        {profile.bio && (
+          <p className="font-body text-sm text-i2 leading-snug line-clamp-2 mb-2">{profile.bio}</p>
+        )}
+
+        {/* Rate + CTA hint */}
+        <div className="flex items-center justify-between mt-auto">
           {profile.hourlyRate && (
-            <span
-              className="font-body font-semibold text-[12px] text-[#F0A500]
-                         bg-[#F0A500]/20 border border-[#F0A500]/50 px-3 py-1 rounded-full"
-            >
-              {formatPHP(profile.hourlyRate, 'hr')}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="font-brand font-extrabold text-xl text-g50">
+                {formatPHP(profile.hourlyRate)}
+              </span>
+              <span className="font-body text-xs text-i3 font-medium">/hour</span>
+            </div>
           )}
-          {profile.matchScore && (
-            <span
-              className="font-body text-[11px] text-white/70
-                         bg-white/10 px-2.5 py-1 rounded-full"
-            >
-              Match {profile.matchScore}%
-            </span>
-          )}
+          <span className="font-body text-sm text-d60 font-bold">Tap to view full profile →</span>
         </div>
       </div>
     </motion.div>

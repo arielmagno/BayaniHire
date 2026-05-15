@@ -1,22 +1,17 @@
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap');
+/* ✅ REVAMP 2026: Two fonts only (Bricolage Grotesque + Figtree) */
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 @import 'leaflet/dist/leaflet.css';
 
-@font-face {
-  font-family: 'Sora';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/sora/v17/xMQ9uFFYT72X5wkB_18qmnndmSdSnh2BAfO5mnuyOo1lfiQwWa-xo6eeI7fM.woff2)
-    format('woff2');
-}
+/* ❌ REVAMP 2026: Removed Sora @font-face declaration */
 
 @theme {
-  --font-sans: 'Sora', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Sora', sans-serif;
-  --font-brand: 'Bricolage Grotesque', sans-serif;
-  --font-body: 'Figtree', sans-serif;
+  /* ✅ REVAMP 2026: Only 2 fonts - Bricolage Grotesque (headings) + Figtree (body) */
+  --font-brand:
+    'Bricolage Grotesque', sans-serif; /* Headings, hero, prices, card titles (800/700/600) */
+  --font-body: 'Figtree', sans-serif; /* Body text, labels, buttons, forms (400/500/600/700) */
+  /* ❌ Removed: --font-sans (was Sora) */
+  /* ❌ Removed: --font-display (was Sora) */
 
   /* V1 Colors (Original) */
   --color-bayanihan-teal: #008080;
@@ -76,28 +71,30 @@
 
 @layer base {
   html {
-    /* Scaled down to 80% default zoom: 13px on mobile to 15px on desktop */
-    /* Sora has a very large x-height, so this base size feels more natural and balanced */
-    font-size: clamp(13px, 0.8vw + 10px, 15px);
+    /* ✅ REVAMP 2026: Figtree is more compact than Sora, so 14px base feels natural */
+    font-size: 14px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    @apply font-sans bg-gray-50 text-gray-800;
-    /* Generous line height (1.6) and slight letter spacing for older demographic readability */
-    line-height: 1.6;
-    letter-spacing: 0.015em;
+    @apply font-body bg-gray-50 text-gray-800; /* ✅ REVAMP 2026: Changed from font-sans (Sora) to font-body (Figtree) */
+    font-size: 14px; /* ✅ REVAMP 2026: Base size 14px (Figtree is more compact than Sora) */
+    line-height: 1.65; /* ✅ Optimized line height */
+    letter-spacing: 0.01em; /* ✅ Subtle letter spacing */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   /* Brand-optimized Heading Hierarchy */
+  /* ✅ REVAMP 2026: All headings use Bricolage Grotesque (font-brand) */
   h1,
   h2,
   h3,
   h4,
   h5,
   h6 {
-    @apply font-display text-gray-900;
+    @apply font-brand text-gray-900; /* ✅ Changed from font-display to font-brand */
   }
 
   h1 {
@@ -152,6 +149,14 @@
   opacity: 0.7;
 }
 
+/* ✅ REVAMP 2026 Phase 4: Privacy/Blur utility for locked contact details */
+.privacy-locked {
+  filter: blur(7px);
+  user-select: none;
+  pointer-events: none;
+  opacity: 0.6;
+}
+
 /* Leaflet custom marker styles */
 .custom-marker {
   background: transparent !important;
@@ -190,9 +195,74 @@
   font-family: 'Figtree', sans-serif;
 }
 
+/* ✅ REVAMP 2026: Semantic Color Utility Classes */
+/* Use these instead of hardcoded hex values */
+
+/* Conversion/Action - ALL primary CTAs */
+.bg-apoy {
+  background-color: var(--color-a50); /* #FF5F1F */
+}
+.text-apoy {
+  color: var(--color-a50);
+}
+.border-apoy {
+  border-color: var(--color-a50);
+}
+.hover\:bg-apoy-dark:hover {
+  background-color: var(--color-a60); /* #E54D0D */
+}
+
+/* Trust/Identity - badges, verified, online */
+.bg-dagat {
+  background-color: var(--color-d60); /* #12A898 */
+}
+.text-dagat {
+  color: var(--color-d60);
+}
+.border-dagat {
+  border-color: var(--color-d60);
+}
+.hover\:bg-dagat-dark:hover {
+  background-color: var(--color-d70); /* #0D8073 */
+}
+
+/* Reward/Wallet - credits, earnings */
+.bg-araw {
+  background-color: var(--color-g50); /* #F0A500 */
+}
+.text-araw {
+  color: var(--color-g50);
+}
+
+/* Success/Complete */
+.bg-pos {
+  background-color: var(--color-pos); /* #16A057 */
+}
+.text-pos {
+  color: var(--color-pos);
+}
+
+/* Urgency/Error */
+.bg-neg {
+  background-color: var(--color-neg); /* #D93025 */
+}
+.text-neg {
+  color: var(--color-neg);
+}
+
 /* Safe area padding for bottom nav */
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ✅ REVAMP 2026: Hide scrollbars (for category pills) */
+.scrollbar-hide {
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
 }
 
 /* Card grab cursor */

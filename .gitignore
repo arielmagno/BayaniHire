@@ -1,15 +1,16 @@
 ### Node ###
 node_modules/
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
+# --- Capacitor / Native Mobile ---
+# ios/ is ignored, but android/ is tracked
+ios/
+capacitor.config.ts.backup
+capacitor-debug.log
 
-### Vite / Build ###
-dist/
-.vite/
-.cache/
-build/
+# Android Studio / Gradle
+.gradle/
+.idea/
+*.iml
 coverage/
 
 ### TypeScript ###
@@ -48,6 +49,46 @@ Thumbs.db
 !pnpm-lock.yaml
 !pnpm-lock.yml
 !pnpm-lock.json
+
+# --- Capacitor / Native Mobile ---
+android/
+ios/
+capacitor.config.json
+capacitor.config.ts.backup
+capacitor-debug.log
+
+# Android Studio / Gradle
+.gradle/
+local.properties
+.idea/
+*.iml
+*.apk
+*.aab
+*.keystore
+key.properties
+app/build/
+android/app/build/
+
+# Xcode / iOS
+Pods/
+*.xcworkspace
+*.xcuserstate
+*.xcuserdata
+*.xcuserdatad
+*.xcodeproj/project.xcworkspace/
+*.xcodeproj/xcuserdata/
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.xcscmblueprint
+*.xcsettings
+*.xccheckout
+*.moved-aside
+DerivedData/
+build/
+*.ipa
+*.dSYM
 
 # --- Additional industry-standard ignores ---
 # OS/Editor/IDE

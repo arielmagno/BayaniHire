@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { UserCircle, Wrench, Handshake, ArrowRight } from 'lucide-react';
+import { ArrowRight, Handshake, UserCircle, Wrench } from 'lucide-react';
+import React, { useState } from 'react';
 import { Card } from '../ui';
 
 interface OnboardingPurposeProps {
@@ -12,37 +12,37 @@ type Purpose = 'need-help' | 'offer-services' | 'both';
 
 export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, onSkip }) => {
   const [selected, setSelected] = useState<Purpose | null>(null);
-  
+
   const options = [
     {
       id: 'need-help' as Purpose,
       icon: UserCircle,
-      title: 'I need help',
-      description: 'Find skilled workers for your projects',
+      title: 'Naghahanap ako ng trabahante',
+      description: 'Kailangan ko ng tulong sa bahay o project',
       color: 'from-blue-500 to-blue-600',
     },
     {
       id: 'offer-services' as Purpose,
       icon: Wrench,
-      title: 'I offer services',
-      description: 'Connect with clients who need your skills',
-      color: 'from-[#16A696] to-[#0E7A6F]',
+      title: 'Nag-aalok ako ng serbisyo',
+      description: 'Ako ay manggagawa o service provider',
+      color: 'from-[#12A898] to-[#0D8073]',
     },
     {
       id: 'both' as Purpose,
       icon: Handshake,
-      title: 'Both',
-      description: 'I both need and offer services',
-      color: 'from-[#FDB913] to-[#E5A611]',
+      title: 'Pareho',
+      description: 'Nag-aalok at humihingi ng serbisyo',
+      color: 'from-[#F0A500] to-[#C88600]',
     },
   ];
-  
+
   const handleSelect = (purpose: Purpose) => {
     setSelected(purpose);
     // Auto-advance after selection
     setTimeout(() => onSelect(purpose), 300);
   };
-  
+
   return (
     <div className="min-h-screen bg-[#F8F9FA] flex flex-col p-6">
       {/* Progress Indicator */}
@@ -54,21 +54,17 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
         </div>
         <p className="text-center text-sm text-gray-500 mt-2">Step 1 of 3</p>
       </div>
-      
+
       {/* Header */}
-      <motion.div 
+      <motion.div
         className="text-center mb-8"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <h1 className="text-4xl font-bold text-gray-900 mb-2">
-          What brings you here?
-        </h1>
-        <p className="text-gray-600">
-          Choose the option that best describes you
-        </p>
+        <h1 className="text-4xl font-bold text-gray-900 mb-2">Bakit ka nandito?</h1>
+        <p className="text-gray-600">Piliin kung anong gusto mo gawin sa BayaniHire</p>
       </motion.div>
-      
+
       {/* Options */}
       <div className="flex-1 flex flex-col gap-4 max-w-md mx-auto w-full">
         {options.map((option, index) => {
@@ -85,27 +81,26 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
                 padding="none"
                 className={`
                   cursor-pointer overflow-hidden border-2 transition-all
-                  ${selected === option.id 
-                    ? 'border-[#16A696] shadow-lg scale-105' 
-                    : 'border-transparent hover:border-gray-300'
+                  ${
+                    selected === option.id
+                      ? 'border-[#16A696] shadow-lg scale-105'
+                      : 'border-transparent hover:border-gray-300'
                   }
                 `}
                 onClick={() => handleSelect(option.id)}
               >
                 <div className="flex items-center p-5">
-                  <div className={`
+                  <div
+                    className={`
                     w-16 h-16 rounded-2xl flex items-center justify-center
                     bg-gradient-to-br ${option.color} mr-4 flex-shrink-0
-                  `}>
+                  `}
+                  >
                     <Icon className="w-8 h-8 text-white" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="text-xl font-semibold text-gray-900 mb-1">
-                      {option.title}
-                    </h3>
-                    <p className="text-sm text-gray-600">
-                      {option.description}
-                    </p>
+                    <h3 className="text-xl font-semibold text-gray-900 mb-1">{option.title}</h3>
+                    <p className="text-sm text-gray-600">{option.description}</p>
                   </div>
                   <ArrowRight className="w-6 h-6 text-gray-400 ml-2" />
                 </div>
@@ -114,7 +109,7 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
           );
         })}
       </div>
-      
+
       {/* Skip Button */}
       {onSkip && (
         <motion.button

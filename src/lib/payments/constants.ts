@@ -10,17 +10,8 @@ export const SUBSCRIPTION_TIERS = {
     price: 0,
     priceDisplay: '₱0',
     dailyLikes: 10,
-    features: [
-      '10 likes per day',
-      'View profiles',
-      'Chat with matches',
-      'Basic verification',
-    ],
-    limitations: [
-      'Cannot see who liked you',
-      'No profile boost',
-      'No undo swipes',
-    ],
+    features: ['10 likes per day', 'View profiles', 'Chat with matches', 'Basic verification'],
+    limitations: ['Cannot see who liked you', 'No profile boost', 'No undo swipes'],
   },
   pro: {
     id: 'pro',
@@ -131,7 +122,7 @@ export const PAYMONGO_CONFIG = {
 
 // Referral Rewards
 export const REFERRAL_REWARDS = {
-  kbCredits: 200, // 200 KB Credits for successful referral
+  bhCredits: 20, // ✅ REVAMP 2026: ₱20 referral bonus (changed from 200)
   proTrialDays: 7, // 1 week Pro trial for both referrer and referee
 };
 

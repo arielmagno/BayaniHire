@@ -112,7 +112,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
   const monthName = currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] pb-32">
+    <div className="min-h-screen bg-bg pb-32">
       {/* Header */}
       <div className="sticky top-0 z-20 bg-wh shadow-sm">
         <div className="flex items-center justify-between px-5 py-4">

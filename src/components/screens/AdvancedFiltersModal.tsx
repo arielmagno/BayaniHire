@@ -6,37 +6,26 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Award, Briefcase, RotateCcw, Sliders, Target, X } from 'lucide-react';
+import { Award, Briefcase, Sliders, Target, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
 import { cn } from '../../lib/utils';
 import { SwipeFilters } from '../../types/matching';
 
-// Common skills list for filtering
+// ✅ REVAMP 2026: Simplified to 12 most popular skills
 const COMMON_SKILLS = [
-  'Carpentry',
   'Plumbing',
   'Electrical',
-  'Masonry',
-  'Welding',
-  'Painting',
+  'Carpentry',
   'House Cleaning',
-  'Aircon Cleaning',
-  'Appliance Repair',
-  'Gardening',
-  'Landscaping',
+  'Aircon Repair',
+  'Painting',
+  'Masonry',
   'Driver',
-  'Delivery',
-  'Hairstylist',
-  'Makeup Artist',
-  'Massage Therapist',
-  'Cook',
-  'Catering',
+  'Cook/Catering',
   'Laundry',
   'Childcare',
-  'Elderly Care',
-  'Pet Care',
-  'Tutoring',
+  'Gardening',
 ];
 
 interface AdvancedFiltersModalProps {
@@ -94,31 +83,41 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md bg-white rounded-2xl shadow-2xl z-50 max-h-[90vh] overflow-hidden flex flex-col"
+            className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md bg-white rounded-2xl shadow-2xl z-50 max-h-[85vh] overflow-hidden flex flex-col"
           >
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <div className="flex items-center gap-2">
-                <Sliders className="w-5 h-5 text-d60" />
-                <h2 className="font-brand text-xl font-bold text-gray-900">Advanced Filters</h2>
+            {/* ✅ REVAMP 2026: Header with Dagat brand color */}
+            <div className="flex items-center justify-between px-6 py-5 bg-gradient-to-r from-d60 to-d50">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                  <Sliders className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h2 className="font-brand text-xl font-bold text-white">Advanced Filters</h2>
+                  <p className="font-body text-xs text-white/80">Customize your search</p>
+                </div>
               </div>
               <button
                 onClick={onClose}
-                className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+                className="p-2 hover:bg-white/20 rounded-full transition-colors"
               >
-                <X className="w-5 h-5 text-gray-500" />
+                <X className="w-5 h-5 text-white" />
               </button>
             </div>
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
-              {/* Distance Slider */}
-              <FilterSection
-                icon={<Target className="w-5 h-5" />}
-                title="Maximum Distance"
-                description="How far are you willing to travel?"
-              >
-                <div className="space-y-2">
+            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5 bg-bg">
+              {/* ===== SECTION 1: LOCATION & DISTANCE ===== */}
+              <div className="bg-white rounded-xl p-5 border border-line shadow-sm">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 bg-d10 rounded-xl flex items-center justify-center">
+                    <Target className="w-5 h-5 text-d60" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="font-brand font-bold text-i0 text-base">Distance Range</h3>
+                    <p className="font-body text-xs text-i3">How far are you willing to travel?</p>
+                  </div>
+                </div>
+                <div className="space-y-3">
                   <input
                     type="range"
                     min="5"
@@ -126,78 +125,128 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                     step="5"
                     value={localFilters.maxDistance}
                     onChange={(e) => updateLocalFilter('maxDistance', parseInt(e.target.value))}
-                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-d60"
+                    className="w-full h-2 bg-d10 rounded-lg appearance-none cursor-pointer accent-d60"
                   />
-                  <div className="flex justify-between text-sm text-gray-600">
-                    <span>5 km</span>
-                    <span className="font-semibold text-d60">{localFilters.maxDistance} km</span>
-                    <span>100 km</span>
+                  <div className="flex justify-between items-center">
+                    <span className="font-body text-sm text-i2">5 km</span>
+                    <div className="flex items-center gap-2 bg-d10 px-4 py-2 rounded-full">
+                      <span className="font-brand font-bold text-d60 text-lg">
+                        {localFilters.maxDistance}
+                      </span>
+                      <span className="font-body text-sm text-d60">km away</span>
+                    </div>
+                    <span className="font-body text-sm text-i2">100 km</span>
                   </div>
                 </div>
-              </FilterSection>
+              </div>
 
-              {/* Minimum Rating */}
-              <FilterSection
-                icon={<Award className="w-5 h-5" />}
-                title="Minimum Rating"
-                description="Show only highly-rated workers"
-              >
-                <div className="flex gap-2">
-                  {[undefined, 3.5, 4.0, 4.5].map((rating) => (
-                    <button
-                      key={rating ?? 'any'}
-                      onClick={() => updateLocalFilter('minRating', rating)}
-                      className={cn(
-                        'flex-1 py-2 px-3 rounded-lg font-medium text-sm transition-all',
-                        localFilters.minRating === rating
-                          ? 'bg-d60 text-white shadow-md'
-                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200',
-                      )}
-                    >
-                      {rating ? `${rating}★+` : 'Any'}
-                    </button>
-                  ))}
+              {/* ===== SECTION 2: QUALITY FILTERS ===== */}
+              <div className="bg-white rounded-xl p-5 border border-line shadow-sm">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 bg-g10 rounded-xl flex items-center justify-center">
+                    <Award className="w-5 h-5 text-g50" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="font-brand font-bold text-i0 text-base">Quality Standards</h3>
+                    <p className="font-body text-xs text-i3">Filter by rating and verification</p>
+                  </div>
                 </div>
-              </FilterSection>
 
-              {/* Years of Experience */}
-              <FilterSection
-                icon={<Briefcase className="w-5 h-5" />}
-                title="Years of Experience"
-                description="Filter by work experience level"
-              >
-                <div className="grid grid-cols-2 gap-3">
+                {/* Minimum Rating - Simplified to 3 options */}
+                <div className="mb-4">
+                  <label className="font-body font-semibold text-sm text-i1 mb-2 block">
+                    Minimum Rating
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { label: 'Any', value: undefined },
+                      { label: '4★+', value: 4.0 },
+                      { label: '4.5★+', value: 4.5 },
+                    ].map((option) => (
+                      <button
+                        key={option.label}
+                        onClick={() => updateLocalFilter('minRating', option.value)}
+                        className={cn(
+                          'py-2.5 px-3 rounded-lg font-body font-semibold text-sm transition-all',
+                          localFilters.minRating === option.value
+                            ? 'bg-d60 text-white shadow-md'
+                            : 'bg-d5 text-i1 hover:bg-d10 border border-line',
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Verified Only Toggle */}
+                <div className="flex items-center justify-between p-3 bg-d5 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 bg-d60 rounded-lg flex items-center justify-center">
+                      <Award className="w-4 h-4 text-white" />
+                    </div>
+                    <span className="font-body font-semibold text-sm text-i0">
+                      Verified workers only
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="checkbox"
+                      checked={localFilters.verifiedOnly}
+                      onChange={(e) => updateLocalFilter('verifiedOnly', e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-line peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-d60/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-d60"></div>
+                  </div>
+                </div>
+              </div>
+
+              {/* ===== SECTION 3: EXPERIENCE LEVEL ===== */}
+              <div className="bg-white rounded-xl p-5 border border-line shadow-sm">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 bg-d10 rounded-xl flex items-center justify-center">
+                    <Briefcase className="w-5 h-5 text-d60" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="font-brand font-bold text-i0 text-base">Experience Level</h3>
+                    <p className="font-body text-xs text-i3">Filter by years of experience</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: 'Any', value: undefined },
-                    { label: '0-1 years', value: { min: 0, max: 1 } },
                     { label: '1-3 years', value: { min: 1, max: 3 } },
                     { label: '3-5 years', value: { min: 3, max: 5 } },
                     { label: '5+ years', value: { min: 5, max: undefined } },
-                    { label: '10+ years', value: { min: 10, max: undefined } },
                   ].map((option) => (
                     <button
                       key={option.label}
                       onClick={() => updateLocalFilter('yearsOfExperience', option.value)}
                       className={cn(
-                        'py-2 px-3 rounded-lg font-medium text-sm transition-all text-center',
+                        'py-2.5 px-3 rounded-lg font-body font-semibold text-sm transition-all text-center',
                         JSON.stringify(localFilters.yearsOfExperience) ===
                           JSON.stringify(option.value)
                           ? 'bg-d60 text-white shadow-md'
-                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200',
+                          : 'bg-d5 text-i1 hover:bg-d10 border border-line',
                       )}
                     >
                       {option.label}
                     </button>
                   ))}
                 </div>
-              </FilterSection>
+              </div>
 
-              {/* Priority Skills */}
-              <FilterSection
-                icon={<Target className="w-5 h-5" />}
-                title="Priority Skills"
-                description="Show workers with these skills first (max 3)"
-              >
+              {/* ===== SECTION 4: PRIORITY SKILLS ===== */}
+              <div className="bg-white rounded-xl p-5 border border-line shadow-sm">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 bg-a10 rounded-xl flex items-center justify-center">
+                    <Target className="w-5 h-5 text-a50" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="font-brand font-bold text-i0 text-base">Priority Skills</h3>
+                    <p className="font-body text-xs text-i3">Select up to 3 skills to prioritize</p>
+                  </div>
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {COMMON_SKILLS.map((skill) => {
                     const isSelected = localFilters.prioritySkills?.includes(skill);
@@ -208,13 +257,11 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                         key={skill}
                         onClick={() => {
                           if (isSelected) {
-                            // Remove skill
                             updateLocalFilter(
                               'prioritySkills',
                               localFilters.prioritySkills?.filter((s) => s !== skill),
                             );
                           } else if (canSelect) {
-                            // Add skill
                             updateLocalFilter('prioritySkills', [
                               ...(localFilters.prioritySkills || []),
                               skill,
@@ -223,12 +270,12 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                         }}
                         disabled={!isSelected && !canSelect}
                         className={cn(
-                          'py-1.5 px-3 rounded-full text-xs font-medium transition-all',
-                          isSelected && 'bg-d60 text-white shadow-sm',
-                          !isSelected && canSelect && 'bg-gray-100 text-gray-700 hover:bg-gray-200',
+                          'py-2 px-4 rounded-full font-body text-sm font-semibold transition-all',
+                          isSelected && 'bg-d60 text-white shadow-md',
                           !isSelected &&
-                            !canSelect &&
-                            'bg-gray-50 text-gray-400 cursor-not-allowed',
+                            canSelect &&
+                            'bg-d5 text-i1 hover:bg-d10 border border-line',
+                          !isSelected && !canSelect && 'bg-gray-50 text-i3 cursor-not-allowed',
                         )}
                       >
                         {skill}
@@ -237,44 +284,24 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                   })}
                 </div>
                 {localFilters.prioritySkills && localFilters.prioritySkills.length > 0 && (
-                  <p className="text-xs text-gray-500 mt-2">
-                    {localFilters.prioritySkills.length} of 3 skills selected
-                  </p>
-                )}
-              </FilterSection>
-
-              {/* Hide Passed Profiles */}
-              <FilterSection
-                icon={<RotateCcw className="w-5 h-5" />}
-                title="Hide Passed Profiles"
-                description="Don't show profiles you've already swiped left on"
-              >
-                <label className="flex items-center justify-between cursor-pointer">
-                  <span className="text-sm font-medium text-gray-700">Hide profiles I passed</span>
-                  <div className="relative">
-                    <input
-                      type="checkbox"
-                      checked={localFilters.hidePassedProfiles}
-                      onChange={(e) => updateLocalFilter('hidePassedProfiles', e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-d60/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-d60"></div>
+                  <div className="mt-3 flex items-center justify-center gap-2 text-xs text-d60 font-semibold bg-d5 py-2 rounded-lg">
+                    <span>{localFilters.prioritySkills.length} of 3 skills selected</span>
                   </div>
-                </label>
-              </FilterSection>
+                )}
+              </div>
             </div>
 
             {/* Footer */}
-            <div className="flex gap-3 px-6 py-4 border-t border-gray-200 bg-gray-50">
+            <div className="flex gap-3 px-6 py-4 bg-white border-t border-line">
               <button
                 onClick={handleReset}
-                className="flex-1 py-3 px-4 bg-white border border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors"
+                className="flex-1 py-3 px-4 bg-white border-2 border-d60 text-d60 font-body font-bold rounded-xl hover:bg-d5 transition-colors"
               >
                 Reset All
               </button>
               <button
                 onClick={handleApply}
-                className="flex-1 py-3 px-4 bg-d60 text-white font-semibold rounded-lg hover:bg-d60/90 transition-colors shadow-md"
+                className="flex-1 py-3 px-4 bg-d60 text-white font-body font-bold rounded-xl hover:bg-d70 transition-colors shadow-md active:scale-[0.98]"
               >
                 Apply Filters
               </button>
@@ -283,28 +310,5 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
         </>
       )}
     </AnimatePresence>
-  );
-};
-
-// Filter Section Component
-interface FilterSectionProps {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}
-
-const FilterSection: React.FC<FilterSectionProps> = ({ icon, title, description, children }) => {
-  return (
-    <div className="space-y-3">
-      <div className="flex items-start gap-3">
-        <div className="p-2 bg-teal-50 rounded-lg text-d60">{icon}</div>
-        <div className="flex-1">
-          <h3 className="font-semibold text-gray-900">{title}</h3>
-          <p className="text-sm text-gray-500">{description}</p>
-        </div>
-      </div>
-      <div className="pl-11">{children}</div>
-    </div>
   );
 };

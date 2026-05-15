@@ -4,9 +4,8 @@
  * Preserves BayaniHire branding while adopting Grab's familiar UX patterns
  */
 
-import { motion, useMotionValue, useTransform } from 'framer-motion';
-import { useState, useEffect, useRef, useCallback, ReactNode } from 'react';
 import { ArrowLeft, LucideIcon } from 'lucide-react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/utils';
 
 /* ═══ TYPES ═════════════════════════════════════════════════════ */
@@ -225,7 +224,7 @@ export function GrabBtn({
   label,
   sub,
   onClick,
-  color = '#12A898',
+  color = '#FF5F1F',
   disabled = false,
   icon: Icon,
   outline = false,

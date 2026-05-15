@@ -22,6 +22,8 @@ import type {
   UserProfile,
 } from '../types/matching';
 import { db, storage } from './firebase';
+import { processReferralSignup } from './referralAPI';
+import { generateReferralCode } from './referralUtils';
 
 /**
  * Create a new user profile in Firestore
@@ -32,9 +34,13 @@ export async function createUserProfile(
     name: string;
     email: string;
     photoURL?: string;
+    referralCode?: string; // ✅ REVAMP 2026 Phase 2.4: Optional referral code from signup
   },
 ): Promise<void> {
   const userRef = doc(db, 'users', userId);
+
+  // ✅ REVAMP 2026 Phase 2.4: Generate unique referral code for new user
+  const userReferralCode = generateReferralCode(data.name);
 
   const profile: Partial<UserProfile> = {
     id: userId,
@@ -51,6 +57,10 @@ export async function createUserProfile(
     createdAt: new Date(),
     lastActive: new Date(),
     verificationTier: 1,
+    // ✅ REVAMP 2026 Phase 2.4: Referral system fields
+    referralCode: userReferralCode,
+    totalReferrals: 0,
+    referralCreditsEarned: 0,
     // Initialize availability calendar
     availabilityCalendar: {
       availableNow: false,
@@ -74,18 +84,30 @@ export async function createUserProfile(
   await setDoc(userRef, {
     ...profile,
     // Private user data fields required by rules
-    kbCreditBalance: 500, // Initial credit balance
+    kbCreditBalance: 500, // ✅ Initial credit balance required by security rules
     status: 'registered',
     isVerified: false,
     email: data.email || '',
     phoneNumber: '',
     address: 'Cebu City, Philippines',
+    displayName: data.name, // Required by rules
     createdAt: serverTimestamp(),
     lastActive: serverTimestamp(),
     'availabilityCalendar.lastUpdated': serverTimestamp(),
   });
 
   console.log('✅ User profile created:', userId);
+
+  // ✅ REVAMP 2026 Phase 2.4: Process referral if user signed up with referral code
+  if (data.referralCode) {
+    try {
+      await processReferralSignup(userId, data.referralCode);
+      console.log(`✅ Referral processed for user ${userId} with code ${data.referralCode}`);
+    } catch (error) {
+      console.error('❌ Failed to process referral signup:', error);
+      // Don't fail user creation if referral processing fails
+    }
+  }
 }
 
 /**
@@ -109,15 +131,21 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
       address: 'Cebu City, Philippines',
     };
 
+    // Safe date conversion helper
+    const toDate = (value: any): Date => {
+      if (!value) return new Date();
+      if (value instanceof Timestamp) return value.toDate();
+      if (typeof value === 'string' || typeof value === 'number') return new Date(value);
+      return new Date();
+    };
+
     // Convert Firestore Timestamp to Date and ensure id is set
     return {
       id: userSnap.id, // Always use the document ID
       ...data,
       location: location, // Ensure location is always present
-      createdAt:
-        data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(data.createdAt),
-      lastActive:
-        data.lastActive instanceof Timestamp ? data.lastActive.toDate() : new Date(data.lastActive),
+      createdAt: toDate(data.createdAt),
+      lastActive: toDate(data.lastActive),
     } as UserProfile;
   } catch (error) {
     console.error('Error fetching user profile:', error);

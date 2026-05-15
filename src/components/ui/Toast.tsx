@@ -77,25 +77,25 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
   const config = {
     success: {
       icon: CheckCircle2,
-      gradient: 'from-[#8B5CF6] to-[#A78BFA]',
+      gradient: 'from-pos to-[#20C674]',
       iconBg: 'bg-wh/20',
       iconColor: 'text-wh',
     },
     error: {
       icon: XCircle,
-      gradient: 'from-[#EC4899] to-[#F472B6]',
+      gradient: 'from-neg to-[#E74B3C]',
       iconBg: 'bg-wh/20',
       iconColor: 'text-wh',
     },
     warning: {
       icon: AlertCircle,
-      gradient: 'from-[#F59E0B] to-[#FBBF24]',
+      gradient: 'from-g50 to-[#FFBA08]',
       iconBg: 'bg-wh/20',
       iconColor: 'text-wh',
     },
     info: {
       icon: Info,
-      gradient: 'from-[#3B82F6] to-[#60A5FA]',
+      gradient: 'from-d60 to-d70',
       iconBg: 'bg-wh/20',
       iconColor: 'text-wh',
     },
@@ -135,8 +135,8 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
 
           {/* Content */}
           <div className="flex-1 min-w-0">
-            <h4 className="font-semibold text-wh text-sm mb-0.5">{toast.title}</h4>
-            {toast.message && <p className="text-wh/90 text-xs leading-relaxed">{toast.message}</p>}
+            <h4 className="font-body font-semibold text-base text-wh mb-0.5">{toast.title}</h4>
+            {toast.message && <p className="font-body text-sm text-wh/90 leading-relaxed">{toast.message}</p>}
           </div>
 
           {/* Close Button */}

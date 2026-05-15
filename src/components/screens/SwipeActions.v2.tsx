@@ -4,9 +4,9 @@
  * Tinder-style action buttons for swiping
  */
 
-import type { FC } from 'react';
-import { Heart, X, Star, RotateCcw } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { Heart, RotateCcw, Star, X } from 'lucide-react';
+import type { FC } from 'react';
 
 interface SwipeActionsProps {
   onLike: () => void;
@@ -30,7 +30,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
       onClick={onPass}
       disabled={disabled}
       aria-label="Pass"
-      className="w-[58px] h-[58px] rounded-full bg-white border-[1.5px] border-[#D93025]
+      className="w-[58px] h-[58px] rounded-full bg-wh border-[1.5px] border-neg
                  flex items-center justify-center shadow-[0_4px_18px_rgba(217,48,37,.26)]
                  disabled:opacity-40 transition-opacity"
     >
@@ -43,8 +43,8 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
         whileTap={{ scale: 0.88 }}
         onClick={onRewind}
         aria-label="Rewind"
-        className="w-[46px] h-[46px] rounded-full bg-white border-[1.5px] border-[#B5AFA8]
-                   flex items-center justify-center"
+        className="w-[46px] h-[46px] rounded-full bg-wh border-[1.5px] border-i3
+                   flex items-center justify-center shadow-sm"
       >
         <RotateCcw size={18} color="#B5AFA8" strokeWidth={2} />
       </motion.button>
@@ -56,7 +56,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
         whileTap={{ scale: 0.88 }}
         onClick={onSuperLike}
         aria-label="Super Like"
-        className="w-[46px] h-[46px] rounded-full bg-white border-[1.5px] border-[#F0A500]
+        className="w-[46px] h-[46px] rounded-full bg-wh border-[1.5px] border-g50
                    flex items-center justify-center shadow-[0_4px_14px_rgba(240,165,0,.28)]"
       >
         <Star size={20} color="#F0A500" strokeWidth={2} />
@@ -69,7 +69,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
       onClick={onLike}
       disabled={disabled}
       aria-label="Like"
-      className="w-[58px] h-[58px] rounded-full bg-gradient-to-br from-[#22BFB0] to-[#0D8073]
+      className="w-[58px] h-[58px] rounded-full bg-gradient-to-br from-d50 to-d60
                  flex items-center justify-center shadow-[0_6px_22px_rgba(12,168,152,.40)]
                  disabled:opacity-40 transition-opacity"
     >

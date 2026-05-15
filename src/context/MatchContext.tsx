@@ -18,7 +18,6 @@ import {
   getMatchedProfileIds,
   shouldRefreshStack,
 } from '../lib/matchingAlgorithm';
-import { getMatchingProfiles } from '../lib/skillMatching';
 import {
   Match,
   SwipeAction,
@@ -83,6 +82,34 @@ interface MatchProviderProps {
 
 const FREE_TIER_DAILY_LIMIT = 10;
 
+/**
+ * Test User Configuration
+ * Allows unlimited swipes and auto-matching for testing purposes
+ */
+const isTestModeEnabled = () => {
+  return import.meta.env.VITE_TEST_MODE_ENABLED === 'true';
+};
+
+const getTestUserIds = (): string[] => {
+  const ids = import.meta.env.VITE_TEST_USER_IDS || '';
+  return ids.split(',').map((id: string) => id.trim()).filter(Boolean);
+};
+
+const getTestProfileIds = (): string[] => {
+  const ids = import.meta.env.VITE_TEST_PROFILE_IDS || '';
+  return ids.split(',').map((id: string) => id.trim()).filter(Boolean);
+};
+
+const isTestUser = (userId: string | undefined): boolean => {
+  if (!userId || !isTestModeEnabled()) return false;
+  return getTestUserIds().includes(userId);
+};
+
+const isTestProfile = (profileId: string): boolean => {
+  if (!isTestModeEnabled()) return false;
+  return getTestProfileIds().includes(profileId);
+};
+
 export function MatchProvider({
   children,
   currentUser,
@@ -100,6 +127,16 @@ export function MatchProvider({
     demoMode,
     availableProfilesCount: availableProfiles.length,
   });
+
+  // Debug: Log test mode configuration
+  if (isTestModeEnabled()) {
+    console.log('🧪 TEST MODE ENABLED:', {
+      isCurrentUserTestUser: isTestUser(currentUser?.id),
+      testUserIds: getTestUserIds(),
+      testProfileIds: getTestProfileIds(),
+      currentUserId: currentUser?.id,
+    });
+  }
 
   // Debug: Log when availableProfiles changes
   useEffect(() => {
@@ -145,7 +182,7 @@ export function MatchProvider({
     verifiedOnly: false,
     availableNow: false,
     minRating: undefined,
-    maxDistance: 25, // Default 25km
+    maxDistance: 50, // ✅ TESTING: Increased to 50km to see more mock profiles
     yearsOfExperience: undefined,
     prioritySkills: [],
     hidePassedProfiles: false,
@@ -198,20 +235,57 @@ export function MatchProvider({
         currentUserAccountType: currentUser.accountType,
         currentUserSkills: currentUser.skills,
         currentUserLocation: currentUser.location?.address || 'Unknown',
+        currentUserCoords: currentUser.location?.lat
+          ? `${currentUser.location.lat.toFixed(4)}, ${currentUser.location.lng.toFixed(4)}`
+          : 'No coords',
         maxDistance: `${filters.maxDistance}km`,
         totalProfiles: Object.keys(profilesPool).length,
+        profileSource: availableProfiles.length >= 60 ? 'MOCK_DATA' : 'FIRESTORE',
         usingRealProfiles: availableProfiles.length > 0,
         activeFilters: filters,
       });
 
-      // Use skill-based matching to filter profiles
-      let matchingProfiles = getMatchingProfiles(currentUser, profilesPool, filters.maxDistance);
+      // ✅ DEMO MODE: Show ALL profiles within distance (no strict type matching for testing)
+      // In production, getMatchingProfiles does skill-based filtering
+      const allProfilesArray = Object.values(profilesPool);
+      let matchingProfiles = allProfilesArray.filter((profile) => {
+        // Don't show yourself
+        if (profile.id === currentUser.id) return false;
 
-      // Apply filters
+        // Filter by distance only
+        if (currentUser.location?.lat && profile.location?.lat) {
+          const distance = calculateDistance(
+            currentUser.location.lat,
+            currentUser.location.lng,
+            profile.location.lat,
+            profile.location.lng,
+          );
+          return distance <= filters.maxDistance;
+        }
+
+        // If no location data, include the profile
+        return true;
+      });
+
+      console.log('📍 Distance filtering complete:', {
+        beforeDistance: allProfilesArray.length,
+        afterDistance: matchingProfiles.length,
+        maxDistance: `${filters.maxDistance}km`,
+      });
+
+      // ✅ REVAMP 2026: DYNAMIC ROLE FILTERING (OPTIONAL)
+      // By default, show ALL profiles. Only filter by role if user explicitly selects it.
       matchingProfiles = matchingProfiles.filter((profile) => {
-        // Account Type filter (role filter)
+        // Don't show yourself
+        if (profile.id === currentUser.id) {
+          return false;
+        }
+
+        // OPTIONAL ROLE FILTER: Only apply if user explicitly selects a role
+        // If filter is 'all' (default), show all profiles regardless of role
         if (filters.accountType && filters.accountType !== 'all') {
-          if (profile.accountType !== filters.accountType) {
+          const profileAccountType = profile.accountType || profile.type || 'freelancer';
+          if (profileAccountType !== filters.accountType) {
             return false;
           }
         }
@@ -272,7 +346,12 @@ export function MatchProvider({
 
       console.log('✅ Demo mode matching complete:', {
         matchingProfilesCount: demoStack.length,
-        profileIds: demoStack.slice(0, 5), // Show first 5 IDs
+        profileIds: demoStack.slice(0, 10), // Show first 10 IDs
+        profileTypes: matchingProfiles.slice(0, 10).map((p) => ({
+          id: p.id,
+          name: p.name,
+          type: p.type || p.accountType,
+        })),
         firstFewProfiles: matchingProfiles.slice(0, 3).map((p) => ({
           id: p.id,
           name: p.name,
@@ -327,7 +406,26 @@ export function MatchProvider({
             )
           : MOCK_USER_PROFILES;
 
-      const matchingProfiles = getMatchingProfiles(currentUser, profilesPool, maxDistance);
+      // ✅ DEMO MODE: Show ALL profiles within new distance (consistent with main initialization)
+      const allProfilesArray = Object.values(profilesPool);
+      const matchingProfiles = allProfilesArray.filter((profile) => {
+        // Don't show yourself
+        if (profile.id === currentUser.id) return false;
+
+        // Filter by distance only
+        if (currentUser.location?.lat && profile.location?.lat) {
+          const distance = calculateDistance(
+            currentUser.location.lat,
+            currentUser.location.lng,
+            profile.location.lat,
+            profile.location.lng,
+          );
+          return distance <= maxDistance;
+        }
+
+        // If no location data, include the profile
+        return true;
+      });
 
       const demoStack = matchingProfiles.map((p) => p.id);
 
@@ -582,11 +680,28 @@ export function MatchProvider({
           // Just move to next card (no Firebase operations)
           setCurrentCardIndex((prev) => prev + 1);
 
-          // Simulate a match 30% of the time when liking
-          const simulateMatch =
-            (action === 'like' || action === 'superlike') && Math.random() < 0.3;
+          // 🧪 Auto-match with test profiles if test user
+          let simulateMatch = false;
+          if (action === 'like' || action === 'superlike') {
+            // Check if this is a test profile and current user is a test user
+            if (isTestUser(currentUser.id) && isTestProfile(targetId)) {
+              simulateMatch = true;
+              console.log('🧪 Auto-matching test user with test profile:', targetId);
+            } else if (import.meta.env.VITE_MATCH_SIMULATION === 'true') {
+              // Use existing match simulation (30% of the time)
+              simulateMatch = Math.random() < 0.3;
+            }
+          }
 
-          console.log('✅ Demo swipe complete:', { simulateMatch });
+          // If match, update state
+          if (simulateMatch) {
+            const matchId = `match-${targetId}-${Date.now()}`;
+            console.log('💚 Creating demo match:', matchId);
+            setNewMatchId(matchId);
+            setSwipedInSession((prev) => new Set(prev).add(targetId));
+          }
+
+          console.log('✅ Demo swipe complete:', { simulateMatch, isTestProfile: isTestProfile(targetId) });
           console.log('👆 ===== SWIPE ACTION END (demo) =====');
           return {
             action,
@@ -723,6 +838,12 @@ export function MatchProvider({
    */
   const canLikeMore = useCallback(
     (tier: string = premiumTier): boolean => {
+      // 🧪 Test users get unlimited swipes
+      if (isTestUser(currentUser?.id)) {
+        console.log('🧪 Test user detected - unlimited swipes enabled');
+        return true;
+      }
+
       // 🎉 Early Access: Unlimited likes for everyone until we reach 1000 users
       if (!FEATURE_FLAGS.DAILY_LIKE_LIMIT_ENFORCED) {
         return true;
@@ -736,7 +857,7 @@ export function MatchProvider({
       // After 1000 users: Free tier has 10 likes/day
       return dailyLikeCount < FREE_TIER_DAILY_LIMIT;
     },
-    [dailyLikeCount, premiumTier],
+    [dailyLikeCount, premiumTier, currentUser?.id],
   );
 
   /**

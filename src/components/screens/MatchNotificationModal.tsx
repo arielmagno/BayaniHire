@@ -1,15 +1,18 @@
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Handshake, MessageCircle, Sparkles, CheckCircle, MapPin, Briefcase } from 'lucide-react';
+import { Handshake, MessageCircle, Sparkles, CheckCircle, MapPin, Briefcase, User, Calendar, Eye, Star } from 'lucide-react';
 import { Button } from '../ui';
+import type { UserProfile } from '../../types/matching';
 
 interface MatchNotificationModalProps {
   yourPhoto: string;
   matchedUserPhoto: string;
   matchedUserName: string;
+  matchedProfile?: UserProfile; // Full profile for better CTAs
   matchedUserSkills?: string[];
   matchedUserLocation?: string;
   onSendMessage: () => void;
+  onViewProfile?: () => void;
   onKeepSwiping: () => void;
 }
 
@@ -54,19 +57,28 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
   yourPhoto,
   matchedUserPhoto,
   matchedUserName,
+  matchedProfile,
   matchedUserSkills = [],
   matchedUserLocation,
   onSendMessage,
+  onViewProfile,
   onKeepSwiping,
 }) => {
-  // Auto-dismiss after 5 seconds if no action
+  // Auto-dismiss after 10 seconds if no action (increased from 5 to give more time)
   useEffect(() => {
     const timer = setTimeout(() => {
       onKeepSwiping();
-    }, 5000);
+    }, 10000);
     
     return () => clearTimeout(timer);
   }, [onKeepSwiping]);
+  
+  // Use matchedProfile data if available
+  const skills = matchedProfile?.skills || matchedUserSkills;
+  const location = matchedProfile?.location?.address || matchedUserLocation;
+  const rating = matchedProfile?.rating;
+  const portfolioCount = matchedProfile?.portfolioItems?.length || 0;
+  const yearsExp = matchedProfile?.yearsOfExperience;
   
   return (
     <motion.div
@@ -155,62 +167,107 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
         </motion.div>
         
         {/* Profile Preview Card */}
-        {(matchedUserSkills.length > 0 || matchedUserLocation) && (
+        {(skills.length > 0 || location || rating || portfolioCount > 0) && (
           <motion.div
-            className="bg-white/10 backdrop-blur-md rounded-2xl p-4 mb-6 border border-white/20"
+            className="bg-white/10 backdrop-blur-md rounded-2xl p-5 mb-6 border border-white/20"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.8 }}
           >
-            {matchedUserLocation && (
-              <div className="flex items-center gap-2 text-white/90 mb-2">
-                <MapPin className="w-4 h-4" />
-                <span className="text-sm">{matchedUserLocation}</span>
-              </div>
-            )}
-            {matchedUserSkills.length > 0 && (
-              <div className="flex items-start gap-2">
-                <Briefcase className="w-4 h-4 text-white/90 mt-0.5 flex-shrink-0" />
-                <div className="flex flex-wrap gap-1.5">
-                  {matchedUserSkills.slice(0, 3).map((skill, idx) => (
-                    <span
-                      key={idx}
-                      className="px-2.5 py-1 bg-white/20 text-white text-xs font-medium rounded-lg"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                  {matchedUserSkills.length > 3 && (
-                    <span className="px-2.5 py-1 bg-white/20 text-white text-xs font-medium rounded-lg">
-                      +{matchedUserSkills.length - 3} more
-                    </span>
+            <div className="space-y-3">
+              {/* Rating & Experience */}
+              {(rating || yearsExp) && (
+                <div className="flex items-center gap-4 text-white/90">
+                  {rating && (
+                    <div className="flex items-center gap-1.5">
+                      <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+                      <span className="font-bold text-lg">{rating.toFixed(1)}</span>
+                    </div>
+                  )}
+                  {yearsExp && (
+                    <div className="flex items-center gap-1.5">
+                      <Briefcase className="w-4 h-4" />
+                      <span className="text-sm font-medium">{yearsExp} yrs exp</span>
+                    </div>
                   )}
                 </div>
-              </div>
-            )}
+              )}
+              
+              {/* Location */}
+              {location && (
+                <div className="flex items-center gap-2 text-white/90">
+                  <MapPin className="w-4 h-4 flex-shrink-0" />
+                  <span className="text-sm">{location}</span>
+                </div>
+              )}
+              
+              {/* Skills */}
+              {skills.length > 0 && (
+                <div className="flex items-start gap-2">
+                  <Briefcase className="w-4 h-4 text-white/90 mt-1 flex-shrink-0" />
+                  <div className="flex flex-wrap gap-1.5">
+                    {skills.slice(0, 3).map((skill, idx) => (
+                      <span
+                        key={idx}
+                        className="px-3 py-1 bg-white/20 text-white text-sm font-semibold rounded-lg"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                    {skills.length > 3 && (
+                      <span className="px-3 py-1 bg-white/20 text-white text-sm font-semibold rounded-lg">
+                        +{skills.length - 3}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+              
+              {/* Portfolio count */}
+              {portfolioCount > 0 && (
+                <div className="flex items-center gap-2 text-white/90">
+                  <Eye className="w-4 h-4" />
+                  <span className="text-sm font-medium">{portfolioCount} portfolio items</span>
+                </div>
+              )}
+            </div>
           </motion.div>
         )}
         
-        {/* Actions */}
+        {/* Actions - Simplified to 2 primary CTAs */}
         <motion.div
           className="space-y-3"
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 1 }}
         >
+          {/* Primary CTA: Send Message */}
           <Button
             size="lg"
             fullWidth
             onClick={onSendMessage}
             icon={<MessageCircle className="w-5 h-5" />}
-            className="bg-white text-[#16A696] hover:bg-gray-50 shadow-xl"
+            className="bg-white text-d60 hover:bg-gray-50 shadow-xl font-brand font-bold text-base h-14"
           >
             Send Message
           </Button>
           
+          {/* Secondary CTA: View Full Profile */}
+          {onViewProfile && (
+            <Button
+              size="lg"
+              fullWidth
+              onClick={onViewProfile}
+              icon={<User className="w-6 h-6" />}
+              className="bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white border-2 border-white/20 font-brand font-bold text-base h-14"
+            >
+              View Full Profile
+            </Button>
+          )}
+          
           <button
             onClick={onKeepSwiping}
-            className="w-full text-white/80 hover:text-white text-sm underline py-2"
+            className="w-full text-white/80 hover:text-white font-body text-base underline py-3"
           >
             Keep Swiping
           </button>
@@ -218,12 +275,12 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
         
         {/* Auto-dismiss countdown */}
         <motion.p
-          className="mt-6 text-white/60 text-xs"
+          className="mt-6 text-white/60 text-sm font-body"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 2 }}
         >
-          Auto-closing in 5 seconds...
+          Auto-closing in 10 seconds...
         </motion.p>
       </motion.div>
     </motion.div>

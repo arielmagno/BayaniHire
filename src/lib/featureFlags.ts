@@ -1,26 +1,18 @@
 /**
  * Feature Flags for BayaniHire
  *
- * Strategy: Build community first (0-1000 users), monetize at scale (1000+)
+ * Strategy: Monetization-first approach (Phase 0 Revamp 2026)
  *
- * Phase 1 (0-1000 users): FREE FOR ALL
- * - No daily like limits
- * - No paywall
- * - Focus on user growth & engagement
- * - Collect feedback & improve matching algorithm
- *
- * Phase 2 (1000+ users): FREEMIUM MODEL
- * - Enable daily like limits (10/day for free)
- * - Enable premium subscriptions (₱129/₱219)
- * - Proven product-market fit
- * - Revenue generation begins
+ * REVAMP NOTE: Payments enabled immediately to validate revenue model.
+ * Free tier still exists (₱20 signup bonus + daily limits), but monetization
+ * gates are active from day 1 to collect revenue data.
  */
 
-// Current registered user count (update this manually or via Firebase query)
-export const CURRENT_USER_COUNT = 0; // TODO: Connect to Firebase users collection count
+// ✅ REVAMP 2026: Enable payments immediately (not waiting for 1000 users)
+export const CURRENT_USER_COUNT = 0; // Tracked for analytics only
 
-// Feature flag thresholds
-export const MONETIZATION_THRESHOLD = 1000; // Enable payments after 1000 users
+// Feature flag thresholds (no longer blocking payments)
+export const MONETIZATION_THRESHOLD = 0; // ✅ Changed from 1000 to 0
 
 /**
  * Feature Flags Configuration
@@ -28,68 +20,51 @@ export const MONETIZATION_THRESHOLD = 1000; // Enable payments after 1000 users
 export const FEATURE_FLAGS = {
   /**
    * PAYMENTS_ENABLED
-   * Controls whether premium features and paywalls are active
+   * ✅ REVAMP 2026: Enabled immediately to unlock revenue
    *
-   * When FALSE (0-999 users):
-   * - No daily like limits
-   * - No upgrade prompts
-   * - "Early Access" badge shown
-   * - All features free
-   *
-   * When TRUE (1000+ users):
-   * - Daily limits enforced
-   * - Premium tiers available
-   * - Payment processing active
+   * Active features:
+   * - ₱15 contact unlock fee
+   * - ₱49 SOS broadcast fee
+   * - ₱49-₱349 promoted listings
+   * - ₱99 Verified Pro badge
+   * - 5% escrow transaction fee
    */
-  PAYMENTS_ENABLED: CURRENT_USER_COUNT >= MONETIZATION_THRESHOLD,
+  PAYMENTS_ENABLED: true, // ✅ Always enabled now
 
   /**
    * DAILY_LIKE_LIMIT_ENFORCED
-   * Controls whether free users have daily swipe limits
+   * Daily connection limits to drive premium upgrades
    *
-   * Disabled during early access phase (0-999 users)
+   * Free tier: 5 connections/day
+   * Paid tier: Unlimited (₱49/week or ₱149/month)
    */
-  DAILY_LIKE_LIMIT_ENFORCED: CURRENT_USER_COUNT >= MONETIZATION_THRESHOLD,
+  DAILY_LIKE_LIMIT_ENFORCED: true, // ✅ Always enforced
 
   /**
    * SHOW_PRICING_PAGE
-   * Controls whether pricing/upgrade options are visible
-   *
-   * Hidden during early access, shown at 1000+ users
+   * Pricing/upgrade options visible to all users
    */
-  SHOW_PRICING_PAGE: CURRENT_USER_COUNT >= MONETIZATION_THRESHOLD,
+  SHOW_PRICING_PAGE: true, // ✅ Always visible
 
   /**
    * SHOW_EARLY_ACCESS_BADGE
-   * Shows "Early Access - Free Forever*" badge for first 1000 users
-   *
-   * *Free forever = First 1000 users get lifetime Pro features
+   * ✅ REVAMP: Disabled (no longer in "early access")
    */
-  SHOW_EARLY_ACCESS_BADGE: CURRENT_USER_COUNT < MONETIZATION_THRESHOLD,
+  SHOW_EARLY_ACCESS_BADGE: false, // ✅ No longer early access
 
   /**
    * PREMIUM_FEATURES_FREE
-   * Grants premium features to all users during early access
-   *
-   * - See who liked you
-   * - Unlimited likes
-   * - Priority in recommendations
-   * - All filters available
+   * ✅ REVAMP: Disabled (freemium model active)
    */
-  PREMIUM_FEATURES_FREE: CURRENT_USER_COUNT < MONETIZATION_THRESHOLD,
+  PREMIUM_FEATURES_FREE: false, // ✅ Freemium model active
 
   /**
    * UI_VERSION
-   * Controls which UI design system to use
+   * ✅ REVAMP 2026: V1 deleted, always use V2
    *
-   * 'v1' = Original design (Sora font, #16A696 colors)
-   * 'v2' = Redesigned UI (Bricolage Grotesque + Figtree, new tokens)
-   *
-   * Stored in localStorage to persist across sessions
+   * V2 = Modern Design (Bricolage Grotesque + Figtree, Dagat/Apoy colors)
    */
-  UI_VERSION: (typeof window !== 'undefined'
-    ? localStorage.getItem('bayanihire_ui_version') || 'v1'
-    : 'v1') as 'v1' | 'v2',
+  UI_VERSION: 'v2' as const, // ✅ V1 deleted, always V2
 
   /**
    * ENABLE_QR_CHECKIN
@@ -200,60 +175,53 @@ export const EARLY_ACCESS_PERKS = {
 
 /**
  * UI Version Management
- * Allows toggling between v1 (original) and v2 (redesigned) UI
+ * ✅ REVAMP 2026: V1 deleted, always returns 'v2'
  */
 
-export type UIVersion = 'v1' | 'v2';
+export type UIVersion = 'v2'; // ✅ Only V2 exists now
 
 /**
- * Get current UI version from localStorage
+ * Get current UI version (always v2 after revamp)
+ * @deprecated V1 has been deleted. This always returns 'v2'
  */
 export function getUIVersion(): UIVersion {
-  if (typeof window === 'undefined') return 'v1';
-  return (localStorage.getItem('bayanihire_ui_version') as UIVersion) || 'v1';
+  return 'v2'; // ✅ Always V2
 }
 
 /**
- * Set UI version and persist to localStorage
+ * Set UI version (no-op since V1 deleted)
+ * @deprecated V1 has been deleted. This function does nothing.
  */
 export function setUIVersion(version: UIVersion): void {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem('bayanihire_ui_version', version);
-  // Reload page to apply new UI
-  window.location.reload();
+  // No-op: V1 deleted, only V2 exists
+  console.warn('setUIVersion called but V1 has been deleted. Always using V2.');
 }
 
 /**
  * Toggle between UI versions
+ * @deprecated V1 deleted, this does nothing now
  */
 export function toggleUIVersion(): void {
-  const current = getUIVersion();
-  setUIVersion(current === 'v1' ? 'v2' : 'v1');
+  // No-op: V1 deleted, only V2 exists
+  console.warn('toggleUIVersion called but V1 has been deleted. Always using V2.');
 }
 
 /**
- * Check if v2 UI is active
+ * Check if v2 UI is active (always true now)
  */
 export function isV2UI(): boolean {
-  return getUIVersion() === 'v2';
+  return true; // ✅ Always V2
 }
 
 /**
- * Admin Override (for testing payments before 1000 users)
- * Set this to true in .env to test payment flows
+ * Admin Override for testing
+ * ✅ REVAMP 2026: No longer needed, payments always enabled
+ * Keeping for backwards compatibility but it does nothing
  */
-export const FORCE_ENABLE_PAYMENTS = import.meta.env.VITE_FORCE_ENABLE_PAYMENTS === 'true' || false;
+export const FORCE_ENABLE_PAYMENTS = false; // ✅ Payments already enabled
 
-// Apply admin override
-if (FORCE_ENABLE_PAYMENTS) {
-  Object.assign(FEATURE_FLAGS, {
-    PAYMENTS_ENABLED: true,
-    DAILY_LIKE_LIMIT_ENFORCED: true,
-    SHOW_PRICING_PAGE: true,
-    SHOW_EARLY_ACCESS_BADGE: false,
-    PREMIUM_FEATURES_FREE: false,
-  });
-}
+// ✅ REVAMP 2026: No override needed, payments enabled by default
+// (Keeping this comment for code archaeology)
 
 /**
  * Log feature flag status (useful for debugging)

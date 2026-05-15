@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Mic, Check, Plus, X } from 'lucide-react';
+import { Check, Mic, Plus, X } from 'lucide-react';
+import React, { useState } from 'react';
 import { Button } from '../ui';
 
 interface OnboardingSkillsProps {
@@ -20,7 +20,7 @@ const skillCategories = [
   { id: 'roofing', label: 'Roofing', emoji: '🏠' },
   { id: 'tiling', label: 'Tiling', emoji: '🟫' },
   { id: 'flooring', label: 'Flooring', emoji: '📐' },
-  
+
   // Technical Services
   { id: 'aircon', label: 'Aircon', emoji: '❄️' },
   { id: 'appliance', label: 'Appliance Repair', emoji: '🔌' },
@@ -28,20 +28,20 @@ const skillCategories = [
   { id: 'cctv', label: 'CCTV Install', emoji: '📹' },
   { id: 'solar', label: 'Solar Panels', emoji: '☀️' },
   { id: 'generator', label: 'Generator Repair', emoji: '⚙️' },
-  
+
   // Home Services
   { id: 'cleaning', label: 'Cleaning', emoji: '🧹' },
   { id: 'pest', label: 'Pest Control', emoji: '🐛' },
   { id: 'gardening', label: 'Gardening', emoji: '🌱' },
   { id: 'laundry', label: 'Laundry', emoji: '👕' },
   { id: 'cooking', label: 'Cooking', emoji: '👨‍🍳' },
-  
+
   // Care Services
   { id: 'nanny', label: 'Nanny', emoji: '👶' },
   { id: 'elderly', label: 'Elderly Care', emoji: '👴' },
   { id: 'pet', label: 'Pet Care', emoji: '🐕' },
   { id: 'massage', label: 'Massage', emoji: '💆' },
-  
+
   // Professional Services
   { id: 'tutoring', label: 'Tutoring', emoji: '📚' },
   { id: 'accounting', label: 'Accounting', emoji: '📊' },
@@ -49,18 +49,18 @@ const skillCategories = [
   { id: 'design', label: 'Design', emoji: '🎨' },
   { id: 'photography', label: 'Photography', emoji: '📸' },
   { id: 'videography', label: 'Videography', emoji: '🎥' },
-  
+
   // Beauty & Wellness
   { id: 'beauty', label: 'Beauty/Hair', emoji: '💇' },
   { id: 'makeup', label: 'Makeup', emoji: '💄' },
   { id: 'nails', label: 'Nails', emoji: '💅' },
   { id: 'spa', label: 'Spa Services', emoji: '🧖' },
-  
+
   // Transportation & Logistics
   { id: 'moving', label: 'Moving', emoji: '📦' },
   { id: 'delivery', label: 'Delivery', emoji: '🚚' },
   { id: 'driver', label: 'Driver', emoji: '🚗' },
-  
+
   // Specialized
   { id: 'mechanic', label: 'Mechanic', emoji: '🔧' },
   { id: 'locksmith', label: 'Locksmith', emoji: '🔑' },
@@ -69,44 +69,46 @@ const skillCategories = [
   { id: 'catering', label: 'Catering', emoji: '🍽️' },
 ];
 
-export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, onBack, onVoiceInput }) => {
+export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({
+  onContinue,
+  onBack,
+  onVoiceInput,
+}) => {
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [customSkills, setCustomSkills] = useState<string[]>([]);
   const [customSkillInput, setCustomSkillInput] = useState('');
   const [showCustomInput, setShowCustomInput] = useState(false);
-  
+
   const toggleSkill = (skillId: string) => {
-    setSelectedSkills(prev =>
-      prev.includes(skillId)
-        ? prev.filter(id => id !== skillId)
-        : [...prev, skillId]
+    setSelectedSkills((prev) =>
+      prev.includes(skillId) ? prev.filter((id) => id !== skillId) : [...prev, skillId],
     );
   };
-  
+
   const addCustomSkill = () => {
     const trimmed = customSkillInput.trim();
     if (trimmed && !customSkills.includes(trimmed)) {
-      setCustomSkills(prev => [...prev, trimmed]);
+      setCustomSkills((prev) => [...prev, trimmed]);
       setCustomSkillInput('');
     }
   };
-  
+
   const removeCustomSkill = (skill: string) => {
-    setCustomSkills(prev => prev.filter(s => s !== skill));
+    setCustomSkills((prev) => prev.filter((s) => s !== skill));
   };
-  
+
   const handleNext = () => {
     // Combine preset skills with custom skills
     const allSkills = [
-      ...selectedSkills.map(id => skillCategories.find(s => s.id === id)?.label || id),
-      ...customSkills
+      ...selectedSkills.map((id) => skillCategories.find((s) => s.id === id)?.label || id),
+      ...customSkills,
     ];
-    
+
     if (allSkills.length > 0) {
       onContinue(allSkills);
     }
   };
-  
+
   return (
     <div className="min-h-screen bg-[#F8F9FA] flex flex-col p-6">
       {/* Back Button */}
@@ -115,10 +117,10 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
           onClick={onBack}
           className="flex items-center gap-2 text-gray-600 hover:text-gray-800 mb-4"
         >
-          ← Back
+          ← Bumalik
         </button>
       )}
-      
+
       {/* Progress Indicator */}
       <div className="mb-6">
         <div className="flex items-center justify-center gap-2">
@@ -128,21 +130,17 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
         </div>
         <p className="text-center text-sm text-gray-500 mt-2">Step 2 of 3</p>
       </div>
-      
+
       {/* Header */}
-      <motion.div 
+      <motion.div
         className="text-center mb-6"
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <h1 className="text-3xl font-bold text-gray-900 mb-1">
-          What skills?
-        </h1>
-        <p className="text-gray-600 text-sm">
-          Select all that apply
-        </p>
+        <h1 className="text-3xl font-bold text-gray-900 mb-1">Anong skills mo?</h1>
+        <p className="text-gray-600 text-sm">Piliin lahat ng applicable</p>
       </motion.div>
-      
+
       {/* Voice Input Button */}
       {onVoiceInput && (
         <motion.div
@@ -161,7 +159,7 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
           </Button>
         </motion.div>
       )}
-      
+
       {/* Skills Grid */}
       <div className="flex-1 overflow-y-auto mb-6">
         <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
@@ -177,9 +175,10 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
                 className={`
                   relative aspect-square rounded-2xl p-3 flex flex-col items-center justify-center
                   transition-all duration-200 border-2
-                  ${isSelected
-                    ? 'bg-[#16A696] border-[#16A696] text-white shadow-lg scale-105'
-                    : 'bg-white border-gray-200 text-gray-700 hover:border-[#16A696] hover:shadow-md'
+                  ${
+                    isSelected
+                      ? 'bg-[#16A696] border-[#16A696] text-white shadow-lg scale-105'
+                      : 'bg-white border-gray-200 text-gray-700 hover:border-[#16A696] hover:shadow-md'
                   }
                 `}
               >
@@ -189,14 +188,16 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
                   </div>
                 )}
                 <span className="text-3xl mb-1">{skill.emoji}</span>
-                <span className={`text-xs font-medium text-center leading-tight ${isSelected ? 'text-white' : 'text-gray-700'}`}>
+                <span
+                  className={`text-xs font-medium text-center leading-tight ${isSelected ? 'text-white' : 'text-gray-700'}`}
+                >
                   {skill.label}
                 </span>
               </motion.button>
             );
           })}
         </div>
-        
+
         {/* Custom Skill Input */}
         <div className="max-w-md mx-auto mt-6">
           {!showCustomInput ? (
@@ -236,7 +237,7 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
               </button>
             </div>
           )}
-          
+
           {/* Custom Skills Chips */}
           {customSkills.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-3">
@@ -258,18 +259,19 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
           )}
         </div>
       </div>
-      
+
       {/* Selected Count */}
       {(selectedSkills.length > 0 || customSkills.length > 0) && (
-        <motion.p 
+        <motion.p
           className="text-center text-sm text-gray-600 mb-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
         >
-          {selectedSkills.length + customSkills.length} skill{(selectedSkills.length + customSkills.length) !== 1 ? 's' : ''} selected
+          {selectedSkills.length + customSkills.length} skill
+          {selectedSkills.length + customSkills.length !== 1 ? 's' : ''} selected
         </motion.p>
       )}
-      
+
       {/* Next Button */}
       <Button
         size="lg"

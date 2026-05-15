@@ -13,6 +13,7 @@ import { AdvancedFiltersModal } from './AdvancedFiltersModal';
 import { DailyLimitReached } from './DailyLimitReached';
 import { EmptyState } from './EmptyState';
 import { MatchNotificationModal } from './MatchNotificationModal';
+import { ProfileDetailModal } from './ProfileDetailModal';
 import { SwipeActions } from './SwipeActions.v2';
 import { SwipeCard } from './SwipeCard.v2';
 import { SwipeFilterBar } from './SwipeFilterBar';
@@ -23,6 +24,8 @@ interface CardStackViewV2Props {
   onViewProfile: (profileId: string) => void;
   onUpgrade?: () => void;
   onMatchFound?: (matchedProfile: UserProfile) => void;
+  onNavigateToMatches?: () => void; // Navigate to Mensahe tab after match
+  onOpenChat?: (userId: string) => void; // Open direct chat with matched user
 }
 
 /**
@@ -41,7 +44,7 @@ function enrichProfileForV2(profile: UserProfile, currentUser: UserProfile): Use
     reviewCount: profile.reviewCount || Math.floor(Math.random() * 50) + 5,
     distance:
       profile.distance ||
-      (currentUser.location.lat && profile.location.lat
+      (currentUser?.location?.lat && profile?.location?.lat
         ? distanceKm(
             currentUser.location.lat,
             currentUser.location.lng,
@@ -51,7 +54,7 @@ function enrichProfileForV2(profile: UserProfile, currentUser: UserProfile): Use
         : 0),
     location: {
       ...profile.location,
-      city: profile.location.city || 'Manila',
+      city: profile.location?.city || 'Manila',
     },
   };
 }
@@ -62,6 +65,8 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   onMatchFound,
   onUpgrade,
   onViewProfile,
+  onNavigateToMatches,
+  onOpenChat,
 }) => {
   const {
     cardStack,
@@ -77,6 +82,8 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   const [matchedProfile, setMatchedProfile] = useState<UserProfile | null>(null);
   const [rewindStack, setRewindStack] = useState<string[]>([]);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
 
   // Get visible profiles (current + next 2 for stacking effect)
   const visibleCardIds = cardStack.slice(currentCardIndex, currentCardIndex + 3);
@@ -140,7 +147,27 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   };
 
   const handleTap = (profile: UserProfile) => {
-    onViewProfile(profile.id);
+    setSelectedProfile(profile);
+    setShowProfileModal(true);
+  };
+
+  const handleCloseProfile = () => {
+    setShowProfileModal(false);
+    setSelectedProfile(null);
+  };
+
+  const handleLikeFromModal = () => {
+    if (selectedProfile) {
+      handleSwipe(selectedProfile.id, 'like');
+      handleCloseProfile();
+    }
+  };
+
+  const handlePassFromModal = () => {
+    if (selectedProfile) {
+      handleSwipe(selectedProfile.id, 'pass');
+      handleCloseProfile();
+    }
   };
 
   const handleMatchDismiss = () => {
@@ -150,8 +177,20 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
 
   const handleSendMessage = () => {
     dismissMatch();
+    if (matchedProfile && onOpenChat) {
+      // Directly open chat with matched user
+      console.log('📱 Opening chat with:', matchedProfile.name, matchedProfile.id);
+      onOpenChat(matchedProfile.id);
+    }
     setMatchedProfile(null);
-    console.log('Navigate to messages');
+  };
+
+  const handleViewFullProfile = () => {
+    if (matchedProfile && onViewProfile) {
+      dismissMatch();
+      setMatchedProfile(null);
+      onViewProfile(matchedProfile.id);
+    }
   };
 
   // Show daily limit modal
@@ -174,19 +213,24 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
         yourPhoto={currentUser.photoURL || ''}
         matchedUserPhoto={matchedProfile.photoURL || ''}
         matchedUserName={matchedProfile.name}
+        matchedProfile={matchedProfile}
+        matchedUserSkills={matchedProfile.skills}
+        matchedUserLocation={matchedProfile.location.address}
         onSendMessage={handleSendMessage}
+        onViewProfile={handleViewFullProfile}
         onKeepSwiping={handleMatchDismiss}
       />
     );
   }
 
-  // Loading state
+  // Loading state - Brand-compliant
   if (isLoadingStack) {
     return (
-      <div className="min-h-screen bg-[#F5F2EE] flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#12A898] mx-auto mb-4"></div>
-          <p className="font-body text-[#7A6E63]">Loading profiles...</p>
+      <div className="min-h-screen bg-bg flex items-center justify-center">
+        <div className="text-center px-6">
+          <div className="animate-spin rounded-full h-16 w-16 border-4 border-d10 border-t-d60 mx-auto mb-4"></div>
+          <p className="font-brand text-lg font-bold text-i0 mb-2">Finding your matches...</p>
+          <p className="font-body text-sm text-i2">Hang tight, we're loading profiles nearby</p>
         </div>
       </div>
     );
@@ -210,7 +254,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F2EE] flex flex-col v2-ui">
+    <div className="min-h-screen bg-bg flex flex-col">
       {/* Filter Bar */}
       <SwipeFilterBar
         onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
@@ -248,6 +292,18 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
         isOpen={showAdvancedFilters}
         onClose={() => setShowAdvancedFilters(false)}
       />
+
+      {/* Profile Detail Modal - Swipe down to dismiss */}
+      {showProfileModal && selectedProfile && (
+        <ProfileDetailModal
+          profile={selectedProfile}
+          currentUser={currentUser}
+          onClose={handleCloseProfile}
+          onLike={handleLikeFromModal}
+          onPass={handlePassFromModal}
+          isMatched={false}
+        />
+      )}
     </div>
   );
 };

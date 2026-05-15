@@ -24,7 +24,6 @@ interface ChatInterfaceWrapperProps {
   onViewProfile: () => void;
   onCall?: () => void;
   onTracker?: () => void;
-  onSendTip?: () => void;
   onStartJob?: () => void;
 }
 
@@ -35,7 +34,6 @@ export const ChatInterfaceWrapper: React.FC<ChatInterfaceWrapperProps> = ({
   onViewProfile,
   onCall,
   onTracker,
-  onSendTip,
   onStartJob,
 }) => {
   const { user } = useAuth();
@@ -135,7 +133,6 @@ export const ChatInterfaceWrapper: React.FC<ChatInterfaceWrapperProps> = ({
       onViewProfile={onViewProfile}
       onCall={onCall}
       onTracker={onTracker}
-      onSendTip={onSendTip}
       onStartJob={onStartJob}
     />
   );

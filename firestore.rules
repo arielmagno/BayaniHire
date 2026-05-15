@@ -491,7 +491,7 @@ service cloud.firestore {
         && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
         && data.timestamp is timestamp
         && data.read is bool
-        && data.type in ['text', 'system'];
+        && data.type in ['text', 'system', 'location', 'rate-offer'];
     }
 
     match /messages/{messageId} {

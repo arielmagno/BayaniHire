@@ -1,19 +1,14 @@
-import { 
-  ChevronDown, 
+import {
+  ChevronDown,
   ChevronRight,
   HardHat,
+  Heart,
   Home,
-  Truck,
-  Wrench,
-  Monitor,
-  BoxSelect,
-  Users,
-  Mic2,
-  Speaker,
-  Gamepad2,
-  Package,
   Layers,
-  Heart
+  Monitor,
+  Package,
+  Users,
+  Wrench,
 } from 'lucide-react';
 import React, { useState } from 'react';
 
@@ -40,7 +35,7 @@ const LABOR_SERVICES: CategoryGroup[] = [
       { id: 'Painting', label: 'Painting' },
       { id: 'Roofing', label: 'Roofing' },
       { id: 'Welding', label: 'Welding' },
-    ]
+    ],
   },
   {
     id: 'technical',
@@ -51,7 +46,7 @@ const LABOR_SERVICES: CategoryGroup[] = [
       { id: 'Plumbing', label: 'Plumbing' },
       { id: 'Maintenance', label: 'Aircon Services' },
       { id: 'IT', label: 'IT/Computer' },
-    ]
+    ],
   },
   {
     id: 'home',
@@ -62,8 +57,8 @@ const LABOR_SERVICES: CategoryGroup[] = [
       { id: 'Pest Control', label: 'Pest Control' },
       { id: 'Moving', label: 'Lipat-Bahay' },
       { id: 'Lifting', label: 'Heavy Lifting' },
-    ]
-  }
+    ],
+  },
 ];
 
 const RENT_ITEMS: CategoryGroup[] = [
@@ -76,7 +71,7 @@ const RENT_ITEMS: CategoryGroup[] = [
       { id: 'Karaoke', label: 'Karaoke Set' },
       { id: 'Projector', label: 'Projector/Theater' },
       { id: 'Gaming', label: 'Gaming Consoles' },
-    ]
+    ],
   },
   {
     id: 'houseware',
@@ -87,8 +82,8 @@ const RENT_ITEMS: CategoryGroup[] = [
       { id: 'Gardening', label: 'Gardening Tools' },
       { id: 'Kitchen', label: 'Kitchen Appliances' },
       { id: 'Outdoor', label: 'Outdoor Gear' },
-    ]
-  }
+    ],
+  },
 ];
 
 const OTHER_SERVICES: CategoryGroup[] = [
@@ -101,8 +96,8 @@ const OTHER_SERVICES: CategoryGroup[] = [
       { id: 'Tutoring', label: 'Tutoring Services' },
       { id: 'Beauty', label: 'Hairstylist/Beauty' },
       { id: 'Others', label: 'General/Others' },
-    ]
-  }
+    ],
+  },
 ];
 
 interface LaborSidebarProps {
@@ -112,23 +107,31 @@ interface LaborSidebarProps {
 
 export function LaborSidebar({ selectedCategory, onSelectCategory }: LaborSidebarProps) {
   const [expandedGroups, setExpandedGroups] = useState<string[]>([
-    'construction', 'technical', 'home', 'entertainment', 'houseware', 'lifestyle'
+    'construction',
+    'technical',
+    'home',
+    'entertainment',
+    'houseware',
+    'lifestyle',
   ]);
 
   const toggleGroup = (id: string) => {
-    setExpandedGroups(prev => 
-      prev.includes(id) ? prev.filter(g => g !== id) : [...prev, id]
-    );
+    setExpandedGroups((prev) => (prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]));
   };
 
-  const renderSection = (title: string, groups: CategoryGroup[], icon: React.ReactNode, color: string) => (
+  const renderSection = (
+    title: string,
+    groups: CategoryGroup[],
+    icon: React.ReactNode,
+    color: string,
+  ) => (
     <div className="mb-6">
       <div className={`flex items-center gap-2 px-3 mb-3`}>
         <div className={`w-1 h-4 rounded-full ${color}`}></div>
         <h4 className="text-[10px] font-bold uppercase tracking-widest text-gray-400">{title}</h4>
       </div>
       <div className="space-y-1">
-        {groups.map(group => (
+        {groups.map((group) => (
           <div key={group.id} className="space-y-1">
             <button
               onClick={() => toggleGroup(group.id)}
@@ -146,16 +149,16 @@ export function LaborSidebar({ selectedCategory, onSelectCategory }: LaborSideba
                 <ChevronRight className="w-4 h-4 text-gray-400" />
               )}
             </button>
-            
+
             {expandedGroups.includes(group.id) && (
               <div className="pl-11 pr-2 space-y-0.5 pb-2">
-                {group.items.map(item => (
+                {group.items.map((item) => (
                   <button
                     key={item.id}
                     onClick={() => onSelectCategory(item.id)}
                     className={`w-full text-left py-2 px-3 rounded-lg text-[13px] transition-all ${
-                      selectedCategory === item.id 
-                        ? 'bg-bayanihan-teal/10 text-bayanihan-teal font-bold' 
+                      selectedCategory === item.id
+                        ? 'bg-bayanihan-teal/10 text-bayanihan-teal font-bold'
                         : 'text-gray-500 hover:text-gray-900 hover:bg-gray-50'
                     }`}
                   >
@@ -175,20 +178,20 @@ export function LaborSidebar({ selectedCategory, onSelectCategory }: LaborSideba
       <div className="p-3 border-b border-gray-50 flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Layers className="w-4 h-4 text-bayanihan-teal" />
-          <h3 className="font-display font-bold text-gray-900">Explore</h3>
+          <h3 className="font-brand font-bold text-gray-900">Explore</h3>
         </div>
-        <button 
+        <button
           onClick={() => onSelectCategory('All')}
           className={`text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full transition-colors ${selectedCategory === 'All' ? 'bg-bayanihan-teal text-white' : 'bg-gray-100 text-gray-400 hover:text-gray-600'}`}
         >
           View All
         </button>
       </div>
-      
+
       <div className="overflow-y-auto max-h-[calc(100vh-250px)] pr-1 custom-scrollbar">
-        {renderSection("Labor Services", LABOR_SERVICES, <HardHat />, "bg-bayanihan-teal")}
-        {renderSection("Rent Items", RENT_ITEMS, <Package />, "bg-mango-yellow")}
-        {renderSection("Support & Care", OTHER_SERVICES, <Heart />, "bg-pink-500")}
+        {renderSection('Labor Services', LABOR_SERVICES, <HardHat />, 'bg-bayanihan-teal')}
+        {renderSection('Rent Items', RENT_ITEMS, <Package />, 'bg-mango-yellow')}
+        {renderSection('Support & Care', OTHER_SERVICES, <Heart />, 'bg-pink-500')}
       </div>
     </div>
   );

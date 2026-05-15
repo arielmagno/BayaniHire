@@ -3,10 +3,10 @@
  * Clean chat UI with quick actions and safety features
  */
 
-import React, { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, Phone, Paperclip, Send, CheckCircle2, Wrench } from 'lucide-react';
-import { Avatar } from '../ui/Avatar';
+import { ArrowLeft, CheckCircle2, Paperclip, Phone, Send, Wrench } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/utils';
+import { Avatar } from '../ui/Avatar';
 
 interface Message {
   id: string;
@@ -28,7 +28,6 @@ interface ChatInterfaceProps {
   onViewProfile: () => void;
   onCall?: () => void;
   onTracker?: () => void;
-  onSendTip?: () => void;
   onStartJob?: () => void;
 }
 
@@ -44,7 +43,6 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   onViewProfile,
   onCall,
   onTracker,
-  onSendTip,
   onStartJob,
 }) => {
   const [inputText, setInputText] = useState('');
@@ -63,41 +61,36 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   const quickReplies = ["What's your rate?", 'Are you available?', 'Send location'];
 
-  // Show action buttons if callbacks are provided
-  const showActionButtons = onStartJob || onSendTip;
+  // Show action buttons if callback is provided
+  const showActionButtons = onStartJob;
 
   return (
-    <div className="absolute inset-0 bg-[#F5F2EE] flex flex-col">
+    <div className="absolute inset-0 bg-bg flex flex-col">
       {/* Header */}
       <div
-        className="px-3.5 py-3 bg-white border-b border-[#E2DDD8] flex items-center gap-2.5 flex-shrink-0"
+        className="px-5 py-4 bg-wh border-b border-line flex items-center gap-3 flex-shrink-0"
         style={{ paddingTop: '52px' }}
       >
-        <button onClick={onBack} className="flex items-center justify-center p-1">
-          <ArrowLeft size={20} strokeWidth={2} className="text-[#12A898]" />
+        <button
+          onClick={onBack}
+          className="flex items-center justify-center p-2 hover:bg-d5 rounded-full transition-colors"
+        >
+          <ArrowLeft size={22} strokeWidth={2.5} className="text-d60" />
         </button>
 
-        <button onClick={onViewProfile} className="flex items-center gap-2.5 flex-1 min-w-0">
+        <button onClick={onViewProfile} className="flex items-center gap-3 flex-1 min-w-0">
           <div className="relative flex-shrink-0">
-            <Avatar src={matchPhoto} name={matchName} size={42} />
+            <Avatar src={matchPhoto} name={matchName} size={48} />
             {available && (
-              <div
-                className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-[2.5px] border-white"
-                style={{ background: '#16A057' }}
-              />
+              <div className="absolute bottom-0.5 right-0.5 w-3 h-3 bg-pos rounded-full border-2 border-wh" />
             )}
           </div>
           <div className="flex-1 min-w-0 text-left">
-            <div className="font-brand font-bold text-[16px] text-[#1A1209] truncate">
-              {matchName}
-            </div>
-            <div className="flex items-center gap-1 mt-0.5">
-              {available && (
-                <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#16A057' }} />
-              )}
+            <div className="font-brand font-bold text-lg text-i0 truncate">{matchName}</div>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              {available && <span className="w-2 h-2 bg-pos rounded-full" />}
               <span
-                className="font-body font-semibold text-[11.5px]"
-                style={{ color: available ? '#16A057' : '#7A6E63' }}
+                className={`font-body font-semibold text-sm ${available ? 'text-pos' : 'text-i2'}`}
               >
                 {available ? 'Online now' : 'Offline'}
               </span>
@@ -108,65 +101,64 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
         {onTracker && (
           <button
             onClick={onTracker}
-            className="flex items-center gap-1.5 bg-[#EBF9F7] border border-[#C4EDE9] rounded-[10px] px-3 py-1.5"
+            className="flex items-center gap-2 bg-d10 border border-d30 rounded-xl px-3 py-2 hover:bg-d20 transition-colors"
           >
-            <Wrench size={13} strokeWidth={2.5} className="text-[#12A898]" />
-            <span className="font-body font-bold text-[11.5px] text-[#12A898]">Tracker</span>
+            <Wrench size={16} strokeWidth={2.5} className="text-d60" />
+            <span className="font-body font-bold text-sm text-d60">Tracker</span>
           </button>
         )}
 
         {onCall && (
           <button
             onClick={onCall}
-            className="w-[38px] h-[38px] rounded-full bg-[#EBF9F7] border border-[#C4EDE9] flex items-center justify-center"
+            className="w-11 h-11 rounded-full bg-d10 border border-d30 flex items-center justify-center hover:bg-d20 transition-colors"
           >
-            <Phone size={16} strokeWidth={2} className="text-[#12A898]" />
+            <Phone size={18} strokeWidth={2.5} className="text-d60" />
           </button>
         )}
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-3.5">
-        <div className="font-body text-[11px] text-[#B5AFA8] text-center mb-3.5">Today</div>
+      <div className="flex-1 overflow-y-auto px-5 py-5">
+        <div className="font-body text-sm font-semibold text-i3 text-center mb-6">Today</div>
 
         {messages.map((msg) => (
           <div
             key={msg.id}
             className={cn(
-              'flex mb-2 gap-1.5 items-end',
+              'flex mb-5 gap-2 items-end',
               msg.sender === 'me' ? 'justify-end' : 'justify-start',
             )}
           >
-            {msg.sender === 'them' && <Avatar src={matchPhoto} name={matchName} size={26} />}
+            {msg.sender === 'them' && <Avatar src={matchPhoto} name={matchName} size={32} />}
 
             <div className="max-w-[74%]">
               <div
                 className={cn(
-                  'px-3.5 py-2.5 rounded-[18px]',
+                  'px-4 py-3 rounded-2xl',
                   msg.sender === 'me'
-                    ? 'bg-[#12A898] text-white rounded-br-[5px]'
-                    : 'bg-white text-[#1A1209] border border-[#E2DDD8] rounded-bl-[5px]',
+                    ? 'bg-d60 text-wh rounded-br-md'
+                    : 'bg-wh text-i0 border border-line rounded-bl-md shadow-sm',
                 )}
                 style={{
                   boxShadow: msg.sender === 'me' ? 'none' : '0 1px 4px rgba(0,0,0,.05)',
                 }}
               >
-                <p className="font-body text-[14px] leading-[1.55]">{msg.text}</p>
+                <p className="font-body text-base leading-relaxed">{msg.text}</p>
               </div>
 
               <div
                 className={cn(
-                  'font-body text-[10.5px] mt-0.5 flex items-center gap-1',
-                  msg.sender === 'me' ? 'justify-end' : 'justify-start',
+                  'font-body text-xs font-medium mt-1.5 flex items-center gap-1.5',
+                  msg.sender === 'me' ? 'justify-end text-i3' : 'justify-start text-i3',
                 )}
-                style={{ color: '#B5AFA8' }}
               >
                 {new Date(msg.timestamp).toLocaleTimeString([], {
                   hour: '2-digit',
                   minute: '2-digit',
                 })}
                 {msg.sender === 'me' && msg.read && (
-                  <CheckCircle2 size={12} strokeWidth={2} className="text-[#6DD4C9]" />
+                  <CheckCircle2 size={14} strokeWidth={2} className="text-d60" />
                 )}
               </div>
             </div>
@@ -176,12 +168,12 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       </div>
 
       {/* Quick replies */}
-      <div className="px-3 pb-1.5 flex gap-1.5 overflow-x-auto flex-shrink-0">
+      <div className="px-4 pb-3 flex gap-2 overflow-x-auto flex-shrink-0">
         {quickReplies.map((reply) => (
           <button
             key={reply}
             onClick={() => setInputText(reply)}
-            className="flex-shrink-0 font-body font-semibold text-[11.5px] bg-[#EBF9F7] border border-[#C4EDE9] text-[#0D8073] rounded-full px-3 py-1.5"
+            className="flex-shrink-0 font-body font-semibold text-sm bg-d10 border border-d30 text-d60 rounded-full px-4 py-2 hover:bg-d20 transition-colors"
           >
             {reply}
           </button>
@@ -208,24 +200,13 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
               Start Job
             </button>
           )}
-          {onSendTip && (
-            <button
-              onClick={onSendTip}
-              className="flex-1 py-2.5 bg-g50 text-wh rounded-xl font-body font-semibold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-transform"
-            >
-              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-              </svg>
-              Send Tip
-            </button>
-          )}
         </div>
       )}
 
       {/* Input */}
-      <div className="px-3 py-2 pb-7 bg-white border-t border-[#E2DDD8] flex items-center gap-2 flex-shrink-0">
-        <button className="w-9 h-9 rounded-full bg-[#F5F2EE] border border-[#E2DDD8] flex items-center justify-center flex-shrink-0">
-          <Paperclip size={16} strokeWidth={2} className="text-[#7A6E63]" />
+      <div className="px-4 py-3 pb-8 bg-wh border-t border-line flex items-center gap-3 flex-shrink-0">
+        <button className="w-10 h-10 rounded-full bg-bg border border-line flex items-center justify-center flex-shrink-0 hover:bg-d5 transition-colors">
+          <Paperclip size={18} strokeWidth={2} className="text-i2" />
         </button>
 
         <input
@@ -234,16 +215,16 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-          className="flex-1 px-4 py-2.5 bg-[#F5F2EE] border border-[#E2DDD8] rounded-[24px] font-body text-[14px] text-[#1A1209] outline-none placeholder:text-[#B5AFA8]"
+          className="flex-1 px-4 py-3 bg-bg border border-line rounded-3xl font-body text-base text-i0 outline-none focus:border-d60 focus:ring-2 focus:ring-d10 transition-all placeholder:text-i3"
         />
 
         <button
           onClick={handleSend}
           disabled={!inputText.trim()}
-          className="w-[42px] h-[42px] rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-200 disabled:opacity-50"
+          className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-200 disabled:opacity-50"
           style={{
-            background: inputText.trim() ? '#12A898' : '#F5F2EE',
-            border: inputText.trim() ? '1px solid #12A898' : '1px solid #E2DDD8',
+            background: inputText.trim() ? '#12A898' : 'transparent',
+            border: inputText.trim() ? '2px solid #12A898' : '2px solid #E5E5E5',
           }}
         >
           <Send
