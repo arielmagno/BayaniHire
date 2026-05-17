@@ -33,22 +33,33 @@ import {
 } from 'lucide-react';
 import { Map, Marker } from 'pigeon-maps';
 import React, { useEffect, useRef, useState } from 'react';
+import type { BookingMessageEvent } from '../../types/messaging';
 import { cn, formatPHP } from '../../lib/utils';
 import { Avatar } from '../ui/Avatar';
+import { BookingChatRequestCard } from './BookingChatRequestCard';
 
 interface Message {
   id: string;
   text: string;
-  sender: 'me' | 'them';
+  sender: 'me' | 'them' | 'system';
   timestamp: string;
   read?: boolean;
-  type?: 'text' | 'rate-offer' | 'project-brief' | 'photo' | 'location';
+  type?: 'text' | 'rate-offer' | 'project-brief' | 'photo' | 'location' | 'system';
   metadata?: {
     amount?: number;
     status?: 'pending' | 'accepted' | 'rejected';
     photoUrl?: string;
+    bookingId?: string;
+    bookingEvent?: BookingMessageEvent;
     location?: { lat: number; lng: number; name: string };
   };
+}
+
+function chatAvatarInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
 
 interface ChatInterfaceV2Props {
@@ -60,9 +71,16 @@ interface ChatInterfaceV2Props {
   matchHourlyRate?: number;
   matchPortfolioCount?: number;
   messages: Message[];
-  available?: boolean;
+  /** Open for new work (synced from profile / Firestore) */
+  workAvailable?: boolean;
+  /** App session presence (separate from work availability) */
+  presenceOnline?: boolean;
   verified?: number;
   jobStatus?: 'not-started' | 'in-progress' | 'completed';
+  /** Hide localStorage/demo job bar when Firestore booking lifecycle is active or viewer is worker. */
+  suppressLegacyJobControls?: boolean;
+  /** Enables interactive booking requests in-thread (Firestore booking card). */
+  currentUserId?: string;
   onSendMessage: (text: string, type?: Message['type'], metadata?: Message['metadata']) => void;
   onBack: () => void;
   onViewProfile: () => void;
@@ -82,9 +100,12 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   matchHourlyRate,
   matchPortfolioCount,
   messages,
-  available = true,
+  workAvailable = false,
+  presenceOnline = false,
   verified = 0,
   jobStatus = 'not-started',
+  suppressLegacyJobControls = false,
+  currentUserId = '',
   onSendMessage,
   onBack,
   onViewProfile,
@@ -128,7 +149,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
       <div className="flex-shrink-0">
         {/* Back button bar */}
         <div
-          className="px-5 py-3 bg-wh border-b border-line flex items-center gap-3"
+          className="px-5 py-3 bg-white border-b border-line flex items-center gap-3"
           style={{ paddingTop: '52px' }}
         >
           <button
@@ -140,27 +161,39 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
 
           <button onClick={onViewProfile} className="flex items-center gap-3 flex-1 min-w-0">
             <div className="relative flex-shrink-0">
-              <Avatar src={matchPhoto} name={matchName} size={48} />
-              {available && (
-                <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-pos rounded-full border-2 border-wh flex items-center justify-center">
-                  <Zap className="w-2 h-2 text-wh" strokeWidth={3} />
-                </div>
+              <Avatar
+                src={matchPhoto || undefined}
+                initials={chatAvatarInitials(matchName)}
+                size={48}
+                alt={matchName}
+              />
+              {workAvailable && (
+                <div
+                  className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white bg-d60 shadow-sm"
+                  title="Available para sa trabaho"
+                />
               )}
               {verified >= 2 && (
-                <div className="absolute -top-1 -right-1 w-4 h-4 bg-d60 rounded-full border-2 border-wh flex items-center justify-center">
-                  <CheckCircle2 className="w-2.5 h-2.5 text-wh" strokeWidth={3} />
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-d60 rounded-full border-2 border-white flex items-center justify-center">
+                  <CheckCircle2 className="w-2.5 h-2.5 text-white" strokeWidth={3} />
                 </div>
               )}
             </div>
             <div className="flex-1 min-w-0 text-left">
               <div className="font-brand font-bold text-lg text-i0 truncate">{matchName}</div>
-              <div className="flex items-center gap-2 mt-0.5">
-                {available && <span className="w-2 h-2 bg-pos rounded-full" />}
-                <span
-                  className={`font-body font-semibold text-sm ${available ? 'text-pos' : 'text-i2'}`}
-                >
-                  {available ? 'Online now' : 'Offline'}
-                </span>
+              <div className="mt-0.5 space-y-0.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`font-body font-semibold text-sm truncate ${
+                      workAvailable ? 'text-d60' : 'text-i2'
+                    }`}
+                  >
+                    {workAvailable ? 'Available ngayon para sa trabaho' : 'Hindi tumatanggap ng bagong trabaho'}
+                  </span>
+                </div>
+                <p className="font-body text-xs text-i3">
+                  {presenceOnline ? 'Aktibo sa app' : 'Hindi aktibo sa app'}
+                </p>
               </div>
             </div>
           </button>
@@ -256,8 +289,8 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           </div>
         </div>
 
-        {/* Job Status Tracker */}
-        {jobStatus !== 'not-started' && (
+        {/* Job Status Tracker (offline demo — hidden when booking card / worker session owns lifecycle) */}
+        {!suppressLegacyJobControls && jobStatus !== 'not-started' && (
           <div className="px-5 py-3 bg-wh border-b border-line">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -336,15 +369,65 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
         <div className="font-body text-sm font-bold text-i3 text-center mb-6">Today</div>
 
         {/* Messages */}
-        {messages.map((msg) => (
-          <div
-            key={msg.id}
-            className={cn(
-              'flex mb-5 gap-2 items-end',
-              msg.sender === 'me' ? 'justify-end' : 'justify-start',
-            )}
-          >
-            {msg.sender === 'them' && <Avatar src={matchPhoto} name={matchName} size={32} />}
+        {messages.map((msg) => {
+          const isSystem = msg.sender === 'system' || msg.type === 'system';
+          if (
+            isSystem &&
+            msg.metadata?.bookingEvent === 'booking_created' &&
+            msg.metadata?.bookingId &&
+            currentUserId
+          ) {
+            return (
+              <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
+                <BookingChatRequestCard
+                  bookingId={msg.metadata.bookingId}
+                  currentUserId={currentUserId}
+                  summaryLine={msg.text}
+                />
+              </div>
+            );
+          }
+
+          if (isSystem) {
+            const ev = msg.metadata?.bookingEvent;
+            const ribbonClass =
+              ev === 'booking_confirmed'
+                ? 'border-pos/40 bg-pos/5'
+                : ev === 'booking_declined'
+                  ? 'border-neg/35 bg-neg/5'
+                  : ev === 'booking_changes_requested'
+                    ? 'border-a50/40 bg-a50/10'
+                    : ev === 'booking_started'
+                      ? 'border-d60/45 bg-d10/80'
+                      : ev === 'booking_completed'
+                        ? 'border-pos/50 bg-pos-bg'
+                        : 'border-d60/35 bg-gradient-to-br from-d5 via-wh to-d10';
+            return (
+              <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
+                <div
+                  className={cn(
+                    'max-w-[94%] rounded-2xl border px-4 py-3 shadow-sm',
+                    ribbonClass,
+                  )}
+                >
+                  <div className="flex items-start gap-2">
+                    <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-d70" aria-hidden />
+                    <p className="text-left font-body text-sm leading-relaxed text-i0">{msg.text}</p>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div
+              key={msg.id}
+              className={cn(
+                'flex mb-5 gap-2 items-end',
+                msg.sender === 'me' ? 'justify-end' : 'justify-start',
+              )}
+            >
+              {msg.sender === 'them' && <Avatar src={matchPhoto} name={matchName} size={32} />}
 
             <div className="max-w-[74%]">
               {/* Rate offer message */}
@@ -420,7 +503,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                       dprs={[1, 2]}
                     >
                       <Marker
-                        key={`marker-${msg.id || index}`}
+                        key={`marker-${msg.id}`}
                         width={40}
                         anchor={[msg.metadata.location.lat, msg.metadata.location.lng]}
                         color="#12A898"
@@ -463,7 +546,8 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               </div>
             </div>
           </div>
-        ))}
+          );
+        })}
 
         <div ref={messagesEndRef} />
       </div>
@@ -584,7 +668,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
 
       {/* Input bar */}
       <div className="px-5 py-4 bg-wh border-t border-line flex-shrink-0">
-        {jobStatus === 'not-started' && onStartJob && (
+        {!suppressLegacyJobControls && jobStatus === 'not-started' && onStartJob && (
           <button
             onClick={onStartJob}
             className="w-full bg-pos hover:bg-pos/90 text-wh rounded-xl py-3 font-body font-bold text-base mb-3 transition-colors flex items-center justify-center gap-2"

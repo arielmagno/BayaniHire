@@ -4,26 +4,114 @@
 
 import {
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
   where,
+  type DocumentSnapshot,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import type {
   AccountType,
   AvailabilityCalendar,
+  Certification,
   PortfolioItem,
   UserProfile,
 } from '../types/matching';
 import { db, storage } from './firebase';
+import { compressImageFileToMaxBytes, STORAGE_IMAGE_MAX_BYTES } from './imageCompress';
+import { FEATURE_FLAGS } from './featureFlags';
 import { processReferralSignup } from './referralAPI';
 import { generateReferralCode } from './referralUtils';
+
+function toOptionalDate(value: unknown): Date | undefined {
+  if (value == null) return undefined;
+  if (value instanceof Timestamp) return value.toDate();
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
+  if (typeof value === 'string' || typeof value === 'number') {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? undefined : d;
+  }
+  return undefined;
+}
+
+function normalizeCertification(raw: unknown): Certification | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const id = typeof r.id === 'string' ? r.id : '';
+  if (!id) return null;
+  const issueDate = toOptionalDate(r.issueDate) ?? new Date();
+  const expiryDate = toOptionalDate(r.expiryDate);
+  const relatedRaw = r.relatedSkills;
+  const relatedSkills = Array.isArray(relatedRaw)
+    ? relatedRaw.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    : undefined;
+  return {
+    id,
+    name: typeof r.name === 'string' ? r.name : 'Certification',
+    issuer: typeof r.issuer === 'string' ? r.issuer : '',
+    issueDate,
+    expiryDate,
+    credentialId: typeof r.credentialId === 'string' ? r.credentialId : undefined,
+    imageUrl: typeof r.imageUrl === 'string' ? r.imageUrl : undefined,
+    relatedSkills: relatedSkills && relatedSkills.length > 0 ? relatedSkills : undefined,
+    verified: r.verified === true,
+  };
+}
+
+function mapUserDocument(userSnap: DocumentSnapshot): UserProfile | null {
+  if (!userSnap.exists()) {
+    return null;
+  }
+
+  const data = userSnap.data();
+
+  const location = data.location || {
+    lat: 10.3157,
+    lng: 123.8854,
+    address: 'Cebu City, Philippines',
+  };
+
+  const toDate = (value: unknown): Date => {
+    if (!value) return new Date();
+    if (value instanceof Timestamp) return value.toDate();
+    if (typeof value === 'string' || typeof value === 'number') return new Date(value);
+    return new Date();
+  };
+
+  const idvRaw = data.identityVerificationStatus;
+  const identityVerificationStatus =
+    idvRaw === 'pending_review' || idvRaw === 'approved' || idvRaw === 'rejected' || idvRaw === 'none'
+      ? idvRaw
+      : undefined;
+
+  const certificationsNormalized = Array.isArray(data.certifications)
+    ? data.certifications.map(normalizeCertification).filter((c): c is Certification => c != null)
+    : undefined;
+
+  return {
+    id: userSnap.id,
+    ...data,
+    location,
+    createdAt: toDate(data.createdAt),
+    lastActive: toDate(data.lastActive),
+    ...(certificationsNormalized !== undefined ? { certifications: certificationsNormalized } : {}),
+    identityVerificationSubmittedAt: toOptionalDate(data.identityVerificationSubmittedAt),
+    ...(identityVerificationStatus ? { identityVerificationStatus } : {}),
+    identityVerificationRejectionReason:
+      typeof data.identityVerificationRejectionReason === 'string'
+        ? data.identityVerificationRejectionReason
+        : undefined,
+  } as UserProfile;
+}
 
 /**
  * Create a new user profile in Firestore
@@ -52,8 +140,6 @@ export async function createUserProfile(
       lng: 123.8854,
       address: 'Cebu City, Philippines',
     },
-    type: 'both', // Legacy field for backward compatibility
-    accountType: 'freelancer', // Default to freelancer account type
     createdAt: new Date(),
     lastActive: new Date(),
     verificationTier: 1,
@@ -117,40 +203,30 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
   try {
     const userRef = doc(db, 'users', userId);
     const userSnap = await getDoc(userRef);
-
-    if (!userSnap.exists()) {
-      return null;
-    }
-
-    const data = userSnap.data();
-
-    // Ensure location has valid data - use default if missing
-    const location = data.location || {
-      lat: 10.3157,
-      lng: 123.8854,
-      address: 'Cebu City, Philippines',
-    };
-
-    // Safe date conversion helper
-    const toDate = (value: any): Date => {
-      if (!value) return new Date();
-      if (value instanceof Timestamp) return value.toDate();
-      if (typeof value === 'string' || typeof value === 'number') return new Date(value);
-      return new Date();
-    };
-
-    // Convert Firestore Timestamp to Date and ensure id is set
-    return {
-      id: userSnap.id, // Always use the document ID
-      ...data,
-      location: location, // Ensure location is always present
-      createdAt: toDate(data.createdAt),
-      lastActive: toDate(data.lastActive),
-    } as UserProfile;
+    return mapUserDocument(userSnap);
   } catch (error) {
     console.error('Error fetching user profile:', error);
     throw error;
   }
+}
+
+/**
+ * Live updates when the user document changes (e.g. availability toggle).
+ */
+export function subscribeUserProfile(
+  userId: string,
+  onProfile: (profile: UserProfile | null) => void,
+): Unsubscribe {
+  const userRef = doc(db, 'users', userId);
+  return onSnapshot(
+    userRef,
+    (snap) => {
+      onProfile(mapUserDocument(snap));
+    },
+    (err) => {
+      console.error('subscribeUserProfile error:', err);
+    },
+  );
 }
 
 /**
@@ -179,15 +255,6 @@ export async function ensureUserProfileExists(
     }
 
     const data = userSnap.data();
-
-    // Check if accountType field exists, if not, add it
-    if (!data.accountType) {
-      console.log(`📝 Adding missing accountType field for user ${userId}`);
-      await updateDoc(userRef, {
-        accountType: 'freelancer',
-        lastActive: serverTimestamp(),
-      });
-    }
 
     // Check if availabilityCalendar exists, if not, initialize it
     if (!data.availabilityCalendar) {
@@ -220,6 +287,31 @@ export async function ensureUserProfileExists(
 }
 
 /**
+ * Persist role choice after RoleSelectionScreen (before profile wizard).
+ */
+export async function updateUserRoleSelection(
+  userId: string,
+  role: 'freelancer' | 'hiring-manager' | 'both',
+): Promise<void> {
+  if (role === 'both' && !FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED) {
+    throw new Error(
+      'Pansamantalang hindi available ang isang account na worker at employer. Pumili ng isang role, o gumawa ng hiwalay na account para sa kabila.',
+    );
+  }
+
+  const userRef = doc(db, 'users', userId);
+  const legacyType =
+    role === 'both' ? 'both' : role === 'hiring-manager' ? 'client' : 'worker';
+  const accountType: AccountType = role === 'both' ? 'freelancer' : role;
+
+  await updateDoc(userRef, {
+    accountType,
+    type: legacyType,
+    lastActive: serverTimestamp(),
+  });
+}
+
+/**
  * Update a user profile
  */
 export async function updateUserProfile(
@@ -244,6 +336,77 @@ export async function updateUserProfile(
     console.error('Error updating user profile:', error);
     throw error;
   }
+}
+
+/** Upload government ID for profile verification (admin review). Clears prior rejection note. */
+export async function submitIdentityVerificationDocuments(userId: string, file: File): Promise<void> {
+  const userRef = doc(db, 'users', userId);
+  const jpegBlob = await compressImageFileToMaxBytes(file, STORAGE_IMAGE_MAX_BYTES);
+  const storageRef = ref(storage, `identity-docs/${userId}/${Date.now()}.jpg`);
+  await uploadBytes(storageRef, jpegBlob, { contentType: 'image/jpeg' });
+  const downloadURL = await getDownloadURL(storageRef);
+  await updateDoc(userRef, {
+    identityVerificationIdURL: downloadURL,
+    identityVerificationStatus: 'pending_review',
+    identityVerificationSubmittedAt: serverTimestamp(),
+    identityVerificationRejectionReason: deleteField(),
+    lastActive: serverTimestamp(),
+  });
+}
+
+export async function uploadCertificationImage(
+  userId: string,
+  certificationId: string,
+  file: File,
+): Promise<string> {
+  const jpegBlob = await compressImageFileToMaxBytes(file, STORAGE_IMAGE_MAX_BYTES);
+  const storageRef = ref(storage, `certification-images/${userId}/${certificationId}.jpg`);
+  await uploadBytes(storageRef, jpegBlob, { contentType: 'image/jpeg' });
+  return getDownloadURL(storageRef);
+}
+
+/** Firestore rejects `undefined` in nested writes (arrays, maps). */
+function certificationPlainForFirestore(cert: Certification): Record<string, unknown> {
+  const row: Record<string, unknown> = {
+    id: cert.id,
+    name: cert.name,
+    issuer: cert.issuer,
+    issueDate: cert.issueDate,
+    verified: cert.verified === true,
+  };
+  if (cert.credentialId?.trim()) row.credentialId = cert.credentialId.trim();
+  if (cert.expiryDate != null && !Number.isNaN(new Date(cert.expiryDate).getTime())) {
+    row.expiryDate = cert.expiryDate;
+  }
+  if (cert.imageUrl?.trim()) row.imageUrl = cert.imageUrl.trim();
+  if (cert.relatedSkills && cert.relatedSkills.length > 0) row.relatedSkills = cert.relatedSkills;
+  return row;
+}
+
+function portfolioItemPlainForFirestore(item: PortfolioItem): Record<string, unknown> {
+  const row: Record<string, unknown> = {
+    id: item.id,
+    skillCategory: item.skillCategory,
+    title: item.title,
+    description: item.description,
+    images: Array.isArray(item.images) ? item.images : [],
+    completedDate: item.completedDate,
+  };
+  if (item.projectLocation?.trim()) row.projectLocation = item.projectLocation.trim();
+  if (item.clientName?.trim()) row.clientName = item.clientName.trim();
+  if (item.projectDuration?.trim()) row.projectDuration = item.projectDuration.trim();
+  if (item.budgetRange?.trim()) row.budgetRange = item.budgetRange.trim();
+  return row;
+}
+
+export async function mergeCertificationIntoProfile(userId: string, cert: Certification): Promise<void> {
+  const existing = await getUserProfile(userId);
+  const list: Certification[] = [...(existing?.certifications ?? [])];
+  const idx = list.findIndex((c) => c.id === cert.id);
+  if (idx >= 0) list[idx] = cert;
+  else list.push(cert);
+  const serialized = list.map((c) => certificationPlainForFirestore(c));
+  await updateUserProfile(userId, { certifications: serialized as unknown as Certification[] });
 }
 
 /**
@@ -296,11 +459,11 @@ export async function updateUserSkills(userId: string, skills: string[]): Promis
  */
 export async function uploadProfilePhoto(userId: string, file: File): Promise<string> {
   try {
-    const storageRef = ref(storage, `profile-photos/${userId}/${Date.now()}_${file.name}`);
-    await uploadBytes(storageRef, file);
+    const jpegBlob = await compressImageFileToMaxBytes(file, STORAGE_IMAGE_MAX_BYTES);
+    const storageRef = ref(storage, `profile-photos/${userId}/${Date.now()}.jpg`);
+    await uploadBytes(storageRef, jpegBlob, { contentType: 'image/jpeg' });
     const downloadURL = await getDownloadURL(storageRef);
 
-    // Update user profile with new photo URL
     await updateUserProfile(userId, { photoURL: downloadURL });
 
     console.log('✅ Profile photo uploaded:', downloadURL);
@@ -465,7 +628,7 @@ export async function updateAvailability(userId: string, availableNow: boolean):
  */
 export async function updateAvailabilityCalendar(
   userId: string,
-  calendar: Partial<AvailabilityCalendar>,
+  calendar: Pick<AvailabilityCalendar, 'blockedDates' | 'weeklySchedule' | 'availableNow'>,
 ): Promise<void> {
   try {
     // Ensure profile exists and is properly initialized
@@ -473,17 +636,62 @@ export async function updateAvailabilityCalendar(
 
     const userRef = doc(db, 'users', userId);
 
+    const snap = await getDoc(userRef);
+    const prevAvail = snap.data()?.availability;
+    const mergedAvailability = {
+      ...(typeof prevAvail === 'object' && prevAvail !== null ? prevAvail : {}),
+      availableNow: calendar.availableNow,
+    };
+
     await updateDoc(userRef, {
       availabilityCalendar: {
-        ...calendar,
+        blockedDates: calendar.blockedDates,
+        weeklySchedule: calendar.weeklySchedule,
+        availableNow: calendar.availableNow,
         lastUpdated: serverTimestamp(),
       },
+      isAvailable: calendar.availableNow,
+      availability: mergedAvailability,
       lastActive: serverTimestamp(),
     });
 
     console.log('✅ Availability calendar updated:', userId);
   } catch (error) {
     console.error('Error updating availability calendar:', error);
+    throw error;
+  }
+}
+
+const ISO_BOOKING_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Merge accepted booking dates into the worker's blocked calendar (Firestore `availabilityCalendar.blockedDates`).
+ */
+export async function mergeBookingDatesIntoWorkerBlockedCalendar(
+  workerId: string,
+  bookingDateKeys: string[],
+): Promise<void> {
+  try {
+    await ensureUserProfileExists(workerId);
+    const userRef = doc(db, 'users', workerId);
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) return;
+
+    const data = snap.data();
+    const cal = data?.availabilityCalendar as AvailabilityCalendar | undefined;
+    const blocked = Array.isArray(cal?.blockedDates)
+      ? cal.blockedDates.filter((x): x is string => typeof x === 'string')
+      : [];
+    const add = bookingDateKeys.filter((k) => ISO_BOOKING_DATE.test(k.trim()));
+    const merged = [...new Set([...blocked, ...add])].sort();
+
+    await updateDoc(userRef, {
+      'availabilityCalendar.blockedDates': merged,
+      'availabilityCalendar.lastUpdated': serverTimestamp(),
+      lastActive: serverTimestamp(),
+    });
+  } catch (error) {
+    console.error('mergeBookingDatesIntoWorkerBlockedCalendar', error);
     throw error;
   }
 }
@@ -531,10 +739,11 @@ export async function addPortfolioItem(
       id: portfolioId,
     };
 
-    const currentPortfolio = userSnap.data().portfolioItems || [];
+    const currentPortfolio = (userSnap.data().portfolioItems || []) as PortfolioItem[];
+    const serializedExisting = currentPortfolio.map((p) => portfolioItemPlainForFirestore({ ...p, images: p.images ?? [] }));
 
     await updateDoc(userRef, {
-      portfolioItems: [...currentPortfolio, newItem],
+      portfolioItems: [...serializedExisting, portfolioItemPlainForFirestore(newItem)],
       lastActive: serverTimestamp(),
     });
 
@@ -575,8 +784,12 @@ export async function updatePortfolioItem(
       id: itemId, // Ensure ID doesn't change
     };
 
+    const serialized = currentPortfolio.map((p) =>
+      portfolioItemPlainForFirestore({ ...p, images: p.images ?? [] }),
+    );
+
     await updateDoc(userRef, {
-      portfolioItems: currentPortfolio,
+      portfolioItems: serialized,
       lastActive: serverTimestamp(),
     });
 
@@ -603,7 +816,7 @@ export async function deletePortfolioItem(userId: string, itemId: string): Promi
     const updatedPortfolio = currentPortfolio.filter((item) => item.id !== itemId);
 
     await updateDoc(userRef, {
-      portfolioItems: updatedPortfolio,
+      portfolioItems: updatedPortfolio.map((p) => portfolioItemPlainForFirestore({ ...p, images: p.images ?? [] })),
       lastActive: serverTimestamp(),
     });
 
@@ -619,8 +832,9 @@ export async function deletePortfolioItem(userId: string, itemId: string): Promi
  */
 export async function uploadPortfolioImage(userId: string, file: File): Promise<string> {
   try {
-    const storageRef = ref(storage, `portfolio-images/${userId}/${Date.now()}_${file.name}`);
-    await uploadBytes(storageRef, file);
+    const jpegBlob = await compressImageFileToMaxBytes(file, STORAGE_IMAGE_MAX_BYTES);
+    const storageRef = ref(storage, `portfolio-images/${userId}/${Date.now()}.jpg`);
+    await uploadBytes(storageRef, jpegBlob, { contentType: 'image/jpeg' });
     const downloadURL = await getDownloadURL(storageRef);
 
     console.log('✅ Portfolio image uploaded:', downloadURL);

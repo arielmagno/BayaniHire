@@ -224,6 +224,9 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
       case 3:
         return formData.location.address.trim().length > 0;
       case 4:
+        if (formData.budgetType === 'fixed') {
+          return formData.budgetMin > 0;
+        }
         return (
           formData.budgetMin > 0 &&
           formData.budgetMax > 0 &&
@@ -240,10 +243,17 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
 
   const handleNext = () => {
     if (currentStep < 6 && canProceed()) {
+      if (currentStep === 4 && formData.budgetType === 'fixed') {
+        setFormData((prev) => ({ ...prev, budgetMax: prev.budgetMin }));
+      }
       setCurrentStep(currentStep + 1);
     } else if (currentStep === 6) {
       try {
-        onSubmit(formData);
+        const normalized =
+          formData.budgetType === 'fixed'
+            ? { ...formData, budgetMax: formData.budgetMin }
+            : formData;
+        onSubmit(normalized);
         setShowConfetti(true);
         setShowSuccessModal(true);
         successToast('Ayos! Job Posted! 🎉', 'Your job is live and workers can see it now!');
@@ -694,17 +704,29 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                 <h2 className="text-3xl font-brand font-extrabold text-i0 mb-2">
                   Magkano ang budget? 💰
                 </h2>
-                <p className="text-i2 font-body">Set your spending range</p>
+                <p className="text-i2 font-body">
+                  {formData.budgetType === 'fixed'
+                    ? 'Isang halaga lang para sa fixed na presyo'
+                    : 'Magtakda ng saklaw (min–max)'}
+                </p>
               </div>
 
               {/* Payment Type */}
-              <div className="bg-white rounded-2xl p-5 shadow-md border-2 border-pos/20">
+              <div className="card-grab bg-wh rounded-2xl p-5 shadow-sm border border-line">
                 <p className="font-body text-sm font-bold text-i1 mb-3">Payment Type</p>
                 <div className="grid grid-cols-3 gap-2">
                   {(['fixed', 'hourly', 'daily'] as const).map((type) => (
                     <button
+                      type="button"
                       key={type}
-                      onClick={() => setFormData({ ...formData, budgetType: type })}
+                      onClick={() =>
+                        setFormData((prev) => {
+                          if (type === 'fixed') {
+                            return { ...prev, budgetType: type, budgetMax: prev.budgetMin };
+                          }
+                          return { ...prev, budgetType: type };
+                        })
+                      }
                       className={`py-3 rounded-xl font-body font-bold text-sm transition-all ${
                         formData.budgetType === type
                           ? 'bg-pos text-white shadow-md scale-105'
@@ -719,12 +741,10 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                 </div>
               </div>
 
-              {/* Budget Range Sliders */}
-              <div className="space-y-6">
-                {/* Minimum Budget */}
-                <div className="bg-white rounded-2xl p-6 shadow-md border-2 border-pos/20">
+              {formData.budgetType === 'fixed' ? (
+                <div className="card-grab bg-wh rounded-2xl p-6 shadow-sm border border-line">
                   <div className="flex items-center justify-between mb-3">
-                    <label className="font-body text-sm font-bold text-i1">Minimum Budget</label>
+                    <label className="font-body text-sm font-bold text-i1">Fixed na budget</label>
                     <div className="flex items-center gap-2">
                       <span className="text-lg font-bold text-i2">₱</span>
                       <input
@@ -735,9 +755,13 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                         value={formData.budgetMin}
                         onChange={(e) => {
                           const val = Math.max(0, Math.min(10000, parseInt(e.target.value) || 0));
-                          setFormData({ ...formData, budgetMin: val });
+                          setFormData((prev) => ({
+                            ...prev,
+                            budgetMin: val,
+                            budgetMax: val,
+                          }));
                         }}
-                        className="w-24 px-2 py-1 border-2 border-pos/30 rounded-lg text-right font-brand text-xl font-extrabold text-pos focus:outline-none focus:border-pos"
+                        className="w-28 px-2 py-1 border border-line rounded-lg text-right font-brand text-xl font-extrabold text-pos focus:outline-none focus:border-d60 shadow-sm"
                       />
                     </div>
                   </div>
@@ -747,9 +771,14 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                     max="10000"
                     step="50"
                     value={formData.budgetMin}
-                    onChange={(e) =>
-                      setFormData({ ...formData, budgetMin: parseInt(e.target.value) })
-                    }
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value);
+                      setFormData((prev) => ({
+                        ...prev,
+                        budgetMin: val,
+                        budgetMax: val,
+                      }));
+                    }}
                     className="w-full h-3 bg-pos/10 rounded-lg appearance-none cursor-pointer accent-pos [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:bg-pos [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:shadow-lg"
                   />
                   <div className="flex justify-between text-xs text-i3 mt-2">
@@ -757,57 +786,100 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                     <span>₱10,000</span>
                   </div>
                 </div>
-
-                {/* Maximum Budget */}
-                <div className="bg-white rounded-2xl p-6 shadow-md border-2 border-pos/20">
-                  <div className="flex items-center justify-between mb-3">
-                    <label className="font-body text-sm font-bold text-i1">Maximum Budget</label>
-                    <div className="flex items-center gap-2">
-                      <span className="text-lg font-bold text-i2">₱</span>
-                      <input
-                        type="number"
-                        min="0"
-                        max="10000"
-                        step="50"
-                        value={formData.budgetMax}
-                        onChange={(e) => {
-                          const val = Math.max(0, Math.min(10000, parseInt(e.target.value) || 0));
-                          setFormData({ ...formData, budgetMax: val });
-                        }}
-                        className="w-24 px-2 py-1 border-2 border-pos/30 rounded-lg text-right font-brand text-xl font-extrabold text-pos focus:outline-none focus:border-pos"
-                      />
+              ) : (
+                <div className="space-y-6">
+                  <div className="card-grab bg-wh rounded-2xl p-6 shadow-sm border border-line">
+                    <div className="flex items-center justify-between mb-3">
+                      <label className="font-body text-sm font-bold text-i1">Minimum Budget</label>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg font-bold text-i2">₱</span>
+                        <input
+                          type="number"
+                          min="0"
+                          max="10000"
+                          step="50"
+                          value={formData.budgetMin}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.min(10000, parseInt(e.target.value) || 0));
+                            setFormData({ ...formData, budgetMin: val });
+                          }}
+                          className="w-24 px-2 py-1 border border-line rounded-lg text-right font-brand text-xl font-extrabold text-pos focus:outline-none focus:border-d60"
+                        />
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="10000"
+                      step="50"
+                      value={formData.budgetMin}
+                      onChange={(e) =>
+                        setFormData({ ...formData, budgetMin: parseInt(e.target.value) })
+                      }
+                      className="w-full h-3 bg-pos/10 rounded-lg appearance-none cursor-pointer accent-pos [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:bg-pos [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:shadow-lg"
+                    />
+                    <div className="flex justify-between text-xs text-i3 mt-2">
+                      <span>₱0</span>
+                      <span>₱10,000</span>
                     </div>
                   </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="10000"
-                    step="50"
-                    value={formData.budgetMax}
-                    onChange={(e) =>
-                      setFormData({ ...formData, budgetMax: parseInt(e.target.value) })
-                    }
-                    className="w-full h-3 bg-pos/10 rounded-lg appearance-none cursor-pointer accent-pos [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:bg-pos [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:shadow-lg"
-                  />
-                  <div className="flex justify-between text-xs text-i3 mt-2">
-                    <span>₱0</span>
-                    <span>₱10,000</span>
+
+                  <div className="card-grab bg-wh rounded-2xl p-6 shadow-sm border border-line">
+                    <div className="flex items-center justify-between mb-3">
+                      <label className="font-body text-sm font-bold text-i1">Maximum Budget</label>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg font-bold text-i2">₱</span>
+                        <input
+                          type="number"
+                          min="0"
+                          max="10000"
+                          step="50"
+                          value={formData.budgetMax}
+                          onChange={(e) => {
+                            const val = Math.max(0, Math.min(10000, parseInt(e.target.value) || 0));
+                            setFormData({ ...formData, budgetMax: val });
+                          }}
+                          className="w-24 px-2 py-1 border border-line rounded-lg text-right font-brand text-xl font-extrabold text-pos focus:outline-none focus:border-d60"
+                        />
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="10000"
+                      step="50"
+                      value={formData.budgetMax}
+                      onChange={(e) =>
+                        setFormData({ ...formData, budgetMax: parseInt(e.target.value) })
+                      }
+                      className="w-full h-3 bg-pos/10 rounded-lg appearance-none cursor-pointer accent-pos [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:bg-pos [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:shadow-lg"
+                    />
+                    <div className="flex justify-between text-xs text-i3 mt-2">
+                      <span>₱0</span>
+                      <span>₱10,000</span>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
               {/* Budget Summary */}
-              {formData.budgetMin > 0 && formData.budgetMax > 0 && (
+              {(formData.budgetType === 'fixed'
+                ? formData.budgetMin > 0
+                : formData.budgetMin > 0 && formData.budgetMax > 0) && (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="bg-gradient-to-r from-pos/10 to-pos/5 rounded-2xl p-5 border-2 border-pos/20"
+                  className="bg-gradient-to-r from-pos/10 to-pos/5 rounded-2xl p-5 border border-pos/25 shadow-sm"
                 >
                   <p className="font-body text-sm text-i2 mb-2 text-center">
-                    💸 Your budget range:
+                    {formData.budgetType === 'fixed'
+                      ? '💸 Fixed na budget:'
+                      : '💸 Saklaw ng budget:'}
                   </p>
                   <p className="font-brand text-3xl font-extrabold text-center text-pos">
-                    ₱{formData.budgetMin.toLocaleString()} - ₱{formData.budgetMax.toLocaleString()}
+                    {formData.budgetType === 'fixed'
+                      ? `₱${formData.budgetMin.toLocaleString()}`
+                      : `₱${formData.budgetMin.toLocaleString()} – ₱${formData.budgetMax.toLocaleString()}`}
                   </p>
                   <p className="font-body text-xs text-i2 text-center mt-2">
                     per{' '}
@@ -821,7 +893,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
               )}
 
               <div className="bg-pos-bg rounded-2xl p-4 border border-pos/20">
-                <p className="text-sm text-i1 leading-relaxed">
+                <p className="text-sm text-i1 leading-relaxed font-body">
                   <span className="font-bold text-pos">💡 Tip:</span> Flexible budgets attract 2x
                   more quality workers!
                 </p>
@@ -854,7 +926,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
               </div>
 
               <div className="space-y-4">
-                <div className="bg-white rounded-2xl p-5 shadow-md border-2 border-i4">
+                <div className="card-grab bg-wh rounded-2xl p-5 shadow-sm border border-line">
                   <label className="font-body text-sm font-bold text-i1 mb-2 flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-g50" />
                     Job Description
@@ -865,7 +937,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     placeholder="Tell workers more about this job... What exactly needs to be done? Any special requirements?"
                     rows={5}
-                    className="w-full mt-2 border-0 focus:outline-none bg-transparent resize-none text-i0 placeholder:text-i3 font-body"
+                    className="w-full mt-2 border border-line rounded-xl px-3 py-2 focus:outline-none focus:border-d60 bg-wh/80 resize-none text-i0 placeholder:text-i3 font-body shadow-inner"
                   />
                   <p className="text-xs text-i3 mt-2">
                     {formData.description?.length || 0} characters •{' '}
@@ -875,7 +947,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                   </p>
                 </div>
 
-                <div className="bg-white rounded-2xl p-5 shadow-md border-2 border-i4">
+                <div className="card-grab bg-wh rounded-2xl p-5 shadow-sm border border-line">
                   <label className="font-body text-sm font-bold text-i1 mb-2 block">
                     🗓️ Start Date <span className="text-i3 font-normal">(Optional)</span>
                   </label>
@@ -907,11 +979,11 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                     type="date"
                     value={formData.startDate}
                     onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    className="w-full mt-2 px-4 py-3 border-2 border-i4 focus:border-d60 rounded-xl focus:outline-none bg-transparent text-i0 font-body"
+                    className="w-full mt-2 px-4 py-3 border border-line focus:border-d60 rounded-xl focus:outline-none bg-wh font-body shadow-sm text-i0"
                   />
                 </div>
 
-                <div className="bg-white rounded-2xl p-5 shadow-md border-2 border-i4">
+                <div className="card-grab bg-wh rounded-2xl p-5 shadow-sm border border-line">
                   <label className="font-body text-sm font-bold text-i1 mb-2 block">
                     ⏱️ Expected Duration <span className="text-i3 font-normal">(Optional)</span>
                   </label>
@@ -920,7 +992,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                     value={formData.duration}
                     onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
                     placeholder='e.g., "2 hours", "1 day", "1 week"'
-                    className="w-full mt-2 px-4 py-3 border-2 border-i4 focus:border-d60 rounded-xl focus:outline-none bg-transparent text-i0 placeholder:text-i3 font-body"
+                    className="w-full mt-2 px-4 py-3 border border-line focus:border-d60 rounded-xl focus:outline-none bg-wh text-i0 placeholder:text-i3 font-body shadow-sm"
                   />
                 </div>
               </div>
@@ -1010,7 +1082,9 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                     </p>
                   </div>
                   <p className="font-brand text-2xl font-extrabold text-pos">
-                    ₱{formData.budgetMin.toLocaleString()} - ₱{formData.budgetMax.toLocaleString()}
+                    {formData.budgetType === 'fixed' || formData.budgetMin === formData.budgetMax
+                      ? `₱${formData.budgetMin.toLocaleString()}`
+                      : `₱${formData.budgetMin.toLocaleString()} – ₱${formData.budgetMax.toLocaleString()}`}
                   </p>
                   <p className="font-body text-sm text-i2 mt-1">
                     Payment:{' '}
@@ -1123,7 +1197,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
             {currentStep === 1 && 'Please enter at least 5 characters'}
             {currentStep === 2 && 'Please select at least one skill'}
             {currentStep === 3 && 'Please enter the job location'}
-            {currentStep === 4 && 'Please set a valid budget range'}
+            {currentStep === 4 && 'Magtakda ng wastong budget'}
           </motion.p>
         )}
       </div>

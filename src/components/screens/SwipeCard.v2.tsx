@@ -7,7 +7,8 @@
  */
 
 import { motion, useMotionValue, useTransform } from 'framer-motion';
-import { Briefcase, Heart, MapPin, Star, X } from 'lucide-react';
+import { Briefcase, Handshake, MapPin, Star, X } from 'lucide-react';
+import { browseRoleLabel, resolveBrowseRole } from '../../lib/browseProfileRole';
 import { type FC } from 'react';
 import { cn, formatPHP } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
@@ -102,12 +103,21 @@ export const SwipeCard: FC<SwipeCardProps> = ({ profile, stackIndex, onSwipe, on
 
         {/* Gradient overlay for readability */}
         <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/60" />
+
+        {(() => {
+          const r = resolveBrowseRole(profile);
+          return (
+            <div className="pointer-events-none absolute bottom-3 left-4 z-20 px-2.5 py-1 rounded-full bg-i0/80 text-wh text-[11px] font-bold uppercase tracking-wide">
+              {browseRoleLabel(r)}
+            </div>
+          );
+        })()}
       </div>
 
       {/* LIKE stamp */}
       {isTop && (
         <motion.div style={{ opacity: likeOpacity }} className="stamp-like pointer-events-none">
-          <Heart size={18} strokeWidth={3} className="inline mr-1" fill="currentColor" /> LIKE
+          <Handshake size={18} strokeWidth={3} className="inline mr-1" /> INTERESTED
         </motion.div>
       )}
 
@@ -198,14 +208,18 @@ export const SwipeCard: FC<SwipeCardProps> = ({ profile, stackIndex, onSwipe, on
 
         {/* Rate + CTA hint */}
         <div className="flex items-center justify-between mt-auto">
-          {profile.hourlyRate && (
+          {(profile.dailyRate != null && profile.dailyRate > 0) || profile.hourlyRate ? (
             <div className="flex items-center gap-2">
               <span className="font-brand font-extrabold text-xl text-g50">
-                {formatPHP(profile.hourlyRate)}
+                {profile.dailyRate != null && profile.dailyRate > 0
+                  ? formatPHP(profile.dailyRate)
+                  : formatPHP(profile.hourlyRate!)}
               </span>
-              <span className="font-body text-xs text-i3 font-medium">/hour</span>
+              <span className="font-body text-xs text-i3 font-medium">
+                {profile.dailyRate != null && profile.dailyRate > 0 ? '/day' : '/hr'}
+              </span>
             </div>
-          )}
+          ) : null}
           <span className="font-body text-sm text-d60 font-bold">Tap to view full profile →</span>
         </div>
       </div>

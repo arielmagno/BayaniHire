@@ -9,6 +9,9 @@ import React, { useRef, useState } from 'react';
 import { uploadProfilePhoto } from '../../lib/userAPI';
 import { useErrorToast, useSuccessToast } from '../ui';
 
+/** Allow large originals; uploads are compressed before Storage (~500 KB target). */
+const MAX_PICK_BYTES = 12 * 1024 * 1024;
+
 interface PhotoUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -40,9 +43,11 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
       return;
     }
 
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      errorToast('File too large', 'Please select an image smaller than 5MB');
+    if (file.size > MAX_PICK_BYTES) {
+      errorToast(
+        'Masyadong malaki ang file',
+        'Pumili ng larawan hanggang ~12 MB. Ikokompress naming bago mag-upload (~500 KB target).',
+      );
       return;
     }
 
@@ -125,7 +130,10 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                     <p className="text-sm font-semibold text-gray-700 mb-2">
                       Click to upload a photo
                     </p>
-                    <p className="text-xs text-gray-500">JPG, PNG or GIF (max 5MB)</p>
+                    <p className="text-xs text-gray-500">
+                      JPG, PNG o GIF — hanggang ~12 MB; awtomatikong pinakikeup ang file (~500 KB) para
+                      sa mas mababang gastos sa Storage.
+                    </p>
                   </div>
 
                   <input

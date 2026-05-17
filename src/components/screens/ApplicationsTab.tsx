@@ -289,18 +289,20 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                     {app.employerPhoto ? (
                       <img
                         src={app.employerPhoto}
-                        alt={app.employerName}
+                        alt={app.employerName ?? 'Employer'}
                         className="w-12 h-12 rounded-full object-cover border-2 border-d60"
                       />
                     ) : (
                       <div className="w-12 h-12 rounded-full bg-d60 flex items-center justify-center border-2 border-d60">
                         <span className="text-lg font-bold text-white">
-                          {app.employerName.charAt(0)}
+                          {(app.employerName?.trim() || '?').charAt(0)}
                         </span>
                       </div>
                     )}
                     <div className="flex-1">
-                      <p className="text-base font-bold text-i0">{app.employerName}</p>
+                      <p className="text-base font-bold text-i0">
+                        {app.employerName?.trim() || 'Employer'}
+                      </p>
                       <p className="text-sm text-i2">Employer</p>
                     </div>
                     {app.employerVerified && (

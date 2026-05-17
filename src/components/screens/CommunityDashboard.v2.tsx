@@ -10,11 +10,14 @@ import {
   X,
   ChevronDown,
   SlidersHorizontal,
+  DollarSign,
+  Zap,
 } from 'lucide-react';
 import { GrabTopBar, GrabBtn, StatsCard } from '../ui/GrabUI';
 import { Avatar, VerificationBadge } from '../ui';
 import { UserProfile } from '../../types/matching';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
+import { resolveBrowseRole, browseRoleLabel } from '../../lib/browseProfileRole';
 import { formatPHP } from '../../lib/utils';
 import { LeafletMap } from './LeafletMap';
 
@@ -24,7 +27,14 @@ interface CommunityDashboardV2Props {
   onProfileClick: (profileId: string) => void;
   onUpgrade: () => void;
   onBack?: () => void;
+  /** Quick sheet only; full profile / modal opens after setup */
+  browseOnlyMode?: boolean;
+  onRequireCompleteProfile?: () => void;
+  isGuest?: boolean;
+  onGuestRestrict?: () => void;
 }
+
+type ProfileWithDistance = UserProfile & { distance: number };
 
 type ViewMode = 'grid' | 'map';
 type SortMode = 'nearest' | 'rating' | 'price';
@@ -37,6 +47,7 @@ interface Filters {
   availableOnly: boolean;
   verifiedOnly: boolean;
   sortBy: SortMode;
+  role: 'all' | 'freelancer' | 'hiring-manager';
 }
 
 export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
@@ -45,8 +56,13 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
   onProfileClick,
   onUpgrade,
   onBack,
+  browseOnlyMode = false,
+  onRequireCompleteProfile,
+  isGuest = false,
+  onGuestRestrict,
 }) => {
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [quickViewProfile, setQuickViewProfile] = useState<ProfileWithDistance | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<Filters>({
@@ -57,6 +73,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
     availableOnly: false,
     verifiedOnly: false,
     sortBy: 'nearest',
+    role: 'all',
   });
 
   // Get all unique skills
@@ -66,8 +83,13 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
     return Array.from(skillSet).sort().slice(0, 20);
   }, [profiles]);
 
+  const isAvailableNow = (p: UserProfile) =>
+    p.isAvailable === true || p.availability?.availableNow === true;
+
+  const isVerifiedProfile = (p: UserProfile) => (p.verificationTier ?? 0) >= 2;
+
   // Filter and sort profiles
-  const filteredProfiles = useMemo(() => {
+  const filteredProfiles = useMemo((): ProfileWithDistance[] => {
     let filtered = profiles.map((profile) => ({
       ...profile,
       distance:
@@ -98,12 +120,17 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
         return false;
       }
 
-      if (filters.availableOnly && profile.availability !== 'available') {
+      if (filters.availableOnly && !isAvailableNow(profile)) {
         return false;
       }
 
-      if (filters.verifiedOnly && profile.verificationTier !== 'verified') {
+      if (filters.verifiedOnly && !isVerifiedProfile(profile)) {
         return false;
+      }
+
+      if (filters.role !== 'all') {
+        const r = resolveBrowseRole(profile);
+        if (r !== filters.role) return false;
       }
 
       if (searchQuery) {
@@ -128,6 +155,20 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
     return filtered;
   }, [profiles, currentUser, filters, searchQuery]);
 
+  const openProfile = (profileId: string) => {
+    if (isGuest) {
+      onGuestRestrict?.();
+      return;
+    }
+    const row = filteredProfiles.find((p) => p.id === profileId);
+    if (!row) return;
+    if (browseOnlyMode) {
+      setQuickViewProfile(row);
+      return;
+    }
+    onProfileClick(profileId);
+  };
+
   const toggleSkillFilter = (skill: string) => {
     setFilters((prev) => ({
       ...prev,
@@ -146,6 +187,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
       availableOnly: false,
       verifiedOnly: false,
       sortBy: 'nearest',
+      role: 'all',
     });
     setSearchQuery('');
   };
@@ -157,6 +199,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
     filters.maxPrice < 10000 ||
     filters.availableOnly ||
     filters.verifiedOnly ||
+    filters.role !== 'all' ||
     filters.sortBy !== 'nearest' ||
     searchQuery.length > 0;
 
@@ -165,9 +208,9 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
       {/* Header */}
       <GrabTopBar
         title="Komunidad"
-        subtitle={`${filteredProfiles.length} workers nearby`}
+        sub={`${filteredProfiles.length} sa paligid — Workers · Clients`}
         onBack={onBack}
-        rightAction={
+        right={
           <button
             onClick={() => setShowFilters(!showFilters)}
             className="relative p-2 hover:bg-d5 rounded-full transition-colors"
@@ -244,6 +287,32 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
                     Clear All
                   </button>
                 )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-i1 mb-2">Profile type</label>
+                <div className="flex gap-2">
+                  {(
+                    [
+                      ['all', 'Lahat'],
+                      ['freelancer', 'Workers'],
+                      ['hiring-manager', 'Clients'],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setFilters((prev) => ({ ...prev, role: value }))}
+                      className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
+                        filters.role === value
+                          ? 'bg-d60 text-wh'
+                          : 'bg-d5 text-i1 hover:bg-d10'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Skills */}
@@ -365,7 +434,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
               {filteredProfiles.map((profile) => (
                 <motion.button
                   key={profile.id}
-                  onClick={() => onProfileClick(profile.id)}
+                  onClick={() => openProfile(profile.id)}
                   className="card-grab overflow-hidden text-left"
                   whileTap={{ scale: 0.97 }}
                 >
@@ -382,8 +451,17 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
                       </div>
                     )}
 
+                    {(() => {
+                      const br = resolveBrowseRole(profile);
+                      return (
+                        <div className="absolute top-2 left-2 px-2 py-0.5 bg-i0/85 text-wh text-[10px] font-bold rounded-full uppercase tracking-wide">
+                          {browseRoleLabel(br)}
+                        </div>
+                      );
+                    })()}
+
                     {/* Availability Badge */}
-                    {profile.availability === 'available' && (
+                    {isAvailableNow(profile) && (
                       <div className="absolute top-2 right-2 px-2 py-1 bg-pos text-wh text-xs font-semibold rounded-full flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-wh" />
                         Available
@@ -405,8 +483,8 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
                       <h3 className="font-brand font-semibold text-i0 text-sm truncate flex-1">
                         {profile.name}
                       </h3>
-                      {profile.verificationTier === 'verified' && (
-                        <VerificationBadge tier={2} size="sm" />
+                      {isVerifiedProfile(profile) && (
+                        <VerificationBadge tier={profile.verificationTier ?? 2} size="sm" />
                       )}
                     </div>
 
@@ -445,12 +523,10 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
                 <div className="w-16 h-16 bg-d5 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Search className="w-8 h-8 text-d40" />
                 </div>
-                <p className="text-i1 font-medium mb-2">No workers found</p>
+                <p className="text-i1 font-medium mb-2">Walang profile sa filter na ito</p>
                 <p className="text-sm text-i2 mb-4">Try adjusting your filters</p>
                 {hasActiveFilters && (
-                  <GrabBtn onClick={clearFilters} color="dagat">
-                    Clear Filters
-                  </GrabBtn>
+                  <GrabBtn label="Clear Filters" onClick={clearFilters} color="#16A696" />
                 )}
               </div>
             )}
@@ -460,11 +536,120 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
             <LeafletMap
               profiles={filteredProfiles}
               currentUser={currentUser}
-              onProfileClick={onProfileClick}
+              onProfileClick={openProfile}
             />
           </div>
         )}
       </div>
+
+      <AnimatePresence>
+        {quickViewProfile && browseOnlyMode && (
+          <>
+            <motion.button
+              type="button"
+              aria-label="Close"
+              className="fixed inset-0 z-[90] bg-i0/40"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setQuickViewProfile(null)}
+            />
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+              className="fixed bottom-0 left-0 right-0 z-[100] pointer-events-none"
+            >
+              <div
+                className="pointer-events-auto mx-4 mb-4 p-5 rounded-2xl shadow-2xl border border-line bg-wh/95 backdrop-blur-sm relative"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => setQuickViewProfile(null)}
+                  className="absolute top-4 right-4 w-8 h-8 rounded-full bg-d5 hover:bg-d10 flex items-center justify-center text-i1 transition-colors z-10"
+                  aria-label="Close"
+                >
+                  ×
+                </button>
+
+                <div className="flex gap-3 mb-3">
+                  <div className="flex-shrink-0">
+                    <Avatar
+                      src={quickViewProfile.photoURL}
+                      alt={quickViewProfile.name}
+                      size={64}
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 pr-8">
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-d10 text-d60">
+                        {browseRoleLabel(resolveBrowseRole(quickViewProfile))}
+                      </span>
+                      <h3 className="font-brand font-bold text-i0 text-base truncate">
+                        {quickViewProfile.name}
+                      </h3>
+                      {isVerifiedProfile(quickViewProfile) && (
+                        <VerificationBadge tier={quickViewProfile.verificationTier ?? 2} size="sm" />
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-3 text-xs text-i2 mb-2 flex-wrap">
+                      <div className="flex items-center gap-1">
+                        <MapPin className="w-3 h-3 flex-shrink-0" />
+                        <span className="font-medium">{quickViewProfile.distance.toFixed(1)} km</span>
+                      </div>
+                      <span className="text-i3">•</span>
+                      <div className="flex items-center gap-1">
+                        <Star className="w-3 h-3 fill-g50 text-g50 flex-shrink-0" />
+                        <span className="font-medium">
+                          {quickViewProfile.rating?.toFixed(1) ?? '—'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {quickViewProfile.hourlyRate ? (
+                      <div className="flex items-center gap-1 text-d60 font-bold text-sm">
+                        <DollarSign className="w-4 h-4" />
+                        <span>{formatPHP(quickViewProfile.hourlyRate)}/hr</span>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+
+                {quickViewProfile.skills.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 mb-4">
+                    {quickViewProfile.skills.slice(0, 3).map((skill) => (
+                      <span
+                        key={skill}
+                        className="text-xs px-2.5 py-1 bg-d5 text-d70 rounded-full font-medium"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                    {quickViewProfile.skills.length > 3 ? (
+                      <span className="text-xs px-2.5 py-1 text-i2 font-medium">
+                        +{quickViewProfile.skills.length - 3} more
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onRequireCompleteProfile?.();
+                  }}
+                  className="w-full py-3 bg-d60 hover:bg-d70 text-wh rounded-xl font-semibold text-sm transition-colors shadow-sm active:scale-[0.98]"
+                >
+                  Kumpletuhin ang profile para sa buong detalye
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

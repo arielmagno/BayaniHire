@@ -12,6 +12,7 @@ import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
+export { app };
 
 // Initialize Firestore with long polling to bypass potential WebSocket issues in the environment.
 // Persistence is disabled to prevent locking issues in iframe/sandboxed browsers.
@@ -25,10 +26,10 @@ export const storage = getStorage(app);
 // Use Firebase Emulators in development
 // To enable: Run `firebase emulators:start` in a separate terminal
 if (import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true') {
-  console.log('🔧 Using Firebase Emulators (Firestore:8080, Auth:9099, Storage:9199)');
+  console.log('🔧 Using Firebase Emulators (Firestore:8288, Auth:9099, Storage:9199)');
 
   try {
-    connectFirestoreEmulator(db, 'localhost', 8080);
+    connectFirestoreEmulator(db, 'localhost', 8288);
     connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
     connectStorageEmulator(storage, 'localhost', 9199);
     console.log('✅ Connected to Firebase Emulators');

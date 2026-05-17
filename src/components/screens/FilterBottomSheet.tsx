@@ -179,12 +179,12 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
                 {/* Toggle Switches */}
                 <div className="space-y-3">
                   {/* Verified Only */}
-                  <div className="flex items-center justify-between p-4 bg-wh rounded-xl border border-line">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-d60 rounded-lg flex items-center justify-center">
+                  <label className="flex items-center justify-between p-4 bg-wh rounded-xl border border-line cursor-pointer gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 bg-d60 rounded-lg flex items-center justify-center shrink-0">
                         <Award className="w-5 h-5 text-wh" />
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <span className="font-body font-bold text-sm text-i0 block">
                           Verified workers only
                         </span>
@@ -200,23 +200,19 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
                         onChange={(e) => setVerifiedOnly(e.target.checked)}
                         className="sr-only peer"
                       />
-                      <div className="w-14 h-7 bg-line peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-d60/20 rounded-full peer peer-checked:after:translate-x-7 peer-checked:after:border-wh after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-wh after:border-line after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-d60 shadow-inner"></div>
+                      <div className="w-14 h-7 bg-line peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-d60/20 rounded-full peer peer-checked:after:translate-x-7 peer-checked:after:border-wh after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-wh after:border-line after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-d60 shadow-inner" />
                     </div>
-                  </div>
+                  </label>
 
                   {/* Available Now */}
-                  <div className="flex items-center justify-between p-4 bg-wh rounded-xl border border-line">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-pos rounded-lg flex items-center justify-center">
+                  <label className="flex items-center justify-between p-4 bg-wh rounded-xl border border-line cursor-pointer gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 bg-pos rounded-lg flex items-center justify-center shrink-0">
                         <Zap className="w-5 h-5 text-wh" />
                       </div>
-                      <div>
-                        <span className="font-body font-bold text-sm text-i0 block">
-                          Available now
-                        </span>
-                        <span className="font-body text-xs text-i2">
-                          Can start work immediately
-                        </span>
+                      <div className="min-w-0">
+                        <span className="font-body font-bold text-sm text-i0 block">Available now</span>
+                        <span className="font-body text-xs text-i2">Can start work immediately</span>
                       </div>
                     </div>
                     <div className="relative flex-shrink-0">
@@ -226,9 +222,9 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
                         onChange={(e) => setAvailableOnly(e.target.checked)}
                         className="sr-only peer"
                       />
-                      <div className="w-14 h-7 bg-line peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-pos/20 rounded-full peer peer-checked:after:translate-x-7 peer-checked:after:border-wh after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-wh after:border-line after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-pos shadow-inner"></div>
+                      <div className="w-14 h-7 bg-line peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-pos/20 rounded-full peer peer-checked:after:translate-x-7 peer-checked:after:border-wh after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-wh after:border-line after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-pos shadow-inner" />
                     </div>
-                  </div>
+                  </label>
                 </div>
               </div>
             </div>

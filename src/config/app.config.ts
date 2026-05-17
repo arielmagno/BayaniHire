@@ -6,7 +6,6 @@
 interface AppConfig {
   features: {
     enableDemoMode: boolean;
-    enableMatchSimulation: boolean;
   };
   matching: {
     cardStackSize: number;
@@ -27,8 +26,6 @@ const config: AppConfig = {
   features: {
     // Set to false in production
     enableDemoMode: import.meta.env.VITE_DEMO_MODE === 'true' || false,
-    // Set to false in production - forces all matches
-    enableMatchSimulation: import.meta.env.VITE_MATCH_SIMULATION === 'true' || false,
   },
   matching: {
     cardStackSize: 50,

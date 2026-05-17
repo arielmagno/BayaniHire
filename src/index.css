@@ -8,8 +8,10 @@
 @theme {
   /* ✅ REVAMP 2026: Only 2 fonts - Bricolage Grotesque (headings) + Figtree (body) */
   --font-brand:
-    'Bricolage Grotesque', sans-serif; /* Headings, hero, prices, card titles (800/700/600) */
-  --font-body: 'Figtree', sans-serif; /* Body text, labels, buttons, forms (400/500/600/700) */
+    'Bricolage Grotesque', sans-serif;
+  /* Headings, hero, prices, card titles (800/700/600) */
+  --font-body: 'Figtree', sans-serif;
+  /* Body text, labels, buttons, forms (400/500/600/700) */
   /* ❌ Removed: --font-sans (was Sora) */
   /* ❌ Removed: --font-display (was Sora) */
 
@@ -47,7 +49,9 @@
   --color-neg-bg: #fcecea;
 
   /* V2 Colors - Neutral (warm-tinted) */
-  --color-bg: #f5f2ee;
+  /* --color-bg: #f5f2ee; */
+  /* Cards & modals (maps to Tailwind bg-wh / text-wh) */
+  --color-wh: #ffffff;
   --color-i0: #1a1209;
   --color-i1: #36291a;
   --color-i2: #7a6e63;
@@ -78,10 +82,14 @@
   }
 
   body {
-    @apply font-body bg-gray-50 text-gray-800; /* ✅ REVAMP 2026: Changed from font-sans (Sora) to font-body (Figtree) */
-    font-size: 14px; /* ✅ REVAMP 2026: Base size 14px (Figtree is more compact than Sora) */
-    line-height: 1.65; /* ✅ Optimized line height */
-    letter-spacing: 0.01em; /* ✅ Subtle letter spacing */
+    @apply font-body bg-gray-50 text-gray-800;
+    /* ✅ REVAMP 2026: Changed from font-sans (Sora) to font-body (Figtree) */
+    font-size: 14px;
+    /* ✅ REVAMP 2026: Base size 14px (Figtree is more compact than Sora) */
+    line-height: 1.65;
+    /* ✅ Optimized line height */
+    letter-spacing: 0.01em;
+    /* ✅ Subtle letter spacing */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -94,7 +102,8 @@
   h4,
   h5,
   h6 {
-    @apply font-brand text-gray-900; /* ✅ Changed from font-display to font-brand */
+    @apply font-brand text-gray-900;
+    /* ✅ Changed from font-display to font-brand */
   }
 
   h1 {
@@ -200,52 +209,68 @@
 
 /* Conversion/Action - ALL primary CTAs */
 .bg-apoy {
-  background-color: var(--color-a50); /* #FF5F1F */
+  background-color: var(--color-a50);
+  /* #FF5F1F */
 }
+
 .text-apoy {
   color: var(--color-a50);
 }
+
 .border-apoy {
   border-color: var(--color-a50);
 }
+
 .hover\:bg-apoy-dark:hover {
-  background-color: var(--color-a60); /* #E54D0D */
+  background-color: var(--color-a60);
+  /* #E54D0D */
 }
 
 /* Trust/Identity - badges, verified, online */
 .bg-dagat {
-  background-color: var(--color-d60); /* #12A898 */
+  background-color: var(--color-d60);
+  /* #12A898 */
 }
+
 .text-dagat {
   color: var(--color-d60);
 }
+
 .border-dagat {
   border-color: var(--color-d60);
 }
+
 .hover\:bg-dagat-dark:hover {
-  background-color: var(--color-d70); /* #0D8073 */
+  background-color: var(--color-d70);
+  /* #0D8073 */
 }
 
 /* Reward/Wallet - credits, earnings */
 .bg-araw {
-  background-color: var(--color-g50); /* #F0A500 */
+  background-color: var(--color-g50);
+  /* #F0A500 */
 }
+
 .text-araw {
   color: var(--color-g50);
 }
 
 /* Success/Complete */
 .bg-pos {
-  background-color: var(--color-pos); /* #16A057 */
+  background-color: var(--color-pos);
+  /* #16A057 */
 }
+
 .text-pos {
   color: var(--color-pos);
 }
 
 /* Urgency/Error */
 .bg-neg {
-  background-color: var(--color-neg); /* #D93025 */
+  background-color: var(--color-neg);
+  /* #D93025 */
 }
+
 .text-neg {
   color: var(--color-neg);
 }
@@ -257,12 +282,15 @@
 
 /* ✅ REVAMP 2026: Hide scrollbars (for category pills) */
 .scrollbar-hide {
-  -ms-overflow-style: none; /* IE and Edge */
-  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none;
+  /* IE and Edge */
+  scrollbar-width: none;
+  /* Firefox */
 }
 
 .scrollbar-hide::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
+  display: none;
+  /* Chrome, Safari, Opera */
 }
 
 /* Card grab cursor */
@@ -276,23 +304,19 @@
 
 /* Gradient overlays used on swipe cards */
 .card-gradient {
-  background: linear-gradient(
-    to top,
-    rgba(26, 18, 9, 0.97) 0%,
-    rgba(26, 18, 9, 0.72) 52%,
-    transparent 100%
-  );
+  background: linear-gradient(to top,
+      rgba(26, 18, 9, 0.97) 0%,
+      rgba(26, 18, 9, 0.72) 52%,
+      transparent 100%);
 }
 
 /* Tinder-style LIKE/PASS stamps */
 .stamp-like {
-  @apply absolute top-16 left-4 rotate-[-14deg] border-[3px] border-white
-         bg-pos text-white font-brand font-bold text-xl px-4 py-2 rounded-xl;
+  @apply absolute top-16 left-4 rotate-[-14deg] border-[3px] border-white bg-pos text-white font-brand font-bold text-xl px-4 py-2 rounded-xl;
 }
 
 .stamp-pass {
-  @apply absolute top-16 right-4 rotate-[14deg] border-[3px] border-white
-         bg-neg text-white font-brand font-bold text-xl px-4 py-2 rounded-xl;
+  @apply absolute top-16 right-4 rotate-[14deg] border-[3px] border-white bg-neg text-white font-brand font-bold text-xl px-4 py-2 rounded-xl;
 }
 
 /* V2 Animations */
@@ -300,6 +324,7 @@
   from {
     transform: translateY(100%);
   }
+
   to {
     transform: translateY(0);
   }
@@ -310,6 +335,7 @@
     opacity: 0;
     transform: translateY(12px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -317,10 +343,12 @@
 }
 
 @keyframes pulse-ring {
+
   0%,
   100% {
     box-shadow: 0 0 0 0 rgba(18, 168, 152, 0.4);
   }
+
   50% {
     box-shadow: 0 0 0 14px rgba(18, 168, 152, 0);
   }
@@ -331,6 +359,7 @@
     transform: translateY(-10px) rotate(0deg);
     opacity: 1;
   }
+
   100% {
     transform: translateY(110vh) rotate(600deg);
     opacity: 0;
@@ -338,10 +367,12 @@
 }
 
 @keyframes heart-beat {
+
   0%,
   100% {
     transform: scale(1);
   }
+
   40% {
     transform: scale(1.3);
   }
@@ -353,6 +384,7 @@
     transform: translateX(100%);
     opacity: 0;
   }
+
   to {
     transform: translateX(0);
     opacity: 1;
@@ -364,6 +396,7 @@
     transform: translateY(18px);
     opacity: 0;
   }
+
   to {
     transform: translateY(0);
     opacity: 1;
@@ -371,11 +404,13 @@
 }
 
 @keyframes pulse {
+
   0%,
   100% {
     transform: scale(1);
     opacity: 1;
   }
+
   50% {
     transform: scale(1.05);
     opacity: 0.8;
@@ -383,11 +418,13 @@
 }
 
 @keyframes ping2 {
+
   0%,
   100% {
     transform: scale(1);
     opacity: 0.7;
   }
+
   50% {
     transform: scale(1.08);
     opacity: 1;
@@ -398,9 +435,11 @@
   0% {
     transform: translateY(0);
   }
+
   50% {
     transform: translateY(160px);
   }
+
   100% {
     transform: translateY(0);
   }

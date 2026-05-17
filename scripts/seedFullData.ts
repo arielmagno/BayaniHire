@@ -27,6 +27,7 @@ import {
 } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
+import { FALLBACK_SKILL_TAGS } from '../src/constants/skillTagsFallback';
 import type {
   AccountType,
   JobInvitation,
@@ -43,9 +44,9 @@ const storage = getStorage(app);
 
 // Connect to Firebase Emulators
 try {
-  connectFirestoreEmulator(db, 'localhost', 8080);
+  connectFirestoreEmulator(db, 'localhost', 8288);
   connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
-  console.log('✅ Connected to Firebase Emulators (Firestore:8080, Auth:9099)');
+  console.log('✅ Connected to Firebase Emulators (Firestore:8288, Auth:9099)');
 } catch (error) {
   console.warn('⚠️ Could not connect to emulators (may already be connected):', error);
 }
@@ -492,13 +493,22 @@ async function seedReviews(userIds: string[], jobIds: string[], count: number = 
   console.log(`✅ Seeded ${count} reviews`);
 }
 
-// Main Seed Function
-async function seedAll() {
+async function seedAppMetadata(): Promise<void> {
+  console.log('🌱 Seeding appMetadata/skillTags...');
+  const ref = doc(db, 'appMetadata', 'skillTags');
+  await setDoc(ref, {
+    tags: [...FALLBACK_SKILL_TAGS],
+    updatedAt: serverTimestamp(),
+  });
+  console.log('✅ appMetadata/skillTags');
+}
+
   console.log('🚀 Starting comprehensive data seeding...\n');
 
   try {
     // Authenticate first for emulator
     await authenticateForSeeding();
+    await seedAppMetadata();
 
     const userIds = await seedUsers(50);
     const jobIds = await seedJobs(userIds, 20);

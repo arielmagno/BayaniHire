@@ -3,6 +3,14 @@
  * Real-time chat and presence system for BayaniHire
  */
 
+export type BookingMessageEvent =
+  | 'booking_created'
+  | 'booking_confirmed'
+  | 'booking_declined'
+  | 'booking_changes_requested'
+  | 'booking_started'
+  | 'booking_completed';
+
 export interface Message {
   id: string;
   conversationId: string;
@@ -12,10 +20,15 @@ export interface Message {
   timestamp: Date;
   read: boolean;
   readAt?: Date;
-  type: 'text' | 'system'; // For future: 'image', 'file', etc.
+  type: 'text' | 'system' | 'location' | 'rate-offer';
   metadata?: {
     jobId?: string;
     invitationId?: string;
+    bookingId?: string;
+    bookingEvent?: BookingMessageEvent;
+    location?: { lat: number; lng: number; address: string };
+    amount?: number;
+    status?: 'pending' | 'accepted' | 'declined';
   };
 }
 
@@ -55,19 +68,22 @@ export interface TypingIndicator {
   timestamp: Date;
 }
 
-// For UI components
+/** UI layer for ChatInterface components */
 export interface MessageUI {
   id: string;
   text: string;
-  sender: 'me' | 'them';
+  sender: 'me' | 'them' | 'system';
   timestamp: string;
   read?: boolean;
-  type?: 'text' | 'system' | 'rate-offer' | 'location';
+  type?: 'text' | 'system' | 'rate-offer' | 'location' | 'project-brief' | 'photo';
   metadata?: {
     amount?: number;
     status?: 'pending' | 'accepted' | 'declined';
+    photoUrl?: string;
     jobId?: string;
     invitationId?: string;
+    bookingId?: string;
+    bookingEvent?: BookingMessageEvent;
     location?: {
       lat: number;
       lng: number;

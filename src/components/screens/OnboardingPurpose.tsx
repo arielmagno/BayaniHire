@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, Handshake, UserCircle, Wrench } from 'lucide-react';
 import React, { useState } from 'react';
+import { FEATURE_FLAGS } from '../../lib/featureFlags';
 import { Card } from '../ui';
 
 interface OnboardingPurposeProps {
@@ -28,13 +29,17 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
       description: 'Ako ay manggagawa o service provider',
       color: 'from-[#12A898] to-[#0D8073]',
     },
-    {
-      id: 'both' as Purpose,
-      icon: Handshake,
-      title: 'Pareho',
-      description: 'Nag-aalok at humihingi ng serbisyo',
-      color: 'from-[#F0A500] to-[#C88600]',
-    },
+    ...(FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED
+      ? [
+          {
+            id: 'both' as Purpose,
+            icon: Handshake,
+            title: 'Pareho',
+            description: 'Nag-aalok at humihingi ng serbisyo',
+            color: 'from-[#F0A500] to-[#C88600]',
+          },
+        ]
+      : []),
   ];
 
   const handleSelect = (purpose: Purpose) => {

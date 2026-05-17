@@ -89,6 +89,15 @@ export const FEATURE_FLAGS = {
    * Enable time tracking with GPS verification
    */
   ENABLE_TRABAHO_TRACKER: true,
+
+  /**
+   * UNIFIED_DUAL_ROLE_PROFILE_ENABLED
+   * When true: one account may be Worker + Employer ("Both") — unified profile / role switch.
+   * When false (default): new users must pick Worker or Hiring only; dual role requires a separate account each.
+   *
+   * Toggle via `VITE_UNIFIED_DUAL_ROLE_PROFILE_ENABLED=true` in `.env.local`.
+   */
+  UNIFIED_DUAL_ROLE_PROFILE_ENABLED: import.meta.env.VITE_UNIFIED_DUAL_ROLE_PROFILE_ENABLED === 'false',
 } as const;
 
 /**

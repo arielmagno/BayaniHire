@@ -10,14 +10,16 @@ import {
   Download,
   TrendingUp,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { formatPHP } from '../../lib/utils';
+import { isBookingSyntheticLedgerId } from '../../lib/bookingEarnings';
 import { EarningsSummary, Transaction } from '../../types/matching';
 import { Badge, Button } from '../ui';
 
 interface EarningsScreenProps {
   summary: EarningsSummary;
   transactions: Transaction[];
+  highlightTransactionId?: string | null;
   onBack: () => void;
   onViewTransaction: (transactionId: string) => void;
 }
@@ -25,12 +27,23 @@ interface EarningsScreenProps {
 export const EarningsScreen: React.FC<EarningsScreenProps> = ({
   summary,
   transactions,
+  highlightTransactionId,
   onBack,
   onViewTransaction,
 }) => {
   const [timeFilter, setTimeFilter] = useState<'week' | 'month' | 'all'>('month');
   const [showMonthlyBreakdown, setShowMonthlyBreakdown] = useState(false);
   const [showSkillBreakdown, setShowSkillBreakdown] = useState(false);
+
+  useEffect(() => {
+    if (!highlightTransactionId) return;
+    const id = highlightTransactionId;
+    const t = window.setTimeout(() => {
+      const el = document.querySelector(`[data-ledger-id="${CSS.escape(id)}"]`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [highlightTransactionId, transactions]);
 
   const getStatusIcon = (status: Transaction['status']) => {
     switch (status) {
@@ -153,14 +166,16 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
               <Clock className="w-4 h-4 text-g50" />
               <p className="text-xs text-i2 font-medium">Pending</p>
             </div>
+            <p className="text-xs text-i3 mb-1">Job posts na may bayad (GCash/bangko) — walang escrow sa booking sa app.</p>
             <p className="text-2xl font-bold text-i0">{formatPHP(summary.pendingPayments)}</p>
           </div>
 
           <div className="bg-wh rounded-2xl p-5 shadow-md">
             <div className="flex items-center gap-2 mb-2">
               <CheckCircle className="w-4 h-4 text-pos" />
-              <p className="text-xs text-i2 font-medium">Confirmed</p>
+              <p className="text-xs text-i2 font-medium">Natapos · kita</p>
             </div>
+            <p className="text-xs text-i3 mb-1">Bookings na complete + job posts na kumpirmadong bayad.</p>
             <p className="text-2xl font-bold text-i0">{formatPHP(summary.confirmedPayments)}</p>
           </div>
         </div>
@@ -206,7 +221,7 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
           >
             <div className="flex items-center gap-2">
               <Briefcase className="w-5 h-5 text-a50" />
-              <h3 className="font-semibold text-i0">By Skill</h3>
+              <h3 className="font-semibold text-i0">Kita ayon sa uri</h3>
             </div>
             <ChevronDown
               className={`w-5 h-5 text-i2 transition-transform ${
@@ -242,7 +257,7 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
         {/* Recent Transactions */}
         <div className="bg-wh rounded-2xl p-5 shadow-md">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold text-i0">Recent Transactions</h3>
+            <h3 className="font-semibold text-i0">Lista ng kita</h3>
             <Button variant="ghost" size="sm">
               <Download className="w-4 h-4 mr-1" />
               Export
@@ -253,14 +268,22 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
             {transactions.length === 0 ? (
               <div className="text-center py-8">
                 <TrendingUp className="w-12 h-12 text-i3 mx-auto mb-2" />
-                <p className="text-sm text-i2">No transactions yet</p>
+                <p className="text-sm text-i2">Wala pang naitalang booking o job-post payment</p>
               </div>
             ) : (
-              transactions.slice(0, 10).map((transaction) => (
+              transactions.slice(0, 10).map((transaction) => {
+                const isBookingRow = isBookingSyntheticLedgerId(transaction.id);
+                const isHl = highlightTransactionId === transaction.id;
+                const when = transaction.confirmedAt ?? transaction.initiatedAt;
+                return (
                 <button
                   key={transaction.id}
+                  type="button"
+                  data-ledger-id={transaction.id}
                   onClick={() => onViewTransaction(transaction.id)}
-                  className="w-full flex items-center gap-3 p-4 rounded-2xl hover:bg-i5 transition-colors text-left"
+                  className={`w-full flex items-center gap-3 p-4 rounded-2xl hover:bg-i5 transition-colors text-left ${
+                    isHl ? 'ring-2 ring-d60 ring-offset-2 bg-d5/50' : ''
+                  }`}
                 >
                   <div className="w-10 h-10 rounded-full bg-i5 overflow-hidden flex-shrink-0">
                     {transaction.hirerPhoto ? (
@@ -279,25 +302,39 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-i0 truncate mb-1">{transaction.jobTitle}</p>
                     <div className="flex items-center gap-2">
-                      {getStatusIcon(transaction.status)}
+                      {isBookingRow ? (
+                        <CheckCircle className="w-4 h-4 text-pos" />
+                      ) : (
+                        getStatusIcon(transaction.status)
+                      )}
                       <span className="text-xs text-i2">{transaction.hirerName}</span>
                       <span className="text-xs text-i3">•</span>
-                      <span className="text-xs text-i3">{formatDate(transaction.initiatedAt)}</span>
+                      <span className="text-xs text-i3">
+                        {isBookingRow ? 'Natapos: ' : ''}
+                        {formatDate(when)}
+                      </span>
                     </div>
                   </div>
 
                   <div className="text-right">
                     <p className="font-semibold text-i0 mb-1">{formatPHP(transaction.amount)}</p>
-                    {getStatusBadge(transaction.status)}
+                    {isBookingRow ? (
+                      <Badge variant="success" size="sm">
+                        Natapos na booking
+                      </Badge>
+                    ) : (
+                      getStatusBadge(transaction.status)
+                    )}
                   </div>
                 </button>
-              ))
+                );
+              })
             )}
           </div>
 
           {transactions.length > 10 && (
             <button className="w-full mt-3 py-2 text-d60 hover:text-d70 font-medium text-sm">
-              View All Transactions →
+              Tingnan ang lahat →
             </button>
           )}
         </div>
@@ -308,9 +345,10 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
             <AlertCircle className="w-5 h-5 text-g60 flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-sm text-i1 leading-relaxed">
-                <strong className="font-semibold">Payment Disclaimer:</strong> BayaniHire does not
-                process payments or take any commission. All transactions are handled directly
-                between you and the hiring manager. We are not liable for any payment disputes.
+                <strong className="font-semibold">Paalala:</strong> Hindi nagpo-process ng bayad ang BayaniHire.
+                Ang halaga ng <strong>nagawang booking</strong> ay ang kasunduan sa trabaho kapag tinapos na — ayusin
+                ninyo ang bayad nang direkta off-app. Kung may job-post payment sa listahan, depende iyan sa usapan
+                (hal. GCash/bangko). Hindi kami bahagi sa hindi pagkakaunawaan sa bayad.
               </p>
             </div>
           </div>

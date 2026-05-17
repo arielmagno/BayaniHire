@@ -17,6 +17,8 @@ import {
   Briefcase,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Eye,
   MapPin,
@@ -71,6 +73,7 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Filter matches
   const filteredMatches = matches
@@ -161,12 +164,14 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
               </div>
               <h3 className="font-brand font-bold text-xl text-i0 mb-2">No messages yet</h3>
               <p className="font-body text-base text-i2">
-                Start swiping to match with skilled workers in your area!
+                Mag-swipe para humanap ng match — makikita ang usapan dito pag nagkatugma na.
               </p>
             </motion.div>
           ) : (
-            <div className="px-5 py-3 space-y-3">
-              {filteredMatches.map((match, index) => (
+            <div className="px-3 py-1 space-y-1">
+              {filteredMatches.map((match, index) => {
+                const expanded = expandedId === match.id;
+                return (
                 <motion.div
                   key={match.id}
                   initial={{ opacity: 0, x: -20 }}
@@ -174,147 +179,145 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
                   exit={{ opacity: 0, x: 20 }}
                   transition={{ delay: index * 0.05 }}
                   className={cn(
-                    'bg-wh rounded-2xl border-2 p-4 transition-all',
+                    'bg-wh rounded-xl border transition-all',
                     match.unread > 0
-                      ? 'border-d30 shadow-lg'
+                      ? 'border-d30 shadow-md'
                       : 'border-line shadow-sm hover:border-d20',
                   )}
                 >
-                  <div className="flex items-start gap-3">
-                    {/* Avatar */}
+                  <div className="flex items-center gap-2 py-2 px-3">
                     <button
+                      type="button"
                       onClick={() => onProfileClick(match.userId)}
                       className="relative flex-shrink-0"
                     >
-                      <Avatar src={match.photo} name={match.name} size={56} />
+                      <Avatar src={match.photo} name={match.name} size={44} />
                       {match.availability?.availableNow && (
-                        <div className="absolute bottom-0 right-0 w-4 h-4 bg-pos rounded-full border-2 border-wh flex items-center justify-center">
-                          <Zap className="w-2.5 h-2.5 text-wh" strokeWidth={3} />
+                        <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-pos rounded-full border-2 border-wh flex items-center justify-center">
+                          <Zap className="w-2 h-2 text-wh" strokeWidth={3} />
                         </div>
                       )}
                       {match.verified && match.verified >= 2 && (
-                        <div className="absolute -top-1 -right-1 w-5 h-5 bg-d60 rounded-full border-2 border-wh flex items-center justify-center">
-                          <CheckCircle2 className="w-3 h-3 text-wh" strokeWidth={3} />
+                        <div className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-d60 rounded-full border border-wh flex items-center justify-center">
+                          <CheckCircle2 className="w-2.5 h-2.5 text-wh" strokeWidth={3} />
                         </div>
                       )}
                     </button>
 
-                    {/* Content */}
                     <button
+                      type="button"
                       onClick={() => onMatchClick(match.id)}
                       className="flex-1 min-w-0 text-left"
                     >
-                      {/* Top row: Name + Time + Pin */}
-                      <div className="flex items-start justify-between gap-2 mb-1">
-                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <h3 className="font-brand font-bold text-lg text-i0 truncate">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-1 flex-1 min-w-0">
+                          <h3 className="font-brand font-bold text-base text-i0 truncate">
                             {match.name}
                           </h3>
                           {match.isPinned && (
-                            <Pin className="w-4 h-4 text-a50 fill-a50 flex-shrink-0" />
+                            <Pin className="w-3.5 h-3.5 text-a50 fill-a50 flex-shrink-0" />
                           )}
                         </div>
-                        <span className="font-body text-xs text-i3 font-medium flex-shrink-0">
+                        <span className="font-body text-[11px] text-i3 font-medium flex-shrink-0 tabular-nums">
                           {match.lastMessageTime || 'Just now'}
                         </span>
                       </div>
-
-                      {/* Match Quality + Skills */}
-                      <div className="flex items-center gap-2 mb-2">
-                        {match.matchQuality && match.matchQuality >= 80 && (
-                          <div className="bg-g10 border border-g30 rounded-full px-2 py-0.5 flex items-center gap-1">
-                            <Star className="w-3 h-3 text-g50 fill-g50" />
-                            <span className="font-body font-bold text-xs text-g50">
-                              {match.matchQuality}% match
-                            </span>
-                          </div>
-                        )}
-                        <span className="font-body font-semibold text-sm text-i2 truncate">
-                          {match.skills[0]}
-                        </span>
-                      </div>
-
-                      {/* Last message */}
-                      {match.lastMessage && (
-                        <p className="font-body text-base text-i2 line-clamp-1 mb-2">
+                      {match.lastMessage ? (
+                        <p className="font-body text-[13px] text-i2 line-clamp-1 mt-0.5">
                           {match.lastMessage}
                         </p>
-                      )}
-
-                      {/* Bottom row: Quick info */}
-                      <div className="flex items-center gap-3 flex-wrap">
-                        {match.rating && (
-                          <div className="flex items-center gap-1">
-                            <Star className="w-3.5 h-3.5 text-g50 fill-g50" />
-                            <span className="font-body font-bold text-sm text-i0">
-                              {match.rating.toFixed(1)}
-                            </span>
-                          </div>
-                        )}
-                        {match.distance && (
-                          <div className="flex items-center gap-1 text-i3">
-                            <MapPin className="w-3.5 h-3.5" />
-                            <span className="font-body text-sm font-medium">{match.distance}</span>
-                          </div>
-                        )}
-                        {match.hourlyRate && (
-                          <div className="flex items-center gap-1">
-                            <span className="font-brand font-extrabold text-sm text-g50">
-                              ₱{match.hourlyRate}
-                            </span>
-                            <span className="font-body text-xs text-i3">/hr</span>
-                          </div>
-                        )}
-                        {match.availability?.availableNow && (
-                          <div className="bg-pos/10 border border-pos/20 rounded-full px-2 py-0.5">
-                            <span className="font-body font-bold text-xs text-pos">
-                              Available now
-                            </span>
-                          </div>
-                        )}
-                      </div>
+                      ) : null}
                     </button>
 
-                    {/* Unread badge */}
-                    {match.unread > 0 && (
-                      <div className="flex-shrink-0 w-6 h-6 bg-neg rounded-full flex items-center justify-center">
-                        <span className="font-body font-bold text-xs text-wh">
+                    {match.unread > 0 ? (
+                      <div className="flex-shrink-0 min-w-[22px] h-[22px] bg-neg rounded-full flex items-center justify-center px-1">
+                        <span className="font-body font-bold text-[10px] text-wh">
                           {match.unread > 9 ? '9+' : match.unread}
                         </span>
                       </div>
-                    )}
+                    ) : null}
+
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-label={expanded ? 'Itago ang detalye' : 'Palawakin ang detalye'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExpandedId((cur) => (cur === match.id ? null : match.id));
+                      }}
+                      className="flex-shrink-0 p-1 rounded-lg hover:bg-d10 text-i2"
+                    >
+                      {expanded ? (
+                        <ChevronUp className="w-5 h-5" strokeWidth={2} />
+                      ) : (
+                        <ChevronDown className="w-5 h-5" strokeWidth={2} />
+                      )}
+                    </button>
                   </div>
 
-                  {/* Quick Actions Bar */}
-                  <div className="flex items-center gap-2 mt-3 pt-3 border-t border-line">
+                  {expanded ? (
+                    <>
+                      <div className="px-3 pb-2 flex flex-wrap gap-2 text-[11px] text-i2 border-t border-line pt-2">
+                        {match.matchQuality != null && match.matchQuality >= 80 ? (
+                          <span className="inline-flex items-center gap-0.5 bg-g10 border border-g30 rounded-full px-2 py-0.5 font-bold text-g50">
+                            <Star className="w-3 h-3 fill-g50 text-g50" />
+                            {match.matchQuality}% fit
+                          </span>
+                        ) : null}
+                        {match.skills[0] ? (
+                          <span className="font-semibold text-i1">{match.skills[0]}</span>
+                        ) : null}
+                        {match.rating != null ? (
+                          <span className="inline-flex items-center gap-0.5">
+                            <Star className="w-3 h-3 fill-g50 text-g50" />
+                            {match.rating.toFixed(1)}
+                          </span>
+                        ) : null}
+                        {match.distance ? (
+                          <span className="inline-flex items-center gap-0.5">
+                            <MapPin className="w-3 h-3" />
+                            {match.distance}
+                          </span>
+                        ) : null}
+                        {match.hourlyRate != null ? (
+                          <span className="font-brand font-extrabold text-g50">₱{match.hourlyRate}/hr</span>
+                        ) : null}
+                        {match.availability?.availableNow ? (
+                          <span className="bg-pos/10 text-pos font-bold rounded-full px-2 py-0.5">
+                            Available now
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center gap-2 px-3 pb-2.5">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         onMatchClick(match.id);
                       }}
-                      className="flex-1 flex items-center justify-center gap-2 bg-d10 hover:bg-d20 border border-d30 rounded-xl py-2 transition-colors"
+                      className="flex-1 flex items-center justify-center gap-1.5 bg-d10 hover:bg-d20 border border-d30 rounded-lg py-1.5 transition-colors"
                     >
-                      <MessageCircle className="w-4 h-4 text-d60" />
-                      <span className="font-body font-bold text-sm text-d60">Chat</span>
+                      <MessageCircle className="w-3.5 h-3.5 text-d60" />
+                      <span className="font-body font-bold text-xs text-d60">Chat</span>
                     </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         onProfileClick(match.userId);
                       }}
-                      className="flex-1 flex items-center justify-center gap-2 bg-i0/5 hover:bg-i0/10 border border-line rounded-xl py-2 transition-colors"
+                      className="flex-1 flex items-center justify-center gap-1.5 bg-i0/5 hover:bg-i0/10 border border-line rounded-lg py-1.5 transition-colors"
                     >
-                      <Eye className="w-4 h-4 text-i1" />
-                      <span className="font-body font-bold text-sm text-i1">Portfolio</span>
+                      <Eye className="w-3.5 h-3.5 text-i1" />
+                      <span className="font-body font-bold text-xs text-i1">Tingnan</span>
                     </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         // TODO: Open scheduling
                       }}
-                      className="flex items-center justify-center gap-2 bg-i0/5 hover:bg-i0/10 border border-line rounded-xl p-2 transition-colors"
+                      className="flex items-center justify-center border border-line rounded-lg p-1.5 transition-colors bg-i0/5 hover:bg-i0/10"
                     >
-                      <Calendar className="w-4 h-4 text-i1" />
+                      <Calendar className="w-3.5 h-3.5 text-i1" />
                     </button>
                     {onPinToggle && (
                       <button
@@ -323,7 +326,7 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
                           onPinToggle(match.userId);
                         }}
                         className={cn(
-                          'flex items-center justify-center gap-2 border rounded-xl p-2 transition-colors',
+                          'flex items-center justify-center border rounded-lg p-1.5 transition-colors',
                           match.isPinned
                             ? 'bg-a50/10 border-a50/30 hover:bg-a50/20'
                             : 'bg-i0/5 border-line hover:bg-i0/10',
@@ -331,17 +334,19 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
                       >
                         <Pin
                           className={cn(
-                            'w-4 h-4',
+                            'w-3.5 h-3.5',
                             match.isPinned ? 'text-a50 fill-a50' : 'text-i1',
                           )}
                         />
                       </button>
                     )}
-                  </div>
+                      </div>
+                    </>
+                  ) : null}
 
                   {/* Job Status Badge */}
                   {match.jobStatus && (
-                    <div className="mt-3">
+                    <div className="px-3 pb-2">
                       {match.jobStatus === 'urgent' && (
                         <div className="bg-neg/10 border border-neg/30 rounded-lg px-3 py-2 flex items-center gap-2">
                           <Zap className="w-4 h-4 text-neg" />
@@ -375,7 +380,8 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
                     </div>
                   )}
                 </motion.div>
-              ))}
+                );
+              })}
             </div>
           )}
         </AnimatePresence>

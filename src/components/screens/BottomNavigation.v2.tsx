@@ -5,11 +5,11 @@
  * Taglish labels, familiar service marketplace UX
  */
 
-import { Heart, Home, MessageCircle, Plus, User } from 'lucide-react';
+import { Handshake, Home, MessageCircle, Plus, User } from 'lucide-react';
 import type { FC } from 'react';
 import { cn } from '../../lib/utils';
 
-type Tab = 'tahanan' | 'mapa' | 'mag-post' | 'mensahe' | 'profile';
+type Tab = 'home' | 'mapa' | 'mag-post' | 'mensahe' | 'profile';
 
 interface BottomNavV2Props {
   active: Tab;
@@ -19,8 +19,8 @@ interface BottomNavV2Props {
 }
 
 const TABS = [
-  { id: 'tahanan' as Tab, Icon: Home, label: 'Tahanan' },
-  { id: 'mapa' as Tab, Icon: Heart, label: 'Swipe' },
+  { id: 'home' as Tab, Icon: Home, label: 'Home' },
+  { id: 'mapa' as Tab, Icon: Handshake, label: 'Swipe' },
   { id: 'mag-post' as Tab, Icon: Plus, label: 'Mag-Post', isCenter: true },
   { id: 'mensahe' as Tab, Icon: MessageCircle, label: 'Mensahe' },
   { id: 'profile' as Tab, Icon: User, label: 'Profile' },

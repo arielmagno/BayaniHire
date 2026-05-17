@@ -6,18 +6,27 @@
 import { Loader2 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { getEarningsSummary, getTransactions } from '../../lib/earningsAPI';
+import {
+  bookingSyntheticTransactionId,
+  buildFreelancerEarningsFromBookingsAndLegacyTransactions,
+} from '../../lib/bookingEarnings';
+import { fetchWorkerCompletedBookingsForEarnings } from '../../lib/bookingAPI';
+import { getTransactions } from '../../lib/earningsAPI';
 import type { EarningsSummary, Transaction } from '../../types/matching';
+import { getUserProfile } from '../../lib/userAPI';
 import { EarningsScreen } from './EarningsScreen';
 
 interface EarningsScreenWrapperProps {
   onBack: () => void;
   onViewTransaction: (transactionId: string) => void;
+  /** When opening from Mga Trabaho completed detail, highlights the ledger row */
+  highlightBookingId?: string | null;
 }
 
 export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
   onBack,
   onViewTransaction,
+  highlightBookingId,
 }) => {
   const { profile } = useAuth();
   const [summary, setSummary] = useState<EarningsSummary | null>(null);
@@ -33,14 +42,43 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
       setError(null);
 
       try {
-        // Fetch both summary and transactions in parallel
-        const [summaryData, transactionsData] = await Promise.all([
-          getEarningsSummary(profile.id),
+        const [completedBookings, transactionsData] = await Promise.all([
+          fetchWorkerCompletedBookingsForEarnings(profile.id),
           getTransactions(profile.id),
         ]);
 
-        setSummary(summaryData);
-        setTransactions(transactionsData);
+        const freelancerLegacy = transactionsData.filter((t) => t.freelancerId === profile.id);
+
+        const clientIds = [...new Set(completedBookings.map((b) => b.clientId))];
+        const hirerProfilesEntries = await Promise.all(
+          clientIds.map(async (cid) => {
+            try {
+              const p = await getUserProfile(cid);
+              if (!p) return [cid, { name: 'Employer', photoURL: '' as string | undefined }] as const;
+              return [cid, { name: p.name || 'Employer', photoURL: p.photoURL || undefined }] as const;
+            } catch {
+              return [cid, { name: 'Employer', photoURL: undefined }] as const;
+            }
+          }),
+        );
+
+        const hirerProfiles = Object.fromEntries(hirerProfilesEntries) as Record<
+          string,
+          { name: string; photoURL?: string }
+        >;
+
+        const { summary: merged, transactions: ledger } =
+          buildFreelancerEarningsFromBookingsAndLegacyTransactions({
+            completedBookings,
+            hirerProfiles,
+            freelancerId: profile.id,
+            freelancerName: profile.name || 'You',
+            freelancerPhoto: profile.photoURL || undefined,
+            freelancerLegacyTransactions: freelancerLegacy,
+          });
+
+        setSummary(merged);
+        setTransactions(ledger);
       } catch (err) {
         console.error('Error fetching earnings data:', err);
         setError('Failed to load earnings data. Please try again.');
@@ -58,13 +96,46 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
 
     const interval = setInterval(async () => {
       try {
-        const [summaryData, transactionsData] = await Promise.all([
-          getEarningsSummary(profile.id),
+        const [completedBookings, transactionsData] = await Promise.all([
+          fetchWorkerCompletedBookingsForEarnings(profile.id),
           getTransactions(profile.id),
         ]);
 
-        setSummary(summaryData);
-        setTransactions(transactionsData);
+        const freelancerLegacy = transactionsData.filter((t) => t.freelancerId === profile.id);
+
+        const clientIds = [...new Set(completedBookings.map((b) => b.clientId))];
+        const hirerProfilesEntries = await Promise.all(
+          clientIds.map(async (cid) => {
+            try {
+              const p = await getUserProfile(cid);
+              if (!p) return [cid, { name: 'Employer', photoURL: undefined }] as const;
+              return [
+                cid,
+                { name: p.name || 'Employer', photoURL: p.photoURL || undefined },
+              ] as const;
+            } catch {
+              return [cid, { name: 'Employer', photoURL: undefined }] as const;
+            }
+          }),
+        );
+
+        const hirerProfiles = Object.fromEntries(hirerProfilesEntries) as Record<
+          string,
+          { name: string; photoURL?: string }
+        >;
+
+        const { summary: merged, transactions: ledger } =
+          buildFreelancerEarningsFromBookingsAndLegacyTransactions({
+            completedBookings,
+            hirerProfiles,
+            freelancerId: profile.id,
+            freelancerName: profile.name || 'You',
+            freelancerPhoto: profile.photoURL || undefined,
+            freelancerLegacyTransactions: freelancerLegacy,
+          });
+
+        setSummary(merged);
+        setTransactions(ledger);
       } catch (err) {
         console.error('Error polling earnings data:', err);
       }
@@ -108,6 +179,9 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
     <EarningsScreen
       summary={summary}
       transactions={transactions}
+      highlightTransactionId={
+        highlightBookingId ? bookingSyntheticTransactionId(highlightBookingId) : null
+      }
       onBack={onBack}
       onViewTransaction={onViewTransaction}
     />

@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  DollarSign,
   Filter,
   Grid3x3,
   MapIcon,
@@ -13,6 +12,9 @@ import {
 } from 'lucide-react';
 import { Map, Marker, ZoomControl } from 'pigeon-maps';
 import React, { useMemo, useState } from 'react';
+import { useMatch } from '../../context/MatchContext';
+import { profileMatchesSwipeFilters } from '../../lib/discoveryFilters';
+import type { UserProfile } from '../../types/matching';
 import { cn, formatPHP } from '../../lib/utils';
 import { Avatar, VerificationBadge } from '../ui';
 import { GrabTopBar } from '../ui/GrabUI';
@@ -56,37 +58,61 @@ interface Profile {
 
 interface GridMapViewV2Props {
   profiles: Profile[];
+  /** Full models for filter logic (verified tier, calendar, etc.). */
+  profileModels?: Record<string, UserProfile>;
+  /** Viewer used for distance + filter context (typically current user). */
+  filterViewer?: UserProfile | null;
   onProfileClick: (profileId: string) => void;
   onBack?: () => void;
   onSOSClick?: () => void;
   userLocation?: { lat: number; lng: number };
+  /** Quick sheet only; "View full profile" asks to complete setup */
+  browseOnlyMode?: boolean;
+  onRequireCompleteProfile?: () => void;
 }
 
 export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   profiles,
+  profileModels,
+  filterViewer = null,
   onProfileClick,
   onBack,
   onSOSClick,
   userLocation = { lat: 10.3157, lng: 123.8854 }, // Default to Cebu City
+  browseOnlyMode = false,
+  onRequireCompleteProfile,
 }) => {
   const [viewMode, setViewMode] = useState<ViewMode>('map');
   const [selectedProfile, setSelectedProfile] = useState<Profile | null>(null);
   const [center, setCenter] = useState<[number, number]>([userLocation.lat, userLocation.lng]);
   const [zoom, setZoom] = useState(14);
 
-  // ✅ REVAMP 2026: Search and filter state
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Lahat');
-  const [maxDistance, setMaxDistance] = useState(25); // Default 25km
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [availableOnly, setAvailableOnly] = useState(false);
-  const [minRating, setMinRating] = useState<number | undefined>(undefined);
-  const [showFilterSheet, setShowFilterSheet] = useState(false);
+  const { filters, updateFilters, resetFilters } = useMatch();
+
+  const viewerForFilters: UserProfile = useMemo(
+    () =>
+      filterViewer ?? {
+        id: 'map-guest',
+        name: '',
+        skills: [],
+        location: {
+          lat: userLocation.lat,
+          lng: userLocation.lng,
+          city: '',
+        },
+        createdAt: new Date(),
+      },
+    [filterViewer, userLocation.lat, userLocation.lng],
+  );
 
   const handleRecenter = () => {
     setCenter([userLocation.lat, userLocation.lng]);
     setZoom(14);
   };
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('Lahat');
+  const [showFilterSheet, setShowFilterSheet] = useState(false);
 
   // ✅ REVAMP 2026: Optimized filtering with useMemo for high volume data
   const filteredProfiles = useMemo(() => {
@@ -102,31 +128,29 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
           skill.toLowerCase().includes(selectedCategory.toLowerCase()),
         );
 
-      const matchesDistance = profile.distance <= maxDistance;
+      const full = profileModels?.[profile.id];
+      const matchesQuickFilters = full
+        ? profileMatchesSwipeFilters(full, filters, viewerForFilters)
+        : (() => {
+            const matchesDistance = profile.distance <= filters.maxDistance;
+            const matchesVerified =
+              !filters.verifiedOnly || profile.verificationTier === 'verified';
+            const matchesAvailable = !filters.availableNow || profile.available;
+            const matchesRating =
+              filters.minRating == null ||
+              (profile.rating != null && profile.rating >= filters.minRating);
+            return matchesDistance && matchesVerified && matchesAvailable && matchesRating;
+          })();
 
-      const matchesVerified = !verifiedOnly || profile.verificationTier === 'verified';
-
-      const matchesAvailable = !availableOnly || profile.available;
-
-      const matchesRating = !minRating || (profile.rating && profile.rating >= minRating);
-
-      return (
-        matchesSearch &&
-        matchesCategory &&
-        matchesDistance &&
-        matchesVerified &&
-        matchesAvailable &&
-        matchesRating
-      );
+      return matchesSearch && matchesCategory && matchesQuickFilters;
     });
   }, [
     profiles,
+    profileModels,
     searchQuery,
     selectedCategory,
-    maxDistance,
-    verifiedOnly,
-    availableOnly,
-    minRating,
+    filters,
+    viewerForFilters,
   ]);
 
   // ✅ REVAMP 2026: Count online workers for TARA! banner
@@ -147,7 +171,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
       {/* Header */}
       <div className="bg-wh border-b border-line shadow-sm">
         <GrabTopBar
-          title="Tahanan"
+          title="Home"
           sub={`${filteredProfiles.length} ${filteredProfiles.length === 1 ? 'trabahante' : 'mga trabahante'}`}
           onBack={onBack}
         />
@@ -173,9 +197,19 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
               className="relative px-4 py-3.5 bg-gradient-to-r from-d60 to-d50 text-wh rounded-2xl shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center gap-2"
             >
               <Filter className="w-5 h-5" />
-              {(verifiedOnly || availableOnly || minRating) && (
+              {(filters.verifiedOnly ||
+                filters.availableNow ||
+                filters.minRating != null ||
+                filters.maxDistance !== 25) && (
                 <span className="absolute -top-1 -right-1 w-5 h-5 bg-a50 text-wh text-xs font-extrabold rounded-full flex items-center justify-center">
-                  {[verifiedOnly, availableOnly, minRating !== undefined].filter(Boolean).length}
+                  {
+                    [
+                      filters.verifiedOnly,
+                      filters.availableNow,
+                      filters.minRating != null,
+                      filters.maxDistance !== 25,
+                    ].filter(Boolean).length
+                  }
                 </span>
               )}
             </button>
@@ -312,7 +346,13 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   return (
                     <motion.button
                       key={profile.id}
-                      onClick={() => onProfileClick(profile.id)}
+                      onClick={() => {
+                        if (browseOnlyMode) {
+                          setSelectedProfile(profile);
+                          return;
+                        }
+                        onProfileClick(profile.id);
+                      }}
                       className="bg-wh rounded-2xl overflow-hidden text-left shadow-sm hover:shadow-md active:shadow-lg transition-all border border-line"
                       whileTap={{ scale: 0.97 }}
                       whileHover={{ y: -2 }}
@@ -383,11 +423,11 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         {/* Rate */}
                         {(profile.hourlyRate || profile.dailyRate) && (
                           <div className="flex items-center gap-1.5 py-1.5 px-2.5 bg-g10 rounded-lg">
-                            <DollarSign className="w-3.5 h-3.5 text-g50" />
+                            <span className="font-body font-bold text-[10px] text-g50">Php</span>
                             <span className="font-brand font-extrabold text-sm text-g50">
-                              {profile.hourlyRate
-                                ? `${formatPHP(profile.hourlyRate)}/hr`
-                                : `${formatPHP(profile.dailyRate!)}/day`}
+                              {profile.dailyRate
+                                ? formatPHP(profile.dailyRate, 'day')
+                                : formatPHP(profile.hourlyRate!, 'hr')}
                             </span>
                           </div>
                         )}
@@ -579,10 +619,14 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         </div>
 
                         {/* Rate */}
-                        {selectedProfile.hourlyRate && (
+                        {(selectedProfile.hourlyRate || selectedProfile.dailyRate) && (
                           <div className="flex items-center gap-1 text-d60 font-bold text-sm">
-                            <DollarSign className="w-4 h-4" />
-                            <span>{formatPHP(selectedProfile.hourlyRate)}/hr</span>
+                            <span className="font-body text-xs text-i2">Php</span>
+                            <span>
+                              {selectedProfile.dailyRate
+                                ? formatPHP(selectedProfile.dailyRate, 'day')
+                                : formatPHP(selectedProfile.hourlyRate!, 'hr')}
+                            </span>
                           </div>
                         )}
                       </div>
@@ -610,12 +654,16 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                     {/* View Full Profile Button */}
                     <button
                       onClick={() => {
+                        if (browseOnlyMode) {
+                          onRequireCompleteProfile?.();
+                          return;
+                        }
                         console.log('👁️ View full profile:', selectedProfile.id);
                         onProfileClick(selectedProfile.id);
                       }}
                       className="w-full py-3 bg-d60 hover:bg-d70 text-wh rounded-xl font-semibold text-sm transition-colors shadow-sm active:scale-[0.98]"
                     >
-                      View Full Profile
+                      {browseOnlyMode ? 'Kumpletuhin ang profile para sa buong detalye' : 'View Full Profile'}
                     </button>
                   </div>
                 </motion.div>
@@ -629,19 +677,16 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
       <FilterBottomSheet
         isOpen={showFilterSheet}
         onClose={() => setShowFilterSheet(false)}
-        maxDistance={maxDistance}
-        setMaxDistance={setMaxDistance}
-        verifiedOnly={verifiedOnly}
-        setVerifiedOnly={setVerifiedOnly}
-        availableOnly={availableOnly}
-        setAvailableOnly={setAvailableOnly}
-        minRating={minRating}
-        setMinRating={setMinRating}
+        maxDistance={filters.maxDistance}
+        setMaxDistance={(n) => updateFilters({ maxDistance: n })}
+        verifiedOnly={filters.verifiedOnly}
+        setVerifiedOnly={(v) => updateFilters({ verifiedOnly: v })}
+        availableOnly={filters.availableNow}
+        setAvailableOnly={(v) => updateFilters({ availableNow: v })}
+        minRating={filters.minRating}
+        setMinRating={(v) => updateFilters({ minRating: v })}
         onReset={() => {
-          setMaxDistance(25);
-          setVerifiedOnly(false);
-          setAvailableOnly(false);
-          setMinRating(undefined);
+          resetFilters();
           setShowFilterSheet(false);
         }}
         onApply={() => setShowFilterSheet(false)}

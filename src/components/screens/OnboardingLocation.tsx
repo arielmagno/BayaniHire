@@ -1,166 +1,179 @@
 import { motion } from 'framer-motion';
 import { MapPin } from 'lucide-react';
-import React, { useState } from 'react';
-import { Button, Input } from '../ui';
+import React, { useEffect, useRef, useState } from 'react';
+import type { PlaceSuggestion } from '../../lib/phLocationSearch';
+import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
+import { Button } from '../ui';
+import { LocationMapPreview } from '../ui/LocationMapPreview';
 
 interface OnboardingLocationProps {
   onFinish: (location: { latitude: number; longitude: number; address: string }) => void;
 }
 
+const DEFAULT_LAT = 10.3157;
+const DEFAULT_LNG = 123.8854;
+
 export const OnboardingLocation: React.FC<OnboardingLocationProps> = ({ onFinish }) => {
-  const [loading, setLoading] = useState(false);
-  const [manualEntry, setManualEntry] = useState(false);
-  const [address, setAddress] = useState('');
-  const [detectedLocation, setDetectedLocation] = useState<string | null>(null);
+  const [lat, setLat] = useState(DEFAULT_LAT);
+  const [lng, setLng] = useState(DEFAULT_LNG);
+  const [query, setQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [reverseBusy, setReverseBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const blurTimer = useRef<number | null>(null);
+  const reverseTimer = useRef<number | null>(null);
 
-  const handleUseMyLocation = async () => {
-    setLoading(true);
-    try {
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject);
-      });
+  useEffect(() => {
+    return () => {
+      if (blurTimer.current) window.clearTimeout(blurTimer.current);
+      if (reverseTimer.current) window.clearTimeout(reverseTimer.current);
+    };
+  }, []);
 
-      const { latitude, longitude } = position.coords;
-
-      // Simulated reverse geocoding (in production, use actual API)
-      const simulatedAddress = 'Cebu City, Philippines';
-      setDetectedLocation(simulatedAddress);
-
-      setTimeout(() => {
-        onFinish({ latitude, longitude, address: simulatedAddress });
-      }, 500);
-    } catch (error) {
-      console.error('Location error:', error);
-      setManualEntry(true);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setSuggestions([]);
+      return;
     }
+
+    const t = window.setTimeout(() => {
+      void (async () => {
+        setSearching(true);
+        const rows = await searchPhilippinePlaces(q);
+        setSuggestions(rows);
+        setSearching(false);
+        setOpen(rows.length > 0);
+      })();
+    }, 380);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  const applyMapCoordinates = (nextLat: number, nextLng: number) => {
+    setLat(nextLat);
+    setLng(nextLng);
+    if (reverseTimer.current) window.clearTimeout(reverseTimer.current);
+    setReverseBusy(true);
+    reverseTimer.current = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const label = await reverseGeocodePhilippines(nextLat, nextLng);
+          const resolved = label?.trim() || `${nextLat.toFixed(4)}, ${nextLng.toFixed(4)}`;
+          setQuery(resolved);
+        } finally {
+          setReverseBusy(false);
+        }
+      })();
+    }, 420);
   };
 
-  const handleManualSubmit = () => {
-    if (address.trim()) {
-      // Simulated geocoding
-      onFinish({
-        latitude: 10.3157,
-        longitude: 123.8854,
-        address: address.trim(),
-      });
-    }
+  const selectPlace = (place: PlaceSuggestion) => {
+    if (reverseTimer.current) window.clearTimeout(reverseTimer.current);
+    setReverseBusy(false);
+    setLat(place.lat);
+    setLng(place.lng);
+    setQuery(place.label.trim());
+    setOpen(false);
   };
+
+  const handleContinue = () => {
+    const address = query.trim() || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    onFinish({ latitude: lat, longitude: lng, address });
+  };
+
+  const canContinue = query.trim().length > 0;
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col p-6">
-      {/* Progress Indicator */}
-      <div className="mb-6">
+    <div className="min-h-screen bg-bg flex flex-col p-5 pb-28">
+      <div className="mb-5">
         <div className="flex items-center justify-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-[#16A696]" />
-          <div className="w-2 h-2 rounded-full bg-[#16A696]" />
-          <div className="w-2 h-2 rounded-full bg-[#16A696]" />
+          <div className="w-2 h-2 rounded-full bg-d60" />
+          <div className="w-2 h-2 rounded-full bg-d60" />
+          <div className="w-2 h-2 rounded-full bg-d60" />
         </div>
-        <p className="text-center text-sm text-gray-500 mt-2">Step 3 of 3</p>
+        <p className="text-center text-sm text-i3 font-body mt-2">Step 3 of 3</p>
       </div>
 
-      {/* Header */}
       <motion.div
-        className="text-center mb-8"
-        initial={{ opacity: 0, y: -20 }}
+        className="text-center mb-5"
+        initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <h1 className="text-3xl font-bold text-gray-900 mb-1">Saan ka mula?</h1>
-        <p className="text-gray-600 text-sm">Ipapakita namin ang mga trabahante malapit sa iyo</p>
+        <h1 className="font-brand text-2xl font-extrabold text-i0 mb-1">
+          Saan ang trabaho / saang lugar ka?
+        </h1>
+        <p className="font-body text-sm text-i2">
+          Piliin sa mapa o i-type — dapat tumugma ang pin at text field.
+        </p>
       </motion.div>
 
-      {/* Map Preview */}
-      <motion.div
-        className="mb-8 rounded-2xl overflow-hidden shadow-lg h-48 bg-gray-200 relative"
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ delay: 0.2 }}
-      >
-        {/* Simulated map - in production, use real map */}
-        <div className="w-full h-full bg-gradient-to-br from-blue-100 to-green-100 flex items-center justify-center">
-          <MapPin className="w-12 h-12 text-[#16A696]" />
+      <div className="max-w-md mx-auto w-full flex-1 flex flex-col gap-5">
+        <div className="relative">
+          <label className="block font-body text-sm font-bold text-i0 mb-2">
+            Lokasyon * <span className="font-normal text-i3">(auto mula sa mapa / GPS)</span>
+          </label>
+          <input
+            type="text"
+            value={query}
+            autoComplete="off"
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => {
+              if (blurTimer.current) window.clearTimeout(blurTimer.current);
+              if (suggestions.length > 0) setOpen(true);
+            }}
+            onBlur={() => {
+              blurTimer.current = window.setTimeout(() => setOpen(false), 180);
+            }}
+            placeholder="Hal. Lahug, Cebu City — may auto-complete"
+            className="w-full px-4 py-3.5 bg-wh border-2 border-line rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm"
+          />
+          {reverseBusy ? (
+            <p className="text-xs text-d60 font-body font-semibold mt-1">
+              Kinukuha ang lugar mula sa pin...
+            </p>
+          ) : searching ? (
+            <p className="text-xs text-i3 font-body mt-1">Naghahanap...</p>
+          ) : (
+            suggestions.length === 0 &&
+            query.trim().length >= 2 && (
+              <p className="text-xs text-i3 font-body mt-1">
+                Walang tugma — subukan ang ibang spelling.
+              </p>
+            )
+          )}
+          {open && suggestions.length > 0 ? (
+            <ul className="absolute z-30 left-0 right-0 mt-2 max-h-56 overflow-y-auto bg-wh border-2 border-line rounded-xl shadow-xl">
+              {suggestions.map((s, idx) => (
+                <li key={`${s.label}-${idx}-${s.lat}-${s.lng}`}>
+                  <button
+                    type="button"
+                    className="w-full text-left px-4 py-3 text-sm font-body text-i0 hover:bg-d5 border-b border-line last:border-b-0"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => selectPlace(s)}
+                  >
+                    {s.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
-        {detectedLocation && (
-          <div className="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur p-3">
-            <p className="text-sm font-medium text-gray-900">{detectedLocation}</p>
-          </div>
-        )}
-      </motion.div>
 
-      <div className="flex-1 flex flex-col max-w-md mx-auto w-full">
-        {!manualEntry ? (
-          <>
-            {/* Use My Location Button */}
-            <Button
-              size="lg"
-              fullWidth
-              onClick={handleUseMyLocation}
-              loading={loading}
-              icon={!loading && <MapPin className="w-5 h-5" />}
-              className="mb-4"
-            >
-              Use My Location
-            </Button>
+        <LocationMapPreview lat={lat} lng={lng} height={220} onPositionChange={applyMapCoordinates} />
 
-            {/* Manual Entry Link */}
-            <button
-              onClick={() => setManualEntry(true)}
-              className="text-gray-600 hover:text-gray-900 text-sm underline"
-            >
-              Or enter manually
-            </button>
-          </>
-        ) : (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            {/* Manual Address Input */}
-            <Input
-              label="City / Barangay"
-              placeholder="e.g., Lahug, Cebu City"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              icon={<MapPin className="w-5 h-5" />}
-              className="mb-4"
-            />
-
-            <Button size="lg" fullWidth onClick={handleManualSubmit} disabled={!address.trim()}>
-              Continue
-            </Button>
-
-            <button
-              onClick={() => setManualEntry(false)}
-              className="mt-4 text-gray-600 hover:text-gray-900 text-sm underline w-full"
-            >
-              Back to auto-detect
-            </button>
-          </motion.div>
-        )}
+        <p className="font-body text-xs text-i2 leading-relaxed -mt-2">
+          <MapPin className="w-3.5 h-3.5 text-d60 inline-block mr-1 align-text-bottom" />
+          Pindutin ang <strong className="text-i1">Gumitin ang lokasyon ko</strong> sa mapa kung papayag
+          ang browser — maaaring humingi ng pahintulot sa location.
+        </p>
       </div>
 
-      {/* Finish Setup Button (Alternative) */}
-      {detectedLocation && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-          className="mt-auto"
-        >
-          <Button
-            size="lg"
-            fullWidth
-            onClick={() =>
-              onFinish({
-                latitude: 10.3157,
-                longitude: 123.8854,
-                address: detectedLocation,
-              })
-            }
-            className="max-w-md mx-auto"
-          >
-            Finish Setup
-          </Button>
-        </motion.div>
-      )}
+      <div className="fixed bottom-0 left-0 right-0 p-5 bg-bg/95 backdrop-blur border-t border-line max-w-lg mx-auto w-full">
+        <Button size="lg" fullWidth onClick={handleContinue} disabled={!canContinue}>
+          Magpatuloy
+        </Button>
+      </div>
     </div>
   );
 };

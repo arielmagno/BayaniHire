@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { OnboardingPurpose } from './OnboardingPurpose';
 import { OnboardingSkills } from './OnboardingSkills';
 import { OnboardingLocation } from './OnboardingLocation';
+import { FEATURE_FLAGS } from '../../lib/featureFlags';
 import { UserProfile, UserPreferences } from '../../types/matching';
 
 interface OnboardingFlowProps {
@@ -56,7 +57,11 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
       {currentStep === 'purpose' && (
         <OnboardingPurpose
           onSelect={handlePurposeSelect}
-          onSkip={() => handlePurposeSelect('both')}
+          onSkip={
+            FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED
+              ? () => handlePurposeSelect('both')
+              : undefined
+          }
         />
       )}
       

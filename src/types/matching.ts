@@ -7,6 +7,8 @@ export interface PortfolioItem {
   title: string;
   description: string;
   images: string[];
+  /** Where the showcased work happened (shown in portfolio detail) */
+  projectLocation?: string;
   completedDate: Date;
   clientName?: string; // Anonymous or named
   projectDuration?: string; // "2 days", "1 week"
@@ -21,8 +23,13 @@ export interface Certification {
   expiryDate?: Date;
   credentialId?: string;
   imageUrl?: string;
-  verified: boolean; // Admin-verified
+  /** Skills tied to this credential (e.g. NC II Plumbing). User-managed; separate from admin identity verification. */
+  relatedSkills?: string[];
+  verified: boolean; // Admin-verified credential (optional review queue)
 }
+
+/** Government ID review — independent from NC/TESDA certifications. */
+export type IdentityVerificationStatus = 'none' | 'pending_review' | 'approved' | 'rejected';
 
 export interface Testimonial {
   id: string;
@@ -100,11 +107,16 @@ export interface UserProfile {
   responseTime?: number; // in hours
   completionRate?: number; // 0-100
   verificationTier?: 1 | 2 | 3 | 4;
+  /** ID submission lifecycle (admin sets approved/rejected + may bump verificationTier). */
+  identityVerificationStatus?: IdentityVerificationStatus;
+  identityVerificationSubmittedAt?: Date;
+  identityVerificationIdURL?: string;
+  identityVerificationRejectionReason?: string;
   lastActive?: Date;
   createdAt: Date;
 
-  // New: Account Type (replaces old 'type' field)
-  accountType: AccountType; // 'freelancer' | 'hiring-manager'
+  // New: Account Type (replaces old 'type' field) — omitted until user completes role selection
+  accountType?: AccountType;
 
   // Legacy field for backward compatibility
   type?: 'worker' | 'client' | 'both'; // Deprecated
@@ -153,8 +165,15 @@ export interface UserProfile {
   // Payment details (Freelancer)
   paymentMethods?: PaymentMethod[]; // GCash, Bank QR codes
 
-  // Payment preferences (Hiring Manager)
-  preferredPaymentMethod?: 'gcash' | 'cash'; // How they prefer to pay
+  // Payment preferences (Hiring Manager / community hirer)
+  preferredPaymentMethod?: 'gcash' | 'cash' | 'bank' | 'maya';
+
+  /** Typical day rate in PHP (primary for workers; replaces hourly emphasis) */
+  dailyRate?: number;
+  /** Upper bound when `dailyRateMode` is `flexible` (Php / day). */
+  dailyRateMax?: number;
+  /** Fixed single rate vs min–max range shown to clients. */
+  dailyRateMode?: 'fixed' | 'flexible';
 
   // Pending invitations count (for notification badge)
   pendingInvitations?: number;
@@ -170,6 +189,9 @@ export interface UserProfile {
   referralActionBonus?: boolean; // Whether referrer received action bonus (first booking/unlock)
   totalReferrals?: number; // Count of successful referrals
   referralCreditsEarned?: number; // Total credits earned from referrals
+
+  /** User continued to the app without finishing ProfileSetupWizard; guards treat profile as “complete enough” for main app access */
+  profileSetupDeferred?: boolean;
 }
 
 export interface Like {

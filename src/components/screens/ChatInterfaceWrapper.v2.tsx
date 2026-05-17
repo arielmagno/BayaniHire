@@ -13,7 +13,8 @@ import {
   subscribeToMessages,
 } from '../../lib/messagingAPI';
 import { subscribeToUserPresence } from '../../lib/presenceAPI';
-import { getUserProfile } from '../../lib/userAPI';
+import { effectiveOpenForWorkToday } from '../../lib/availabilityTodaySync';
+import { subscribeUserProfile } from '../../lib/userAPI';
 import type { UserProfile } from '../../types/matching';
 import type { Message, UserPresence } from '../../types/messaging';
 import { ChatInterfaceV2 } from './ChatInterface.v2';
@@ -29,6 +30,19 @@ interface ChatInterfaceWrapperV2Props {
   onShareLocation?: () => void;
   onStartJob?: () => void;
   onCompleteJob?: () => void;
+  /** When false, hides QR/demo job shortcuts (workers). Booking cards still control real jobs when present. */
+  allowLegacyJobShortcuts?: boolean;
+}
+
+function isOpenForWork(profile: UserProfile | null): boolean {
+  if (!profile) return false;
+  if (profile.availabilityCalendar) {
+    return effectiveOpenForWorkToday(profile.availabilityCalendar);
+  }
+  return (
+    profile.isAvailable === true ||
+    profile.availability?.availableNow === true
+  );
 }
 
 export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
@@ -42,6 +56,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   onShareLocation,
   onStartJob,
   onCompleteJob,
+  allowLegacyJobShortcuts = true,
 }) => {
   const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -53,21 +68,13 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     'not-started',
   );
 
-  // Fetch other user's profile
   useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const profile = await getUserProfile(otherUserId);
-        setOtherUserProfile(profile);
-      } catch (error) {
-        console.error('Error fetching user profile:', error);
-      }
-    };
-
-    fetchProfile();
+    const unsub = subscribeUserProfile(otherUserId, (profile) => {
+      setOtherUserProfile(profile);
+    });
+    return unsub;
   }, [otherUserId]);
 
-  // Subscribe to messages
   useEffect(() => {
     if (!conversationId) return;
 
@@ -81,7 +88,6 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     return unsubscribe;
   }, [conversationId]);
 
-  // Subscribe to other user's presence
   useEffect(() => {
     console.log('👁️ Subscribing to presence for user:', otherUserId);
     const unsubscribe = subscribeToUserPresence(otherUserId, (presence) => {
@@ -91,14 +97,12 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     return unsubscribe;
   }, [otherUserId]);
 
-  // Mark messages as read when viewing
   useEffect(() => {
     if (conversationId && user) {
       markMessagesAsRead(conversationId, user.uid);
     }
   }, [conversationId, user]);
 
-  // Load job status from localStorage (in production, fetch from Firestore)
   useEffect(() => {
     const stored = localStorage.getItem(`jobStatus_${conversationId}`);
     if (stored && ['not-started', 'in-progress', 'completed'].includes(stored)) {
@@ -112,7 +116,14 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
 
       setSending(true);
       try {
-        await sendMessageAPI(conversationId, user.uid, otherUserId, text);
+        await sendMessageAPI(
+          conversationId,
+          user.uid,
+          otherUserId,
+          text,
+          type ?? 'text',
+          metadata,
+        );
         console.log('✅ Message sent');
       } catch (error) {
         console.error('❌ Error sending message:', error);
@@ -135,8 +146,22 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     handleSendMessage('Job completed! Thank you for the great work!', 'text');
   };
 
-  // Transform messages to UI format
   const transformedMessages = messages.map((msg) => messageToUI(msg, user?.uid || ''));
+
+  const hasBookingWorkflowMessage = messages.some((m) => {
+    const meta = m.metadata;
+    return (
+      m.type === 'system' &&
+      meta?.bookingEvent === 'booking_created' &&
+      typeof meta.bookingId === 'string' &&
+      meta.bookingId.trim().length > 0
+    );
+  });
+
+  const suppressLegacyJobControls = !allowLegacyJobShortcuts || hasBookingWorkflowMessage;
+
+  const workAvailable = isOpenForWork(otherUserProfile);
+  const presenceOnline = otherUserPresence?.online === true;
 
   if (loading) {
     return (
@@ -151,7 +176,9 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
 
   return (
     <ChatInterfaceV2
-      matchName={otherUserProfile?.displayName || 'Loading...'}
+      matchName={
+        otherUserProfile?.displayName || otherUserProfile?.name || otherUserProfile?.email || 'User'
+      }
       matchPhoto={otherUserProfile?.photoURL || ''}
       matchSkill={otherUserProfile?.skills?.[0] || 'Worker'}
       matchRating={otherUserProfile?.rating}
@@ -159,17 +186,34 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
       matchHourlyRate={otherUserProfile?.hourlyRate}
       matchPortfolioCount={otherUserProfile?.portfolioItems?.length || 0}
       messages={transformedMessages}
-      available={otherUserPresence?.status === 'online'}
-      verified={otherUserProfile?.verified}
+      currentUserId={user?.uid ?? ''}
+      workAvailable={workAvailable}
+      presenceOnline={presenceOnline}
+      verified={otherUserProfile?.verificationTier ?? 0}
       jobStatus={jobStatus}
+      suppressLegacyJobControls={suppressLegacyJobControls}
       onSendMessage={handleSendMessage}
       onBack={onBack}
       onViewProfile={onViewProfile}
       onViewPortfolio={onViewPortfolio}
       onSchedule={onSchedule}
       onShareLocation={onShareLocation}
-      onStartJob={onStartJob}
-      onCompleteJob={handleCompleteJob}
+      onStartJob={
+        suppressLegacyJobControls
+          ? undefined
+          : () => {
+              handleStartJob();
+              onStartJob?.();
+            }
+      }
+      onCompleteJob={
+        suppressLegacyJobControls
+          ? undefined
+          : () => {
+              handleCompleteJob();
+              onCompleteJob?.();
+            }
+      }
     />
   );
 };

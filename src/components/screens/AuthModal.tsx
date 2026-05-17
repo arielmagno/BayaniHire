@@ -29,7 +29,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -59,8 +60,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         throw new Error('Please enter a valid email address');
       }
 
-      if (isSignup && !name.trim()) {
-        throw new Error('Please enter your name');
+      if (isSignup && (!firstName.trim() || !lastName.trim())) {
+        throw new Error('Please enter your first and last name');
       }
 
       if (!validatePassword(password)) {
@@ -69,7 +70,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       // Execute auth action
       if (isSignup) {
-        await onSignUpWithEmail(email, password, name);
+        const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
+        await onSignUpWithEmail(email, password, fullName);
         setEmailSent(true);
       } else {
         await onLoginWithEmail(email, password);
@@ -101,7 +103,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setEmailSent(false);
     setEmail('');
     setPassword('');
-    setName('');
+    setFirstName('');
+    setLastName('');
     onSwitchMode();
   };
 
@@ -196,26 +199,50 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <form onSubmit={handleEmailSubmit} className="space-y-4">
                   {/* Name field (signup only) */}
                   {isSignup && (
-                    <div>
-                      <label className="block font-body text-sm font-semibold text-i0 mb-2">
-                        Full Name
-                      </label>
-                      <div className="relative">
-                        <User
-                          size={18}
-                          className="absolute left-4 top-1/2 -translate-y-1/2 text-i3"
-                        />
-                        <input
-                          type="text"
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          placeholder="Juan Dela Cruz"
-                          className="w-full pl-11 pr-4 py-3 bg-bg border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none transition-colors"
-                          required
-                          disabled={loading}
-                        />
+                    <>
+                      <div>
+                        <label className="block font-body text-sm font-semibold text-i0 mb-2">
+                          First Name
+                        </label>
+                        <div className="relative">
+                          <User
+                            size={18}
+                            className="absolute left-4 top-1/2 -translate-y-1/2 text-i3"
+                          />
+                          <input
+                            type="text"
+                            value={firstName}
+                            onChange={(e) => setFirstName(e.target.value)}
+                            placeholder="Juan"
+                            className="w-full pl-11 pr-4 py-3 bg-bg border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none transition-colors"
+                            required
+                            disabled={loading}
+                            autoComplete="given-name"
+                          />
+                        </div>
                       </div>
-                    </div>
+                      <div>
+                        <label className="block font-body text-sm font-semibold text-i0 mb-2">
+                          Last Name
+                        </label>
+                        <div className="relative">
+                          <User
+                            size={18}
+                            className="absolute left-4 top-1/2 -translate-y-1/2 text-i3"
+                          />
+                          <input
+                            type="text"
+                            value={lastName}
+                            onChange={(e) => setLastName(e.target.value)}
+                            placeholder="Dela Cruz"
+                            className="w-full pl-11 pr-4 py-3 bg-bg border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none transition-colors"
+                            required
+                            disabled={loading}
+                            autoComplete="family-name"
+                          />
+                        </div>
+                      </div>
+                    </>
                   )}
 
                   {/* Email field */}

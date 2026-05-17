@@ -11,6 +11,7 @@ import {
   Flag,
   Handshake,
   Image,
+  Loader2,
   MapPin,
   MessageSquare,
   Shield,
@@ -19,11 +20,14 @@ import {
   UserX,
   X,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
+import { resolveBrowseRole, browseRoleLabel } from '../../lib/browseProfileRole';
+import { applyToJob, getFreelancerApplicationForJob, getMyJobPostings } from '../../lib/jobAPI';
 import { blockUser, reportUser } from '../../lib/safetyFeatures';
-import { UserProfile } from '../../types/matching';
-import { Badge, Button } from '../ui';
+import type { JobPosting, UserProfile } from '../../types/matching';
+import { formatPHP } from '../../lib/utils';
+import { Badge, Button, useErrorToast, useSuccessToast } from '../ui';
 import { CertificationsTab } from './CertificationsTab';
 import { PortfolioTab } from './PortfolioTab';
 import { ReviewsTab } from './ReviewsTab';
@@ -37,6 +41,16 @@ interface ProfileDetailModalProps {
   isMatched?: boolean; // New prop to show Messages tab
   onUnmatch?: () => void; // Unmatch callback for matched profiles
   defaultTab?: string; // Default tab to show (overview, portfolio, certifications, reviews)
+  /** Deferred profile setup: quick peek only */
+  browseOnlyMode?: boolean;
+  onRequireCompleteProfile?: () => void;
+  /**
+   * How this profile appeared in browse (worker vs employer listing).
+   * Helps dual-persona clarity in the peek modal.
+   */
+  listBrowseRole?: 'freelancer' | 'hiring-manager';
+  /** When false, job Apply is hidden (guest / browse-only / non-worker viewer). */
+  allowJobApply?: boolean;
 }
 
 export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
@@ -48,8 +62,119 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   isMatched = false,
   onUnmatch,
   defaultTab = 'overview',
+  browseOnlyMode = false,
+  onRequireCompleteProfile,
+  listBrowseRole,
+  allowJobApply = true,
 }) => {
+  const successToast = useSuccessToast();
+  const errorToast = useErrorToast();
+
   // Safely calculate distance with fallback
+  const browseRole = resolveBrowseRole(profile);
+  const effectiveListRole = listBrowseRole ?? browseRole;
+  const personaBadge =
+    effectiveListRole === 'freelancer'
+      ? 'Worker'
+      : effectiveListRole === 'hiring-manager'
+        ? 'Client'
+        : null;
+
+  const [hirerJobs, setHirerJobs] = useState<JobPosting[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [appliedJobIds, setAppliedJobIds] = useState<Set<string>>(new Set());
+  const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
+
+  const canApplyJobs =
+    allowJobApply &&
+    !!currentUser?.id &&
+    currentUser.id !== 'guest' &&
+    effectiveListRole === 'hiring-manager';
+
+  useEffect(() => {
+    if (browseOnlyMode || effectiveListRole !== 'hiring-manager') {
+      setHirerJobs([]);
+      return;
+    }
+    let cancelled = false;
+    setJobsLoading(true);
+    void getMyJobPostings(profile.id, 'active')
+      .then((jobs) => {
+        if (!cancelled) setHirerJobs(jobs);
+      })
+      .catch((e) => {
+        console.error(e);
+        if (!cancelled) setHirerJobs([]);
+      })
+      .finally(() => {
+        if (!cancelled) setJobsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile.id, effectiveListRole, browseOnlyMode]);
+
+  useEffect(() => {
+    if (!canApplyJobs || hirerJobs.length === 0) {
+      setAppliedJobIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const next = new Set<string>();
+      await Promise.all(
+        hirerJobs.map(async (j) => {
+          try {
+            const app = await getFreelancerApplicationForJob(j.id, currentUser.id);
+            if (app) next.add(j.id);
+          } catch {
+            /* ignore */
+          }
+        }),
+      );
+      if (!cancelled) setAppliedJobIds(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hirerJobs, canApplyJobs, currentUser.id]);
+
+  const viewerSkillsMatchJob = (job: JobPosting): boolean => {
+    const req = job.skillsRequired ?? [];
+    if (req.length === 0) return true;
+    const have = new Set((currentUser.skills ?? []).map((s) => s.toLowerCase().trim()));
+    return req.some((r) => have.has(r.toLowerCase().trim()));
+  };
+
+  const viewerMeetsExperience = (job: JobPosting): boolean => {
+    if (job.yearsOfExperienceRequired == null) return true;
+    const yoe = currentUser.yearsOfExperience;
+    if (yoe == null) return false;
+    return yoe >= job.yearsOfExperienceRequired;
+  };
+
+  const handleApplyToJob = async (job: JobPosting) => {
+    if (!canApplyJobs) return;
+    if (appliedJobIds.has(job.id)) return;
+    if (!viewerSkillsMatchJob(job) || !viewerMeetsExperience(job)) {
+      errorToast('Hindi pa tugma', 'Kailangan ang skills o karanasan sa post na ito.');
+      return;
+    }
+    setApplyingJobId(job.id);
+    try {
+      await applyToJob(job.id, currentUser.id, `Application mula sa Swipe profile preview — ${job.title}.`);
+      setAppliedJobIds((prev) => new Set(prev).add(job.id));
+      successToast('Naipadala ang application', 'Titingnan ito ng client.');
+    } catch (e) {
+      errorToast('Hindi na-apply', e instanceof Error ? e.message : 'Subukan ulit.');
+    } finally {
+      setApplyingJobId(null);
+    }
+  };
+
+  const revealPrivate = isMatched;
+  const displayName = revealPrivate ? profile.name : browseRoleLabel(browseRole);
+
   const distance =
     currentUser?.location?.lat && profile?.location?.lat
       ? calculateDistance(
@@ -114,6 +239,114 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
     }
   };
 
+  if (browseOnlyMode) {
+    return (
+      <motion.div
+        className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+      >
+        <motion.div
+          className="absolute inset-x-0 bottom-0 max-h-[85vh] bg-wh rounded-t-3xl overflow-hidden flex flex-col shadow-2xl"
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '100%' }}
+          transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute top-4 right-4 z-10 w-12 h-12 bg-wh backdrop-blur rounded-full flex items-center justify-center shadow-lg hover:bg-i0/5 transition-colors"
+            aria-label="Close"
+          >
+            <X className="w-6 h-6 text-i1" />
+          </button>
+
+          <div className="relative h-52 bg-i1/10 flex-shrink-0">
+            <img
+              src={photos[0]}
+              alt={displayName}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-i0/50 to-transparent" />
+            {personaBadge ? (
+              <div className="absolute bottom-4 left-4 z-20 inline-flex items-center px-4 py-2 rounded-full font-body text-xs font-bold tracking-tight bg-d60 text-wh border-2 border-d50 shadow-lg">
+                {personaBadge}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-6 pb-8 space-y-4">
+            <div>
+              <h2 className="font-brand text-2xl font-extrabold text-i0">{displayName}</h2>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-sm text-i2">
+                <span className="inline-flex items-center gap-1 font-body font-semibold">
+                  <MapPin className="w-4 h-4" />
+                  {distance.toFixed(1)} km
+                </span>
+                {profile.rating != null ? (
+                  <span className="inline-flex items-center gap-1 font-body font-semibold">
+                    <Star className="w-4 h-4 fill-g50 text-g50" />
+                    {profile.rating.toFixed(1)}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            {profile.hourlyRate != null ? (
+              <p className="font-body font-bold text-d60 text-lg">
+                {formatPHP(profile.hourlyRate)}/hr
+              </p>
+            ) : null}
+
+            {profile.skills.length > 0 ? (
+              <div>
+                <p className="font-body text-xs font-bold text-i2 uppercase tracking-wide mb-2">
+                  Skills
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {profile.skills.slice(0, 8).map((skill) => (
+                    <span
+                      key={skill}
+                      className="text-xs px-2.5 py-1 bg-d5 text-d70 rounded-full font-medium"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <p className="font-body text-sm text-i1 leading-relaxed">
+              Kumpletuhin ang profile mo para makita ang buong detalye, portfolio, at makipag-chat
+              pagkatapos mag-match.
+            </p>
+
+            <div className="space-y-3 pt-2">
+              <Button
+                size="lg"
+                fullWidth
+                className="bg-d60 text-wh hover:bg-d50 font-body font-bold"
+                onClick={() => {
+                  onRequireCompleteProfile?.();
+                  onClose();
+                }}
+              >
+                Kumpletuhin ang profile
+              </Button>
+              <Button size="lg" fullWidth variant="outline" onClick={onClose}>
+                Sarado
+              </Button>
+            </div>
+          </div>
+        </motion.div>
+      </motion.div>
+    );
+  }
+
   return (
     <motion.div
       className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
@@ -152,9 +385,15 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         <div className="relative h-80 bg-i1/10">
           <img
             src={photos[currentPhotoIndex]}
-            alt={profile.name}
+            alt={displayName}
             className="w-full h-full object-cover"
           />
+
+          {personaBadge ? (
+            <div className="absolute bottom-4 left-4 z-20 inline-flex items-center px-4 py-2 rounded-full font-body text-xs font-bold tracking-tight bg-d60 text-wh border-2 border-d50 shadow-lg pointer-events-none">
+              {personaBadge}
+            </div>
+          ) : null}
 
           {/* Photo Indicators */}
           {photos.length > 1 && (
@@ -288,22 +527,106 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   </div>
                 </div>
 
+                {effectiveListRole === 'hiring-manager' && (
+                  <div className="rounded-2xl border border-line bg-d5/60 p-4">
+                    <h3 className="font-brand text-lg font-bold text-i0 mb-3 flex items-center gap-2">
+                      <Briefcase className="w-5 h-5 text-d60 shrink-0" />
+                      Mga job post
+                    </h3>
+                    {jobsLoading ? (
+                      <div className="flex items-center justify-center gap-2 py-8 text-i2">
+                        <Loader2 className="w-6 h-6 animate-spin text-d60" />
+                        <span className="font-body text-sm">Kinukuha ang mga post…</span>
+                      </div>
+                    ) : hirerJobs.length === 0 ? (
+                      <p className="font-body text-sm text-i2">Walang aktibong job post sa ngayon.</p>
+                    ) : (
+                      <ul className="space-y-3">
+                        {hirerJobs.map((job) => {
+                          const skillsOk = viewerSkillsMatchJob(job);
+                          const expOk = viewerMeetsExperience(job);
+                          const eligible = skillsOk && expOk;
+                          const applied = appliedJobIds.has(job.id);
+                          const applying = applyingJobId === job.id;
+                          return (
+                            <li
+                              key={job.id}
+                              className="rounded-xl border border-line bg-wh p-4 space-y-3 shadow-sm"
+                            >
+                              <div>
+                                <h4 className="font-body font-bold text-base text-i0">{job.title}</h4>
+                                <p className="font-body text-sm text-i2 line-clamp-2 mt-1 leading-relaxed">
+                                  {job.description}
+                                </p>
+                              </div>
+                              {job.skillsRequired?.length > 0 ? (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {job.skillsRequired.map((s) => (
+                                    <Badge key={s} variant="secondary" size="sm" className="font-body">
+                                      {s}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              ) : null}
+                              <p className="font-body text-sm font-bold text-d60">
+                                {formatPHP(job.budget.min)} – {formatPHP(job.budget.max)} ·{' '}
+                                {job.budget.type}
+                              </p>
+                              {canApplyJobs ? (
+                                applied ? (
+                                  <p className="font-body text-sm font-bold text-pos">Naka-apply ka na</p>
+                                ) : eligible ? (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    className="bg-a50 text-wh hover:bg-a60 font-body font-bold border-0"
+                                    disabled={applying}
+                                    onClick={() => void handleApplyToJob(job)}
+                                  >
+                                    {applying ? (
+                                      <span className="flex items-center gap-2">
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                        Nag-a-apply…
+                                      </span>
+                                    ) : (
+                                      'Mag-apply'
+                                    )}
+                                  </Button>
+                                ) : (
+                                  <p className="font-body text-xs text-i3 leading-relaxed">
+                                    Hindi pa tugma ang iyong skills o taon ng karanasan sa hinahanap sa post na
+                                    ito.
+                                  </p>
+                                )
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
                 {/* Header */}
                 <div>
                   <div className="flex items-start justify-between mb-2">
                     <div>
-                      <h2 className="font-brand text-3xl font-extrabold text-i0">{profile.name}</h2>
+                      <h2 className="font-brand text-3xl font-extrabold text-i0">{displayName}</h2>
                       <div className="flex items-center gap-2 mt-2 text-i2">
                         <MapPin className="w-5 h-5" />
                         <span className="font-body text-base font-semibold">
                           {distance.toFixed(1)} km away
                         </span>
                       </div>
-                      {profile.location.address && (
+                      {revealPrivate && profile.location.address ? (
                         <p className="font-body text-base text-i2 mt-1">
                           {profile.location.address}
                         </p>
-                      )}
+                      ) : !revealPrivate ? (
+                        <p className="font-body text-sm text-i3 mt-1">
+                          Ang eksaktong address ay para lamang sa magkakatugma.
+                        </p>
+                      ) : null}
                     </div>
                     {profile.verificationTier && profile.verificationTier >= 2 && (
                       <Badge variant="success">

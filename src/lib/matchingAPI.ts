@@ -95,12 +95,6 @@ async function checkForMutualMatch(
   mode: 'worker' | 'rental',
 ): Promise<boolean> {
   try {
-    // Check if match simulation is enabled (development/demo only)
-    if (config.features.enableMatchSimulation) {
-      logger.debug('Match simulation enabled - auto-matching', { targetId });
-      return true;
-    }
-
     // Production logic: Check if target user has liked current user
     const reverseLikeId = `${targetId}_${userId}`;
     const reverseLikeRef = doc(db, COLLECTIONS.LIKES, reverseLikeId);
@@ -341,11 +335,11 @@ export async function updateUserPreferences(preferences: UserPreferences): Promi
 }
 
 /**
- * Fetch all potential candidates (workers or renters)
+ * Fetch all potential candidates (workers, employers, or renters)
  * TODO: Implement pagination for production
  */
 export async function fetchCandidates(
-  mode: 'worker' | 'rental' = 'worker',
+  mode: 'worker' | 'employer' | 'rental' = 'worker',
 ): Promise<UserProfile[]> {
   try {
     logger.debug('Fetching candidates', { mode });
@@ -360,13 +354,25 @@ export async function fetchCandidates(
       const data = doc.data();
 
       // Filter based on accountType (new field) or type (legacy field)
-      // For 'worker' mode, include freelancers or legacy 'worker'/'both' types
       if (mode === 'worker') {
         const isFreelancer = data.accountType === 'freelancer';
         const isWorkerType = data.type === 'worker' || data.type === 'both';
 
         if (!isFreelancer && !isWorkerType) {
           logger.debug('Skipping non-worker profile', {
+            id: doc.id,
+            accountType: data.accountType,
+            type: data.type,
+          });
+          return;
+        }
+      }
+
+      if (mode === 'employer') {
+        const isHiringManager = data.accountType === 'hiring-manager';
+        const isClientType = data.type === 'client';
+        if (!isHiringManager && !isClientType) {
+          logger.debug('Skipping non-employer profile', {
             id: doc.id,
             accountType: data.accountType,
             type: data.type,
@@ -391,6 +397,12 @@ export async function fetchCandidates(
         return;
       }
 
+      // Omit incomplete profiles from discovery decks
+      if (data.profileSetupDeferred == true) {
+        logger.debug('Skipping deferred profile from candidates', { id: doc.id });
+        return;
+      }
+
       candidates.push({
         id: doc.id,
         name: data.name,
@@ -411,6 +423,7 @@ export async function fetchCandidates(
         hourlyRate: data.hourlyRate,
         isAvailable: data.isAvailable,
         availabilityCalendar: data.availabilityCalendar,
+        profileSetupDeferred: data.profileSetupDeferred === true,
       } as UserProfile);
     });
 
@@ -497,7 +510,7 @@ export async function generateAndStoreCardStack(
     console.log('📊 Initial stack size:', stack.length);
 
     console.log('🎲 Adding diversity to stack...');
-    stack = addDiversityToStack(stack, candidates, alreadySeenIds);
+    stack = addDiversityToStack(stack, candidates, allSeenIds);
     console.log('📊 Final stack size:', stack.length);
     console.log('🃏 Card IDs:', stack.slice(0, 10));
 

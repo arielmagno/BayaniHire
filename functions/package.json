@@ -1,0 +1,20 @@
+{
+  "name": "bayanihire-functions",
+  "private": true,
+  "description": "Cloud Functions — booking workflow push (FCM) + orchestration hooks",
+  "main": "lib/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "lint": "echo \"add eslint if needed\""
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^5.1.1"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.2"
+  }
+}

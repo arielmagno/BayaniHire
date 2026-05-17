@@ -222,8 +222,11 @@ export function filterCandidates(
     );
     if (distance > preferences.maxDistance) return false;
     
-    // Check verification requirement
-    if (preferences.onlyVerified && !candidate.verificationTier) return false;
+    // Check verification requirement (tier 2+ = verified worker)
+    if (preferences.onlyVerified) {
+      const t = candidate.verificationTier;
+      if (t == null || t < 2) return false;
+    }
     
     // Check minimum rating
     if (preferences.minRating && candidate.rating && candidate.rating < preferences.minRating) {

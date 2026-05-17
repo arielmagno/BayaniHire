@@ -36,6 +36,7 @@ export { PaymentMethodSelector } from './PaymentMethodSelector';
 export { PortfolioTab } from './PortfolioTab';
 export { PricingPage } from './PricingPage';
 export { ProfileDetailModal } from './ProfileDetailModal';
+export { ProfileSetupDeferredBanner } from './ProfileSetupDeferredBanner';
 export { ReviewPromptModal } from './ReviewPromptModal';
 export { ReviewsTab } from './ReviewsTab';
 export { SeeWhoLikedYou } from './SeeWhoLikedYou';
@@ -52,8 +53,11 @@ export { VoiceInputUI } from './VoiceInputUI';
 // V2 Components (Redesigned UI)
 export { AdvancedFiltersModal } from './AdvancedFiltersModal';
 export { BookingScreen } from './BookingScreen';
+export { BookingFinalizeStep } from './BookingFinalizeStep';
+export { WorkerBookingRequestsScreen } from './WorkerBookingRequestsScreen';
 export { BottomNavV2 } from './BottomNavigation.v2';
 export { BottomNavigationWrapper } from './BottomNavigationWrapper';
+export { CompleteProfilePrompt } from './CompleteProfilePrompt';
 export { CardStackViewV2 } from './CardStackView.v2';
 export { ChatInterfaceV2 } from './ChatInterface.v2';
 export { ChatInterfaceWrapperV2 } from './ChatInterfaceWrapper.v2';
@@ -75,6 +79,7 @@ export { SwipeFilterBar } from './SwipeFilterBar';
 export { TrabahoTracker } from './TrabahoTracker';
 export { TrabahoTrackerV2 } from './TrabahoTracker.v2';
 export { UnifiedProfile } from './UnifiedProfile';
+export { PublicUserProfileScreen } from './PublicUserProfileScreen';
 // ❌ V1 removed: export { UIVersionRouter, WithUIVersion } from './UIVersionRouter';
 // ❌ V1 removed: export { UIVersionToggle } from './UIVersionToggle';
 export { WorkerDetailV2 } from './WorkerDetail.v2';
@@ -82,6 +87,7 @@ export { WorkerDetailV2 } from './WorkerDetail.v2';
 // New Account Type Components
 export { AppointmentsScreen } from './AppointmentsScreen';
 export { AvailabilityCalendar } from './AvailabilityCalendar';
+export { ManageAvailabilityScreen } from './ManageAvailabilityScreen';
 export { WorkerAvailabilitySettings } from './WorkerAvailabilitySettings';
 
 // Freelancer Screens
@@ -98,8 +104,10 @@ export { AllJobsScreen } from './AllJobsScreen';
 export { AllJobsScreenWrapper } from './AllJobsScreenWrapper';
 export { ApplicationsTab } from './ApplicationsTab';
 export { DashboardTab } from './DashboardTab';
+export { WorkerPublicBookingsTab } from './WorkerPublicBookingsTab';
 export { EditJobScreen } from './EditJobScreen';
 export { EditJobScreenWrapper } from './EditJobScreenWrapper';
 export { JobDetailScreen } from './JobDetailScreen';
 export { JobDetailScreenWrapper } from './JobDetailScreenWrapper';
+export { ApplicantJobPostingScreen } from './ApplicantJobPostingScreen';
 export { PostJobScreen } from './PostJobScreen';

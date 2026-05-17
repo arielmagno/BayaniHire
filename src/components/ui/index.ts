@@ -16,4 +16,5 @@ export { Avatar, AvatarGroup } from './Avatar';
 export { Confetti } from './Confetti';
 export { JobPostSuccessModal } from './JobPostSuccessModal';
 export { Logo, LogoBadge } from './Logo';
+export { LocationMapPreview } from './LocationMapPreview';
 export { VerificationBadge, VerificationCheckmark, VerificationLevel } from './VerificationBadge';

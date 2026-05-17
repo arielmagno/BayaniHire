@@ -421,7 +421,9 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
                     </p>
                   )}
 
-                  {application.status === 'pending' && (
+                  {application.status === 'pending' &&
+                    job.status === 'active' &&
+                    !job.hiredFreelancerId && (
                     <div className="flex gap-2">
                       <Button
                         variant="outline"

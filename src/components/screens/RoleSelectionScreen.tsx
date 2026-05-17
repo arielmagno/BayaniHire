@@ -7,6 +7,7 @@
 import { motion } from 'framer-motion';
 import { ArrowRight, Briefcase, Users, Wrench } from 'lucide-react';
 import React, { useState } from 'react';
+import { FEATURE_FLAGS } from '../../lib/featureFlags';
 import type { AccountType } from '../../types/matching';
 
 interface RoleSelectionScreenProps {
@@ -48,20 +49,24 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
         'Direct communication',
       ],
     },
-    {
-      id: 'both' as RoleOption,
-      icon: Users,
-      title: 'Both',
-      tagalog: 'Pareho',
-      description: 'Offer services and hire workers',
-      gradient: 'from-g50 to-g60',
-      benefits: [
-        'Dual profile access',
-        'Switch roles anytime',
-        'Full platform features',
-        'Community networking',
-      ],
-    },
+    ...(FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED
+      ? [
+          {
+            id: 'both' as RoleOption,
+            icon: Users,
+            title: 'Both',
+            tagalog: 'Pareho',
+            description: 'Offer services and hire workers',
+            gradient: 'from-g50 to-g60',
+            benefits: [
+              'Dual profile access',
+              'Switch roles anytime',
+              'Full platform features',
+              'Community networking',
+            ],
+          },
+        ]
+      : []),
   ];
 
   const handleSelect = (role: RoleOption) => {
@@ -159,14 +164,23 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
       </div>
 
       {/* Helper text */}
-      <motion.p
+      <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.6 }}
-        className="text-center font-body text-xs text-i3 mt-6 leading-relaxed"
+        className="text-center font-body text-xs text-i3 mt-6 leading-relaxed space-y-2 max-w-md mx-auto"
       >
-        You can change this later in your profile settings
-      </motion.p>
+        <p>
+          {FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED
+            ? 'You can change this later in your profile settings'
+            : 'Kailangan hiwalay na account kung gusto mong maging worker at employer — pumili muna ng isa.'}
+        </p>
+        {!FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED && (
+          <p className="text-i2">
+            Kung kailangan mong mag-worker at mag-hire, gumawa ng hiwalay na account sa bawat role.
+          </p>
+        )}
+      </motion.div>
     </div>
   );
 };

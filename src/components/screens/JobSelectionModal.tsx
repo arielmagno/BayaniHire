@@ -143,13 +143,14 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                   </p>
 
                   <div className="space-y-3">
-                    {jobs.map((job) => (
+                    {jobs.map((job, index) => (
                       <motion.button
-                        key={job.id}
+                        key={job.id || `employer-job-${index}`}
+                        type="button"
                         onClick={() => setSelectedJobId(job.id)}
                         whileTap={{ scale: 0.98 }}
                         className={cn(
-                          'w-full p-4 rounded-2xl border-2 transition-all text-left',
+                          'relative w-full p-4 rounded-2xl border-2 transition-all text-left',
                           selectedJobId === job.id
                             ? 'border-d60 bg-d10 shadow-md'
                             : 'border-line bg-wh hover:border-d30 hover:shadow-sm',
@@ -173,7 +174,9 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                           <div className="flex items-center gap-1 text-g50 font-semibold">
                             <TrendingUp className="w-3.5 h-3.5" />
                             <span>
-                              {formatPHP(job.budget.min)} - {formatPHP(job.budget.max)}
+                              {job.budget.min === job.budget.max
+                                ? formatPHP(job.budget.min)
+                                : `${formatPHP(job.budget.min)} - ${formatPHP(job.budget.max)}`}
                             </span>
                           </div>
 

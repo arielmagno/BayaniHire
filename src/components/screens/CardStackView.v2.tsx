@@ -5,8 +5,9 @@
  */
 
 import { AnimatePresence } from 'framer-motion';
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
+import { isProfileAvailableNow, profileMatchesSwipeFilters } from '../../lib/discoveryFilters';
 import { distanceKm, getInitials, getRandomAccentColor } from '../../lib/utils';
 import { UserProfile } from '../../types/matching';
 import { AdvancedFiltersModal } from './AdvancedFiltersModal';
@@ -26,6 +27,11 @@ interface CardStackViewV2Props {
   onMatchFound?: (matchedProfile: UserProfile) => void;
   onNavigateToMatches?: () => void; // Navigate to Mensahe tab after match
   onOpenChat?: (userId: string) => void; // Open direct chat with matched user
+  /** Logged-in user deferred profile setup: card tap shows quick peek only */
+  browseOnlyMode?: boolean;
+  onRequireCompleteProfile?: () => void;
+  /** When false, hide job apply UI on client profiles (e.g. guests / hirers). */
+  allowJobApply?: boolean;
 }
 
 /**
@@ -39,8 +45,9 @@ function enrichProfileForV2(profile: UserProfile, currentUser: UserProfile): Use
     accentColor: profile.accentColor || getRandomAccentColor(),
     initials: profile.initials || getInitials(profile.name),
     skill: profile.skill || profile.skills[0] || 'Skilled Worker',
-    isAvailable: profile.isAvailable ?? profile.availability?.availableNow ?? true,
-    hourlyRate: profile.hourlyRate || Math.floor(Math.random() * 200) + 150, // ₱150-350/hr
+    isAvailable: isProfileAvailableNow(profile),
+    hourlyRate: profile.hourlyRate,
+    dailyRate: profile.dailyRate,
     reviewCount: profile.reviewCount || Math.floor(Math.random() * 50) + 5,
     distance:
       profile.distance ||
@@ -67,6 +74,9 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   onViewProfile,
   onNavigateToMatches,
   onOpenChat,
+  browseOnlyMode = false,
+  onRequireCompleteProfile,
+  allowJobApply = true,
 }) => {
   const {
     cardStack,
@@ -76,6 +86,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
     swipe,
     dismissMatch,
     canLikeMore,
+    filters,
   } = useMatch();
 
   const [showDailyLimit, setShowDailyLimit] = useState(false);
@@ -85,21 +96,35 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
 
-  // Get visible profiles (current + next 2 for stacking effect)
-  const visibleCardIds = cardStack.slice(currentCardIndex, currentCardIndex + 3);
-  const visibleProfiles = visibleCardIds
-    .map((id) => profiles[id])
-    .filter(Boolean)
-    .map((profile) => enrichProfileForV2(profile, currentUser));
+  const filteredTailIds = useMemo(
+    () =>
+      cardStack
+        .slice(currentCardIndex)
+        .filter((id) => {
+          const p = profiles[id];
+          return p ? profileMatchesSwipeFilters(p, filters, currentUser) : false;
+        }),
+    [cardStack, currentCardIndex, profiles, filters, currentUser],
+  );
+
+  // Next cards that actually match quick filters (verified, available, distance, etc.)
+  const visibleProfiles = useMemo(
+    () =>
+      filteredTailIds
+        .slice(0, 3)
+        .map((id) => profiles[id])
+        .filter(Boolean)
+        .map((profile) => enrichProfileForV2(profile, currentUser)),
+    [filteredTailIds, profiles, currentUser],
+  );
+
+  const noCardsMatchFilters =
+    !isLoadingStack &&
+    cardStack.length > 0 &&
+    currentCardIndex < cardStack.length &&
+    filteredTailIds.length === 0;
 
   const currentProfile = visibleProfiles[0];
-
-  // Handle match notification
-  useEffect(() => {
-    if (newMatchId && currentProfile) {
-      setMatchedProfile(currentProfile);
-    }
-  }, [newMatchId, currentProfile]);
 
   const handleSwipe = async (profileId: string, direction: 'like' | 'pass') => {
     if (!canLikeMore() && direction === 'like') {
@@ -113,11 +138,11 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
 
       const result = await swipe(profileId, direction);
 
-      // Check if it's a match
-      if (result.isMatch && onMatchFound) {
+      if (result.isMatch) {
         const matchedProf = profiles[profileId];
         if (matchedProf) {
-          onMatchFound(matchedProf);
+          setMatchedProfile(matchedProf);
+          onMatchFound?.(matchedProf);
         }
       }
     } catch (error: any) {
@@ -236,7 +261,29 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
     );
   }
 
-  // Empty state
+  if (noCardsMatchFilters) {
+    return (
+      <>
+        <SwipeFilterBar
+          onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
+          profileCount={0}
+        />
+        <div className="flex-1 flex flex-col items-center justify-center px-8 pb-24 text-center bg-bg">
+          <p className="font-brand text-lg font-bold text-i0 mb-2">Walang tumugma sa filter</p>
+          <p className="font-body text-sm text-i2 leading-relaxed max-w-sm">
+            Subukan i-off ang <strong className="text-i0">Verified</strong> o <strong className="text-i0">Available</strong>,
+            o luwagan ang layo (km).
+          </p>
+        </div>
+        <AdvancedFiltersModal
+          isOpen={showAdvancedFilters}
+          onClose={() => setShowAdvancedFilters(false)}
+        />
+      </>
+    );
+  }
+
+  // Empty state (stack exhausted)
   if (visibleProfiles.length === 0) {
     return (
       <>
@@ -258,7 +305,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
       {/* Filter Bar */}
       <SwipeFilterBar
         onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
-        profileCount={cardStack.length - currentCardIndex}
+        profileCount={filteredTailIds.length}
       />
 
       {/* Card Stack Area */}
@@ -302,6 +349,9 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
           onLike={handleLikeFromModal}
           onPass={handlePassFromModal}
           isMatched={false}
+          browseOnlyMode={browseOnlyMode}
+          onRequireCompleteProfile={onRequireCompleteProfile}
+          allowJobApply={allowJobApply}
         />
       )}
     </div>

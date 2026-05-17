@@ -16,9 +16,12 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import type { JobApplication, JobPosting } from '../types/matching';
 import { db } from './firebase';
+import { getOrCreateConversation, sendMessage } from './messagingAPI';
+import { getUserProfile } from './userAPI';
 
 /**
  * Create a new job posting
@@ -75,7 +78,6 @@ export async function getJobPosting(jobId: string): Promise<JobPosting | null> {
 
     const data = jobSnap.data();
     return {
-      id: jobSnap.id,
       ...data,
       postedAt:
         data.postedAt instanceof Timestamp ? data.postedAt.toDate() : new Date(data.postedAt),
@@ -97,6 +99,7 @@ export async function getJobPosting(jobId: string): Promise<JobPosting | null> {
           : data.completedAt
             ? new Date(data.completedAt)
             : undefined,
+      id: jobSnap.id,
     } as JobPosting;
   } catch (error) {
     console.error('Error fetching job posting:', error);
@@ -130,7 +133,6 @@ export async function getMyJobPostings(
     querySnapshot.forEach((doc) => {
       const data = doc.data();
       jobs.push({
-        id: doc.id,
         ...data,
         postedAt:
           data.postedAt instanceof Timestamp ? data.postedAt.toDate() : new Date(data.postedAt),
@@ -152,6 +154,7 @@ export async function getMyJobPostings(
             : data.completedAt
               ? new Date(data.completedAt)
               : undefined,
+        id: doc.id,
       } as JobPosting);
     });
 
@@ -176,7 +179,6 @@ export async function getAllActiveJobs(): Promise<JobPosting[]> {
     querySnapshot.forEach((doc) => {
       const data = doc.data();
       jobs.push({
-        id: doc.id,
         ...data,
         postedAt:
           data.postedAt instanceof Timestamp ? data.postedAt.toDate() : new Date(data.postedAt),
@@ -192,6 +194,7 @@ export async function getAllActiveJobs(): Promise<JobPosting[]> {
             : data.startDate
               ? new Date(data.startDate)
               : undefined,
+        id: doc.id,
       } as JobPosting);
     });
 
@@ -244,7 +247,7 @@ export async function updateJobStatus(jobId: string, status: JobPosting['status'
       status,
     };
 
-    if (status === 'completed' || status === 'filled') {
+    if (status === 'filled') {
       updateData.completedAt = serverTimestamp();
     }
 
@@ -300,7 +303,6 @@ export async function searchJobs(filters: {
     querySnapshot.forEach((doc) => {
       const data = doc.data();
       jobs.push({
-        id: doc.id,
         ...data,
         postedAt:
           data.postedAt instanceof Timestamp ? data.postedAt.toDate() : new Date(data.postedAt),
@@ -316,6 +318,7 @@ export async function searchJobs(filters: {
             : data.startDate
               ? new Date(data.startDate)
               : undefined,
+        id: doc.id,
       } as JobPosting);
     });
 
@@ -357,30 +360,36 @@ export async function applyToJob(
   message?: string,
 ): Promise<string> {
   try {
+    const jobRef = doc(db, 'jobs', jobId);
+    const jobSnap = await getDoc(jobRef);
+    if (!jobSnap.exists()) {
+      throw new Error('Walang ganitong job.');
+    }
+    const jd = jobSnap.data();
+    if (jd.hirerId === freelancerId) {
+      throw new Error('Hindi ka maaaring mag-apply sa sarili mong post.');
+    }
+    if (jd.status !== 'active') {
+      throw new Error('Hindi na tumatanggap ng applications ang job na ito.');
+    }
+    if (typeof jd.hiredFreelancerId === 'string' && jd.hiredFreelancerId.trim().length > 0) {
+      throw new Error('May nai-hire na para sa post na ito — isang worker lang bawat job.');
+    }
+
     const applicationsRef = collection(db, 'jobApplications');
 
-    const application: Omit<JobApplication, 'id'> = {
+    const docRef = await addDoc(applicationsRef, {
       jobId,
       freelancerId,
       status: 'pending',
-      appliedAt: new Date(),
-      message,
-    };
-
-    const docRef = await addDoc(applicationsRef, {
-      ...application,
+      coverLetter: message ?? '',
       appliedAt: serverTimestamp(),
     });
 
-    // Increment applicants count on job
-    const jobRef = doc(db, 'jobs', jobId);
-    const jobSnap = await getDoc(jobRef);
-    if (jobSnap.exists()) {
-      const currentCount = jobSnap.data().applicantsCount || 0;
-      await updateDoc(jobRef, {
-        applicantsCount: currentCount + 1,
-      });
-    }
+    const currentCount = typeof jd.applicantsCount === 'number' ? jd.applicantsCount : 0;
+    await updateDoc(jobRef, {
+      applicantsCount: currentCount + 1,
+    });
 
     console.log('✅ Job application created:', docRef.id);
     return docRef.id;
@@ -404,7 +413,6 @@ export async function getJobApplications(jobId: string): Promise<JobApplication[
     querySnapshot.forEach((doc) => {
       const data = doc.data();
       applications.push({
-        id: doc.id,
         ...data,
         appliedAt:
           data.appliedAt instanceof Timestamp ? data.appliedAt.toDate() : new Date(data.appliedAt),
@@ -414,6 +422,7 @@ export async function getJobApplications(jobId: string): Promise<JobApplication[
             : data.respondedAt
               ? new Date(data.respondedAt)
               : undefined,
+        id: doc.id,
       } as JobApplication);
     });
 
@@ -425,14 +434,211 @@ export async function getJobApplications(jobId: string): Promise<JobApplication[
 }
 
 /**
- * Mark a job as completed with hired freelancer
+ * Current user's application for a job (if any). Used for worker read-only job view.
  */
+export async function getFreelancerApplicationForJob(
+  jobId: string,
+  freelancerId: string,
+): Promise<JobApplication | null> {
+  try {
+    const applicationsRef = collection(db, 'jobApplications');
+    const q = query(
+      applicationsRef,
+      where('jobId', '==', jobId),
+      where('freelancerId', '==', freelancerId),
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return null;
+    const d = snap.docs[0];
+    const data = d.data();
+    return {
+      ...data,
+      appliedAt:
+        data.appliedAt instanceof Timestamp ? data.appliedAt.toDate() : new Date(data.appliedAt),
+      respondedAt:
+        data.respondedAt instanceof Timestamp
+          ? data.respondedAt.toDate()
+          : data.respondedAt
+            ? new Date(data.respondedAt)
+            : undefined,
+      id: d.id,
+    } as JobApplication;
+  } catch (error) {
+    console.error('Error fetching freelancer application:', error);
+    throw error;
+  }
+}
+
+async function sendJobApplicationSystemLine(
+  hirerId: string,
+  peerId: string,
+  body: string,
+  jobId: string,
+): Promise<void> {
+  const [hirer, peer] = await Promise.all([getUserProfile(hirerId), getUserProfile(peerId)]);
+  if (!hirer || !peer) return;
+
+  const hirerDetails = {
+    name: hirer.name,
+    photoURL: hirer.photoURL || '',
+    skills: hirer.skills || [],
+  };
+  const peerDetails = {
+    name: peer.name,
+    photoURL: peer.photoURL || '',
+    skills: peer.skills || [],
+  };
+
+  const conversationId = await getOrCreateConversation(
+    hirerId,
+    peerId,
+    hirerDetails,
+    peerDetails,
+  );
+
+  await sendMessage(conversationId, hirerId, peerId, body, 'system', { jobId });
+}
+
+/**
+ * Hire exactly one worker for a job; mark others not selected and notify via in-chat system messages.
+ */
+export async function hireApplicantForJob(
+  jobId: string,
+  hirerId: string,
+  applicationId: string,
+): Promise<void> {
+  const jobRef = doc(db, 'jobs', jobId);
+  const jobSnap = await getDoc(jobRef);
+  if (!jobSnap.exists()) {
+    throw new Error('Job not found');
+  }
+  const job = jobSnap.data();
+  if (job.hirerId !== hirerId) {
+    throw new Error('Not your job');
+  }
+  if (job.status !== 'active') {
+    throw new Error('Hindi na active ang job.');
+  }
+  if (typeof job.hiredFreelancerId === 'string' && job.hiredFreelancerId.trim().length > 0) {
+    throw new Error('May nai-hire na — isang worker lang bawat post.');
+  }
+
+  const hiredAppRef = doc(db, 'jobApplications', applicationId);
+  const hiredAppSnap = await getDoc(hiredAppRef);
+  if (!hiredAppSnap.exists()) {
+    throw new Error('Application not found');
+  }
+  const hiredApp = hiredAppSnap.data();
+  if (hiredApp.jobId !== jobId) {
+    throw new Error('Application does not belong to this job');
+  }
+  const hiredFreelancerId = hiredApp.freelancerId as string;
+
+  const appsQ = query(collection(db, 'jobApplications'), where('jobId', '==', jobId));
+  const appsSnap = await getDocs(appsQ);
+
+  const batch = writeBatch(db);
+  batch.update(jobRef, {
+    status: 'filled',
+    hiredFreelancerId,
+    completedAt: serverTimestamp(),
+  });
+
+  const rejectFreelancerIds: string[] = [];
+  appsSnap.forEach((d) => {
+    const data = d.data();
+    const fid = data.freelancerId as string;
+    if (d.id === applicationId) {
+      batch.update(d.ref, {
+        status: 'accepted',
+        respondedAt: serverTimestamp(),
+      });
+      return;
+    }
+    if (data.status === 'pending') {
+      batch.update(d.ref, {
+        status: 'rejected',
+        respondedAt: serverTimestamp(),
+      });
+      if (fid !== hiredFreelancerId) {
+        rejectFreelancerIds.push(fid);
+      }
+    }
+  });
+
+  await batch.commit();
+
+  const title = (job.title as string) || 'Trabaho';
+  await sendJobApplicationSystemLine(
+    hirerId,
+    hiredFreelancerId,
+    `BayaniHire: Congrats! Napili kang manggagawa para sa "${title}". Makipag-usap sa client para sa susunod na hakbang.`,
+    jobId,
+  );
+
+  for (const fid of rejectFreelancerIds) {
+    await sendJobApplicationSystemLine(
+      hirerId,
+      fid,
+      `BayaniHire: Salamat sa application mo sa "${title}". Napili na ang ibang manggagawa para sa post na ito.`,
+      jobId,
+    );
+  }
+}
+
+/**
+ * Reject a single pending applicant; notifies via in-chat system message.
+ */
+export async function rejectJobApplication(
+  jobId: string,
+  hirerId: string,
+  applicationId: string,
+): Promise<void> {
+  const jobRef = doc(db, 'jobs', jobId);
+  const jobSnap = await getDoc(jobRef);
+  if (!jobSnap.exists()) {
+    throw new Error('Job not found');
+  }
+  const job = jobSnap.data();
+  if (job.hirerId !== hirerId) {
+    throw new Error('Not your job');
+  }
+  if (typeof job.hiredFreelancerId === 'string' && job.hiredFreelancerId.trim().length > 0) {
+    throw new Error('Tapos na ang hiring para sa job na ito.');
+  }
+
+  const appRef = doc(db, 'jobApplications', applicationId);
+  const appSnap = await getDoc(appRef);
+  if (!appSnap.exists()) {
+    throw new Error('Application not found');
+  }
+  const app = appSnap.data();
+  if (app.jobId !== jobId) {
+    throw new Error('Application does not belong to this job');
+  }
+  if (app.status !== 'pending') {
+    return;
+  }
+
+  await updateDoc(appRef, {
+    status: 'rejected',
+    respondedAt: serverTimestamp(),
+  });
+
+  const title = (job.title as string) || 'Trabaho';
+  await sendJobApplicationSystemLine(
+    hirerId,
+    app.freelancerId as string,
+    `BayaniHire: Salamat sa application mo sa "${title}". Hindi ito napili ngayon; maaari kang mag-apply sa iba pang post.`,
+    jobId,
+  );
+}
 export async function markJobAsCompleted(jobId: string, hiredFreelancerId: string): Promise<void> {
   try {
     const jobRef = doc(db, 'jobs', jobId);
 
     await updateDoc(jobRef, {
-      status: 'completed',
+      status: 'filled',
       hiredFreelancerId,
       completedAt: serverTimestamp(),
     });

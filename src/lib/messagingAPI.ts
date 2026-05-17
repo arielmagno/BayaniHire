@@ -71,6 +71,38 @@ export async function getOrCreateConversation(
   return conversationDoc.id;
 }
 
+/** One-shot fetch of all conversations for picker UIs (review request, etc.). */
+export async function fetchConversationsOnce(userId: string): Promise<Conversation[]> {
+  const conversationsRef = collection(db, CONVERSATIONS_COLLECTION);
+  const q = query(conversationsRef, where('participants', 'array-contains', userId));
+  const snapshot = await getDocs(q);
+
+  const conversations: Conversation[] = snapshot.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      participants: data.participants,
+      participantDetails: data.participantDetails,
+      lastMessage: data.lastMessage
+        ? {
+            text: data.lastMessage.text,
+            timestamp:
+              data.lastMessage.timestamp instanceof Timestamp
+                ? data.lastMessage.timestamp.toDate()
+                : new Date(),
+            senderId: data.lastMessage.senderId,
+          }
+        : undefined,
+      unreadCount: data.unreadCount || {},
+      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(),
+      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : new Date(),
+    };
+  });
+
+  conversations.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  return conversations;
+}
+
 /**
  * Send a message
  */
@@ -79,14 +111,8 @@ export async function sendMessage(
   senderId: string,
   receiverId: string,
   text: string,
-  type: 'text' | 'location' | 'rate-offer' = 'text',
-  metadata?: {
-    jobId?: string;
-    invitationId?: string;
-    location?: { lat: number; lng: number; address: string };
-    amount?: number;
-    status?: 'pending' | 'accepted' | 'declined';
-  },
+  type: Message['type'] = 'text',
+  metadata?: Message['metadata'],
 ): Promise<string> {
   const batch = writeBatch(db);
 
@@ -270,14 +296,35 @@ export async function markMessagesAsRead(conversationId: string, userId: string)
  * Convert Message to MessageUI for display
  */
 export function messageToUI(message: Message, currentUserId: string): MessageUI {
+  if (message.type === 'system') {
+    return {
+      id: message.id,
+      text: message.text,
+      sender: 'system',
+      timestamp: message.timestamp.toISOString(),
+      read: message.read,
+      type: 'system',
+      metadata: message.metadata,
+    };
+  }
+
+  const uiType: MessageUI['type'] =
+    message.type === 'location'
+      ? 'location'
+      : message.type === 'rate-offer'
+        ? 'rate-offer'
+        : message.type === 'system'
+          ? 'system'
+          : 'text';
+
   return {
     id: message.id,
     text: message.text,
     sender: message.senderId === currentUserId ? 'me' : 'them',
     timestamp: message.timestamp.toISOString(),
     read: message.read,
-    type: (message as any).type || 'text', // Default to 'text' if not specified
-    metadata: (message as any).metadata,
+    type: uiType,
+    metadata: message.metadata,
   };
 }
 

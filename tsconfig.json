@@ -1,4 +1,9 @@
 {
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/**/*.old.tsx"
+  ],
   "compilerOptions": {
     "target": "ES2022",
     "experimentalDecorators": true,

@@ -5,7 +5,7 @@
  */
 
 import { motion } from 'framer-motion';
-import { Heart, RotateCcw, Star, X } from 'lucide-react';
+import { Handshake, RotateCcw, Star, X } from 'lucide-react';
 import type { FC } from 'react';
 
 interface SwipeActionsProps {
@@ -68,12 +68,12 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
       whileTap={{ scale: 0.88 }}
       onClick={onLike}
       disabled={disabled}
-      aria-label="Like"
+      aria-label="Interested — job match"
       className="w-[58px] h-[58px] rounded-full bg-gradient-to-br from-d50 to-d60
                  flex items-center justify-center shadow-[0_6px_22px_rgba(12,168,152,.40)]
                  disabled:opacity-40 transition-opacity"
     >
-      <Heart size={24} color="white" strokeWidth={2.5} />
+      <Handshake size={24} color="white" strokeWidth={2.5} />
     </motion.button>
   </div>
 );

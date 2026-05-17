@@ -77,25 +77,25 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
   const config = {
     success: {
       icon: CheckCircle2,
-      gradient: 'from-pos to-[#20C674]',
+      gradient: 'from-d60 to-d70',
       iconBg: 'bg-wh/20',
       iconColor: 'text-wh',
     },
     error: {
       icon: XCircle,
-      gradient: 'from-neg to-[#E74B3C]',
+      gradient: 'from-neg to-[#C0392B]',
       iconBg: 'bg-wh/20',
       iconColor: 'text-wh',
     },
     warning: {
       icon: AlertCircle,
-      gradient: 'from-g50 to-[#FFBA08]',
+      gradient: 'from-a50 to-a60',
       iconBg: 'bg-wh/20',
       iconColor: 'text-wh',
     },
     info: {
       icon: Info,
-      gradient: 'from-d60 to-d70',
+      gradient: 'from-d70 to-d80',
       iconBg: 'bg-wh/20',
       iconColor: 'text-wh',
     },
@@ -117,7 +117,7 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
       className="pointer-events-auto"
     >
       <div
-        className={`relative bg-gradient-to-r ${gradient} backdrop-blur-lg shadow-2xl rounded-2xl p-4 pr-12 w-full border-2 border-wh/30`}
+        className={`relative bg-gradient-to-r ${gradient} backdrop-blur-lg shadow-[0_8px_32px_rgba(18,168,152,0.25)] rounded-2xl p-4 pr-12 w-full border border-wh/25`}
       >
         {/* Progress Bar */}
         <motion.div
@@ -135,7 +135,7 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
 
           {/* Content */}
           <div className="flex-1 min-w-0">
-            <h4 className="font-body font-semibold text-base text-wh mb-0.5">{toast.title}</h4>
+            <h4 className="font-brand font-bold text-base text-wh mb-0.5 tracking-tight">{toast.title}</h4>
             {toast.message && (
               <p className="font-body text-sm text-wh/90 leading-relaxed">{toast.message}</p>
             )}

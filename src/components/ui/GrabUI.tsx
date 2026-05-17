@@ -38,7 +38,7 @@ interface GrabBtnProps {
 }
 
 interface StatsCardProps {
-  stats: Array<{ value: string; label: string }>;
+  stats: Array<{ value: ReactNode; label: string; sublabel?: string }>;
   className?: string;
 }
 
@@ -264,10 +264,15 @@ export function StatsCard({ stats, className }: StatsCardProps) {
         gridTemplateColumns: `repeat(${stats.length}, 1fr)`,
       }}
     >
-      {stats.map(({ value, label }, i) => (
+      {stats.map(({ value, label, sublabel }, i) => (
         <div key={i} className="bg-white p-3.5 text-center">
-          <div className="font-brand font-bold text-[15px] text-[#1A1209]">{value}</div>
-          <div className="font-body text-[11px] text-[#7A6E63] mt-0.5">{label}</div>
+          <div className="font-brand font-bold text-[15px] text-i0">{value}</div>
+          <div className="font-body text-[11px] font-semibold uppercase tracking-wide text-i2 mt-1">
+            {label}
+          </div>
+          {sublabel ? (
+            <div className="font-body text-[10px] text-i3 mt-0.5 leading-snug">{sublabel}</div>
+          ) : null}
         </div>
       ))}
     </div>

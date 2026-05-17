@@ -3,6 +3,13 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": ["node_modules", ".git", "firebase-debug.log", "firebase-debug.*.log", "*.local"]
+    }
+  ],
   "storage": {
     "rules": "storage.rules"
   },
@@ -21,14 +28,23 @@
       "port": 9099
     },
     "firestore": {
-      "port": 8080
+      "port": 8288
     },
     "storage": {
       "port": 9199
     },
+    "functions": {
+      "port": 5001
+    },
+    "hub": {
+      "port": 4460
+    },
+    "logging": {
+      "port": 4540
+    },
     "ui": {
       "enabled": true,
-      "port": 4001
+      "port": 4120
     },
     "singleProjectMode": true
   }

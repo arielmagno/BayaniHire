@@ -7,6 +7,19 @@
 import { PAYMONGO_CONFIG, SUBSCRIPTION_TIERS, BOOST_PRICING } from './constants';
 import type { SubscriptionTier, PaymentMethodId } from './constants';
 
+/** When false, client-side PayMongo calls throw — enable only with keys configured. */
+export function isPayMongoClientLive(): boolean {
+  return import.meta.env.VITE_PAYMONGO_CLIENT_ENABLED === 'true';
+}
+
+function assertPayMongoClientCallsEnabled(): void {
+  if (!isPayMongoClientLive()) {
+    throw new Error(
+      'PayMongo client is disabled. Set VITE_PAYMONGO_CLIENT_ENABLED=true and configure keys when ready.',
+    );
+  }
+}
+
 export interface PaymentIntent {
   id: string;
   amount: number;
@@ -48,6 +61,7 @@ export async function createPaymentIntent(
   description: string,
   metadata?: Record<string, any>
 ): Promise<PaymentIntent> {
+  assertPayMongoClientCallsEnabled();
   const response = await fetch(`${PAYMONGO_CONFIG.apiUrl}/payment_intents`, {
     method: 'POST',
     headers: {
@@ -99,6 +113,7 @@ export async function attachPaymentMethod(
   },
   returnUrl: string
 ): Promise<PaymentIntent> {
+  assertPayMongoClientCallsEnabled();
   // Step 1: Create payment method
   const pmResponse = await fetch(`${PAYMONGO_CONFIG.apiUrl}/payment_methods`, {
     method: 'POST',
@@ -170,6 +185,7 @@ export async function createSubscription(
   tier: 'pro' | 'premier',
   paymentMethodId: string
 ): Promise<Subscription> {
+  assertPayMongoClientCallsEnabled();
   const tierConfig = SUBSCRIPTION_TIERS[tier];
   
   // This should call your Firebase Function endpoint
@@ -259,6 +275,7 @@ export async function purchaseBoost(
  * Cancel subscription
  */
 export async function cancelSubscription(userId: string): Promise<void> {
+  assertPayMongoClientCallsEnabled();
   await fetch('/api/subscriptions/cancel', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -270,6 +287,7 @@ export async function cancelSubscription(userId: string): Promise<void> {
  * Get subscription status
  */
 export async function getSubscriptionStatus(userId: string): Promise<Subscription | null> {
+  assertPayMongoClientCallsEnabled();
   const response = await fetch(`/api/subscriptions/status?userId=${userId}`);
   
   if (!response.ok) {
@@ -287,7 +305,14 @@ export function verifyWebhookSignature(
   signature: string,
   secret: string
 ): boolean {
-  // PayMongo uses HMAC SHA256 for webhook verification
-  // Implementation should be on server-side (Firebase Functions)
-  return true; // Placeholder
+  if (!isPayMongoClientLive()) {
+    console.warn(
+      'verifyWebhookSignature: client stub returns false; verify webhooks in Firebase Functions.',
+    );
+    return false;
+  }
+  void payload;
+  void signature;
+  void secret;
+  throw new Error('Implement HMAC SHA256 webhook verification on the server (Firebase Functions).');
 }

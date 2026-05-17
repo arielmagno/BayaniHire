@@ -6,7 +6,7 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Award, Briefcase, Sliders, Target, X } from 'lucide-react';
+import { Award, Briefcase, Clock, Sliders, Target, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
 import { cn } from '../../lib/utils';
@@ -185,19 +185,62 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                     <div className="w-8 h-8 bg-d60 rounded-lg flex items-center justify-center">
                       <Award className="w-4 h-4 text-white" />
                     </div>
-                    <span className="font-body font-semibold text-sm text-i0">
-                      Verified workers only
-                    </span>
+                    <div>
+                      <span className="font-body font-semibold text-sm text-i0 block">
+                        Verified workers only
+                      </span>
+                      <span className="font-body text-xs text-i3">ID checks at verified badge</span>
+                    </div>
                   </div>
-                  <div className="relative">
-                    <input
-                      type="checkbox"
-                      checked={localFilters.verifiedOnly}
-                      onChange={(e) => updateLocalFilter('verifiedOnly', e.target.checked)}
-                      className="sr-only peer"
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={localFilters.verifiedOnly}
+                    onClick={() => updateLocalFilter('verifiedOnly', !localFilters.verifiedOnly)}
+                    className={cn(
+                      'relative w-11 h-6 rounded-full transition-colors flex-shrink-0',
+                      localFilters.verifiedOnly ? 'bg-d60' : 'bg-line',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200',
+                        localFilters.verifiedOnly ? 'translate-x-5' : 'translate-x-0',
+                      )}
                     />
-                    <div className="w-11 h-6 bg-line peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-d60/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-d60"></div>
+                  </button>
+                </div>
+
+                {/* Available now */}
+                <div className="flex items-center justify-between p-3 bg-d5 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 bg-pos rounded-lg flex items-center justify-center">
+                      <Clock className="w-4 h-4 text-white" />
+                    </div>
+                    <div>
+                      <span className="font-body font-semibold text-sm text-i0 block">
+                        Available now
+                      </span>
+                      <span className="font-body text-xs text-i3">Puwedeng magsimula agad</span>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={localFilters.availableNow}
+                    onClick={() => updateLocalFilter('availableNow', !localFilters.availableNow)}
+                    className={cn(
+                      'relative w-11 h-6 rounded-full transition-colors flex-shrink-0',
+                      localFilters.availableNow ? 'bg-pos' : 'bg-line',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200',
+                        localFilters.availableNow ? 'translate-x-5' : 'translate-x-0',
+                      )}
+                    />
+                  </button>
                 </div>
               </div>
 

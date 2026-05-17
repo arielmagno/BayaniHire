@@ -39,6 +39,13 @@ service cloud.firestore {
         && (data.get('address', '') is string && data.get('address', '').size() <= 500);
     }
 
+    // --- App reference data (skills list, etc.) — read-only for signed-in users ---
+    match /appMetadata/{docId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow write: if false;
+    }
+
     match /users/{userId} {
       // Allow reading any user's profile for matching and conversations
       // Note: Consider moving sensitive data to a separate private collection in production
@@ -62,16 +69,153 @@ service cloud.firestore {
           (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['kbCreditBalance'])) ||
           // Action: V2 Profile Updates (any profile fields)
           incoming().diff(existing()).affectedKeys().hasAny([
-            'accountType', 'isAvailable', 'availabilityCalendar', 'lastActive', 
-            'portfolioItems', 'bio', 'tagline', 'skills', 'location', 'hourlyRate',
+            'accountType', 'isAvailable', 'availability', 'availabilityCalendar', 'lastActive',
+            'portfolioItems', 'bio', 'tagline', 'skills', 'location', 'hourlyRate', 'dailyRate', 'dailyRateMax', 'dailyRateMode',
+            'preferredPaymentMethod', 'yearsOfExperience',
             'photoURL', 'name', 'certifications', 'testimonials', 'workHistory',
             'languages', 'serviceAreas', 'accentColor', 'paymentMethods', 
             'companyInfo', 'totalJobsPosted', 'activeJobsCount', 'totalHires',
             'rating', 'ratingAsHirer', 'reviewCount', 'totalEarnings',
-            'responseTime', 'completionRate', 'verificationTier'
+            'responseTime', 'completionRate', 'verificationTier',
+            'identityVerificationStatus', 'identityVerificationSubmittedAt',
+            'identityVerificationIdURL', 'identityVerificationRejectionReason',
+            'profileSetupDeferred', 'referralCode', 'referredBy', 'type',
+            'phone', 'contactAddress', 'pendingInvitations'
           ])
         ))
       );
+    }
+
+    // --- Bookings (employer clientId books worker workerId) ---
+    function isValidBookingCreate(data) {
+      return data.clientId == request.auth.uid
+        && data.workerId is string && data.workerId.size() > 0 && data.workerId != data.clientId
+        && data.status == 'pending_worker'
+        && data.scheduledAt is timestamp
+        && (data.durationHours is int || data.durationHours is float)
+        && data.durationHours >= 0.5 && data.durationHours <= 120
+        && data.bookingDays is int && data.bookingDays >= 1 && data.bookingDays <= 14
+        && data.bookingDateKeys is list
+        && data.bookingDateKeys.size() >= 1 && data.bookingDateKeys.size() <= 14
+        && data.bookingDays == data.bookingDateKeys.size()
+        && data.pricingMode in ['full_day', 'half_day', 'hourly']
+        && (data.hoursPerSession is int || data.hoursPerSession is float)
+        && (
+          data.pricingMode == 'hourly'
+            ? data.hoursPerSession >= 0.5 && data.hoursPerSession <= 24
+            : data.hoursPerSession == 0
+        )
+        && data.workerMessage is string && data.workerMessage.size() == 0
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 2000
+        && data.location is string && data.location.size() > 0 && data.location.size() <= 500
+        && data.attachmentPhotoURL is string && data.attachmentPhotoURL.size() <= 2000
+        && data.locationLat is float && data.locationLat >= -90 && data.locationLat <= 90
+        && data.locationLng is float && data.locationLng >= -180 && data.locationLng <= 180
+        && data.timeSlotLabel is string && data.timeSlotLabel.size() > 0 && data.timeSlotLabel.size() <= 80
+        && (data.hourlyRateSnapshot is int || data.hourlyRateSnapshot is float) && data.hourlyRateSnapshot >= 0
+        && (data.totalSnapshot is int || data.totalSnapshot is float) && data.totalSnapshot >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function bookingWorkerRespond(prev) {
+      return prev.workerId == request.auth.uid
+        && prev.status in ['pending_worker', 'pending']
+        && incoming().clientId == prev.clientId
+        && incoming().workerId == prev.workerId
+        && incoming().status in ['confirmed', 'declined', 'changes_requested']
+        && incoming().workerMessage is string && incoming().workerMessage.size() <= 500
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'workerMessage']);
+    }
+
+    function bookingClientCancelAwaiting(prev) {
+      return prev.clientId == request.auth.uid
+        && prev.status in ['pending_worker', 'pending']
+        && incoming().clientId == prev.clientId
+        && incoming().workerId == prev.workerId
+        && incoming().status == 'cancelled'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+    }
+
+    /** Employer starts job after worker confirmed acceptance. */
+    function bookingClientLifecycleStart(prev) {
+      return prev.clientId == request.auth.uid
+        && prev.status == 'confirmed'
+        && incoming().clientId == prev.clientId
+        && incoming().workerId == prev.workerId
+        && incoming().status == 'in_progress'
+        && incoming().jobStartedAt is timestamp
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'jobStartedAt']);
+    }
+
+    function validBookingCompletionPhotoList(urls) {
+      return urls is list && urls.size() >= 0 && urls.size() <= 4
+        && (urls.size() < 1 || (urls[0] is string && urls[0].size() <= 2000))
+        && (urls.size() < 2 || (urls[1] is string && urls[1].size() <= 2000))
+        && (urls.size() < 3 || (urls[2] is string && urls[2].size() <= 2000))
+        && (urls.size() < 4 || (urls[3] is string && urls[3].size() <= 2000));
+    }
+
+    /** Employer marks booking complete + required feedback (workers see in realtime). */
+    function bookingClientLifecycleComplete(prev) {
+      return prev.clientId == request.auth.uid
+        && prev.status == 'in_progress'
+        && incoming().clientId == prev.clientId
+        && incoming().workerId == prev.workerId
+        && incoming().status == 'completed'
+        && incoming().jobCompletedAt is timestamp
+        && incoming().completionFeedback is string
+        && incoming().completionFeedback.size() >= 10
+        && incoming().completionFeedback.size() <= 2000
+        && incoming().completionRating is int
+        && incoming().completionRating >= 1
+        && incoming().completionRating <= 5
+        && incoming().wouldRehireWorker is bool
+        && validBookingCompletionPhotoList(incoming().completionPhotoURLs)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'updatedAt', 'jobCompletedAt',
+          'completionFeedback', 'completionRating', 'wouldRehireWorker', 'completionPhotoURLs'
+        ]);
+    }
+
+    match /bookings/{bookingId} {
+      allow read: if isSignedIn() && (
+        resource == null ||
+        resource.data.clientId == request.auth.uid ||
+        resource.data.workerId == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidBookingCreate(incoming());
+      allow update: if isSignedIn() && resource != null && (
+        bookingWorkerRespond(existing())
+        || bookingClientCancelAwaiting(existing())
+        || bookingClientLifecycleStart(existing())
+        || bookingClientLifecycleComplete(existing())
+      );
+      allow delete: if false;
+    }
+
+    /** Public-safe rows for freelancer profile work history (no clientId / address). */
+    match /bookingPublicSnapshots/{bookingId} {
+      function bookingData() {
+        return get(/databases/$(database)/documents/bookings/$(bookingId)).data;
+      }
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() &&
+        exists(/databases/$(database)/documents/bookings/$(bookingId)) &&
+        (bookingData().clientId == request.auth.uid || bookingData().workerId == request.auth.uid) &&
+        incoming().bookingId == bookingId &&
+        incoming().workerId == bookingData().workerId &&
+        incoming().bookingStatus in ['confirmed', 'in_progress', 'completed'] &&
+        incoming().headline.size() > 0 && incoming().headline.size() <= 200 &&
+        incoming().pricingMode in ['full_day', 'half_day', 'hourly'] &&
+        request.resource.data.keys().hasOnly([
+          'bookingId', 'workerId', 'headline', 'pricingMode', 'bookingDateKeys',
+          'bookingDays', 'timeSlotLabel', 'totalSnapshot', 'bookingStatus',
+          'jobCompletedAt', 'completionRating', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() &&
+        exists(/databases/$(database)/documents/bookings/$(bookingId)) &&
+        (bookingData().clientId == request.auth.uid || bookingData().workerId == request.auth.uid);
     }
 
     // --- Listings ---
@@ -137,11 +281,12 @@ service cloud.firestore {
     }
 
     match /likes/{likeId} {
-      // Users can read their own likes
+      // Users can read likes they sent OR received (needed for mutual-match checks)
       // Allow reading non-existent documents (for checking mutual matches)
       allow read: if isSignedIn() && (
         resource == null || 
-        resource.data.userId == request.auth.uid
+        resource.data.userId == request.auth.uid ||
+        resource.data.targetId == request.auth.uid
       );
       
       // Users can create their own like documents
@@ -355,6 +500,28 @@ service cloud.firestore {
         && data.budget.type in ['hourly', 'fixed', 'daily'];
     }
 
+    function jobApplicantsCountBefore(job) {
+      return job.keys().hasAll(['applicantsCount']) && job.applicantsCount is int
+        ? job.applicantsCount
+        : 0;
+    }
+
+    function isJobApplicantApplicantsCountBump() {
+      return isSignedIn()
+        && existing().hirerId != request.auth.uid
+        && existing().status == 'active'
+        && !(
+          existing().keys().hasAll(['hiredFreelancerId'])
+          && existing().hiredFreelancerId is string
+          && existing().hiredFreelancerId.size() > 0
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly(['applicantsCount'])
+        && incoming().hirerId == existing().hirerId
+        && incoming().status == existing().status
+        && incoming().applicantsCount
+          == jobApplicantsCountBefore(existing()) + 1;
+    }
+
     match /jobs/{jobId} {
       // Anyone can read active jobs
       allow read: if isSignedIn();
@@ -364,8 +531,9 @@ service cloud.firestore {
         && isValidJobPosting(incoming())
         && incoming().hirerId == request.auth.uid;
       
-      // Job owner or hired freelancer can update
+      // Job owner or hired freelancer can update; applicants may increment applicantsCount by 1
       allow update: if isSignedIn() && (
+        isJobApplicantApplicantsCountBump() ||
         existing().hirerId == request.auth.uid || 
         existing().hiredFreelancerId == request.auth.uid ||
         isAdmin()
@@ -386,8 +554,8 @@ service cloud.firestore {
         isAdmin()
       );
       
-      // Freelancers can apply to jobs
-      allow create: if isSignedIn() && isEmailVerified()
+      // Freelancers can apply to jobs (no email gate — consistent with likes / dev testing)
+      allow create: if isSignedIn()
         && incoming().freelancerId == request.auth.uid
         && incoming().status == 'pending';
       
@@ -515,6 +683,21 @@ service cloud.firestore {
       
       // No deletes
       allow delete: if false;
+    }
+
+    // --- Web push tokens (FCM) — writable only by owner; read by Cloud Functions (admin bypass) ---
+    function isValidPushTokens(data) {
+      return data.tokens is list
+        && data.tokens.size() > 0
+        && data.tokens.size() <= 25
+        && data.updatedAt is timestamp;
+    }
+
+    match /pushTokens/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create, update: if isSignedIn() && userId == request.auth.uid && isValidPushTokens(incoming());
+      allow delete: if isSignedIn() && userId == request.auth.uid;
     }
 
     // --- Presence (User Online Status) ---

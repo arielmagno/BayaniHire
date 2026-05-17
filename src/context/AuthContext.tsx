@@ -14,6 +14,7 @@ import { auth } from '../lib/firebase';
 import { getPendingInvitationsCount } from '../lib/invitationAPI';
 import { initializePresenceTracking } from '../lib/presenceAPI';
 import { getReviews } from '../lib/reviewAPI';
+import { tryRegisterWebPushForUser } from '../lib/push/registerWebPush';
 import { createUserProfile, getUserProfile } from '../lib/userAPI';
 import type { UserProfile } from '../types/matching';
 
@@ -26,6 +27,10 @@ interface AuthContextType {
   signUpWithEmail: (email: string, password: string, name: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Re-opens ProfileSetupWizard while logged in (e.g. deferred users completing setup). */
+  profileWizardOpen: boolean;
+  openProfileSetupWizard: () => void;
+  closeProfileSetupWizard: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -34,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileWizardOpen, setProfileWizardOpen] = useState(false);
 
   const loadFullProfile = async (userId: string): Promise<UserProfile | null> => {
     try {
@@ -133,6 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         console.log('👤 Auth state: Not logged in');
         setProfile(null);
+        setProfileWizardOpen(false);
       }
 
       console.log('🏁 Setting loading to false');
@@ -159,6 +166,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     console.log('🟢 Initializing presence tracking for user:', user.uid);
     const cleanupPresence = initializePresenceTracking(user.uid);
+
+    void tryRegisterWebPushForUser(user.uid);
 
     return () => {
       console.log('🔴 Cleaning up presence tracking');
@@ -229,6 +238,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     try {
+      setProfileWizardOpen(false);
+      try {
+        sessionStorage.setItem('bayani_post_signout_flow', '1');
+      } catch {
+        /* ignore */
+      }
       await firebaseSignOut(auth);
       console.log('👋 Signed out');
     } catch (error) {
@@ -248,6 +263,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signUpWithEmail,
         signInWithEmail,
         signOut,
+        profileWizardOpen,
+        openProfileSetupWizard: () => setProfileWizardOpen(true),
+        closeProfileSetupWizard: () => setProfileWizardOpen(false),
       }}
     >
       {children}

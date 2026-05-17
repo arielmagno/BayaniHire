@@ -6,9 +6,9 @@
 
 import {
   ArrowLeft,
+  Bookmark,
   Calendar,
   CheckCircle2,
-  Heart,
   Lock,
   MapPin,
   MessageCircle,
@@ -29,6 +29,7 @@ interface WorkerDetailV2Props {
   onMessage: () => void;
   onBook: () => void;
   onCall?: () => void;
+  showBookCta?: boolean;
   // ✅ REVAMP 2026: Credit management for unlock
   currentCredits?: number;
   onUnlockContact?: (workerId: string) => Promise<boolean>;
@@ -40,6 +41,7 @@ export const WorkerDetailV2: React.FC<WorkerDetailV2Props> = ({
   onMessage,
   onBook,
   onCall,
+  showBookCta = true,
   currentCredits = 0,
   onUnlockContact,
 }) => {
@@ -172,8 +174,13 @@ export const WorkerDetailV2: React.FC<WorkerDetailV2Props> = ({
         <StatsCard
           stats={[
             {
-              value: worker.hourlyRate ? formatPHP(worker.hourlyRate) + '/hr' : 'N/A',
-              label: 'Hourly Rate',
+              value:
+                worker.dailyRate != null && worker.dailyRate > 0
+                  ? formatPHP(worker.dailyRate, 'day')
+                  : worker.hourlyRate
+                    ? formatPHP(worker.hourlyRate, 'hr')
+                    : 'N/A',
+              label: worker.dailyRate != null && worker.dailyRate > 0 ? 'Araw-araw' : 'Rate',
             },
             {
               value: worker.responseTime ? `${worker.responseTime}h` : 'N/A',
@@ -544,11 +551,19 @@ export const WorkerDetailV2: React.FC<WorkerDetailV2Props> = ({
           onClick={() => {}}
           className="flex-shrink-0 px-4 py-[15px] rounded-[14px] bg-[#F5F2EE] border border-[#E2DDD8] cursor-pointer flex items-center justify-center gap-1.5"
         >
-          <Heart size={17} strokeWidth={2} className="text-[#12A898]" />
+          <Bookmark size={17} strokeWidth={2} className="text-[#12A898]" />
           <span className="font-body font-semibold text-[14px] text-[#36291A]">Save</span>
         </button>
         <div className="flex-1">
-          <GrabBtn label="Book This Worker" onClick={onBook} icon={Calendar} color="#FF5F1F" />
+          {showBookCta ? (
+            <GrabBtn label="Book This Worker" onClick={onBook} icon={Calendar} color="#FF5F1F" />
+          ) : (
+            <div className="flex h-full min-h-[52px] items-center justify-center rounded-[14px] border border-[#E2DDD8] bg-[#F5F2EE] px-3">
+              <p className="text-center font-body text-[11px] font-medium text-[#7A6E63]">
+                Booking: employers / clients only
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>
