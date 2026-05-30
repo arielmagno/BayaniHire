@@ -25,13 +25,13 @@ export const CompleteProfilePrompt: FC<CompleteProfilePromptProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-i0/60 backdrop-blur-sm z-[110]"
+            className="fixed inset-0 bg-i0/60 backdrop-blur-sm z-[1000]"
           />
           <motion.div
             initial={{ opacity: 0, scale: 0.92, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: 12 }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[111] max-w-md mx-auto"
+            className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[1001] max-w-md mx-auto"
           >
             <div className="bg-wh rounded-3xl shadow-2xl overflow-hidden border border-line">
               <button

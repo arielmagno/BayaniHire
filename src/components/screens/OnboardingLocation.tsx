@@ -101,17 +101,17 @@ export const OnboardingLocation: React.FC<OnboardingLocationProps> = ({ onFinish
         animate={{ opacity: 1, y: 0 }}
       >
         <h1 className="font-brand text-2xl font-extrabold text-i0 mb-1">
-          Saan ang trabaho / saang lugar ka?
+          Where is your job / where are you located?
         </h1>
         <p className="font-body text-sm text-i2">
-          Piliin sa mapa o i-type — dapat tumugma ang pin at text field.
+          Choose on the map or type — the pin and text field should match.
         </p>
       </motion.div>
 
       <div className="max-w-md mx-auto w-full flex-1 flex flex-col gap-5">
         <div className="relative">
           <label className="block font-body text-sm font-bold text-i0 mb-2">
-            Lokasyon * <span className="font-normal text-i3">(auto mula sa mapa / GPS)</span>
+            Location * <span className="font-normal text-i3">(auto from map / GPS)</span>
           </label>
           <input
             type="text"
@@ -125,20 +125,20 @@ export const OnboardingLocation: React.FC<OnboardingLocationProps> = ({ onFinish
             onBlur={() => {
               blurTimer.current = window.setTimeout(() => setOpen(false), 180);
             }}
-            placeholder="Hal. Lahug, Cebu City — may auto-complete"
+            placeholder="e.g. Lahug, Cebu City — with auto-complete"
             className="w-full px-4 py-3.5 bg-wh border-2 border-line rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm"
           />
           {reverseBusy ? (
             <p className="text-xs text-d60 font-body font-semibold mt-1">
-              Kinukuha ang lugar mula sa pin...
+              Getting location from pin...
             </p>
           ) : searching ? (
-            <p className="text-xs text-i3 font-body mt-1">Naghahanap...</p>
+            <p className="text-xs text-i3 font-body mt-1">Searching...</p>
           ) : (
             suggestions.length === 0 &&
             query.trim().length >= 2 && (
               <p className="text-xs text-i3 font-body mt-1">
-                Walang tugma — subukan ang ibang spelling.
+                No matches found — try a different spelling.
               </p>
             )
           )}
@@ -164,14 +164,13 @@ export const OnboardingLocation: React.FC<OnboardingLocationProps> = ({ onFinish
 
         <p className="font-body text-xs text-i2 leading-relaxed -mt-2">
           <MapPin className="w-3.5 h-3.5 text-d60 inline-block mr-1 align-text-bottom" />
-          Pindutin ang <strong className="text-i1">Gumitin ang lokasyon ko</strong> sa mapa kung papayag
-          ang browser — maaaring humingi ng pahintulot sa location.
+          Dragging or tapping the map updates your position. Make sure your browser location permission is enabled for GPS auto-detection.
         </p>
       </div>
 
       <div className="fixed bottom-0 left-0 right-0 p-5 bg-bg/95 backdrop-blur border-t border-line max-w-lg mx-auto w-full">
         <Button size="lg" fullWidth onClick={handleContinue} disabled={!canContinue}>
-          Magpatuloy
+          Continue
         </Button>
       </div>
     </div>

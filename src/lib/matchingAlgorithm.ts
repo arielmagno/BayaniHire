@@ -4,7 +4,8 @@ import {
   UserPreferences, 
   MatchScore, 
   CardStack, 
-  Like 
+  Like,
+  Match 
 } from '../types/matching';
 import { MatchReason } from '../types/safety';
 

@@ -5,16 +5,8 @@
 
 import { UserProfile } from '../types/matching';
 
-/**
- * Check if profile setup is complete
- * Returns true if user has completed minimum required fields
- */
-export function isProfileComplete(profile: UserProfile | null): boolean {
+export function isProfileActuallyComplete(profile: UserProfile | null): boolean {
   if (!profile) return false;
-
-  if (profile.profileSetupDeferred === true) {
-    return true;
-  }
 
   // Required for all users
   const hasBasicInfo =
@@ -29,6 +21,7 @@ export function isProfileComplete(profile: UserProfile | null): boolean {
   if (profile.type === 'both') {
     const workerOk =
       !!profile.skills?.length &&
+      hasProfessionalHeadline(profile) &&
       !!(profile.bio && profile.bio.length >= 20) &&
       hasRate(profile) &&
       !!profile.phone?.trim();
@@ -40,6 +33,7 @@ export function isProfileComplete(profile: UserProfile | null): boolean {
     return !!(
       profile.skills &&
       profile.skills.length > 0 &&
+      hasProfessionalHeadline(profile) &&
       profile.bio &&
       profile.bio.length >= 20 &&
       hasRate(profile)
@@ -48,6 +42,7 @@ export function isProfileComplete(profile: UserProfile | null): boolean {
 
   if (profile.accountType === 'hiring-manager') {
     return !!(
+      hasProfessionalHeadline(profile) &&
       profile.bio &&
       profile.bio.length >= 10 &&
       profile.phone &&
@@ -60,10 +55,34 @@ export function isProfileComplete(profile: UserProfile | null): boolean {
   return true;
 }
 
+/**
+ * Check if profile setup is complete
+ * Returns true if user has completed minimum required fields
+ */
+export function isProfileComplete(profile: UserProfile | null): boolean {
+  if (!profile) return false;
+
+  if (profile.profileSetupDeferred === true) {
+    return true;
+  }
+
+  return isProfileActuallyComplete(profile);
+}
+
 function hasRate(profile: UserProfile): boolean {
+  const skillsWithRates = profile.skillsWithRates ?? [];
+  const hasSkillRate = skillsWithRates.some(
+    (entry) => typeof entry.rate === 'number' && entry.rate > 0,
+  );
+  if (hasSkillRate) return true;
+
   const d = profile.dailyRate;
   const h = profile.hourlyRate;
   return (typeof d === 'number' && d > 0) || (typeof h === 'number' && h > 0);
+}
+
+function hasProfessionalHeadline(profile: UserProfile): boolean {
+  return Boolean(profile.tagline && profile.tagline.trim().length > 0);
 }
 
 /**
@@ -149,9 +168,14 @@ export function calculateProfileCompletion(profile: UserProfile | null): number 
   }
 
   // Worker (and legacy / unset accountType — same as freelancer onboarding)
+  if (hasProfessionalHeadline(profile)) score += 10;
   if (profile.bio && profile.bio.length >= 20) score += 20;
   if (profile.skills && profile.skills.length >= 1) score += 15;
-  if ((profile.dailyRate && profile.dailyRate > 0) || (profile.hourlyRate && profile.hourlyRate > 0)) {
+  if (
+    (profile.dailyRate && profile.dailyRate > 0) ||
+    (profile.hourlyRate && profile.hourlyRate > 0) ||
+    (profile.skillsWithRates ?? []).some((entry) => entry.rate > 0)
+  ) {
     score += 15;
   }
   if (profile.portfolioItems && profile.portfolioItems.length > 0) score += 15;

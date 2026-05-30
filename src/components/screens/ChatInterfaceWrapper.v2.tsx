@@ -4,7 +4,7 @@
  */
 
 import { Loader2 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { isBookableWorkerProfile } from '../../lib/bookingAPI';
 import {
@@ -12,6 +12,9 @@ import {
   messageToUI,
   sendMessage as sendMessageAPI,
   subscribeToMessages,
+  setTypingStatus,
+  subscribeToConversation,
+  uploadChatImage,
 } from '../../lib/messagingAPI';
 import { subscribeToUserPresence } from '../../lib/presenceAPI';
 import { effectiveOpenForWorkToday } from '../../lib/availabilityTodaySync';
@@ -33,6 +36,12 @@ interface ChatInterfaceWrapperV2Props {
   onCompleteJob?: () => void;
   /** When false, hides QR/demo job shortcuts (workers). Booking cards still control real jobs when present. */
   allowLegacyJobShortcuts?: boolean;
+  /**
+   * Whether the current user and otherUser have BOTH swiped right on each other.
+   * When false, only 1 message is allowed (ice-breaker), and the input is then
+   * locked with a "Match muna para makipag-usap" prompt.
+   */
+  isMutualMatch?: boolean;
 }
 
 function isOpenForWork(profile: UserProfile | null): boolean {
@@ -58,6 +67,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   onStartJob,
   onCompleteJob,
   allowLegacyJobShortcuts = true,
+  isMutualMatch = true,
 }) => {
   const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -69,6 +79,11 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   const [jobStatus, setJobStatus] = useState<'not-started' | 'in-progress' | 'completed'>(
     'not-started',
   );
+  const [otherUserTyping, setOtherUserTyping] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isTypingRef = useRef(false);
 
   useEffect(() => {
     const unsub = subscribeUserProfile(otherUserId, (profile) => {
@@ -117,15 +132,176 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   }, [conversationId, user]);
 
   useEffect(() => {
+    if (!conversationId || !otherUserId) return;
+    const unsubscribe = subscribeToConversation(conversationId, (convo) => {
+      const typingMap = convo.typing || {};
+      setOtherUserTyping(!!typingMap[otherUserId]);
+    });
+    return unsubscribe;
+  }, [conversationId, otherUserId]);
+
+  const updateTypingLocal = useCallback(
+    async (isTyping: boolean) => {
+      if (!user?.uid || !conversationId) return;
+      if (isTypingRef.current === isTyping) return;
+      isTypingRef.current = isTyping;
+      try {
+        await setTypingStatus(conversationId, user.uid, isTyping);
+      } catch (err) {
+        console.error('Error setting typing status:', err);
+      }
+    },
+    [user?.uid, conversationId]
+  );
+
+  const handleInputChange = useCallback(
+    (value: string) => {
+      if (!user?.uid || !conversationId) return;
+      void updateTypingLocal(true);
+
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+
+      typingTimeoutRef.current = setTimeout(() => {
+        void updateTypingLocal(false);
+      }, 2500);
+    },
+    [user?.uid, conversationId, updateTypingLocal]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+      }
+      if (user?.uid && conversationId && isTypingRef.current) {
+        void setTypingStatus(conversationId, user.uid, false);
+      }
+    };
+  }, [conversationId, user?.uid]);
+
+  useEffect(() => {
     const stored = localStorage.getItem(`jobStatus_${conversationId}`);
     if (stored && ['not-started', 'in-progress', 'completed'].includes(stored)) {
       setJobStatus(stored as typeof jobStatus);
     }
   }, [conversationId]);
 
+  // Pinned/Archived state management
+  const [isPinned, setIsPinned] = useState(false);
+  const [isArchived, setIsArchived] = useState(false);
+
+  useEffect(() => {
+    if (!conversationId || !otherUserId) return;
+
+    const pinned = localStorage.getItem('pinnedMatches');
+    if (pinned) {
+      try {
+        const parsed = JSON.parse(pinned);
+        setIsPinned(parsed.includes(otherUserId));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    const archived = localStorage.getItem('archivedConversations');
+    if (archived) {
+      try {
+        const parsed = JSON.parse(archived);
+        setIsArchived(parsed.includes(conversationId));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  }, [conversationId, otherUserId]);
+
+  const handlePinToggle = useCallback(() => {
+    const pinned = localStorage.getItem('pinnedMatches');
+    let pinnedList: string[] = [];
+    if (pinned) {
+      try {
+        pinnedList = JSON.parse(pinned);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    const index = pinnedList.indexOf(otherUserId);
+    if (index > -1) {
+      pinnedList.splice(index, 1);
+      setIsPinned(false);
+    } else {
+      pinnedList.push(otherUserId);
+      setIsPinned(true);
+    }
+    localStorage.setItem('pinnedMatches', JSON.stringify(pinnedList));
+  }, [otherUserId]);
+
+  const handleArchiveToggle = useCallback(() => {
+    const archived = localStorage.getItem('archivedConversations');
+    let archivedList: string[] = [];
+    if (archived) {
+      try {
+        archivedList = JSON.parse(archived);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    const index = archivedList.indexOf(conversationId);
+    if (index > -1) {
+      archivedList.splice(index, 1);
+      setIsArchived(false);
+    } else {
+      archivedList.push(conversationId);
+      setIsArchived(true);
+    }
+    localStorage.setItem('archivedConversations', JSON.stringify(archivedList));
+  }, [conversationId]);
+
+  const handleDeleteConversation = useCallback(() => {
+    if (
+      window.confirm(
+        'Are you sure you want to delete this conversation? This will hide it from your messages list.'
+      )
+    ) {
+      const deleted = localStorage.getItem('deletedConversations');
+      let deletedList: string[] = [];
+      if (deleted) {
+        try {
+          deletedList = JSON.parse(deleted);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+      if (!deletedList.includes(conversationId)) {
+        deletedList.push(conversationId);
+        localStorage.setItem('deletedConversations', JSON.stringify(deletedList));
+      }
+      onBack();
+    }
+  }, [conversationId, onBack]);
+
   const handleSendMessage = useCallback(
     async (text: string, type?: Message['type'], metadata?: Message['metadata']) => {
       if (!user || !conversationId) return;
+
+      // ── Pre-match 1-message gate ───────────────────────────────────────────
+      if (!isMutualMatch) {
+        const mySentCount = messages.filter(
+          (m) => m.senderId === user.uid && m.type !== 'system',
+        ).length;
+        if (mySentCount >= 1) {
+          // Already sent 1 ice-breaker — silently block.
+          return;
+        }
+      }
+      // ─────────────────────────────────────────────────────────────────────
+
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = null;
+      }
+      void updateTypingLocal(false);
 
       setSending(true);
       try {
@@ -137,14 +313,31 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
           type ?? 'text',
           metadata,
         );
-        console.log('✅ Message sent');
       } catch (error) {
         console.error('❌ Error sending message:', error);
       } finally {
         setSending(false);
       }
     },
-    [user, conversationId, otherUserId],
+    [user, conversationId, otherUserId, isMutualMatch, messages, updateTypingLocal],
+  );
+
+  const handleUploadImage = useCallback(
+    async (file: File) => {
+      if (!user?.uid || !conversationId) return;
+      setIsUploadingImage(true);
+      try {
+        const downloadUrl = await uploadChatImage(conversationId, file);
+        await handleSendMessage('Sent an image attachment', 'image', {
+          imageUrl: downloadUrl,
+        });
+      } catch (error) {
+        console.error('❌ Error uploading chat image:', error);
+      } finally {
+        setIsUploadingImage(false);
+      }
+    },
+    [user?.uid, conversationId, handleSendMessage]
   );
 
   const handleStartJob = () => {
@@ -196,6 +389,14 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     [handleSendMessage],
   );
 
+  // Count how many messages the current user has sent (for pre-match gate)
+  const mySentCount = useMemo(
+    () => messages.filter((m) => m.senderId === user?.uid && m.type !== 'system').length,
+    [messages, user?.uid],
+  );
+  const isPreMatch = !isMutualMatch;
+  const preMatchLocked = isPreMatch && mySentCount >= 1;
+
   if (loading) {
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-bg">
@@ -232,6 +433,17 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
       onViewPortfolio={onViewPortfolio}
       onSchedule={onSchedule}
       onShareLocation={onShareLocation}
+      isPreMatch={isPreMatch}
+      preMatchLocked={preMatchLocked}
+      otherUserTyping={otherUserTyping}
+      onUploadImage={handleUploadImage}
+      isUploadingImage={isUploadingImage}
+      onInputChange={handleInputChange}
+      isPinned={isPinned}
+      isArchived={isArchived}
+      onPinToggle={handlePinToggle}
+      onArchiveToggle={handleArchiveToggle}
+      onDeleteConversation={handleDeleteConversation}
       onStartJob={
         suppressLegacyJobControls
           ? undefined

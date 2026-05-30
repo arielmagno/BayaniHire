@@ -22,6 +22,7 @@ import type { JobApplication, JobPosting } from '../types/matching';
 import { db } from './firebase';
 import { getOrCreateConversation, sendMessage } from './messagingAPI';
 import { getUserProfile } from './userAPI';
+import { createNotification } from './notificationAPI';
 
 /**
  * Create a new job posting
@@ -381,6 +382,7 @@ export async function applyToJob(
     const docRef = await addDoc(applicationsRef, {
       jobId,
       freelancerId,
+      employerId: jd.hirerId,
       status: 'pending',
       coverLetter: message ?? '',
       appliedAt: serverTimestamp(),
@@ -390,6 +392,26 @@ export async function applyToJob(
     await updateDoc(jobRef, {
       applicantsCount: currentCount + 1,
     });
+
+    // Real-time Notification Trigger: worker_interest
+    try {
+      const applicantProfile = await getUserProfile(freelancerId);
+      const applicantName = applicantProfile?.name || 'A skilled worker';
+      await createNotification(
+        jd.hirerId,
+        'worker_interest',
+        'New Worker Interest',
+        `${applicantName} is interested in your job post "${jd.title}"`,
+        {
+          applicationId: docRef.id,
+          jobId,
+          senderId: freelancerId,
+          senderName: applicantName,
+        }
+      );
+    } catch (err) {
+      console.error('Failed to create notification for job application:', err);
+    }
 
     console.log('✅ Job application created:', docRef.id);
     return docRef.id;
@@ -544,7 +566,7 @@ export async function hireApplicantForJob(
     completedAt: serverTimestamp(),
   });
 
-  const rejectFreelancerIds: string[] = [];
+  const rejectApplicants: Array<{ freelancerId: string; applicationId: string }> = [];
   appsSnap.forEach((d) => {
     const data = d.data();
     const fid = data.freelancerId as string;
@@ -561,7 +583,7 @@ export async function hireApplicantForJob(
         respondedAt: serverTimestamp(),
       });
       if (fid !== hiredFreelancerId) {
-        rejectFreelancerIds.push(fid);
+        rejectApplicants.push({ freelancerId: fid, applicationId: d.id });
       }
     }
   });
@@ -569,6 +591,24 @@ export async function hireApplicantForJob(
   await batch.commit();
 
   const title = (job.title as string) || 'Trabaho';
+
+  // Real-time Notification Trigger for the hired worker
+  try {
+    await createNotification(
+      hiredFreelancerId,
+      'application_update',
+      'Application Accepted',
+      `Congratulations! You have been hired for the job: "${title}"`,
+      {
+        applicationId,
+        jobId,
+        senderId: hirerId,
+      }
+    );
+  } catch (err) {
+    console.error('Failed to create accepted notification:', err);
+  }
+
   await sendJobApplicationSystemLine(
     hirerId,
     hiredFreelancerId,
@@ -576,10 +616,27 @@ export async function hireApplicantForJob(
     jobId,
   );
 
-  for (const fid of rejectFreelancerIds) {
+  for (const app of rejectApplicants) {
+    // Real-time Notification Trigger for rejected workers
+    try {
+      await createNotification(
+        app.freelancerId,
+        'application_update',
+        'Application Update',
+        `Thank you for applying. Another worker was selected for: "${title}"`,
+        {
+          applicationId: app.applicationId,
+          jobId,
+          senderId: hirerId,
+        }
+      );
+    } catch (err) {
+      console.error('Failed to create rejected notification:', err);
+    }
+
     await sendJobApplicationSystemLine(
       hirerId,
-      fid,
+      app.freelancerId,
       `BayaniHire: Salamat sa application mo sa "${title}". Napili na ang ibang manggagawa para sa post na ito.`,
       jobId,
     );
@@ -626,6 +683,24 @@ export async function rejectJobApplication(
   });
 
   const title = (job.title as string) || 'Trabaho';
+
+  // Real-time Notification Trigger for rejected worker
+  try {
+    await createNotification(
+      app.freelancerId as string,
+      'application_update',
+      'Application Update',
+      `Your application for "${title}" was not selected.`,
+      {
+        applicationId,
+        jobId,
+        senderId: hirerId,
+      }
+    );
+  } catch (err) {
+    console.error('Failed to create single rejected notification:', err);
+  }
+
   await sendJobApplicationSystemLine(
     hirerId,
     app.freelancerId as string,
@@ -685,3 +760,51 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
 function toRad(deg: number): number {
   return deg * (Math.PI / 180);
 }
+
+export async function getWorkerAppliedJobIds(workerId: string): Promise<string[]> {
+  try {
+    const q = query(
+      collection(db, 'jobApplications'),
+      where('freelancerId', '==', workerId)
+    );
+    const snap = await getDocs(q);
+    const jobIds: string[] = [];
+    snap.forEach((d) => {
+      const data = d.data();
+      if (data.jobId) {
+        jobIds.push(data.jobId);
+      }
+    });
+    return jobIds;
+  } catch (error) {
+    console.error('Error fetching worker applied job IDs:', error);
+    return [];
+  }
+}
+
+export async function getJobApplication(applicationId: string): Promise<JobApplication | null> {
+  try {
+    const appRef = doc(db, 'jobApplications', applicationId);
+    const appSnap = await getDoc(appRef);
+    if (!appSnap.exists()) {
+      return null;
+    }
+    const data = appSnap.data();
+    return {
+      ...data,
+      appliedAt:
+        data.appliedAt instanceof Timestamp ? data.appliedAt.toDate() : new Date(data.appliedAt),
+      respondedAt:
+        data.respondedAt instanceof Timestamp
+          ? data.respondedAt.toDate()
+          : data.respondedAt
+            ? new Date(data.respondedAt)
+            : undefined,
+      id: appSnap.id,
+    } as JobApplication;
+  } catch (error) {
+    console.error('Error fetching job application:', error);
+    throw error;
+  }
+}
+

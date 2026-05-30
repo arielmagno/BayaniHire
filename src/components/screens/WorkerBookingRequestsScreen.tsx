@@ -165,7 +165,7 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
 
       {selected ? (
         <div
-          className="fixed inset-0 z-[60] flex items-end justify-center bg-i0/45 p-4 sm:items-center"
+          className="fixed inset-0 z-[1000] flex items-end justify-center bg-i0/45 p-4 sm:items-center"
           role="dialog"
           aria-modal
         >

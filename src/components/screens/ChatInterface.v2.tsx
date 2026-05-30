@@ -23,6 +23,7 @@ import {
   DollarSign,
   Eye,
   Image as ImageIcon,
+  Lock,
   MapPin,
   MessageCircle,
   Paperclip,
@@ -30,6 +31,12 @@ import {
   Shield,
   Star,
   Zap,
+  Check,
+  CheckCheck,
+  Pin,
+  Archive,
+  Trash2,
+  MoreVertical,
 } from 'lucide-react';
 import { Map, Marker } from 'pigeon-maps';
 import React, { useEffect, useRef, useState } from 'react';
@@ -76,6 +83,7 @@ interface ChatInterfaceV2Props {
   onShareLocation?: () => void;
   onStartJob?: () => void;
   onCompleteJob?: () => void;
+  onCall?: () => void;
   /** When false, hides rate negotiation (e.g. worker-to-worker chat). */
   showNegotiate?: boolean;
   /** Sender's portfolio (when non-empty, quick-share is available). */
@@ -93,6 +101,25 @@ interface ChatInterfaceV2Props {
     images?: string[];
     skills?: string[];
   }) => void;
+  /**
+   * True when this conversation was created before a mutual match.
+   * Shows a 1-message ice-breaker notice.
+   */
+  isPreMatch?: boolean;
+  /**
+   * True when isPreMatch=true AND the current user has already sent 1 message.
+   * Locks the input and shows a "match first" prompt.
+   */
+  preMatchLocked?: boolean;
+  otherUserTyping?: boolean;
+  onUploadImage?: (file: File) => Promise<void> | void;
+  isUploadingImage?: boolean;
+  onInputChange?: (value: string) => void;
+  isPinned?: boolean;
+  isArchived?: boolean;
+  onPinToggle?: () => void;
+  onArchiveToggle?: () => void;
+  onDeleteConversation?: () => void;
 }
 
 export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
@@ -121,13 +148,24 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   showNegotiate = true,
   myPortfolioItems = [],
   onSharePortfolioItem,
+  isPreMatch = false,
+  preMatchLocked = false,
+  otherUserTyping = false,
+  onUploadImage,
+  isUploadingImage = false,
+  onInputChange,
+  isPinned = false,
+  isArchived = false,
+  onPinToggle,
+  onArchiveToggle,
+  onDeleteConversation,
 }) => {
   const [inputText, setInputText] = useState('');
-  const [showPortfolioPicker, setShowPortfolioPicker] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [showRateNegotiation, setShowRateNegotiation] = useState(false);
   const [rateAmount, setRateAmount] = useState('');
   const [rateUnit, setRateUnit] = useState<'hour' | 'day' | 'milestone'>('hour');
-  const [showQuickReplies, setShowQuickReplies] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [showSafetyReminder, setShowSafetyReminder] = useState(messages.length === 0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -139,16 +177,24 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
     if (inputText.trim()) {
       onSendMessage(inputText.trim());
       setInputText('');
-      setShowQuickReplies(false);
     }
   };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && onUploadImage) {
+      void onUploadImage(file);
+    }
+  };
+
+  // Quick replies in English
   const quickReplies = [
-    "What's your rate?",
-    'Are you available tomorrow?',
-    'Can you send your location?',
-    'Do you have examples of your work?',
-    "Let's discuss the project details",
+    'What is your rate?',
+    'When are you available?',
+    'Do you have a portfolio?',
+    'Can we meet up?',
+    'Can you help me with my project?',
+    'Where are you based?',
   ];
 
   return (
@@ -163,7 +209,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           >
             <button
               onClick={onBack}
-              aria-label="Bumalik"
+              aria-label="Back"
               type="button"
               className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-full bg-d5 hover:bg-d10 active:scale-95 transition-all"
             >
@@ -188,24 +234,107 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                     <>
                       <span className="w-1.5 h-1.5 rounded-full bg-pos flex-shrink-0" />
                       <span className="font-body font-semibold text-xs text-pos truncate">
-                        Available para sa trabaho
+                        Available for work
                       </span>
                     </>
                   ) : (
                     <span className="font-body text-xs text-i3 truncate">
-                      {presenceOnline ? 'Aktibo sa app' : 'Offline'}
+                      {presenceOnline ? 'Active on app' : 'Offline'}
                     </span>
                   )}
                 </div>
               </div>
             </button>
 
-            <button
-              onClick={onViewProfile}
-              className="flex-shrink-0 w-11 h-11 rounded-full bg-d10 border border-d30 flex items-center justify-center hover:bg-d20 active:scale-95 transition-all"
-            >
-              <Eye className="w-5 h-5 text-d60" />
-            </button>
+            <div className="relative flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowMenu(!showMenu)}
+                aria-label="More options"
+                className="w-10 h-10 rounded-full bg-d5 hover:bg-d10 border border-line flex items-center justify-center transition-all active:scale-95"
+              >
+                <MoreVertical className="w-5 h-5 text-i1" />
+              </button>
+
+              <AnimatePresence>
+                {showMenu && (
+                  <>
+                    {/* Backdrop to close menu */}
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowMenu(false)}
+                    />
+                    
+                    {/* Dropdown Menu */}
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.95, y: -10 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 mt-2 w-56 bg-wh border border-line rounded-2xl shadow-xl z-50 overflow-hidden py-1.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onViewProfile();
+                          setShowMenu(false);
+                        }}
+                        className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-d5 transition-colors font-body text-sm text-i0 font-semibold"
+                      >
+                        <Eye className="w-4 h-4 text-i2" />
+                        View Profile
+                      </button>
+
+                      {onPinToggle && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onPinToggle();
+                            setShowMenu(false);
+                          }}
+                          className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-d5 transition-colors font-body text-sm text-i0 font-semibold"
+                        >
+                          <Pin className={cn('w-4 h-4 text-i2', isPinned ? 'fill-a50 text-a50' : '')} />
+                          {isPinned ? 'Unpin Chat' : 'Pin Chat'}
+                        </button>
+                      )}
+
+                      {onArchiveToggle && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onArchiveToggle();
+                            setShowMenu(false);
+                          }}
+                          className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-d5 transition-colors font-body text-sm text-i0 font-semibold"
+                        >
+                          <Archive className="w-4 h-4 text-i2" />
+                          {isArchived ? 'Unarchive Chat' : 'Archive Chat'}
+                        </button>
+                      )}
+
+                      {onDeleteConversation && (
+                        <div className="border-t border-line my-1.5" />
+                      )}
+
+                      {onDeleteConversation && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDeleteConversation();
+                            setShowMenu(false);
+                          }}
+                          className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-neg/5 text-neg transition-colors font-body text-sm font-bold"
+                        >
+                          <Trash2 className="w-4 h-4 text-neg" />
+                          Delete Chat
+                        </button>
+                      )}
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         <div className="px-5 py-3 bg-d10 border-b border-d30">
           <div className="flex items-center gap-4 flex-wrap">
@@ -277,16 +406,6 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               >
                 <MapPin className="w-4 h-4 text-i1" />
                 <span className="font-body font-bold text-sm text-i1">Location</span>
-              </button>
-            )}
-            {onSharePortfolioItem && myPortfolioItems.length > 0 && (
-              <button
-                onClick={() => setShowPortfolioPicker(true)}
-                className="flex items-center gap-2 bg-d10 hover:bg-d20 border border-d30 rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
-                type="button"
-              >
-                <ImageIcon className="w-4 h-4 text-d60" />
-                <span className="font-body font-bold text-sm text-d60">I-share ang portfolio</span>
               </button>
             )}
             {showNegotiate && (
@@ -541,6 +660,30 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                 </div>
               )}
 
+              {/* Image attachment message bubble */}
+              {msg.type === 'photo' && msg.metadata?.imageUrl && (
+                <div
+                  className={cn(
+                    'rounded-2xl overflow-hidden border max-w-sm',
+                    msg.sender === 'me'
+                      ? 'bg-d10 border-d30 rounded-br-md'
+                      : 'bg-wh border-line rounded-bl-md shadow-sm',
+                  )}
+                >
+                  <img
+                    src={msg.metadata.imageUrl}
+                    alt="Chat attachment"
+                    className="max-w-full max-h-60 object-cover w-full"
+                    style={{ pointerEvents: 'auto' }}
+                  />
+                  {msg.text && msg.text !== 'Sent an image attachment' && (
+                    <div className="px-4 py-2 bg-wh/30 backdrop-blur-sm border-t border-line/45">
+                      <p className="font-body text-sm text-i0 leading-relaxed">{msg.text}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Location message with map preview */}
               {msg.type === 'location' && msg.metadata?.location && (
                 <div
@@ -595,16 +738,40 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               <div className="flex items-center gap-2 mt-1">
                 <span className="font-body text-xs text-i3">{msg.timestamp}</span>
                 {msg.sender === 'me' && (
-                  <CheckCircle2
-                    className={cn('w-3 h-3', msg.read ? 'text-d60' : 'text-i3')}
-                    strokeWidth={2.5}
-                  />
+                  msg.read ? (
+                    <CheckCheck
+                      className="w-3.5 h-3.5 text-pos"
+                      strokeWidth={2.5}
+                    />
+                  ) : (
+                    <Check
+                      className="w-3.5 h-3.5 text-i3"
+                      strokeWidth={2.5}
+                    />
+                  )
                 )}
               </div>
             </div>
           </motion.div>
           );
         })}
+
+        {/* Typing indicator bubble */}
+        {otherUserTyping && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="flex items-end gap-2 mb-5 justify-start"
+          >
+            <Avatar src={matchPhoto} name={matchName} size={32} />
+            <div className="bg-wh/90 backdrop-blur-md border border-line rounded-2xl px-4 py-2 shadow-sm rounded-bl-md flex items-center gap-1 min-h-[36px]">
+              <span className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce" style={{ animationDelay: '0ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce" style={{ animationDelay: '150ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce" style={{ animationDelay: '300ms' }} />
+            </div>
+          </motion.div>
+        )}
 
         <div ref={messagesEndRef} />
       </div>
@@ -661,6 +828,28 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               </div>
               <span className="font-body text-sm text-i2">per {rateUnit}</span>
             </div>
+
+            {/* Quick Adjustment Presets */}
+            <div className="flex gap-2 mb-3">
+              {[-50, -20, 20, 50].map((adj) => {
+                const label = adj > 0 ? `+₱${adj}` : `-₱${Math.abs(adj)}`;
+                return (
+                  <button
+                    key={adj}
+                    type="button"
+                    onClick={() => {
+                      const current = parseFloat(rateAmount) || 0;
+                      const next = Math.max(0, current + adj);
+                      setRateAmount(next.toString());
+                    }}
+                    className="flex-1 py-2 rounded-lg font-body font-bold text-xs bg-white border border-g30 text-g50 hover:bg-g10 active:scale-95 transition-all"
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
             <button
               onClick={() => {
                 if (rateAmount && parseFloat(rateAmount) > 0) {
@@ -687,148 +876,121 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
         )}
       </AnimatePresence>
 
-      {/* Quick Replies */}
-      <AnimatePresence>
-        {showQuickReplies && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            className="px-5 py-3 bg-wh border-t border-line"
-          >
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-body font-bold text-sm text-i2">Quick Replies</span>
-              <button
-                onClick={() => setShowQuickReplies(false)}
-                className="font-body font-bold text-xs text-i3"
-              >
-                Close
-              </button>
-            </div>
-            <div className="flex gap-2 overflow-x-auto pb-2">
-              {quickReplies.map((reply, index) => (
-                <button
-                  key={index}
-                  onClick={() => {
-                    onSendMessage(reply);
-                    setShowQuickReplies(false);
-                  }}
-                  className="bg-d10 hover:bg-d20 border border-d30 rounded-xl px-4 py-2 font-body font-semibold text-sm text-d60 whitespace-nowrap transition-colors"
-                >
-                  {reply}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Premium Input bar — glass effect, Apoy send button */}
+      {/* ── Input bar ─────────────────────────────────────────────────────── */}
       <div
         className="px-4 py-3 bg-wh/95 backdrop-blur-md border-t border-line/60 flex-shrink-0"
         style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
       >
+        {/* Horizontal scrollable quick replies above input */}
+        {!preMatchLocked && (
+          <div className="flex gap-2 overflow-x-auto pb-2.5 mb-2 scrollbar-none">
+            {quickReplies.map((reply, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => {
+                  onSendMessage(reply);
+                }}
+                className="flex-shrink-0 bg-d10 hover:bg-d20 border border-d30 rounded-xl px-4 py-2 font-body font-semibold text-sm text-d60 whitespace-nowrap transition-colors active:scale-95"
+              >
+                {reply}
+              </button>
+            ))}
+          </div>
+        )}
+
         {!suppressLegacyJobControls && jobStatus === 'not-started' && onStartJob && (
           <button
             onClick={onStartJob}
             className="w-full bg-pos hover:bg-pos/90 text-wh rounded-2xl py-3.5 font-body font-bold text-base mb-3 transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-md"
           >
             <Zap className="w-5 h-5" />
-            Simulan ang trabaho kay {matchName}
+            Start work with {matchName}
           </button>
         )}
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowQuickReplies(!showQuickReplies)}
-            className="flex-shrink-0 w-11 h-11 rounded-full bg-d5 hover:bg-d10 border border-line flex items-center justify-center transition-all active:scale-95"
-          >
-            <MessageCircle className="w-5 h-5 text-d60" />
-          </button>
-
-          <div className="flex-1 flex items-center gap-2 bg-bg border-2 border-line rounded-2xl px-4 py-2.5 focus-within:border-d60 focus-within:ring-2 focus-within:ring-d10 transition-all">
-            <input
-              type="text"
-              placeholder="Mag-type ng mensahe..."
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
-              className="flex-1 bg-transparent font-body text-[16px] text-i0 outline-none placeholder:text-i3"
-            />
-            <button className="flex-shrink-0 text-i3 hover:text-i1 active:scale-90 transition-all">
-              <Paperclip size={18} strokeWidth={2} />
-            </button>
+        {/* ── Pre-match ice-breaker notice (sent 0 messages) ── */}
+        {isPreMatch && !preMatchLocked && (
+          <div className="flex items-center gap-2 mb-2 px-1">
+            <MessageCircle className="w-3.5 h-3.5 text-d60 flex-shrink-0" />
+            <p className="font-body text-xs text-d60 font-semibold">
+              Only one message before matching — make it memorable!
+            </p>
           </div>
+        )}
 
-          {/* Send — Apoy when active, muted when empty */}
-          <motion.button
-            onClick={handleSend}
-            disabled={!inputText.trim()}
-            whileTap={inputText.trim() ? { scale: 0.93 } : {}}
-            transition={{ type: 'spring', stiffness: 500, damping: 25 }}
-            style={inputText.trim() ? { boxShadow: 'var(--shadow-apoy)' } : {}}
-            className={cn(
-              'flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center transition-all',
-              inputText.trim() ? 'bg-a50' : 'bg-i0/10 cursor-not-allowed',
-            )}
-          >
-            <Send
-              size={18}
-              strokeWidth={2.5}
-              className={inputText.trim() ? 'text-wh' : 'text-i3'}
-            />
-          </motion.button>
-        </div>
-      </div>
-
-      <AnimatePresence>
-        {showPortfolioPicker && onSharePortfolioItem && myPortfolioItems.length > 0 ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[90] flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
-            role="dialog"
-            aria-modal
-          >
-            <motion.div
-              initial={{ y: 40 }}
-              animate={{ y: 0 }}
-              exit={{ y: 24 }}
-              className="w-full max-w-lg bg-wh rounded-t-3xl shadow-2xl max-h-[72vh] overflow-hidden flex flex-col"
-            >
-              <div className="px-5 py-4 border-b border-line flex items-center justify-between">
-                <span className="font-brand font-bold text-lg text-i0">Pumili ng portfolio</span>
+        {/* ── Pre-match LOCKED state (already sent 1 ice-breaker) ── */}
+        {preMatchLocked ? (
+          <div className="rounded-2xl bg-neg-bg border-2 border-neg/20 px-4 py-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-neg/10 flex items-center justify-center flex-shrink-0">
+              <Lock className="w-5 h-5 text-neg" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-body font-bold text-sm text-i0 leading-snug">
+                Match first to message more
+              </p>
+              <p className="font-body text-xs text-i2 mt-0.5">
+                They need to swipe you back to unlock the chat.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <div className="flex-1 flex items-center gap-2 bg-bg border-2 border-line rounded-2xl px-4 py-2.5 focus-within:border-d60 focus-within:ring-2 focus-within:ring-d10 transition-all">
+              <input
+                type="text"
+                placeholder="Type a message..."
+                value={inputText}
+                onChange={(e) => {
+                  setInputText(e.target.value);
+                  onInputChange?.(e.target.value);
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
+                className="flex-1 bg-transparent font-body text-[16px] text-i0 outline-none placeholder:text-i3"
+              />
+              {isUploadingImage ? (
+                <div className="w-5 h-5 border-2 border-d60 border-t-transparent rounded-full animate-spin flex-shrink-0" />
+              ) : (
                 <button
                   type="button"
-                  className="font-body font-bold text-d60 text-sm"
-                  onClick={() => setShowPortfolioPicker(false)}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex-shrink-0 text-i3 hover:text-i1 active:scale-90 transition-all"
+                  aria-label="Attach"
                 >
-                  Sarado
+                  <Paperclip size={18} strokeWidth={2} />
                 </button>
-              </div>
-              <div className="overflow-y-auto p-4 space-y-3">
-                {myPortfolioItems.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      onSharePortfolioItem(item);
-                      setShowPortfolioPicker(false);
-                    }}
-                    className="w-full text-left rounded-2xl border-2 border-line p-4 hover:border-d60 transition-colors"
-                  >
-                    <p className="font-brand font-bold text-i0">{item.title}</p>
-                    {item.description ? (
-                      <p className="font-body text-sm text-i2 mt-1 line-clamp-3">{item.description}</p>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+              )}
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                accept="image/*"
+                style={{ display: 'none' }}
+              />
+            </div>
+
+            {/* Send — Apoy when active, muted when empty */}
+            <motion.button
+              onClick={handleSend}
+              disabled={!inputText.trim()}
+              whileTap={inputText.trim() ? { scale: 0.93 } : {}}
+              transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+              style={inputText.trim() ? { boxShadow: 'var(--shadow-apoy)' } : {}}
+              className={cn(
+                'flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center transition-all',
+                inputText.trim() ? 'bg-a50' : 'bg-i0/10 cursor-not-allowed',
+              )}
+              aria-label="Send"
+            >
+              <Send
+                size={18}
+                strokeWidth={2.5}
+                className={inputText.trim() ? 'text-wh' : 'text-i3'}
+              />
+            </motion.button>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

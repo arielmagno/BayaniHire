@@ -18,15 +18,15 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
     {
       id: 'need-help' as Purpose,
       icon: UserCircle,
-      title: 'Naghahanap ako ng trabahante',
-      description: 'Kailangan ko ng tulong sa bahay o project',
+      title: 'I need to hire someone',
+      description: 'Looking for help with a project or task',
       color: 'from-blue-500 to-blue-600',
     },
     {
       id: 'offer-services' as Purpose,
       icon: Wrench,
-      title: 'Nag-aalok ako ng serbisyo',
-      description: 'Ako ay manggagawa o service provider',
+      title: 'I offer my services',
+      description: 'I am a worker or service provider',
       color: 'from-[#12A898] to-[#0D8073]',
     },
     ...(FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED
@@ -34,8 +34,8 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
           {
             id: 'both' as Purpose,
             icon: Handshake,
-            title: 'Pareho',
-            description: 'Nag-aalok at humihingi ng serbisyo',
+            title: 'Both',
+            description: 'I hire and offer services',
             color: 'from-[#F0A500] to-[#C88600]',
           },
         ]
@@ -66,8 +66,8 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <h1 className="text-4xl font-bold text-gray-900 mb-2">Bakit ka nandito?</h1>
-        <p className="text-gray-600">Piliin kung anong gusto mo gawin sa BayaniHire</p>
+        <h1 className="text-4xl font-bold text-gray-900 mb-2">Why are you here?</h1>
+        <p className="text-gray-600">Choose how you want to use BayaniHire</p>
       </motion.div>
 
       {/* Options */}

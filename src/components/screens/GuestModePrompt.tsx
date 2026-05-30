@@ -36,7 +36,7 @@ export const GuestModePrompt: React.FC<GuestModePromptProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-i0/60 backdrop-blur-sm z-[100]"
+            className="fixed inset-0 bg-i0/60 backdrop-blur-sm z-[1000]"
           />
 
           {/* Modal */}
@@ -45,7 +45,7 @@ export const GuestModePrompt: React.FC<GuestModePromptProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[101] max-w-md mx-auto"
+            className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[1001] max-w-md mx-auto"
           >
             <div className="bg-wh rounded-3xl shadow-2xl overflow-hidden">
               {/* Close button */}
@@ -57,10 +57,10 @@ export const GuestModePrompt: React.FC<GuestModePromptProps> = ({
               </button>
 
               {/* Header with gradient */}
-              <div className="bg-gradient-to-br from-d60 to-d80 px-6 pt-12 pb-8 text-center relative overflow-hidden">
+              <div className="bg-gradient-to-br from-neg to-neg/80 px-6 pt-12 pb-8 text-center relative overflow-hidden">
                 {/* Decorative circles */}
                 <div className="absolute -top-10 -right-10 w-40 h-40 bg-wh/10 rounded-full blur-2xl" />
-                <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-a30/20 rounded-full blur-2xl" />
+                <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-wh/10 rounded-full blur-2xl" />
 
                 {/* Icon */}
                 <motion.div
@@ -69,7 +69,7 @@ export const GuestModePrompt: React.FC<GuestModePromptProps> = ({
                   transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
                   className="relative inline-flex items-center justify-center w-20 h-20 bg-wh rounded-2xl shadow-lg mb-4"
                 >
-                  <Lock size={36} strokeWidth={2} className="text-d60" />
+                  <Lock size={36} strokeWidth={2} className="text-neg" />
                 </motion.div>
 
                 {/* Title */}
@@ -91,8 +91,8 @@ export const GuestModePrompt: React.FC<GuestModePromptProps> = ({
                       transition={{ delay: 0.3 + index * 0.1 }}
                       className="flex items-start gap-3"
                     >
-                      <div className="mt-0.5 w-8 h-8 rounded-lg bg-d10 flex items-center justify-center flex-shrink-0">
-                        <feature.icon size={16} strokeWidth={2.5} className="text-d60" />
+                      <div className="mt-0.5 w-8 h-8 rounded-lg bg-neg-bg flex items-center justify-center flex-shrink-0">
+                        <feature.icon size={16} strokeWidth={2.5} className="text-neg" />
                       </div>
                       <div className="flex-1">
                         <p className="font-body font-semibold text-sm text-i0 leading-tight mb-0.5">
@@ -145,7 +145,7 @@ export const GuestModePrompt: React.FC<GuestModePromptProps> = ({
 
                   <button
                     onClick={onLogin}
-                    className="w-full text-center font-body text-sm text-d60 hover:text-d80 font-semibold transition-colors py-2"
+                    className="w-full text-center font-body text-sm text-neg hover:text-neg/80 font-semibold transition-colors py-2"
                   >
                     Already have an account? <span className="underline">Log in</span>
                   </button>

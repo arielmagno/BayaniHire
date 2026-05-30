@@ -8,7 +8,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Star, X } from 'lucide-react';
 import React, { useState } from 'react';
-import { Avatar } from '../ui';
+import { Avatar, useWarningToast, useErrorToast } from '../ui';
 import { GrabBtn } from '../ui/GrabUI';
 
 interface ReviewPromptModalProps {
@@ -43,10 +43,12 @@ export const ReviewPromptModal: React.FC<ReviewPromptModalProps> = ({
   const [hoveredRating, setHoveredRating] = useState<number>(0);
   const [comment, setComment] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const showWarningToast = useWarningToast();
+  const showErrorToast = useErrorToast();
 
   const handleSubmit = async () => {
     if (rating === 0) {
-      alert('Please select a rating');
+      showWarningToast('Kulang ang rating', 'Pumili muna ng star rating bago mag-submit.');
       return;
     }
 
@@ -61,7 +63,7 @@ export const ReviewPromptModal: React.FC<ReviewPromptModalProps> = ({
       onClose();
     } catch (error) {
       console.error('Failed to submit review:', error);
-      alert('Failed to submit review. Please try again.');
+      showErrorToast('Failed to submit', 'Hindi na-submit ang review. Pakisubukan muli.');
     } finally {
       setIsSubmitting(false);
     }

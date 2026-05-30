@@ -24,13 +24,13 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
     {
       id: 'freelancer' as RoleOption,
       icon: Wrench,
-      title: "I'm a Worker",
-      tagalog: 'Manggagawa ako',
-      description: 'Offer services and get hired',
+      title: 'Become a Worker',
+      tagalog: 'Offer your services',
+      description: 'Offer your skills and find ways to earn as a Worker',
       gradient: 'from-d60 to-d80',
       benefits: [
-        'Set your own rates',
-        'Build your portfolio',
+        'Set your own rate',
+        'Showcase your portfolio',
         'Get hired faster',
         'Track your earnings',
       ],
@@ -38,14 +38,14 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
     {
       id: 'hiring-manager' as RoleOption,
       icon: Briefcase,
-      title: "I'm Hiring",
-      tagalog: 'Nangangailangan ako',
-      description: 'Find and hire skilled workers',
+      title: 'Become a Client',
+      tagalog: 'Hire skilled workers',
+      description: 'Find and hire talented workers in your community as a Client',
       gradient: 'from-a50 to-a60',
       benefits: [
-        'Find verified workers',
-        'Book instantly',
-        'Zero commission',
+        'Verified workers',
+        'Fast & easy booking',
+        'Zero commission fees',
         'Direct communication',
       ],
     },
@@ -54,14 +54,14 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
           {
             id: 'both' as RoleOption,
             icon: Users,
-            title: 'Both',
-            tagalog: 'Pareho',
-            description: 'Offer services and hire workers',
+            title: 'Both Roles',
+            tagalog: 'Worker and Client',
+            description: 'Offer services and hire others using the same account',
             gradient: 'from-g50 to-g60',
             benefits: [
               'Dual profile access',
               'Switch roles anytime',
-              'Full platform features',
+              'Unlock all features',
               'Community networking',
             ],
           },
@@ -87,7 +87,7 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
           {userName ? `Kumusta, ${userName.split(' ')[0]}!` : 'Welcome!'}
         </h1>
         <p className="font-body text-base text-i2 leading-relaxed">
-          Paano mo gagamitin ang BayaniHire?
+          How will you use BayaniHire?
         </p>
       </motion.div>
 
@@ -173,11 +173,11 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
         <p>
           {FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED
             ? 'You can change this later in your profile settings'
-            : 'Kailangan hiwalay na account kung gusto mong maging worker at employer — pumili muna ng isa.'}
+            : 'You will need separate accounts to be both a worker and a client — please choose one for now.'}
         </p>
         {!FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED && (
           <p className="text-i2">
-            Kung kailangan mong mag-worker at mag-hire, gumawa ng hiwalay na account sa bawat role.
+            If you need both roles, create a separate account for each.
           </p>
         )}
       </motion.div>

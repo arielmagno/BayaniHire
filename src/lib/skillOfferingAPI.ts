@@ -5,6 +5,7 @@
 import {
   addDoc,
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getCountFromServer,
@@ -29,6 +30,7 @@ export type SkillOfferingDraft = {
   rateMin?: number;
   rateMax?: number;
   serviceArea?: string;
+  isNegotiable?: boolean;
 };
 
 const MAX_SKILLS_PER_OFFERING = 20;
@@ -72,6 +74,7 @@ function mapOfferingDoc(id: string, data: Record<string, unknown>): SkillOfferin
         : postedAt
           ? new Date(postedAt as string | number)
           : new Date(),
+    isNegotiable: typeof data.isNegotiable === 'boolean' ? data.isNegotiable : undefined,
   };
 }
 
@@ -95,6 +98,7 @@ export async function createSkillOffering(
   if (draft.serviceArea?.trim()) payload.serviceArea = draft.serviceArea.trim();
   if (typeof draft.rateMin === 'number' && draft.rateMin >= 0) payload.rateMin = roundRate(draft.rateMin);
   if (typeof draft.rateMax === 'number' && draft.rateMax >= 0) payload.rateMax = roundRate(draft.rateMax);
+  if (typeof draft.isNegotiable === 'boolean') payload.isNegotiable = draft.isNegotiable;
 
   const ref = await addDoc(collection(db, 'skillOfferings'), payload);
   return ref.id;
@@ -131,6 +135,7 @@ export async function updateSkillOffering(
   if (draft.rateType === 'negotiable') {
     payload.rateMin = null;
     payload.rateMax = null;
+    payload.isNegotiable = true;
   } else {
     if (typeof draft.rateMin === 'number' && draft.rateMin >= 0) {
       payload.rateMin = roundRate(draft.rateMin);
@@ -142,6 +147,7 @@ export async function updateSkillOffering(
     } else {
       payload.rateMax = null;
     }
+    payload.isNegotiable = typeof draft.isNegotiable === 'boolean' ? draft.isNegotiable : null;
   }
   await updateDoc(ref, payload);
 }
@@ -256,3 +262,55 @@ export async function recordSkillOfferingInterest(
     createdAt: serverTimestamp(),
   });
 }
+
+export async function getAllActiveSkillOfferings(): Promise<SkillOffering[]> {
+  try {
+    const q = query(
+      collection(db, 'skillOfferings'),
+      where('status', '==', 'active')
+    );
+    const snap = await getDocs(q);
+    const offerings: SkillOffering[] = [];
+    snap.forEach((d) => {
+      offerings.push(mapOfferingDoc(d.id, d.data()));
+    });
+    return offerings;
+  } catch (error) {
+    console.error('Error fetching active skill offerings:', error);
+    throw error;
+  }
+}
+
+export async function getClientInterestedOfferingIds(clientId: string): Promise<string[]> {
+  try {
+    const q = query(
+      collectionGroup(db, 'interests'),
+      where('hirerId', '==', clientId)
+    );
+    const snap = await getDocs(q);
+    const offeringIds: string[] = [];
+    snap.forEach((d) => {
+      const offeringDocRef = d.ref.parent.parent;
+      if (offeringDocRef) {
+        offeringIds.push(offeringDocRef.id);
+      }
+    });
+    return offeringIds;
+  } catch (error) {
+    console.error('Error fetching client interested offering IDs:', error);
+    return [];
+  }
+}
+
+export async function getSkillOffering(offeringId: string): Promise<SkillOffering | null> {
+  try {
+    const ref = doc(db, 'skillOfferings', offeringId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return mapOfferingDoc(snap.id, snap.data());
+  } catch (error) {
+    console.error('Error fetching skill offering:', error);
+    return null;
+  }
+}
+

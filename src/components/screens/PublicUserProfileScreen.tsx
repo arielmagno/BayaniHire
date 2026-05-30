@@ -1,14 +1,10 @@
-/**
- * Full-screen public profile — same UI as UnifiedProfile "own" layout, read-only view.
- * Subscribes to Firestore so edits on the user's Profile sync live.
- */
-
 import { ArrowLeft } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { canUserActAsClientForBooking, isBookableWorkerProfile } from '../../lib/bookingAPI';
 import { subscribeUserProfile } from '../../lib/userAPI';
 import type { SkillOffering, UserProfile } from '../../types/matching';
 import { UnifiedProfile } from './UnifiedProfile';
+import { useToast } from '../ui';
 
 function profileViewRole(profile: UserProfile): 'freelancer' | 'employer' {
   return profile.accountType === 'hiring-manager' ? 'employer' : 'freelancer';
@@ -47,6 +43,18 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
 }) => {
   const [liveProfile, setLiveProfile] = useState<UserProfile | null>(null);
   const userId = initialProfile.id;
+  const { showToast } = useToast();
+  const toastShownRef = useRef<string | null>(null);
+  const showToastRef = useRef(showToast);
+  const currentUserRef = useRef(currentUser);
+
+  useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
 
   useEffect(() => {
     setLiveProfile(null);
@@ -83,7 +91,7 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
         type="button"
         onClick={onBack}
         className="fixed top-[52px] left-4 z-[70] w-[38px] h-[38px] rounded-full bg-white/90 backdrop-blur-sm border-none flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,.14)]"
-        aria-label="Balik"
+        aria-label="Back"
       >
         <ArrowLeft size={18} strokeWidth={2} className="text-[#1A1209]" />
       </button>
@@ -95,13 +103,15 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
           isOwnProfile={false}
           viewerCanBook={viewerCanBook}
           visitorPrivacyLimited={!viewerHasMutualMatch}
-          visitorCanMessage={viewerHasMutualMatch}
+          visitorCanMessage={true}
           onMessage={onMessage}
           onBook={onBook}
           onOpenChatWithUser={onOpenChatWithUser}
           onViewJob={onViewJob}
           skillInterestViewer={skillInterestViewer}
           onInquireSkillOffering={onInquireSkillOffering}
+          onSwipeToMatch={onBack}
+          onBack={onBack}
           activeJobs={[]}
           pastHires={[]}
         />

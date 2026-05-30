@@ -1,15 +1,38 @@
 /**
- * ProfileSetupWizard — onboarding for community workers & hirers (no corporate company step).
+ * ProfileSetupWizard — 3-Step Onboarding (REVAMP 2026)
+ *
+ * Step 1: Photo + Full Name  (quick identity)
+ * Step 2: Skills            (what you offer — expanded categories)
+ * Step 3: Location          (location-aware: auto-suggest + GPS detect)
+ *
+ * Bio, rate, service areas → deferred to in-app profile editing nudges.
+ * "Laktawan" skip link available at bottom to defer the entire setup.
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Camera, CheckCircle, User } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  Check,
+  CheckCircle,
+  ChevronDown,
+  Loader2,
+  MapPin,
+  Navigation,
+  Plus,
+  Search,
+  User,
+  X,
+} from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
-import type { AccountType, UserProfile } from '../../types/matching';
-import { reverseGeocodePhilippines, searchPhilippinePlaces, type PlaceSuggestion } from '../../lib/phLocationSearch';
+import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
+import { ALL_SKILLS } from '../../constants/skillsCatalog';
 import { uploadProfilePhoto } from '../../lib/userAPI';
-import { fetchSkillTagsFromFirestore } from '../../lib/skillTaxonomy';
 import { LocationMapPreview } from '../ui/LocationMapPreview';
+import type { AccountType, SkillRate, UserProfile } from '../../types/matching';
+import { cn } from '../../lib/utils';
+import { publishSharedSkillLabel } from '../../lib/sharedSkills';
 
 interface ProfileSetupWizardProps {
   accountType: AccountType | 'both';
@@ -17,87 +40,244 @@ interface ProfileSetupWizardProps {
   initialName?: string;
   initialEmail?: string;
   initialPhotoURL?: string;
+  premiumTier?: string;
+  subscriptionStatus?: string;
   onComplete: (profileData: Partial<UserProfile>) => Promise<void>;
   onDeferSetup?: () => Promise<void>;
+  onBackToRoleSelection?: () => void;
 }
 
-type Step =
-  | 'photo'
-  | 'basic'
-  | 'location'
-  | 'skills'
-  | 'serviceAreas'
-  | 'rate'
-  | 'employerContact';
+type Step = 'identity' | 'skills' | 'location';
+const STEPS: Step[] = ['identity', 'skills', 'location'];
 
+const STEP_LABELS: Record<Step, string> = {
+  identity: 'You',
+  skills: 'Skills',
+  location: 'Location',
+};
+
+// ─── Skill grid — categorised ─────────────────────────────────────────────────
+const PRESET_SKILLS = ALL_SKILLS.slice(0, 60);
+const FREE_SKILL_LIMIT = 3;
+
+// ─── Component ────────────────────────────────────────────────────────────────
 export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
   accountType,
   userId,
   initialName = '',
+  initialEmail = '',
   initialPhotoURL,
+  premiumTier = '',
+  subscriptionStatus = '',
   onComplete,
   onDeferSetup,
+  onBackToRoleSelection,
 }) => {
-  const [currentStep, setCurrentStep] = useState<Step>('photo');
+  const [step, setStep] = useState<Step>('identity');
   const [loading, setLoading] = useState(false);
   const [deferLoading, setDeferLoading] = useState(false);
 
+  // Step 1: Identity
   const [photoURL, setPhotoURL] = useState(initialPhotoURL || '');
   const [name, setName] = useState(initialName);
-  const [tagline, setTagline] = useState('');
-  const [bio, setBio] = useState('');
-  const [location, setLocation] = useState({
-    city: '',
-    lat: 10.3157,
-    lng: 123.8854,
-  });
-  const [skills, setSkills] = useState<string[]>([]);
-  const [serviceAreas, setServiceAreas] = useState<string[]>([]);
-  const [dailyRateMode, setDailyRateMode] = useState<'fixed' | 'flexible'>('fixed');
-  const [dailyRate, setDailyRate] = useState('');
-  const [dailyRateMax, setDailyRateMax] = useState('');
-  const [yearsOfExperience, setYearsOfExperience] = useState('');
-  const [employerPhone, setEmployerPhone] = useState('');
-  const [employerPayment, setEmployerPayment] = useState<'gcash' | 'cash' | 'bank' | 'maya'>(
-    'gcash',
-  );
-  const [employerMeetArea, setEmployerMeetArea] = useState('');
+  const [professionalHeadline, setProfessionalHeadline] = useState('');
+  const [contactEmail, setContactEmail] = useState(initialEmail);
+  const [contactPhone, setContactPhone] = useState('');
 
-  const isWorker = accountType === 'freelancer' || accountType === 'both';
-  const isEmployer = accountType === 'hiring-manager' || accountType === 'both';
+  const isClient = accountType === 'hiring-manager';
+  const premiumTierNormalized = premiumTier.toLowerCase();
+  const subscriptionStatusNormalized = subscriptionStatus.toLowerCase();
+  const proAccount =
+    premiumTierNormalized === 'pro' ||
+    premiumTierNormalized === 'premier' ||
+    subscriptionStatusNormalized === 'pro' ||
+    subscriptionStatusNormalized === 'premium' ||
+    subscriptionStatusNormalized === 'active';
+  const skillLimit = proAccount ? 999 : FREE_SKILL_LIMIT;
 
-  const getStepFlow = (): Step[] => {
-    const base: Step[] = ['photo', 'basic', 'location'];
-    if (isWorker && isEmployer) {
-      return [...base, 'skills', 'rate', 'employerContact'];
+  // Step 2: Skills
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [skillsWithRates, setSkillsWithRates] = useState<SkillRate[]>([]);
+  const [expandedSkillRows, setExpandedSkillRows] = useState<string[]>([]);
+  const [skillSearch, setSkillSearch] = useState('');
+  const [skillDropdownOpen, setSkillDropdownOpen] = useState(false);
+  const [projectDescription, setProjectDescription] = useState('');
+
+  // Step 3: Location
+  const [location, setLocation] = useState({ city: '', lat: 10.3157, lng: 123.8854 });
+  const [locationQuery, setLocationQuery] = useState('');
+  const [locationSuggestions, setLocationSuggestions] = useState<
+    { label: string; lat: number; lng: number }[]
+  >([]);
+  const [locationSearching, setLocationSearching] = useState(false);
+  const [geoDetecting, setGeoDetecting] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  const stepIndex = STEPS.indexOf(step);
+  const progress = ((stepIndex + 1) / STEPS.length) * 100;
+  const blurTimerRef = useRef<number | null>(null);
+  const reverseTimerRef = useRef<number | null>(null);
+
+  // ── Location auto-suggest ────────────────────────────────────────────────
+  useEffect(() => {
+    const q = locationQuery.trim();
+    if (q.length < 2) {
+      setLocationSuggestions([]);
+      return;
     }
-    if (isWorker) {
-      return [...base, 'skills', 'rate'];
-    }
-    return [...base, 'employerContact'];
+    const t = window.setTimeout(async () => {
+      setLocationSearching(true);
+      const rows = await searchPhilippinePlaces(q);
+      setLocationSuggestions(rows);
+      setLocationSearching(false);
+      setShowSuggestions(rows.length > 0);
+    }, 360);
+    return () => clearTimeout(t);
+  }, [locationQuery]);
+
+  useEffect(() => {
+    return () => {
+      if (reverseTimerRef.current) window.clearTimeout(reverseTimerRef.current);
+    };
+  }, []);
+
+  // ── Geo-detect current location ─────────────────────────────────────────
+  const detectCurrentLocation = () => {
+    if (!navigator.geolocation) return;
+    setGeoDetecting(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords;
+        setLocation((prev) => ({ ...prev, lat, lng }));
+        if (reverseTimerRef.current) window.clearTimeout(reverseTimerRef.current);
+        reverseTimerRef.current = window.setTimeout(async () => {
+          try {
+            const label = await reverseGeocodePhilippines(lat, lng);
+            if (label) {
+              setLocation({ city: label, lat, lng });
+              setLocationQuery(label);
+            }
+          } finally {
+            setGeoDetecting(false);
+          }
+        }, 300);
+      },
+      () => setGeoDetecting(false),
+      { timeout: 8000, maximumAge: 30000 },
+    );
   };
 
-  const steps = getStepFlow();
-  const currentStepIndex = steps.indexOf(currentStep);
-  const progress = ((currentStepIndex + 1) / steps.length) * 100;
+  // ── Navigation ────────────────────────────────────────────────────────────
+  const canProceed = (): boolean => {
+    if (step === 'identity') {
+      return (
+        name.trim().length >= 2 &&
+        professionalHeadline.trim().length >= 3 &&
+        contactEmail.trim().length >= 5 &&
+        contactEmail.includes('@')
+      );
+    }
+    if (step === 'skills') {
+      const skillsValid = selectedSkills.length >= 1 && selectedSkills.length <= skillLimit;
+      if (isClient) {
+        return skillsValid && projectDescription.trim().length > 0;
+      } else {
+        return (
+          skillsValid &&
+          skillsWithRates.length > 0 &&
+          skillsWithRates.every(
+            (entry) =>
+              entry.name.trim().length > 0 &&
+              typeof entry.rate === 'number' &&
+              entry.rate > 0 &&
+              entry.yearsOfExperience >= 0,
+          )
+        );
+      }
+    }
+    if (step === 'location') return location.city.trim().length > 0;
+    return false;
+  };
 
   const handleNext = () => {
-    const nextIndex = currentStepIndex + 1;
-    if (nextIndex < steps.length) {
-      setCurrentStep(steps[nextIndex]);
+    const nextIndex = stepIndex + 1;
+    if (nextIndex < STEPS.length) {
+      setStep(STEPS[nextIndex]);
     } else {
       void handleComplete();
     }
   };
 
   const handleBack = () => {
-    const prevIndex = currentStepIndex - 1;
-    if (prevIndex >= 0) {
-      setCurrentStep(steps[prevIndex]);
+    const prevIndex = stepIndex - 1;
+    if (prevIndex >= 0) setStep(STEPS[prevIndex]);
+  };
+
+  const handleComplete = async () => {
+    setLoading(true);
+    try {
+      const cleanSkillRates = skillsWithRates
+        .map((entry) => ({
+          name: entry.name.trim(),
+          rate: Math.max(0, Math.round(entry.rate || 0)),
+          rateUnit: entry.rateUnit,
+          yearsOfExperience: Math.max(0, Math.round(entry.yearsOfExperience || 0)),
+        }))
+        .filter((entry) => entry.name.length > 0);
+
+      const derivedDailyRate = cleanSkillRates.find((entry) => entry.rateUnit === 'day')?.rate;
+      const derivedHourlyRate = cleanSkillRates.find((entry) => entry.rateUnit === 'hr')?.rate;
+      const derivedYears = cleanSkillRates.length
+        ? Math.max(...cleanSkillRates.map((entry) => entry.yearsOfExperience))
+        : 0;
+
+      const profileData: Partial<UserProfile> = {
+        id: userId,
+        name: name.trim(),
+        tagline: professionalHeadline.trim(),
+        email: contactEmail.trim() || undefined,
+        phone: contactPhone.trim() || undefined,
+        photoURL: photoURL || undefined,
+        skills: selectedSkills,
+        skillsWithRates: isClient ? undefined : cleanSkillRates,
+        location: {
+          lat: location.lat,
+          lng: location.lng,
+          city: location.city.trim() || undefined,
+          address: location.city.trim() || undefined,
+        },
+        accountType: accountType === 'both' ? 'freelancer' : accountType,
+        type: accountType === 'both' ? 'both' : accountType === 'hiring-manager' ? 'client' : 'worker',
+        createdAt: new Date(),
+        profileSetupDeferred: false,
+        ...(isClient
+          ? { bio: projectDescription.trim() }
+          : {
+              dailyRate: derivedDailyRate,
+              hourlyRate: derivedHourlyRate,
+              yearsOfExperience: derivedYears,
+            }),
+      };
+
+      if (!isClient) {
+        const catalogSet = new Set(ALL_SKILLS.map((skill) => skill.toLowerCase()));
+        const customSkills = cleanSkillRates
+          .map((entry) => entry.name.toLowerCase())
+          .filter((skill) => !catalogSet.has(skill));
+        await Promise.all(
+          customSkills.map((skill) => publishSharedSkillLabel(skill, userId).catch(() => undefined)),
+        );
+      }
+
+      await onComplete(profileData);
+    } catch {
+      // Error is surfaced via toast in parent
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleDeferToApp = async () => {
+  const handleDefer = async () => {
     if (!onDeferSetup) return;
     setDeferLoading(true);
     try {
@@ -107,224 +287,262 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
     }
   };
 
-  const handleComplete = async () => {
-    setLoading(true);
-    try {
-      const profileData: Partial<UserProfile> = {
-        id: userId,
-        name,
-        photoURL: photoURL || undefined,
-        bio,
-        tagline: tagline.trim() || undefined,
-        location: {
-          lat: location.lat,
-          lng: location.lng,
-          city: location.city.trim() || undefined,
-          address: location.city.trim() || undefined,
-        },
-        accountType: accountType === 'both' ? 'freelancer' : accountType,
-        createdAt: new Date(),
-        profileSetupDeferred: false,
-      };
-
-      if (accountType === 'both') {
-        profileData.type = 'both';
-      } else if (accountType === 'hiring-manager') {
-        profileData.type = 'client';
-      } else {
-        profileData.type = 'worker';
+  // ── Skill helpers ─────────────────────────────────────────────────────────
+  const toggleSkill = (skill: string) => {
+    setSelectedSkills((prev) => {
+      if (prev.includes(skill)) {
+        setSkillsWithRates((rows) => rows.filter((row) => row.name !== skill));
+        setExpandedSkillRows((rows) => rows.filter((name) => name !== skill));
+        return prev.filter((s) => s !== skill);
       }
-
-      if (isWorker) {
-        profileData.skills = skills;
-        profileData.serviceAreas = serviceAreas.length ? serviceAreas : undefined;
-        profileData.dailyRateMode = dailyRateMode;
-        if (dailyRateMode === 'fixed') {
-          profileData.dailyRate = dailyRate.trim() ? parseFloat(dailyRate) : undefined;
-        } else {
-          profileData.dailyRate = dailyRate.trim() ? parseFloat(dailyRate) : undefined;
-          profileData.dailyRateMax = dailyRateMax.trim() ? parseFloat(dailyRateMax) : undefined;
-        }
-        profileData.yearsOfExperience = yearsOfExperience ? parseInt(yearsOfExperience, 10) : undefined;
-      }
-
-      if (isEmployer) {
-        profileData.phone = employerPhone.trim() || undefined;
-        profileData.preferredPaymentMethod = employerPayment;
-        profileData.contactAddress = employerMeetArea.trim() || undefined;
-      }
-
-      await onComplete(profileData);
-    } catch (error) {
-      console.error('Profile setup failed:', error);
-      alert('Failed to save profile. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+      if (prev.length >= skillLimit) return prev;
+      setSkillsWithRates((rows) => [...rows, { name: skill, rate: 0, rateUnit: 'day', yearsOfExperience: 0 }]);
+      setExpandedSkillRows((rows) => (rows.includes(skill) ? rows : [...rows, skill]));
+      return [...prev, skill];
+    });
   };
 
-  const canProceed = (): boolean => {
-    switch (currentStep) {
-      case 'photo':
-        return true;
-      case 'basic':
-        return name.trim().length > 0 && bio.trim().length >= 20;
-      case 'location':
-        return location.city.trim().length > 0;
-      case 'skills':
-        return skills.length >= 1;
-      case 'rate':
-        if (dailyRateMode === 'fixed') {
-          return dailyRate.trim().length > 0 && parseFloat(dailyRate) > 0;
-        }
-        {
-          const lo = parseFloat(dailyRate);
-          const hi = parseFloat(dailyRateMax);
-          return Number.isFinite(lo) && Number.isFinite(hi) && lo > 0 && hi > lo;
-        }
-      case 'employerContact':
-        return employerPhone.trim().length >= 10;
-      default:
-        return false;
+  const addSkillFromSearch = (skill: string) => {
+    const t = skill.trim();
+    if (t && !selectedSkills.includes(t)) {
+      if (selectedSkills.length >= skillLimit) return;
+      setSelectedSkills((prev) => [...prev, t]);
+      setSkillsWithRates((rows) => [...rows, { name: t, rate: 0, rateUnit: 'day', yearsOfExperience: 0 }]);
+      setExpandedSkillRows((rows) => (rows.includes(t) ? rows : [...rows, t]));
     }
+    setSkillSearch('');
+    setSkillDropdownOpen(false);
   };
+
+  const toggleExpandedSkillRow = (skill: string) => {
+    setExpandedSkillRows((rows) =>
+      rows.includes(skill) ? rows.filter((name) => name !== skill) : [...rows, skill],
+    );
+  };
+
+  const filteredPresets = skillSearch.trim()
+    ? ALL_SKILLS.filter((s) => s.toLowerCase().includes(skillSearch.toLowerCase())).slice(0, 80)
+    : PRESET_SKILLS;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-d5/40 via-bg to-bg flex flex-col">
-      <div className="bg-gradient-to-br from-d5 via-wh to-g10/30 border-b border-line px-6 py-5">
+      {/* ── Header progress bar ────────────────────────────────────── */}
+      <div
+        className="bg-wh border-b border-line px-5 py-4 flex-shrink-0"
+        style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}
+      >
         <div className="flex items-center justify-between mb-3">
-          {currentStepIndex > 0 ? (
+          {stepIndex > 0 ? (
             <button
               type="button"
               onClick={handleBack}
-              className="w-9 h-9 rounded-full bg-wh border border-line hover:bg-d5 flex items-center justify-center transition-colors shadow-sm"
+              className="w-9 h-9 rounded-full bg-bg border border-line flex items-center justify-center hover:bg-d5 transition-colors"
+              aria-label="Go back"
+            >
+              <ArrowLeft size={18} className="text-i0" />
+            </button>
+          ) : onBackToRoleSelection ? (
+            <button
+              type="button"
+              onClick={onBackToRoleSelection}
+              className="w-9 h-9 rounded-full bg-bg border border-line flex items-center justify-center hover:bg-d5 transition-colors"
+              aria-label="Back to Role Selection"
             >
               <ArrowLeft size={18} className="text-i0" />
             </button>
           ) : (
             <div className="w-9" />
           )}
-          <h1 className="font-brand font-extrabold text-[clamp(1.15rem,3.5vw,1.35rem)] text-i0 tracking-tight">
-            Setup profile
-          </h1>
+
+          <div className="flex items-center gap-2">
+            {STEPS.map((s, i) => {
+              const done = i < stepIndex;
+              const active = s === step;
+              return (
+                <div key={s} className="flex items-center gap-1">
+                  <div
+                    className={cn(
+                      'flex items-center justify-center rounded-full font-body font-bold text-xs transition-all',
+                      done
+                        ? 'w-6 h-6 bg-d60 text-wh'
+                        : active
+                          ? 'w-7 h-7 bg-d60 text-wh ring-4 ring-d10'
+                          : 'w-6 h-6 bg-line text-i3',
+                    )}
+                  >
+                    {done ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : i + 1}
+                  </div>
+                  {active && (
+                    <span className="font-body font-bold text-xs text-d60">
+                      {STEP_LABELS[s]}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
           <div className="w-9" />
         </div>
-        <div className="w-full h-2 bg-bg rounded-full overflow-hidden border border-line/80">
+
+        {/* Progress bar */}
+        <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
           <motion.div
             initial={{ width: 0 }}
             animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.35, ease: [0.34, 1.26, 0.64, 1] }}
+            transition={{ duration: 0.4, ease: [0.34, 1.26, 0.64, 1] }}
             className="h-full bg-gradient-to-r from-d60 to-d50 rounded-full"
           />
         </div>
-        <p className="text-center font-body text-xs font-semibold text-i2 mt-2.5">
-          Hakbang {currentStepIndex + 1} / {steps.length}
-        </p>
       </div>
 
+      {/* ── Step content ──────────────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto">
         <AnimatePresence mode="wait">
           <motion.div
-            key={currentStep}
-            initial={{ opacity: 0, x: 20 }}
+            key={step}
+            initial={{ opacity: 0, x: 32 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
-            className="p-6"
+            exit={{ opacity: 0, x: -32 }}
+            transition={{ duration: 0.28, ease: 'easeOut' }}
+            className="p-5"
           >
-            {currentStep === 'photo' && (
-              <PhotoStep userId={userId} photoURL={photoURL} setPhotoURL={setPhotoURL} />
-            )}
-            {currentStep === 'basic' && (
-              <BasicInfoStep
+            {step === 'identity' && (
+              <IdentityStep
+                userId={userId}
+                photoURL={photoURL}
+                setPhotoURL={setPhotoURL}
                 name={name}
                 setName={setName}
-                tagline={tagline}
-                setTagline={setTagline}
-                bio={bio}
-                setBio={setBio}
+                professionalHeadline={professionalHeadline}
+                setProfessionalHeadline={setProfessionalHeadline}
+                contactEmail={contactEmail}
+                setContactEmail={setContactEmail}
+                contactPhone={contactPhone}
+                setContactPhone={setContactPhone}
+                isClient={isClient}
               />
             )}
-            {currentStep === 'location' && (
+
+            {step === 'skills' && (
+              <SkillsStep
+                selectedSkills={selectedSkills}
+                toggleSkill={toggleSkill}
+                addSkillFromSearch={addSkillFromSearch}
+                skillSearch={skillSearch}
+                setSkillSearch={setSkillSearch}
+                skillDropdownOpen={skillDropdownOpen}
+                setSkillDropdownOpen={setSkillDropdownOpen}
+                filteredPresets={filteredPresets}
+                isClient={isClient}
+                skillsWithRates={skillsWithRates}
+                setSkillsWithRates={setSkillsWithRates}
+                expandedSkillRows={expandedSkillRows}
+                toggleExpandedSkillRow={toggleExpandedSkillRow}
+                skillLimit={skillLimit}
+                projectDescription={projectDescription}
+                setProjectDescription={setProjectDescription}
+              />
+            )}
+
+            {step === 'location' && (
               <LocationStep
+                locationQuery={locationQuery}
+                setLocationQuery={setLocationQuery}
                 location={location}
                 setLocation={setLocation}
-                serviceAreas={serviceAreas}
-                setServiceAreas={setServiceAreas}
-              />
-            )}
-            {currentStep === 'skills' && <SkillsStep skills={skills} setSkills={setSkills} />}
-            {currentStep === 'rate' && (
-              <RateStep
-                dailyRateMode={dailyRateMode}
-                setDailyRateMode={setDailyRateMode}
-                dailyRate={dailyRate}
-                setDailyRate={setDailyRate}
-                dailyRateMax={dailyRateMax}
-                setDailyRateMax={setDailyRateMax}
-                yearsOfExperience={yearsOfExperience}
-                setYearsOfExperience={setYearsOfExperience}
-              />
-            )}
-            {currentStep === 'employerContact' && (
-              <EmployerContactStep
-                phone={employerPhone}
-                setPhone={setEmployerPhone}
-                payment={employerPayment}
-                setPayment={setEmployerPayment}
-                meetArea={employerMeetArea}
-                setMeetArea={setEmployerMeetArea}
+                locationSuggestions={locationSuggestions}
+                locationSearching={locationSearching}
+                showSuggestions={showSuggestions}
+                setShowSuggestions={setShowSuggestions}
+                geoDetecting={geoDetecting}
+                detectCurrentLocation={detectCurrentLocation}
+                blurTimerRef={blurTimerRef}
+                reverseTimerRef={reverseTimerRef}
+                isClient={isClient}
               />
             )}
           </motion.div>
         </AnimatePresence>
       </div>
 
-      <div className="p-6 bg-wh border-t border-line space-y-3">
+      {/* ── Footer actions ────────────────────────────────────────────── */}
+      <div
+        className="px-5 py-4 bg-wh border-t border-line space-y-3 flex-shrink-0"
+        style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+      >
         <button
           type="button"
           onClick={handleNext}
           disabled={!canProceed() || loading}
-          className="w-full bg-a50 hover:bg-a60 disabled:bg-i3 disabled:cursor-not-allowed text-wh font-body font-bold text-base rounded-2xl py-4 flex items-center justify-center gap-2 shadow-lg transition-colors"
+          className={cn(
+            'w-full flex items-center justify-center gap-2 rounded-2xl py-4 font-body font-bold text-base transition-all',
+            canProceed() && !loading
+              ? 'bg-a50 text-wh shadow-[0_6px_20px_rgba(255,95,31,0.38)] active:scale-[0.98]'
+              : 'bg-line text-i3 cursor-not-allowed',
+          )}
         >
           {loading ? (
             <>
-              <div className="w-5 h-5 border-2 border-wh/30 border-t-wh rounded-full animate-spin" />
-              <span>Sine-save...</span>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span>Saving...</span>
             </>
-          ) : currentStepIndex === steps.length - 1 ? (
+          ) : stepIndex === STEPS.length - 1 ? (
             <>
-              <span>Tapusin ang setup</span>
+              <span>Finish Setup</span>
               <CheckCircle size={20} strokeWidth={2.5} />
             </>
           ) : (
             <>
-              <span>Magpatuloy</span>
+              <span>Continue</span>
               <ArrowRight size={20} strokeWidth={2.5} />
             </>
           )}
         </button>
 
-        {onDeferSetup ? (
+        {onDeferSetup && (
           <button
             type="button"
-            onClick={() => void handleDeferToApp()}
+            onClick={() => void handleDefer()}
             disabled={deferLoading || loading}
-            className="w-full text-center font-body text-sm text-d60 hover:text-d70 font-semibold transition-colors disabled:opacity-50 py-2"
+            className="w-full text-center font-body text-sm text-i2 hover:text-d60 transition-colors py-2 disabled:opacity-50"
           >
-            {deferLoading ? 'Binubuksan ang app…' : 'Tumuloy sa app · laktawan muna ang setup'}
+            {deferLoading ? 'Opening...' : 'Skip for now — finish in profile later'}
           </button>
-        ) : null}
+        )}
       </div>
     </div>
   );
 };
 
-const PhotoStep: React.FC<{
+// ─── Step 1: Identity (Photo + Name) ─────────────────────────────────────────
+const IdentityStep: React.FC<{
   userId: string;
   photoURL: string;
   setPhotoURL: (url: string) => void;
-}> = ({ userId, photoURL, setPhotoURL }) => {
+  name: string;
+  setName: (v: string) => void;
+  professionalHeadline: string;
+  setProfessionalHeadline: (v: string) => void;
+  contactEmail: string;
+  setContactEmail: (v: string) => void;
+  contactPhone: string;
+  setContactPhone: (v: string) => void;
+  isClient: boolean;
+}> = ({
+  userId,
+  photoURL,
+  setPhotoURL,
+  name,
+  setName,
+  professionalHeadline,
+  setProfessionalHeadline,
+  contactEmail,
+  setContactEmail,
+  contactPhone,
+  setContactPhone,
+  isClient,
+}) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -336,49 +554,50 @@ const PhotoStep: React.FC<{
       const url = await uploadProfilePhoto(userId, file);
       setPhotoURL(url);
     } catch {
-      alert('Di na-upload ang litrato. Subukan muli.');
+      // silent — user can skip photo
     } finally {
       setUploading(false);
     }
   };
 
   return (
-    <div className="max-w-lg mx-auto">
-      <motion.p
-        initial={{ opacity: 0, y: 6 }}
+    <div className="max-w-md mx-auto">
+      <motion.h1
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="font-brand font-extrabold text-[clamp(1.75rem,6vw,2.75rem)] leading-[1.05] tracking-tight text-i0 mb-3"
+        className="font-brand font-extrabold text-[clamp(1.85rem,7vw,2.8rem)] leading-[1.05] tracking-tight text-i0 mb-2"
       >
-        Lagi kang handang mangilala
-      </motion.p>
-      <p className="font-body text-base text-i2 mb-10 leading-relaxed max-w-[28ch]">
-        Mag-upload ng larawan — mas mabilis makilala ng komunidad kapag may mukha.
+        {isClient ? 'Let workers know who you are' : 'Let your community know you'}
+      </motion.h1>
+      <p className="font-body text-base text-i2 mb-8 leading-relaxed max-w-[30ch]">
+        {isClient
+          ? 'Add a photo and name — workers will trust and respond to you faster.'
+          : 'Add a photo and name — people trust profiles with a face.'}
       </p>
-      <div className="flex flex-col items-center">
-        <div className="relative mb-8">
+
+      {/* Photo circle */}
+      <div className="flex flex-col items-center mb-8">
+        <div className="relative mb-4">
           {photoURL ? (
             <img
               src={photoURL}
               alt=""
-              className="w-40 h-40 rounded-full object-cover border-4 border-d60 shadow-lg ring-4 ring-g10/60"
+              className="w-32 h-32 rounded-full object-cover border-4 border-d60 shadow-lg"
             />
           ) : (
-            <motion.div
-              layout
-              className="w-40 h-40 rounded-full bg-gradient-to-br from-d10 via-wh to-a10 flex items-center justify-center border-4 border-dashed border-d60 shadow-inner"
-            >
-              <User size={56} strokeWidth={1.5} className="text-d60" />
-            </motion.div>
+            <div className="w-32 h-32 rounded-full bg-gradient-to-br from-d10 to-d5 border-4 border-dashed border-d60/50 flex items-center justify-center shadow-inner">
+              <User size={48} strokeWidth={1.5} className="text-d60/60" />
+            </div>
           )}
           <button
             type="button"
-            disabled={uploading}
             onClick={() => inputRef.current?.click()}
-            className="absolute bottom-0 right-0 w-12 h-12 bg-a50 hover:bg-a60 rounded-full flex items-center justify-center shadow-xl border-2 border-wh disabled:opacity-60 transition-colors"
-            aria-label="Pumili ng larawan"
+            disabled={uploading}
+            className="absolute bottom-0 right-0 w-11 h-11 bg-a50 rounded-full flex items-center justify-center border-2 border-wh shadow-lg disabled:opacity-60 active:scale-95 transition-all"
+            aria-label="Pumili ng litrato"
           >
             {uploading ? (
-              <div className="w-5 h-5 border-2 border-wh/30 border-t-wh rounded-full animate-spin" />
+              <Loader2 className="w-5 h-5 text-wh animate-spin" />
             ) : (
               <Camera size={20} strokeWidth={2.5} className="text-wh" />
             )}
@@ -391,598 +610,623 @@ const PhotoStep: React.FC<{
             onChange={(e) => void onPick(e.target.files)}
           />
         </div>
-        <p className="font-body text-sm text-i3 text-center max-w-xs">
-          Mga suportadong file: JPG, PNG, WebP. Opsyonal ito — puwede kang magpatuloy at magdagdag mamaya.
+        <p className="font-body text-xs text-i3 text-center">
+          {photoURL ? 'Photo added ✓' : 'Optional — you can skip this'}
         </p>
+      </div>
+
+      {/* Name input */}
+      <div>
+        <label className="block font-body text-sm font-bold text-i0 mb-2">
+          Full name *
+        </label>
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="e.g. Maria Santos"
+          autoComplete="name"
+          className="w-full px-4 py-4 bg-wh border-2 border-line rounded-2xl font-body text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm transition-colors"
+        />
+      </div>
+      <div className="mt-4">
+        <label className="block font-body text-sm font-bold text-i0 mb-2">
+          Professional headline *
+        </label>
+        <input
+          type="text"
+          value={professionalHeadline}
+          onChange={(e) => setProfessionalHeadline(e.target.value)}
+          placeholder="e.g. Painter and Finishing Specialist"
+          className="w-full px-4 py-4 bg-wh border-2 border-line rounded-2xl font-body text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm transition-colors"
+        />
+      </div>
+      <div className="mt-4">
+        <label className="block font-body text-sm font-bold text-i0 mb-2">
+          Email address *
+        </label>
+        <input
+          type="email"
+          value={contactEmail}
+          onChange={(e) => setContactEmail(e.target.value)}
+          placeholder="e.g. juan@email.com"
+          autoComplete="email"
+          className="w-full px-4 py-4 bg-wh border-2 border-line rounded-2xl font-body text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm transition-colors"
+        />
+      </div>
+      <div className="mt-4">
+        <label className="block font-body text-sm font-bold text-i0 mb-2">
+          Mobile number
+        </label>
+        <input
+          type="tel"
+          value={contactPhone}
+          onChange={(e) => setContactPhone(e.target.value)}
+          placeholder="e.g. +639123456789"
+          autoComplete="tel"
+          className="w-full px-4 py-4 bg-wh border-2 border-line rounded-2xl font-body text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm transition-colors"
+        />
       </div>
     </div>
   );
 };
 
-const BasicInfoStep: React.FC<{
-  name: string;
-  setName: (value: string) => void;
-  tagline: string;
-  setTagline: (value: string) => void;
-  bio: string;
-  setBio: (value: string) => void;
-}> = ({ name, setName, tagline, setTagline, bio, setBio }) => (
-  <div className="max-w-lg mx-auto">
-    <h2 className="font-brand font-extrabold text-[clamp(1.65rem,5.5vw,2.35rem)] leading-tight text-i0 mb-3">
-      Kilalanin ka namin
-    </h2>
-    <p className="font-body text-base text-i2 mb-9 leading-relaxed">
-      Ilarawan ang sarili — komyunidad ito, hindi korporasyon.
+// ─── Step 2: Skills ───────────────────────────────────────────────────────────
+const SkillsStep: React.FC<{
+  selectedSkills: string[];
+  toggleSkill: (skill: string) => void;
+  addSkillFromSearch: (skill: string) => void;
+  skillSearch: string;
+  setSkillSearch: (v: string) => void;
+  skillDropdownOpen: boolean;
+  setSkillDropdownOpen: (v: boolean) => void;
+  filteredPresets: string[];
+  isClient: boolean;
+  skillsWithRates: SkillRate[];
+  setSkillsWithRates: React.Dispatch<React.SetStateAction<SkillRate[]>>;
+  expandedSkillRows: string[];
+  toggleExpandedSkillRow: (skill: string) => void;
+  skillLimit: number;
+  projectDescription: string;
+  setProjectDescription: (v: string) => void;
+}> = ({
+  selectedSkills,
+  toggleSkill,
+  addSkillFromSearch,
+  skillSearch,
+  setSkillSearch,
+  skillDropdownOpen,
+  setSkillDropdownOpen,
+  filteredPresets,
+  isClient,
+  skillsWithRates,
+  setSkillsWithRates,
+  expandedSkillRows,
+  toggleExpandedSkillRow,
+  skillLimit,
+  projectDescription,
+  setProjectDescription,
+}) => (
+  <div className="max-w-md mx-auto">
+    <motion.h1
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="font-brand font-extrabold text-[clamp(1.85rem,7vw,2.8rem)] leading-[1.05] tracking-tight text-i0 mb-2"
+    >
+      {isClient ? 'What do you need?' : 'What can you do?'}
+    </motion.h1>
+    <p className="font-body text-base text-i2 mb-5 leading-relaxed">
+      {isClient
+        ? 'Select the skills you\'re looking for — even just one to continue.'
+        : 'Select your skills — even just one to continue.'}
     </p>
-    <div className="space-y-6">
-      <div>
-        <label className="block font-body text-sm font-bold text-i0 mb-2">Buong pangalan *</label>
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Hal. Maria Santos"
-          className="w-full px-4 py-3.5 bg-wh border-2 border-line rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm"
-        />
+
+    <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-brand text-lg font-bold text-i0">
+            {isClient ? 'Skills you need' : 'Your service lineup'}
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-i2">
+            {isClient
+              ? 'Pick the work you need help with so we can match you faster.'
+              : 'Add your skills here and set a different rate and unit for each one.'}
+          </p>
+        </div>
+        <span className="rounded-full bg-d70 px-3 py-1 text-xs font-bold text-wh">
+          {selectedSkills.length}/{skillLimit}
+        </span>
       </div>
-      <div>
-        <label className="block font-body text-sm font-bold text-i0 mb-2">Tagline (opsyonal)</label>
-        <input
-          type="text"
-          value={tagline}
-          onChange={(e) => setTagline(e.target.value)}
-          placeholder="Maikling banat — hal. Maingat na plomero sa Cebu"
-          className="w-full px-4 py-3.5 bg-wh border-2 border-line rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm"
-        />
+
+      {selectedSkills.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {selectedSkills.map((skill) => (
+            <motion.span
+              key={skill}
+              layout
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-d60 px-3 py-1.5 text-sm font-semibold text-wh"
+            >
+              {skill}
+              <button
+                type="button"
+                onClick={() => toggleSkill(skill)}
+                className="hover:opacity-70 transition-opacity"
+                aria-label={`Remove ${skill}`}
+              >
+                <X className="w-3.5 h-3.5" strokeWidth={3} />
+              </button>
+            </motion.span>
+          ))}
+        </div>
+      )}
+
+      <div className="relative mt-4">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-wh px-3 py-3 focus-within:border-d60 transition-colors">
+          <Search className="w-4 h-4 text-i3 flex-shrink-0" />
+          <input
+            type="text"
+            value={skillSearch}
+            onChange={(e) => {
+              setSkillSearch(e.target.value);
+              setSkillDropdownOpen(true);
+            }}
+            onFocus={() => setSkillDropdownOpen(true)}
+            onBlur={() => setTimeout(() => setSkillDropdownOpen(false), 200)}
+            placeholder="Search the catalog or add your own skill"
+            className="flex-1 bg-transparent font-body text-[16px] text-i0 outline-none placeholder:text-i3"
+          />
+          {skillSearch && (
+            <button
+              type="button"
+              onClick={() => {
+                setSkillSearch('');
+                setSkillDropdownOpen(false);
+              }}
+              aria-label="Clear"
+            >
+              <X className="w-4 h-4 text-i3" />
+            </button>
+          )}
+        </div>
+        {skillDropdownOpen && skillSearch.trim().length > 0 && (
+          <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-[130] overflow-hidden rounded-2xl border border-line/60 bg-wh shadow-xl pointer-events-auto">
+            {filteredPresets.slice(0, 8).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onMouseDown={() => addSkillFromSearch(s)}
+                className="flex w-full items-center justify-between gap-3 border-b border-line/30 px-4 py-3 text-left text-sm text-i1 transition-colors hover:bg-d5 last:border-b-0"
+              >
+                <span>{s}</span>
+                <span className="text-xs text-i3">Catalog</span>
+              </button>
+            ))}
+            {!ALL_SKILLS.some((s) => s.toLowerCase() === skillSearch.trim().toLowerCase()) &&
+              skillSearch.trim().length > 1 &&
+              !selectedSkills.includes(skillSearch.trim()) && (
+                <button
+                  type="button"
+                  onMouseDown={() => addSkillFromSearch(skillSearch)}
+                  className="flex w-full items-center gap-2.5 border-t border-line/40 px-4 py-3 text-left text-sm font-semibold text-d60 transition-colors hover:bg-d5/80"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  Add "{skillSearch.trim()}" as a new skill
+                </button>
+              )}
+          </div>
+        )}
       </div>
-      <div>
-        <label className="block font-body text-sm font-bold text-i0 mb-2">Tungkol sa iyo (min 20) *</label>
-        <textarea
-          value={bio}
-          onChange={(e) => setBio(e.target.value)}
-          placeholder="Ano ang inaalok mo o hinahanap mo? Paano ka makakatulong?"
-          rows={5}
-          className="w-full px-4 py-3.5 bg-wh border-2 border-line rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none resize-none shadow-sm"
-        />
-        <p className="font-body text-xs text-i3 mt-1">{bio.length}/20 minimum</p>
+
+      <div className="mt-4 border-t border-line/70 pt-4">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-semibold text-i0">
+            {skillSearch.trim().length > 0 ? 'Quick picks' : 'Popular in the catalog'}
+          </p>
+          <span className="text-xs text-i3">Tap to add</span>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {filteredPresets.slice(0, 8).map((skill) => {
+            const isSelected = selectedSkills.includes(skill);
+            return (
+              <button
+                key={skill}
+                type="button"
+                onClick={() => toggleSkill(skill)}
+                className={cn(
+                  'rounded-full border px-3 py-2 text-sm font-semibold transition-colors',
+                  isSelected
+                    ? 'border-d60 bg-d60 text-wh'
+                    : 'border-line bg-wh text-i1 hover:border-d30 hover:bg-d5/60',
+                )}
+              >
+                {skill}
+              </button>
+            );
+          })}
+          {filteredPresets.length === 0 && (
+            <p className="py-2 text-sm text-i3">
+              No matches yet. Add the skill from the field above.
+            </p>
+          )}
+        </div>
       </div>
+
+      <p className="mt-3 text-xs leading-relaxed text-i2">
+        Free accounts can add up to 3 skills. Pro accounts can add unlimited skills. New custom
+        skills are saved globally only when you finish signup.
+      </p>
+
+      {!isClient && (
+        <div className="mt-5 space-y-3 border-t border-line pt-5">
+          {skillsWithRates.map((entry, idx) => (
+            <div key={`${entry.name}-${idx}`} className="overflow-hidden rounded-2xl border border-line bg-wh">
+              <button
+                type="button"
+                onClick={() => toggleExpandedSkillRow(entry.name)}
+                className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-d5/40"
+                aria-expanded={expandedSkillRows.includes(entry.name)}
+              >
+                <div className="min-w-0">
+                  <p className="font-brand text-[15px] font-bold leading-tight text-i0">
+                    {entry.name}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-d70 px-2 py-0.5 text-[11px] font-bold text-wh">
+                      PHP {entry.rate > 0 ? entry.rate.toLocaleString() : '0'}
+                    </span>
+                    <span className="rounded-full border border-line/70 bg-bg px-2 py-0.5 text-[11px] font-medium text-i3">
+                      per{' '}
+                      {entry.rateUnit === 'hr'
+                        ? 'hour'
+                        : entry.rateUnit === 'day'
+                          ? 'day'
+                          : 'project'}
+                    </span>
+                    <span className="rounded-full border border-line/70 bg-bg px-2 py-0.5 text-[11px] font-medium text-i3">
+                      {entry.yearsOfExperience || 0} years
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSkill(entry.name);
+                    }}
+                    className="inline-flex h-7.5 w-7.5 items-center justify-center rounded-full border border-line text-i2 transition-colors hover:bg-wh"
+                    aria-label={`Remove ${entry.name}`}
+                  >
+                    ×
+                  </button>
+                  <ChevronDown
+                    className={cn(
+                      'h-4.5 w-4.5 shrink-0 text-i3 transition-transform duration-200',
+                      expandedSkillRows.includes(entry.name) ? 'rotate-180 text-d70' : '',
+                    )}
+                  />
+                </div>
+              </button>
+              <div
+                className={cn(
+                  'grid transition-[grid-template-rows] duration-200 ease-out',
+                  expandedSkillRows.includes(entry.name) ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+                )}
+              >
+                <div className="min-h-0 overflow-hidden">
+                  <div className="grid grid-cols-1 gap-2.5 border-t border-line/60 px-3.5 pb-3.5 pt-2.5">
+                    <div>
+                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-i3">
+                        Rate
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-d70">
+                          PHP
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={entry.rate || ''}
+                          onChange={(e) =>
+                            setSkillsWithRates((rows) =>
+                              rows.map((row, i) =>
+                                i === idx
+                                  ? { ...row, rate: Math.max(0, parseInt(e.target.value, 10) || 0) }
+                                  : row,
+                              ),
+                            )
+                          }
+                          placeholder="0"
+                          className="h-12 w-full rounded-2xl border border-line bg-wh pl-14 pr-4 text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-i3">
+                        Unit
+                      </label>
+                      <div className="grid grid-cols-3 gap-2 rounded-2xl border border-line bg-wh p-1">
+                        {([
+                          ['hr', 'Hour'],
+                          ['day', 'Day'],
+                          ['project', 'Project'],
+                        ] as const).map(([unit, label]) => (
+                          <button
+                            key={unit}
+                            type="button"
+                            onClick={() =>
+                              setSkillsWithRates((rows) =>
+                                rows.map((row, i) =>
+                                  i === idx
+                                    ? { ...row, rateUnit: unit as SkillRate['rateUnit'] }
+                                    : row,
+                                ),
+                              )
+                            }
+                            className={cn(
+                              'rounded-xl px-2 py-2 text-sm font-semibold transition-colors',
+                              entry.rateUnit === unit
+                                ? 'bg-d60 text-wh shadow-sm'
+                                : 'bg-transparent text-i2 hover:bg-bg',
+                            )}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-i3">
+                        Experience
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          min={0}
+                          value={entry.yearsOfExperience || ''}
+                          onChange={(e) =>
+                            setSkillsWithRates((rows) =>
+                              rows.map((row, i) =>
+                                i === idx
+                                  ? {
+                                      ...row,
+                                      yearsOfExperience: Math.max(
+                                        0,
+                                        parseInt(e.target.value, 10) || 0,
+                                      ),
+                                    }
+                                  : row,
+                              ),
+                            )
+                          }
+                          placeholder="0"
+                          className="h-12 w-full rounded-2xl border border-line bg-wh px-4 pr-16 text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-i3">
+                          years
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
+
+    {/* Project Description Section for Clients */}
+    {isClient && (
+      <div className="mt-6 border-t border-line pt-6">
+        <label className="block font-body text-sm font-bold text-i0 mb-2">
+          Briefly describe your project or what you need *
+        </label>
+        <textarea
+          value={projectDescription}
+          onChange={(e) => setProjectDescription(e.target.value)}
+          placeholder="e.g. Need a painter for exterior house walls. Lunch provided..."
+          rows={3}
+          maxLength={300}
+          className="w-full px-4 py-3 bg-wh border-2 border-line rounded-2xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm transition-colors resize-none"
+        />
+        <div className="flex justify-between mt-1 px-1">
+          <span className="text-[10px] text-i3">Min. 1 character</span>
+          <span className="text-[10px] text-i3">{projectDescription.length}/300</span>
+        </div>
+      </div>
+    )}
   </div>
 );
 
+// ─── Step 3: Location ─────────────────────────────────────────────────────────
 const LocationStep: React.FC<{
+  locationQuery: string;
+  setLocationQuery: (v: string) => void;
   location: { city: string; lat: number; lng: number };
   setLocation: React.Dispatch<React.SetStateAction<{ city: string; lat: number; lng: number }>>;
-  serviceAreas: string[];
-  setServiceAreas: React.Dispatch<React.SetStateAction<string[]>>;
-}> = ({ location, setLocation, serviceAreas, setServiceAreas }) => {
-  const [query, setQuery] = useState(location.city);
-  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [reverseBusy, setReverseBusy] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [areaInput, setAreaInput] = useState('');
-  const blurTimer = useRef<number | null>(null);
-  const reverseTimer = useRef<number | null>(null);
-
-  useEffect(() => {
-    setQuery(location.city);
-  }, [location.city]);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setSuggestions([]);
-      return;
-    }
-
-    const t = window.setTimeout(() => {
-      void (async () => {
-        setSearching(true);
-        const rows = await searchPhilippinePlaces(q);
-        setSuggestions(rows);
-        setSearching(false);
-        setOpen(rows.length > 0);
-      })();
-    }, 380);
-    return () => clearTimeout(t);
-  }, [query]);
-
-  useEffect(() => {
-    return () => {
-      if (reverseTimer.current) window.clearTimeout(reverseTimer.current);
-    };
-  }, []);
-
-  const addServiceArea = () => {
-    const t = areaInput.trim();
-    if (t && !serviceAreas.includes(t)) {
-      setServiceAreas([...serviceAreas, t]);
-    }
-    setAreaInput('');
+  locationSuggestions: { label: string; lat: number; lng: number }[];
+  locationSearching: boolean;
+  showSuggestions: boolean;
+  setShowSuggestions: (v: boolean) => void;
+  geoDetecting: boolean;
+  detectCurrentLocation: () => void;
+  blurTimerRef: React.MutableRefObject<number | null>;
+  reverseTimerRef: React.MutableRefObject<number | null>;
+  isClient: boolean;
+}> = ({
+  locationQuery,
+  setLocationQuery,
+  location,
+  setLocation,
+  locationSuggestions,
+  locationSearching,
+  showSuggestions,
+  setShowSuggestions,
+  geoDetecting,
+  detectCurrentLocation,
+  blurTimerRef,
+  reverseTimerRef,
+  isClient,
+}) => {
+  const selectPlace = (place: { label: string; lat: number; lng: number }) => {
+    if (reverseTimerRef.current) window.clearTimeout(reverseTimerRef.current);
+    setLocation({ city: place.label, lat: place.lat, lng: place.lng });
+    setLocationQuery(place.label);
+    setShowSuggestions(false);
   };
 
-  const removeServiceArea = (x: string) => setServiceAreas(serviceAreas.filter((y) => y !== x));
-
-  const applyMapCoordinates = (lat: number, lng: number) => {
+  const applyMapCoords = async (lat: number, lng: number) => {
     setLocation((prev) => ({ ...prev, lat, lng }));
-    if (reverseTimer.current) window.clearTimeout(reverseTimer.current);
-    setReverseBusy(true);
-    reverseTimer.current = window.setTimeout(() => {
-      void (async () => {
-        try {
-          const label = await reverseGeocodePhilippines(lat, lng);
-          const resolved =
-            label?.trim() ||
-            'Hindi mahanap ang address — pumili mula sa hanap sa itaas o i-drag ang pin sa lokal na landmark.';
-          setLocation((prev) => ({ ...prev, lat, lng, city: resolved }));
-          setQuery(resolved);
-        } finally {
-          setReverseBusy(false);
+    if (reverseTimerRef.current) window.clearTimeout(reverseTimerRef.current);
+    reverseTimerRef.current = window.setTimeout(async () => {
+      try {
+        const { reverseGeocodePhilippines } = await import('../../lib/phLocationSearch');
+        const label = await reverseGeocodePhilippines(lat, lng);
+        if (label) {
+          setLocation({ city: label, lat, lng });
+          setLocationQuery(label);
         }
-      })();
+      } catch {/* silent */}
     }, 420);
   };
 
-  const selectPlace = (place: PlaceSuggestion) => {
-    if (reverseTimer.current) window.clearTimeout(reverseTimer.current);
-    const cityPrimary = place.label.split(',')[0]?.trim() || place.label;
-    setReverseBusy(false);
-    setLocation({
-      city: place.label.trim() || cityPrimary,
-      lat: place.lat,
-      lng: place.lng,
-    });
-    setQuery(place.label.trim() || cityPrimary);
-    setOpen(false);
-  };
-
   return (
-    <div className="max-w-lg mx-auto">
-      <h2 className="font-brand font-extrabold text-[clamp(1.65rem,5.5vw,2.35rem)] leading-tight tracking-tight text-i0 mb-3">
-        Saang lugar ka?
-      </h2>
-      <p className="font-body text-base text-i2 mb-6 leading-relaxed">
-        Hanap sa listahan — awtomatikong sumasama ang pin sa mapa. Kung i-drag o i-tap mo ang pin, awtomatik
-        rin ang teksto batay sa pin.
+    <div className="max-w-md mx-auto">
+      <motion.h1
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="font-brand font-extrabold text-[clamp(1.85rem,7vw,2.8rem)] leading-[1.05] tracking-tight text-i0 mb-2"
+      >
+        {isClient ? 'Where is your project located?' : 'Where are you based?'}
+      </motion.h1>
+      <p className="font-body text-base text-i2 mb-5 leading-relaxed max-w-[32ch]">
+        {isClient
+          ? 'Enter the job location so nearby workers can find you.'
+          : 'Use auto-suggest or tap the GPS button to set your location.'}
       </p>
-      <div className="space-y-4 relative">
-        <div>
-          <label className="block font-body text-sm font-bold text-i0 mb-2">
-            Lungsod / lugar *
-          </label>
-          <input
-            type="text"
-            value={query}
-            autoComplete="off"
-            onChange={(e) => {
-              const v = e.target.value;
-              setQuery(v);
-              setLocation((prev) => ({ ...prev, city: v }));
-            }}
-            onFocus={() => {
-              if (blurTimer.current) window.clearTimeout(blurTimer.current);
-              if (suggestions.length > 0) setOpen(true);
-            }}
-            onBlur={() => {
-              blurTimer.current = window.setTimeout(() => setOpen(false), 180);
-            }}
-            placeholder="Hal. Cebu City · may auto-complete"
-            className="w-full px-4 py-3.5 bg-wh border-2 border-line rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm"
-          />
-          {reverseBusy ? (
-            <p className="text-xs text-d60 font-body font-semibold mt-1">Kinukuha ang lugar sa mapa...</p>
-          ) : searching ? (
-            <p className="text-xs text-i3 font-body mt-1">Naghahanap...</p>
-          ) : (
-            suggestions.length === 0 &&
-            query.trim().length >= 2 && (
-              <p className="text-xs text-i3 font-body mt-1">Walang tugma — subukan ang ibang spelling.</p>
-            )
-          )}
-          {open && suggestions.length > 0 ? (
-            <ul className="absolute z-30 left-0 right-0 mt-2 max-h-56 overflow-y-auto bg-wh border-2 border-line rounded-xl shadow-xl">
-              {suggestions.map((s, idx) => (
-                <li key={`${s.label}-${idx}`}>
+
+      {/* Detect GPS button */}
+      <button
+        type="button"
+        onClick={detectCurrentLocation}
+        disabled={geoDetecting}
+        className={cn(
+          'w-full flex items-center justify-center gap-2.5 py-3.5 mb-4 rounded-2xl font-body font-bold text-sm border-2 transition-all active:scale-[0.98]',
+          geoDetecting
+            ? 'border-d30 bg-d5 text-d60'
+            : location.city
+              ? 'border-d60 bg-d5 text-d60'
+              : 'border-line bg-wh text-i1 hover:border-d30',
+        )}
+      >
+        {geoDetecting ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Detecting location...</span>
+          </>
+        ) : location.city ? (
+          <>
+            <Navigation className="w-4 h-4" />
+            <span>Update my GPS location</span>
+          </>
+        ) : (
+          <>
+            <Navigation className="w-4 h-4" />
+            <span>Use my current location</span>
+          </>
+        )}
+      </button>
+
+      {/* Search input */}
+      <div className="relative mb-4">
+        <label className="block font-body text-sm font-bold text-i0 mb-2">
+          Or type your location *
+        </label>
+        <div className="relative">
+          <div
+            className={cn(
+              'flex items-center gap-2.5 bg-wh border-2 rounded-2xl px-4 py-3.5 transition-colors',
+              showSuggestions ? 'border-d60' : 'border-line',
+            )}
+          >
+            <MapPin className="w-4 h-4 text-i3 flex-shrink-0" />
+            <input
+              type="text"
+              value={locationQuery}
+              onChange={(e) => {
+                setLocationQuery(e.target.value);
+                setLocation((prev) => ({ ...prev, city: e.target.value }));
+              }}
+              onFocus={() => {
+                if (blurTimerRef.current) window.clearTimeout(blurTimerRef.current);
+                if (locationSuggestions.length > 0) setShowSuggestions(true);
+              }}
+              onBlur={() => {
+                blurTimerRef.current = window.setTimeout(() => setShowSuggestions(false), 200);
+              }}
+              placeholder="e.g. Cebu City, Davao, Manila..."
+              autoComplete="off"
+              className="flex-1 bg-transparent font-body text-[16px] text-i0 outline-none placeholder:text-i3"
+            />
+            {locationSearching && (
+              <Loader2 className="w-4 h-4 text-d60 animate-spin flex-shrink-0" />
+            )}
+            {location.city && !locationSearching && (
+              <Check className="w-4 h-4 text-pos flex-shrink-0" strokeWidth={3} />
+            )}
+          </div>
+
+          {/* Suggestions dropdown */}
+          {showSuggestions && locationSuggestions.length > 0 && (
+            <ul className="absolute z-30 left-0 right-0 top-full mt-1 bg-wh border-2 border-d30 rounded-2xl shadow-xl overflow-hidden max-h-52 overflow-y-auto">
+              {locationSuggestions.map((s, i) => (
+                <li key={`${s.label}-${i}`}>
                   <button
                     type="button"
-                    className="w-full text-left px-4 py-3 text-sm font-body text-i0 hover:bg-d5 border-b border-line last:border-b-0"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => selectPlace(s)}
+                    className="w-full text-left px-4 py-3 font-body text-sm text-i0 hover:bg-d5 border-b border-line last:border-b-0 flex items-center gap-2"
                   >
+                    <MapPin className="w-3.5 h-3.5 text-d60 flex-shrink-0" />
                     {s.label}
                   </button>
                 </li>
               ))}
             </ul>
-          ) : null}
+          )}
         </div>
-        <LocationMapPreview
-          lat={location.lat}
-          lng={location.lng}
-          height={240}
-          onPositionChange={applyMapCoordinates}
-        />
 
-        <div className="border-t border-line pt-5 mt-2">
-          <h3 className="font-body text-sm font-bold text-i0 mb-1">
-            Mga lugar na pinaglilingkuran <span className="text-i3 font-semibold">(opsyonal)</span>
-          </h3>
-          <p className="font-body text-xs text-i2 mb-3 leading-relaxed">
-            Hal. siyudad, munisipyo, o mga karatig-lugar kung saan ka open magtrabaho.
+        {locationQuery.trim().length >= 2 && !locationSearching && locationSuggestions.length === 0 && (
+          <p className="font-body text-xs text-i3 mt-1.5">
+            No results — try a different spelling or drag the pin on the map.
           </p>
-          {serviceAreas.length > 0 ? (
-            <div className="flex flex-wrap gap-2 mb-3">
-              {serviceAreas.map((t) => (
-                <div
-                  key={t}
-                  className="bg-d10 text-d70 border border-d30 px-3 py-1.5 rounded-full font-body text-sm font-semibold flex items-center gap-2"
-                >
-                  <span>{t}</span>
-                  <button type="button" onClick={() => removeServiceArea(t)} className="hover:text-neg">
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={areaInput}
-              onChange={(e) => setAreaInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addServiceArea();
-                }
-              }}
-              placeholder="Hal. Mandaue, Lapu-Lapu — Enter"
-              className="flex-1 px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={addServiceArea}
-              className="px-4 bg-d60 hover:bg-d70 text-wh font-body font-semibold text-sm rounded-xl transition-colors shrink-0"
-            >
-              Add
-            </button>
-          </div>
-        </div>
+        )}
       </div>
-    </div>
-  );
-};
 
-const SkillsStep: React.FC<{
-  skills: string[];
-  setSkills: (skills: string[]) => void;
-}> = ({ skills, setSkills }) => {
-  const [inputValue, setInputValue] = useState('');
-  const [presetSkills, setPresetSkills] = useState<string[]>([]);
-  const [presetsLoading, setPresetsLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetchSkillTagsFromFirestore().then((tags) => {
-      if (!cancelled) {
-        setPresetSkills(tags);
-        setPresetsLoading(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const addSkill = (skill: string) => {
-    const t = skill.trim();
-    if (t && !skills.includes(t)) {
-      setSkills([...skills, t]);
-    }
-    setInputValue('');
-  };
-  const removeSkill = (skill: string) => {
-    setSkills(skills.filter((s) => s !== skill));
-  };
-  return (
-    <div className="max-w-md mx-auto">
-      <h2 className="font-brand font-bold text-2xl text-i0 mb-2">Ano ang kaya mo?</h2>
-      <p className="font-body text-sm text-i2 mb-8 leading-relaxed">
-        Pumili mula sa listahan o magdagdag ng sariling skill — kahit isa lang para makapagpatuloy.
-      </p>
-      {skills.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-5">
-          {skills.map((skill) => (
-            <div
-              key={skill}
-              className="bg-d60 text-wh px-3 py-1.5 rounded-full font-body text-sm font-semibold flex items-center gap-2"
-            >
-              <span>{skill}</span>
-              <button type="button" onClick={() => removeSkill(skill)} className="hover:opacity-70">
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="mb-5">
-        <label className="block font-body text-sm font-semibold text-i0 mb-2">Idagdag</label>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                addSkill(inputValue);
-              }
-            }}
-            placeholder="Sariling skill — I-type at Enter"
-            className="flex-1 px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => addSkill(inputValue)}
-            className="px-5 bg-d60 hover:bg-d70 text-wh font-body font-semibold text-sm rounded-xl transition-colors"
-          >
-            Add
-          </button>
-        </div>
-      </div>
-      <div>
-        <label className="block font-body text-sm font-semibold text-i0 mb-3">
-          Mga karaniwang skill {presetsLoading ? '· naglo-load…' : ''}
-        </label>
-        <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
-          {presetSkills.map((skill) => (
-            <button
-              key={skill}
-              type="button"
-              onClick={() => addSkill(skill)}
-              disabled={skills.includes(skill)}
-              className="px-4 py-2.5 bg-wh hover:bg-d10 disabled:bg-d10 disabled:opacity-50 border-2 border-line rounded-xl font-body text-sm text-i0 font-semibold transition-colors text-left"
-            >
-              {skill}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const TagEntryStep: React.FC<{
-  title: string;
-  description: string;
-  tags: string[];
-  setTags: (t: string[]) => void;
-  placeholder: string;
-  optional?: boolean;
-}> = ({ title, description, tags, setTags, placeholder, optional }) => {
-  const [inputValue, setInputValue] = useState('');
-  const add = () => {
-    const t = inputValue.trim();
-    if (t && !tags.includes(t)) {
-      setTags([...tags, t]);
-    }
-    setInputValue('');
-  };
-  const remove = (x: string) => setTags(tags.filter((y) => y !== x));
-  return (
-    <div className="max-w-md mx-auto">
-      <h2 className="font-brand font-bold text-2xl text-i0 mb-2">{title}</h2>
-      <p className="font-body text-sm text-i2 mb-6 leading-relaxed">{description}</p>
-      {optional ? (
-        <p className="font-body text-xs text-d60 font-semibold mb-3">Opsyonal — maaaring laktawan.</p>
-      ) : null}
-      {tags.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-4">
-          {tags.map((t) => (
-            <div
-              key={t}
-              className="bg-d10 text-d70 border border-d30 px-3 py-1.5 rounded-full font-body text-sm font-semibold flex items-center gap-2"
-            >
-              <span>{t}</span>
-              <button type="button" onClick={() => remove(t)} className="hover:text-neg">
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      <input
-        type="text"
-        value={inputValue}
-        onChange={(e) => setInputValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            add();
-          }
-        }}
-        placeholder={placeholder}
-        className="w-full px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
+      {/* Map preview */}
+      <LocationMapPreview
+        lat={location.lat}
+        lng={location.lng}
+        height={220}
+        onPositionChange={(lat, lng) => void applyMapCoords(lat, lng)}
       />
+
+      {location.city && (
+        <motion.div
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mt-3 flex items-center gap-2 bg-pos/10 border border-pos/30 rounded-xl px-3 py-2"
+        >
+          <Check className="w-4 h-4 text-pos flex-shrink-0" strokeWidth={3} />
+          <p className="font-body text-sm text-pos font-semibold truncate">{location.city}</p>
+        </motion.div>
+      )}
     </div>
   );
 };
-
-const RateStep: React.FC<{
-  dailyRateMode: 'fixed' | 'flexible';
-  setDailyRateMode: (m: 'fixed' | 'flexible') => void;
-  dailyRate: string;
-  setDailyRate: (value: string) => void;
-  dailyRateMax: string;
-  setDailyRateMax: (value: string) => void;
-  yearsOfExperience: string;
-  setYearsOfExperience: (value: string) => void;
-}> = ({
-  dailyRateMode,
-  setDailyRateMode,
-  dailyRate,
-  setDailyRate,
-  dailyRateMax,
-  setDailyRateMax,
-  yearsOfExperience,
-  setYearsOfExperience,
-}) => (
-  <div className="max-w-md mx-auto">
-    <h2 className="font-brand font-bold text-2xl text-i0 mb-2">Araw-araw na bayad</h2>
-    <p className="font-body text-sm text-i2 mb-6 leading-relaxed">
-      Pumili kung isang halaga lang o saklaw (min–max) bawat araw. Puwede mong baguhin mamaya sa profile.
-    </p>
-
-    <div className="flex gap-2 mb-6">
-      <button
-        type="button"
-        onClick={() => setDailyRateMode('fixed')}
-        className={`flex-1 py-3 rounded-xl font-body font-bold text-sm border-2 transition-colors ${
-          dailyRateMode === 'fixed'
-            ? 'bg-d60 text-wh border-d60'
-            : 'bg-wh text-i1 border-line hover:border-d60'
-        }`}
-      >
-        Fixed / araw
-      </button>
-      <button
-        type="button"
-        onClick={() => setDailyRateMode('flexible')}
-        className={`flex-1 py-3 rounded-xl font-body font-bold text-sm border-2 transition-colors ${
-          dailyRateMode === 'flexible'
-            ? 'bg-d60 text-wh border-d60'
-            : 'bg-wh text-i1 border-line hover:border-d60'
-        }`}
-      >
-        Flexible na range
-      </button>
-    </div>
-
-    <div className="space-y-5">
-      {dailyRateMode === 'fixed' ? (
-        <div>
-          <label className="block font-body text-sm font-semibold text-i0 mb-2">Araw-araw (Php) *</label>
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 font-body font-bold text-d60 text-sm">
-              Php
-            </span>
-            <input
-              type="number"
-              value={dailyRate}
-              onChange={(e) => setDailyRate(e.target.value)}
-              placeholder="800"
-              min="0"
-              step="50"
-              className="w-full pl-14 pr-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
-            />
-          </div>
-        </div>
-      ) : (
-        <>
-          <div>
-            <label className="block font-body text-sm font-semibold text-i0 mb-2">Pinakamababa / araw (Php) *</label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 font-body font-bold text-d60 text-sm">
-                Php
-              </span>
-              <input
-                type="number"
-                value={dailyRate}
-                onChange={(e) => setDailyRate(e.target.value)}
-                placeholder="600"
-                min="0"
-                step="50"
-                className="w-full pl-14 pr-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block font-body text-sm font-semibold text-i0 mb-2">Pinakamataas / araw (Php) *</label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 font-body font-bold text-d60 text-sm">
-                Php
-              </span>
-              <input
-                type="number"
-                value={dailyRateMax}
-                onChange={(e) => setDailyRateMax(e.target.value)}
-                placeholder="1200"
-                min="0"
-                step="50"
-                className="w-full pl-14 pr-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
-              />
-            </div>
-            <p className="font-body text-xs text-i3 mt-1">Ang mas mataas na halaga ay dapat higit sa pinakamababa.</p>
-          </div>
-        </>
-      )}
-      <div>
-        <label className="block font-body text-sm font-semibold text-i0 mb-2">Taón ng karanasan</label>
-        <input
-          type="number"
-          value={yearsOfExperience}
-          onChange={(e) => setYearsOfExperience(e.target.value)}
-          placeholder="5"
-          min="0"
-          className="w-full px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
-        />
-      </div>
-    </div>
-  </div>
-);
-
-const EmployerContactStep: React.FC<{
-  phone: string;
-  setPhone: (v: string) => void;
-  payment: 'gcash' | 'cash' | 'bank' | 'maya';
-  setPayment: (v: 'gcash' | 'cash' | 'bank' | 'maya') => void;
-  meetArea: string;
-  setMeetArea: (v: string) => void;
-}> = ({ phone, setPhone, payment, setPayment, meetArea, setMeetArea }) => (
-  <div className="max-w-md mx-auto">
-    <h2 className="font-brand font-bold text-2xl text-i0 mb-2">Impormasyon bilang nag-hahanap</h2>
-    <p className="font-body text-sm text-i2 mb-8 leading-relaxed">
-      Makikita ito ng mga manggagawa kapag nag-usap na kayo. Walang “company” field — ordinaryong komunidad lang.
-    </p>
-    <div className="space-y-5">
-      <div>
-        <label className="block font-body text-sm font-semibold text-i0 mb-2">Mobile *</label>
-        <input
-          type="tel"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="09xx xxx xxxx"
-          className="w-full px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
-        />
-      </div>
-      <div>
-        <label className="block font-body text-sm font-semibold text-i0 mb-2">Gustong bayad</label>
-        <select
-          value={payment}
-          onChange={(e) => setPayment(e.target.value as typeof payment)}
-          className="w-full px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 focus:border-d60 focus:outline-none"
-        >
-          <option value="gcash">GCash</option>
-          <option value="cash">Cash</option>
-          <option value="bank">Bank transfer</option>
-          <option value="maya">Maya</option>
-        </select>
-      </div>
-      <div>
-        <label className="block font-body text-sm font-semibold text-i0 mb-2">
-          Lugar ng usapan / meet-up (opsyonal)
-        </label>
-        <input
-          type="text"
-          value={meetArea}
-          onChange={(e) => setMeetArea(e.target.value)}
-          placeholder="Hal. Talamban, Cebu"
-          className="w-full px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
-        />
-      </div>
-    </div>
-  </div>
-);
 
 export default ProfileSetupWizard;

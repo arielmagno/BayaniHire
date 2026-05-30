@@ -30,13 +30,17 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
   const [presenceMap, setPresenceMap] = useState<Map<string, UserPresence>>(new Map());
   const [profilesMap, setProfilesMap] = useState<Map<string, UserProfile>>(new Map());
   const [pinnedMatches, setPinnedMatches] = useState<Set<string>>(new Set());
+  const [archivedConversations, setArchivedConversations] = useState<Set<string>>(new Set());
+  const [deletedConversations, setDeletedConversations] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [initialProfilesLoaded, setInitialProfilesLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Subscribe to conversations (real-time messages)
   useEffect(() => {
     if (!user) {
       setLoading(false);
+      setInitialProfilesLoaded(true);
       return;
     }
 
@@ -61,7 +65,12 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
   // Fetch profiles for all other users
   useEffect(() => {
     async function fetchProfiles() {
-      if (otherUserIds.length === 0) return;
+      if (otherUserIds.length === 0) {
+        setInitialProfilesLoaded(true);
+        return;
+      }
+
+      setInitialProfilesLoaded(false);
 
       const profileResults = await Promise.all(
         otherUserIds.map(async (uid) => {
@@ -77,6 +86,7 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
 
       const validProfiles = profileResults.filter((p): p is [string, UserProfile] => p !== null);
       setProfilesMap(new Map(validProfiles));
+      setInitialProfilesLoaded(true);
       console.log('✅ Fetched profiles:', validProfiles.length);
     }
 
@@ -105,21 +115,65 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
       } else {
         newSet.add(matchId);
       }
-      // TODO: Persist to localStorage or Firestore
       localStorage.setItem('pinnedMatches', JSON.stringify([...newSet]));
       return newSet;
     });
   };
 
-  // Load pinned matches from storage
+  // Handle archive toggle
+  const handleArchiveToggle = (conversationId: string) => {
+    setArchivedConversations((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(conversationId)) {
+        newSet.delete(conversationId);
+      } else {
+        newSet.add(conversationId);
+      }
+      localStorage.setItem('archivedConversations', JSON.stringify([...newSet]));
+      return newSet;
+    });
+  };
+
+  // Handle delete conversation
+  const handleDeleteConversation = (conversationId: string) => {
+    if (
+      window.confirm(
+        'Are you sure you want to delete this conversation? This will hide it from your messages list.'
+      )
+    ) {
+      setDeletedConversations((prev) => {
+        const newSet = new Set(prev);
+        newSet.add(conversationId);
+        localStorage.setItem('deletedConversations', JSON.stringify([...newSet]));
+        return newSet;
+      });
+    }
+  };
+
+  // Load pinned, archived, and deleted conversations/matches from storage
   useEffect(() => {
-    const stored = localStorage.getItem('pinnedMatches');
-    if (stored) {
+    const storedPinned = localStorage.getItem('pinnedMatches');
+    if (storedPinned) {
       try {
-        const pinned = JSON.parse(stored);
-        setPinnedMatches(new Set(pinned));
+        setPinnedMatches(new Set(JSON.parse(storedPinned)));
       } catch (e) {
         console.error('Failed to load pinned matches:', e);
+      }
+    }
+    const storedArchived = localStorage.getItem('archivedConversations');
+    if (storedArchived) {
+      try {
+        setArchivedConversations(new Set(JSON.parse(storedArchived)));
+      } catch (e) {
+        console.error('Failed to load archived conversations:', e);
+      }
+    }
+    const storedDeleted = localStorage.getItem('deletedConversations');
+    if (storedDeleted) {
+      try {
+        setDeletedConversations(new Set(JSON.parse(storedDeleted)));
+      } catch (e) {
+        console.error('Failed to load deleted conversations:', e);
       }
     }
   }, []);
@@ -129,6 +183,7 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
     if (!user) return [];
 
     return conversations
+      .filter((conversation) => !deletedConversations.has(conversation.id))
       .map((conversation) => {
         const otherUserId = conversation.participants.find((id) => id !== user.uid);
         if (!otherUserId) return null;
@@ -161,15 +216,24 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
           availability: { availableNow: presence?.online || false },
           verified: profile.verificationTier || 0,
           isPinned: pinnedMatches.has(otherUserId),
+          isArchived: archivedConversations.has(conversation.id),
           matchQuality: matchQuality >= 80 ? matchQuality : undefined,
           hourlyRate: profile.hourlyRate,
           portfolioUpdatedAt: undefined, // TODO: Track portfolio updates
         };
       })
       .filter((match): match is NonNullable<typeof match> => match !== null);
-  }, [conversations, presenceMap, profilesMap, pinnedMatches, user]);
+  }, [
+    conversations,
+    presenceMap,
+    profilesMap,
+    pinnedMatches,
+    archivedConversations,
+    deletedConversations,
+    user,
+  ]);
 
-  if (authLoading || loading) {
+  if (authLoading || loading || !initialProfilesLoaded) {
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-bg">
         <div className="text-center">
@@ -202,6 +266,8 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
       onMatchClick={onMatchClick}
       onProfileClick={onProfileClick}
       onPinToggle={handlePinToggle}
+      onArchive={handleArchiveToggle}
+      onDelete={handleDeleteConversation}
     />
   );
 };

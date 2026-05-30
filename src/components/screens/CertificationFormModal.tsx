@@ -149,7 +149,7 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
   return (
     <AnimatePresence>
       <motion.div
-        className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-i0/50 p-0 sm:p-4"
+        className="fixed inset-0 z-[1000] flex items-end sm:items-center justify-center bg-i0/50 p-0 sm:p-4"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}

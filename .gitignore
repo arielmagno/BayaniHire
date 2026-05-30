@@ -87,6 +87,7 @@ Pods/
 *.moved-aside
 DerivedData/
 build/
+dist/*
 *.ipa
 *.dSYM
 

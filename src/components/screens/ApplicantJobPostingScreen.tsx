@@ -2,7 +2,7 @@
  * Read-only job posting detail for workers / applicants (Grab-style layout).
  */
 
-import { Briefcase, MapPin, MessageSquare, Phone } from 'lucide-react';
+import { Briefcase, MapPin, Phone } from 'lucide-react';
 import React from 'react';
 import { formatPHP } from '../../lib/utils';
 import type { JobApplication, JobPosting } from '../../types/matching';
@@ -11,17 +11,17 @@ import { GrabBtn, GrabTopBar } from '../ui/GrabUI';
 function applicationStatusLabel(status: JobApplication['status']): string {
   switch (status) {
     case 'accepted':
-      return 'Na-accept ang aplikasyon mo';
+      return 'Your application was accepted';
     case 'rejected':
-      return 'Hindi napili sa post na ito';
+      return 'Not selected for this job';
     case 'withdrawn':
-      return 'Binawi mo ang aplikasyon';
+      return 'You withdrew your application';
     case 'viewed':
-      return 'Nakita na ng employer';
+      return 'Viewed by employer';
     case 'shortlisted':
-      return 'Nasa shortlist ka';
+      return 'You are shortlisted';
     default:
-      return 'Naghihintay ng sagot mula sa employer';
+      return 'Waiting for employer\'s response';
   }
 }
 
@@ -29,7 +29,6 @@ export interface ApplicantJobPostingScreenProps {
   job: JobPosting;
   myApplication: JobApplication | null;
   onBack: () => void;
-  onMessageEmployer: () => void;
   onCallEmployer?: (phone: string) => void;
 }
 
@@ -37,35 +36,36 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
   job,
   myApplication,
   onBack,
-  onMessageEmployer,
   onCallEmployer,
 }) => {
   const posted =
     job.postedAt instanceof Date
-      ? job.postedAt.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
+      ? job.postedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
       : '';
 
   return (
-    <div className="min-h-screen bg-bg pb-28">
-      <div className="sticky top-0 z-20 bg-wh shadow-md">
+    <div className="flex flex-col h-screen bg-bg">
+      {/* Sticky Header */}
+      <div className="sticky top-0 z-20 bg-wh shadow-md shrink-0">
         <GrabTopBar
           onBack={onBack}
-          title="Detalye ng trabaho"
+          title="Job Details"
           sub={job.hirerName?.trim() || 'Employer'}
         />
       </div>
 
-      <div className="w-full max-w-lg mx-auto px-4 pt-4 space-y-3">
+      {/* Main Scrollable Content */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 max-w-lg mx-auto w-full pb-32">
         <div
           className="w-full rounded-[14px] border border-[#E2DDD8] bg-wh px-4 py-4"
           style={{ boxShadow: '0 2px 12px rgba(0,0,0,.06)' }}
         >
           <div className="flex flex-wrap items-center gap-2 mb-2">
-            <span className="rounded-full bg-d5 px-2.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-d70">
-              {job.status === 'active' ? 'Bukas' : job.status}
+            <span className="rounded-full bg-pos-bg px-2.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-pos border border-pos/25">
+              {job.status === 'active' ? 'Open' : job.status}
             </span>
             {posted ? (
-              <span className="font-body text-[11px] text-i3">Post noong {posted}</span>
+              <span className="font-body text-[11px] text-i3">Posted on {posted}</span>
             ) : null}
           </div>
           <h1 className="font-brand font-extrabold text-[19px] leading-snug text-i0">{job.title}</h1>
@@ -88,13 +88,13 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
             className="w-full rounded-[14px] border border-[#E2DDD8] bg-wh px-4 py-3.5"
             style={{ boxShadow: '0 2px 12px rgba(0,0,0,.06)' }}
           >
-            <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">Aplikasyon mo</p>
+            <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">Your Application Status</p>
             <p className="mt-1 font-brand font-bold text-[15px] text-i0">
               {applicationStatusLabel(myApplication.status)}
             </p>
             {myApplication.coverLetter?.trim() ? (
-              <p className="mt-2 font-body text-[13px] leading-relaxed text-i2 line-clamp-4">
-                {myApplication.coverLetter}
+              <p className="mt-2 font-body text-[13px] leading-relaxed text-i2 line-clamp-4 italic">
+                "{myApplication.coverLetter}"
               </p>
             ) : null}
           </div>
@@ -102,7 +102,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
           <div
             className="w-full rounded-[14px] border border-d30/50 bg-d5/40 px-4 py-3 font-body text-[13px] text-i1"
           >
-            Makikita mo rito ang status kapag may aplikasyon ka sa post na ito.
+            You will see your application status here once you apply.
           </div>
         )}
 
@@ -112,7 +112,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
         >
           <div className="flex items-center gap-2 mb-2">
             <Briefcase className="size-4 text-d60" aria-hidden />
-            <h2 className="font-brand font-bold text-[15px] text-i0">Deskripsyon</h2>
+            <h2 className="font-brand font-bold text-[15px] text-i0">What this job is about</h2>
           </div>
           <p className="font-body text-[14px] leading-relaxed text-i1 whitespace-pre-wrap">{job.description}</p>
         </div>
@@ -120,7 +120,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
         {job.skillsRequired && job.skillsRequired.length > 0 ? (
           <div className="w-full">
             <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3 mb-2 px-0.5">
-              Skills
+              Skills you need for this job
             </p>
             <div className="flex flex-wrap gap-2">
               {job.skillsRequired.map((s) => (
@@ -134,26 +134,21 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
             </div>
           </div>
         ) : null}
-
-        <div className="fixed bottom-0 left-0 right-0 z-30 mx-auto max-w-lg space-y-2 border-t border-line bg-wh/95 px-4 pb-8 pt-3 backdrop-blur-sm">
-          <GrabBtn
-            label="Mensahe sa employer"
-            icon={MessageSquare}
-            onClick={onMessageEmployer}
-            color="#FF5F1F"
-          />
-          {myApplication?.status === 'accepted' && myApplication.employerPhone && onCallEmployer ? (
-            <GrabBtn
-              label="Tumawag"
-              sub={myApplication.employerPhone}
-              icon={Phone}
-              outline
-              color="#12A898"
-              onClick={() => onCallEmployer(myApplication.employerPhone!)}
-            />
-          ) : null}
-        </div>
       </div>
+
+      {/* Floating Action Buttons */}
+      {myApplication?.status === 'accepted' && myApplication.employerPhone && onCallEmployer ? (
+        <div className="fixed bottom-0 left-0 right-0 z-30 mx-auto max-w-lg border-t border-line bg-wh/95 px-4 pb-8 pt-3 backdrop-blur-sm">
+          <GrabBtn
+            label="Call Employer"
+            sub={myApplication.employerPhone}
+            icon={Phone}
+            outline
+            color="#12A898"
+            onClick={() => onCallEmployer(myApplication.employerPhone!)}
+          />
+        </div>
+      ) : null}
     </div>
   );
 };

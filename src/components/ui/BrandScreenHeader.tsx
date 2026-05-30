@@ -2,10 +2,12 @@
  * Branded screen header — Logo + optional subtitle + right actions
  */
 
-import { ArrowLeft } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ArrowLeft, Bell } from 'lucide-react';
+import { ReactNode, useState, useEffect } from 'react';
 import { cn } from '../../lib/utils';
 import { Logo } from './Logo';
+import { useAuth } from '../../context/AuthContext';
+import { subscribeToNotifications } from '../../lib/notificationAPI';
 
 interface BrandScreenHeaderProps {
   subtitle?: string;
@@ -22,6 +24,21 @@ export function BrandScreenHeader({
   dark = false,
   className,
 }: BrandScreenHeaderProps) {
+  const { profile } = useAuth();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!profile?.id) {
+      setUnreadCount(0);
+      return;
+    }
+    const unsubscribe = subscribeToNotifications(profile.id, (notifications) => {
+      const unread = notifications.filter((n) => !n.isRead).length;
+      setUnreadCount(unread);
+    });
+    return unsubscribe;
+  }, [profile?.id]);
+
   return (
     <div
       className={cn(
@@ -65,7 +82,31 @@ export function BrandScreenHeader({
         ) : null}
       </div>
 
-      {right ? <div className="flex-shrink-0">{right}</div> : null}
+      <div className="flex items-center gap-2.5 flex-shrink-0">
+        {profile?.id && (
+          <button
+            type="button"
+            onClick={() => {
+              window.dispatchEvent(new CustomEvent('open-notifications'));
+            }}
+            aria-label="Open notifications"
+            className={cn(
+              'relative w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 border cursor-pointer',
+              dark
+                ? 'bg-white/15 border-white/20 text-wh hover:bg-white/25'
+                : 'bg-wh border-line text-i0 hover:bg-d5'
+            )}
+          >
+            <Bell size={18} strokeWidth={2} />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-neg px-1 text-[10px] font-bold text-white ring-2 ring-white animate-bounce-short">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
+        )}
+        {right ? <div className="flex-shrink-0">{right}</div> : null}
+      </div>
     </div>
   );
 }

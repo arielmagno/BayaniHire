@@ -24,22 +24,22 @@ function statusPresentation(s: BookingPublicSnapshot): {
 } {
   const b = bucketOf(s);
   if (b === 'done') {
-    return { pill: 'bg-pos-bg text-pos border-pos', shortLabel: 'Natapos' };
+    return { pill: 'bg-pos-bg text-pos border-pos', shortLabel: 'Done' };
   }
   if (b === 'ongoing') {
-    return { pill: 'bg-d5 text-d70 border-d30', shortLabel: 'Ginagawa' };
+    return { pill: 'bg-d5 text-d70 border-d30', shortLabel: 'In Progress' };
   }
-  return { pill: 'bg-pos-bg text-pos border-pos', shortLabel: 'Naka-iskedyul' };
+  return { pill: 'bg-pos-bg text-pos border-pos', shortLabel: 'Scheduled' };
 }
 
 function pricingLabel(mode: BookingPublicSnapshot['pricingMode']): string {
   switch (mode) {
     case 'full_day':
-      return 'Buong araw';
+      return 'Full day';
     case 'half_day':
-      return 'Kalahating araw';
+      return 'Half day';
     case 'hourly':
-      return 'Oras-oras';
+      return 'Hourly';
     default:
       return 'Booking';
   }
@@ -50,7 +50,7 @@ function previewDateLine(s: BookingPublicSnapshot): string {
     const head = s.bookingDateKeys.slice(0, 3).join(' · ');
     return s.bookingDateKeys.length > 3 ? `${head}…` : head;
   }
-  return `${s.bookingDays} araw`;
+  return `${s.bookingDays} day${s.bookingDays !== 1 ? 's' : ''}`;
 }
 
 function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onBack: () => void }) {
@@ -68,7 +68,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
         </button>
         <div className="min-w-0 flex-1">
           <p className="font-body text-[10px] font-bold uppercase tracking-wide text-i3">
-            Profile · Mga booking · Detalye
+            Profile · Bookings · Details
           </p>
           <h3 className="truncate font-brand text-lg font-bold text-i0 leading-tight">
             BayaniHire booking
@@ -92,8 +92,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
             {formatPHP(s.totalSnapshot)}
           </p>
           <p className="mt-3 font-body text-xs font-bold uppercase tracking-wide text-i3">
-            Mga detalyeng ibinunyag ng manggagawa at employer para sa trabahong ito (walang personal
-            na pangalan ng cliente)
+            Work details shared publicly by worker and employer — no individual client names shown.
           </p>
           <p className="mt-3 whitespace-pre-wrap font-body text-base leading-relaxed text-i1">
             {s.headline}
@@ -101,14 +100,14 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
         </div>
 
         <div className="rounded-3xl border-2 border-line bg-wh px-5 py-5 shadow-sm">
-          <h4 className="font-brand text-base font-bold text-i0">Iskedyul</h4>
+          <h4 className="font-brand text-base font-bold text-i0">Schedule</h4>
           <div className="mt-4 flex gap-3 font-body text-sm text-i1">
             <CalendarDays className="mt-0.5 size-5 shrink-0 text-d60" aria-hidden />
             <div>
               <p className="font-semibold text-i0">{previewDateLine(s)}</p>
               {s.timeSlotLabel ? (
                 <p className="mt-2">
-                  <span className="font-bold text-i0">Oras: </span>
+                  <span className="font-bold text-i0">Time: </span>
                   {s.timeSlotLabel}
                 </p>
               ) : null}
@@ -119,7 +118,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
         {s.bookingStatus === 'completed' && s.completionRating != null ? (
           <div className="rounded-3xl border-2 border-pos bg-pos-bg/80 px-5 py-5">
             <p className="font-brand text-sm font-bold uppercase tracking-wide text-pos">
-              Employer rating · publiko
+              Employer rating · public
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-0.5" aria-hidden>
@@ -135,8 +134,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
               </span>
             </div>
             <p className="mt-4 font-body text-xs leading-relaxed text-i2">
-              Walang nakikitang buong teksto ng feedback dito pinoprotektahan ang privacy ng
-              magkabilang panig.
+              Full feedback text is not shown here — both parties' privacy is protected.
             </p>
           </div>
         ) : null}
@@ -198,15 +196,15 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
 
   const filterChips: { id: PublicFilter; label: string; count: number }[] = visitorUpworkStyle
     ? [
-        { id: 'all', label: 'Lahat', count: counts.total },
-        { id: 'ongoing', label: 'Ginagawa', count: counts.ongoing },
-        { id: 'done', label: 'Tapos', count: counts.done },
+        { id: 'all', label: 'All', count: counts.total },
+        { id: 'ongoing', label: 'In Progress', count: counts.ongoing },
+        { id: 'done', label: 'Done', count: counts.done },
       ]
     : [
-        { id: 'all', label: 'Lahat', count: counts.total },
-        { id: 'scheduled', label: 'Naka-iskedyul', count: counts.scheduled },
-        { id: 'ongoing', label: 'Ginagawa', count: counts.ongoing },
-        { id: 'done', label: 'Tapos', count: counts.done },
+        { id: 'all', label: 'All', count: counts.total },
+        { id: 'scheduled', label: 'Scheduled', count: counts.scheduled },
+        { id: 'ongoing', label: 'In Progress', count: counts.ongoing },
+        { id: 'done', label: 'Done', count: counts.done },
       ];
 
   useEffect(() => {
@@ -230,10 +228,10 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
     <div className="pb-10">
       {!visitorUpworkStyle ? (
         <div className="mb-5 rounded-[14px] border-l-4 border-d60 bg-d5 px-4 py-3 shadow-sm">
-          <p className="font-brand text-base font-semibold text-d60">Hanapbuhay sa BayaniHire</p>
+          <p className="font-brand text-base font-semibold text-d60">Work History on BayaniHire</p>
           <p className="mt-1 font-body text-sm leading-relaxed text-i2">
-            Mga booking na tinanggap na ng manggagawa (<strong>naka-iskedyul</strong>), kasalukuyang{' '}
-            <strong>ginagawa</strong>, o <strong>tapos na. </strong>
+            Bookings accepted by the worker that are <strong>scheduled</strong>, currently{' '}
+            <strong>in progress</strong>, or <strong>completed</strong>.
           </p>
         </div>
       ) : null}
@@ -317,19 +315,18 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
         <div className="mt-10 rounded-[14px] border-2 border-dashed border-line bg-bg px-6 py-12 text-center">
           <Briefcase className="mx-auto size-14 text-i3 opacity-70" aria-hidden />
           <p className="mt-4 font-brand text-xl font-bold text-i0 leading-snug">
-            {visitorUpworkStyle ? 'Walang aktibo o natapos na trabaho na ipinapakita' : 'Walang publikong work history pa rito'}
+            {visitorUpworkStyle ? 'No active or completed work shown yet' : 'No public work history here yet'}
           </p>
           <p className="mt-2 font-body text-sm leading-relaxed text-i2">
             {visitorUpworkStyle ? (
               <>
-                Ipinapakita lang dito ang mga booking na <strong>kasalukuyang ginagawa</strong> o{' '}
-                <strong>tapos na</strong>. Tingnan ang tab na <strong>Mga Alok</strong> para sa mga
-                serbisyo nila.
+                Only bookings that are <strong>currently in progress</strong> or{' '}
+                <strong>completed</strong> are shown here. Check the <strong>Services Offered</strong> tab.
               </>
             ) : (
               <>
-                Kapag may tinanggap at isinulong na booking ang manggagawa, lalabas dito bilang aktibo
-                / ginagawa / tapos na — <strong>hindi kasama ang pribadong nakabinbing request</strong>.
+                When the worker accepts and progresses a booking, it appears here as active / in progress / done
+                — <strong>private pending requests are not shown</strong>.
               </>
             )}
           </p>

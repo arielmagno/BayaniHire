@@ -130,6 +130,26 @@ export async function recordSwipe(
 }
 
 /**
+ * Get all user IDs that the current user has passed (swiped left) on.
+ * Used by the Feed View to hide passed profiles' listings.
+ */
+export async function getPassedUserIds(userId: string): Promise<string[]> {
+  try {
+    const likesRef = collection(db, COLLECTIONS.LIKES);
+    const q = query(
+      likesRef,
+      where('userId', '==', userId),
+      where('type', '==', 'pass'),
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data().targetId as string);
+  } catch (error) {
+    logger.warn('Could not fetch passed user IDs', { userId, error });
+    return []; // Fail gracefully — show all items if query fails
+  }
+}
+
+/**
  * Check if there's a mutual like between two users
  */
 async function checkForMutualMatch(
@@ -474,6 +494,7 @@ export async function fetchCandidates(
         isAvailable: data.isAvailable,
         availabilityCalendar: data.availabilityCalendar,
         profileSetupDeferred: data.profileSetupDeferred === true,
+        portfolioItems: data.portfolioItems || [],
       } as UserProfile);
     });
 

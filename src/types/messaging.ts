@@ -20,8 +20,9 @@ export interface Message {
   timestamp: Date;
   read: boolean;
   readAt?: Date;
-  type: 'text' | 'system' | 'location' | 'rate-offer';
+  type: 'text' | 'system' | 'location' | 'rate-offer' | 'image';
   metadata?: {
+    imageUrl?: string;
     jobId?: string;
     invitationId?: string;
     bookingId?: string;
@@ -83,6 +84,7 @@ export interface MessageUI {
   read?: boolean;
   type?: 'text' | 'system' | 'rate-offer' | 'location' | 'project-brief' | 'photo';
   metadata?: {
+    imageUrl?: string;
     amount?: number;
     status?: 'pending' | 'accepted' | 'declined';
     photoUrl?: string;

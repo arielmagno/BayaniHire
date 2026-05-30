@@ -4,7 +4,7 @@
  * Physical presence verification with GPS proximity and PIN backup
  * Features:
  * - QR code generation with 1-hour expiration
- * - GPS proximity check (within 100m)
+ * - GPS proximity check (within 300m)
  * - 6-digit PIN backup for accessibility
  * - Both parties check-in tracking
  * - Visual feedback for validation status
@@ -27,6 +27,7 @@ import { cn } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
 import { Avatar } from '../ui/Avatar';
 import { VerificationBadge } from '../ui/VerificationBadge';
+import { ClientPinVerifyModal } from './ClientPinVerifyModal';
 
 interface QRCheckinProps {
   profile: UserProfile;
@@ -115,6 +116,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   const [expiresAt] = useState(Date.now() + 60 * 60 * 1000); // 1 hour
   const [timeRemaining, setTimeRemaining] = useState(60 * 60); // seconds
   const [showPIN, setShowPIN] = useState(false);
+  const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [gpsStatus, setGPSStatus] = useState<GPSStatus>({
     loading: true,
     granted: false,
@@ -153,7 +155,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
               expectedLocation.lng,
             );
             setProximityDistance(Math.round(distance));
-            setProximityVerified(distance <= 100); // Within 100m
+            setProximityVerified(distance <= 300); // Within 300m
           } else {
             setProximityVerified(true); // No expected location = auto-verified
           }
@@ -212,7 +214,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
     }
 
     if (!proximityVerified && expectedLocation) {
-      alert(`You must be within 100m of the job location. Current distance: ${proximityDistance}m`);
+      alert(`You must be within 300m of the job location. Current distance: ${proximityDistance}m`);
       return;
     }
 
@@ -241,18 +243,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   }, [gpsStatus, proximityVerified, expectedLocation, proximityDistance, qrValue, pin, onSuccess]);
 
   const handlePINCheckIn = () => {
-    if (!gpsStatus.granted || !gpsStatus.position) {
-      alert('GPS location required for check-in. Please enable location services.');
-      return;
-    }
-
-    if (!proximityVerified && expectedLocation) {
-      alert(`You must be within 100m of the job location. Current distance: ${proximityDistance}m`);
-      return;
-    }
-
-    // Show PIN and allow manual entry
-    setShowPIN(true);
+    setIsPinModalOpen(true);
   };
 
   const isExpired = timeRemaining <= 0;
@@ -554,7 +545,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
       <p className="font-body text-[11px] text-white/45 mt-3.5 text-center px-10 leading-relaxed">
         {proximityVerified
           ? `Both parties scan to officially ${type === 'start' ? 'begin' : 'complete'} the job.`
-          : `You must be within 100m of the job location to check in.`}
+          : `You must be within 300m of the job location to check in.`}
       </p>
 
       {/* Safety Notice */}
@@ -564,6 +555,25 @@ export const QRCheckin: FC<QRCheckinProps> = ({
           GPS verification and check-in logs are stored for safety and dispute resolution.
         </p>
       </div>
+
+      <ClientPinVerifyModal
+        isOpen={isPinModalOpen}
+        onClose={() => setIsPinModalOpen(false)}
+        correctPin={pin}
+        onSuccess={() => {
+          setPhase('done');
+          setTimeout(() => {
+            onSuccess({
+              qrCode: qrValue,
+              pin,
+              timestamp: new Date(),
+              location: gpsStatus.position || { lat: 10.3157, lng: 123.8854 },
+              proximityVerified: true,
+              distance: proximityDistance,
+            });
+          }, 1800);
+        }}
+      />
     </motion.div>
   );
 };

@@ -1,301 +1,303 @@
-import { motion } from 'framer-motion';
-import {
-  Briefcase,
-  CheckCircle,
-  Eye,
-  Handshake,
-  MapPin,
-  MessageCircle,
-  Star,
-  User,
-} from 'lucide-react';
-import React, { useEffect } from 'react';
+/**
+ * MatchNotificationModal — Tinder-style "It's a Match!" celebration
+ *
+ * Flow:
+ *  1. Both users swipe right → mutual match detected
+ *  2. This modal fires with confetti + photo reveal animation
+ *  3. User can type a first message inline (no navigation needed)
+ *  4. Tapping Send → creates conversation, navigates to Mensahe
+ *  5. "Mag-swipe pa" → dismiss and continue swiping
+ *
+ * Brand: Dagat gradient background, Apoy send button, V2 typography
+ */
+
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, MessageCircle, Send, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { UserProfile } from '../../types/matching';
-import { Button } from '../ui';
+import { cn } from '../../lib/utils';
+import { Confetti } from '../ui/Confetti';
 
 interface MatchNotificationModalProps {
-  yourPhoto: string;
-  matchedUserPhoto: string;
+  yourPhoto: string | null;
+  yourName: string;
+  matchedUserPhoto: string | null;
   matchedUserName: string;
-  matchedProfile?: UserProfile; // Full profile for better CTAs
+  matchedProfile: UserProfile | null;
   matchedUserSkills?: string[];
-  matchedUserLocation?: string;
-  onSendMessage: () => void;
+  onSendMessage: (text: string) => void;
   onViewProfile?: () => void;
   onKeepSwiping: () => void;
 }
 
-const Confetti: React.FC = () => {
-  const confettiPieces = Array.from({ length: 50 }).map((_, i) => ({
-    id: i,
-    x: Math.random() * 100,
-    delay: Math.random() * 0.5,
-    duration: 2 + Math.random() * 2,
-    color: ['#16A696', '#FDB913', '#FF6B6B', '#51CF66'][Math.floor(Math.random() * 4)],
-  }));
-
-  return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none">
-      {confettiPieces.map((piece) => (
-        <motion.div
-          key={piece.id}
-          className="absolute w-2 h-2 rounded-full"
-          style={{
-            backgroundColor: piece.color,
-            left: `${piece.x}%`,
-            top: '-10%',
-          }}
-          animate={{
-            y: ['0vh', '110vh'],
-            x: [0, Math.random() * 100 - 50],
-            rotate: [0, 360 * (Math.random() > 0.5 ? 1 : -1)],
-            opacity: [1, 0.5, 0],
-          }}
-          transition={{
-            duration: piece.duration,
-            delay: piece.delay,
-            ease: 'easeIn',
-          }}
-        />
-      ))}
-    </div>
-  );
-};
-
 export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
   yourPhoto,
+  yourName,
   matchedUserPhoto,
   matchedUserName,
   matchedProfile,
   matchedUserSkills = [],
-  matchedUserLocation,
   onSendMessage,
   onViewProfile,
   onKeepSwiping,
 }) => {
-  // Auto-dismiss after 10 seconds if no action (increased from 5 to give more time)
+  const [messageText, setMessageText] = useState('');
+  const [sending, setSending] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Focus message input and trigger haptic feedback after mount
   useEffect(() => {
-    const timer = setTimeout(() => {
-      onKeepSwiping();
-    }, 10000);
+    const t = setTimeout(() => inputRef.current?.focus(), 1200);
+    
+    const triggerMatchHaptics = async () => {
+      try {
+        const { Capacitor } = await import('@capacitor/core');
+        if (Capacitor.isPluginAvailable('Haptics')) {
+          const { Haptics, ImpactStyle } = await import('@capacitor/haptics');
+          await Haptics.impact({ style: ImpactStyle.Heavy });
+        } else if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate([100, 50, 100]);
+        }
+      } catch (e) {
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate([100, 50, 100]);
+        }
+      }
+    };
+    void triggerMatchHaptics();
 
-    return () => clearTimeout(timer);
-  }, [onKeepSwiping]);
+    return () => clearTimeout(t);
+  }, []);
 
-  // Use matchedProfile data if available
-  const skills = matchedProfile?.skills || matchedUserSkills;
-  const location = matchedProfile?.location?.address || matchedUserLocation;
-  const rating = matchedProfile?.rating;
-  const portfolioCount = matchedProfile?.portfolioItems?.length || 0;
-  const yearsExp = matchedProfile?.yearsOfExperience;
+  const skills = matchedProfile?.skills ?? matchedUserSkills;
+  const sharedSkills = skills.slice(0, 3);
+
+  const handleSend = () => {
+    const text = messageText.trim();
+    if (!text || sending) return;
+    setSending(true);
+    onSendMessage(text);
+  };
+
+  const quickMessages = [
+    `Kumusta ${matchedUserName.split(' ')[0]}! Interesado akong makipag-usap sa iyo.`,
+    'Hi! Gusto ko sanang malaman ang tungkol sa iyong serbisyo.',
+    'Magandang araw! Tuklasin natin kung paano tayo makakatulong sa isa\'t isa.',
+  ];
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 bg-gradient-to-br from-[#16A696] to-[#0E7A6F] flex items-center justify-center p-6"
+      className="fixed inset-0 z-[1000] flex flex-col items-center justify-between overflow-hidden"
+      style={{ background: 'linear-gradient(160deg, #08574d 0%, #12a898 45%, #0d8073 100%)' }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ duration: 0.35 }}
     >
-      <Confetti />
+      <Confetti active={true} />
 
-      <motion.div
-        className="relative z-10 text-center max-w-sm w-full"
-        initial={{ scale: 0.8, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ delay: 0.2, type: 'spring', damping: 15 }}
-      >
-        {/* Big Check Icon */}
-        <motion.div
-          className="mb-6 flex justify-center"
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ delay: 0.2, type: 'spring', damping: 10 }}
+      {/* Close button */}
+      <div className="relative z-10 w-full flex justify-end p-5 pt-[max(20px,env(safe-area-inset-top))]">
+        <button
+          type="button"
+          onClick={onKeepSwiping}
+          aria-label="Isara"
+          className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center border border-white/25 active:scale-95 transition-all"
         >
-          <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center shadow-2xl">
-            <CheckCircle className="w-16 h-16 text-[#16A696]" strokeWidth={3} />
-          </div>
+          <X className="w-5 h-5 text-white" strokeWidth={2.5} />
+        </button>
+      </div>
+
+      {/* Center content */}
+      <div className="relative z-10 flex flex-col items-center px-6 flex-1 justify-center">
+        {/* Sparkles badge */}
+        <motion.div
+          initial={{ opacity: 0, y: -16, scale: 0.8 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ delay: 0.15, type: 'spring', stiffness: 400, damping: 22 }}
+          className="flex items-center gap-2 bg-white/15 backdrop-blur-sm border border-white/30 rounded-full px-4 py-1.5 mb-6"
+        >
+          <Sparkles className="w-4 h-4 text-g50" strokeWidth={2} />
+          <span className="font-body font-bold text-sm text-white tracking-wide">
+            Magkatugma kayo!
+          </span>
         </motion.div>
 
         {/* Heading */}
         <motion.h1
-          className="text-5xl font-bold text-white mb-4"
-          initial={{ y: -20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.4 }}
+          className="font-brand font-extrabold text-[clamp(2.5rem,12vw,4rem)] text-white leading-none tracking-tight mb-2 text-center"
+          initial={{ y: -20, opacity: 0, scale: 0.85 }}
+          animate={{ y: 0, opacity: 1, scale: 1 }}
+          transition={{ delay: 0.25, type: 'spring', stiffness: 350, damping: 20 }}
         >
           It's a Match!
         </motion.h1>
 
-        {/* Message */}
         <motion.p
-          className="text-xl text-white/90 mb-6"
+          className="font-body text-base text-white/85 text-center mb-8 leading-snug max-w-[26ch]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
+          transition={{ delay: 0.45 }}
         >
-          You and <span className="font-bold">{matchedUserName}</span> are both interested!
+          Ikaw at si{' '}
+          <span className="font-bold text-white">{matchedUserName.split(' ')[0]}</span>{' '}
+          ay parehong interesado sa isa't isa!
         </motion.p>
 
-        {/* Photos */}
+        {/* Profile photos — overlapping circles */}
         <motion.div
-          className="flex items-center justify-center gap-4 mb-6"
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ delay: 0.6, type: 'spring' }}
+          className="relative flex items-center justify-center mb-8"
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.35, type: 'spring', stiffness: 300, damping: 18 }}
         >
-          {/* Your Photo */}
-          <div className="relative">
+          {/* Your photo */}
+          <div className="relative z-10 -mr-5">
             <div className="w-28 h-28 rounded-full overflow-hidden border-4 border-white shadow-2xl">
-              <img src={yourPhoto} alt="You" className="w-full h-full object-cover" />
+              {yourPhoto ? (
+                <img src={yourPhoto} alt={yourName} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full bg-d10 flex items-center justify-center">
+                  <span className="font-brand font-bold text-3xl text-d60">
+                    {yourName?.[0]?.toUpperCase() ?? '?'}
+                  </span>
+                </div>
+              )}
             </div>
+            {/* Online ring */}
+            <div className="absolute bottom-1 right-1 w-5 h-5 bg-pos rounded-full border-2 border-white" />
           </div>
 
-          {/* Handshake Icon */}
-          <motion.div
-            animate={{
-              scale: [1, 1.3, 1],
-              rotate: [0, 10, -10, 0],
-            }}
-            transition={{
-              duration: 1,
-              repeat: Infinity,
-              repeatDelay: 0.5,
-            }}
-          >
-            <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-xl">
-              <Handshake className="w-8 h-8 text-[#16A696]" />
-            </div>
-          </motion.div>
-
-          {/* Matched User Photo */}
-          <div className="relative">
+          {/* Matched user photo */}
+          <div className="relative z-20 -ml-5">
             <div className="w-28 h-28 rounded-full overflow-hidden border-4 border-white shadow-2xl">
-              <img
-                src={matchedUserPhoto}
-                alt={matchedUserName}
-                className="w-full h-full object-cover"
-              />
+              {matchedUserPhoto ? (
+                <img
+                  src={matchedUserPhoto}
+                  alt={matchedUserName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full bg-a10 flex items-center justify-center">
+                  <span className="font-brand font-bold text-3xl text-a50">
+                    {matchedUserName?.[0]?.toUpperCase() ?? '?'}
+                  </span>
+                </div>
+              )}
             </div>
+            {/* Online ring */}
+            <div className="absolute bottom-1 right-1 w-5 h-5 bg-pos rounded-full border-2 border-white" />
           </div>
         </motion.div>
 
-        {/* Profile Preview Card */}
-        {(skills.length > 0 || location || rating || portfolioCount > 0) && (
+        {/* Shared skills */}
+        {sharedSkills.length > 0 && (
           <motion.div
-            className="bg-white/10 backdrop-blur-md rounded-2xl p-5 mb-6 border border-white/20"
-            initial={{ opacity: 0, y: 20 }}
+            className="flex flex-wrap gap-2 justify-center mb-6"
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.8 }}
+            transition={{ delay: 0.6 }}
           >
-            <div className="space-y-3">
-              {/* Rating & Experience */}
-              {(rating || yearsExp) && (
-                <div className="flex items-center gap-4 text-white/90">
-                  {rating && (
-                    <div className="flex items-center gap-1.5">
-                      <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
-                      <span className="font-bold text-lg">{rating.toFixed(1)}</span>
-                    </div>
-                  )}
-                  {yearsExp && (
-                    <div className="flex items-center gap-1.5">
-                      <Briefcase className="w-4 h-4" />
-                      <span className="text-sm font-medium">{yearsExp} yrs exp</span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Location */}
-              {location && (
-                <div className="flex items-center gap-2 text-white/90">
-                  <MapPin className="w-4 h-4 flex-shrink-0" />
-                  <span className="text-sm">{location}</span>
-                </div>
-              )}
-
-              {/* Skills */}
-              {skills.length > 0 && (
-                <div className="flex items-start gap-2">
-                  <Briefcase className="w-4 h-4 text-white/90 mt-1 flex-shrink-0" />
-                  <div className="flex flex-wrap gap-1.5">
-                    {skills.slice(0, 3).map((skill, idx) => (
-                      <span
-                        key={idx}
-                        className="px-3 py-1 bg-white/20 text-white text-sm font-semibold rounded-lg"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                    {skills.length > 3 && (
-                      <span className="px-3 py-1 bg-white/20 text-white text-sm font-semibold rounded-lg">
-                        +{skills.length - 3}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Portfolio count */}
-              {portfolioCount > 0 && (
-                <div className="flex items-center gap-2 text-white/90">
-                  <Eye className="w-4 h-4" />
-                  <span className="text-sm font-medium">{portfolioCount} portfolio items</span>
-                </div>
-              )}
-            </div>
+            {sharedSkills.map((skill) => (
+              <span
+                key={skill}
+                className="font-body font-semibold text-xs px-3 py-1.5 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 text-white"
+              >
+                {skill}
+              </span>
+            ))}
           </motion.div>
         )}
+      </div>
 
-        {/* Actions - Simplified to 2 primary CTAs */}
-        <motion.div
-          className="space-y-3"
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 1 }}
-        >
-          {/* Primary CTA: Send Message */}
-          <Button
-            size="lg"
-            fullWidth
-            onClick={onSendMessage}
-            icon={<MessageCircle className="w-5 h-5" />}
-            className="bg-white text-d60 hover:bg-gray-50 shadow-xl font-brand font-bold text-base h-14"
-          >
-            Send Message
-          </Button>
-
-          {/* Secondary CTA: View Full Profile */}
-          {onViewProfile && (
-            <Button
-              size="lg"
-              fullWidth
-              onClick={onViewProfile}
-              icon={<User className="w-6 h-6" />}
-              className="bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white border-2 border-white/20 font-brand font-bold text-base h-14"
+      {/* Bottom panel — message input */}
+      <motion.div
+        className="relative z-10 w-full px-5 pb-[max(24px,env(safe-area-inset-bottom))] space-y-3"
+        initial={{ y: 60, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.65, type: 'spring', stiffness: 280, damping: 24 }}
+      >
+        {/* Quick message suggestions */}
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+          {quickMessages.map((msg, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setMessageText(msg)}
+              className={cn(
+                'flex-shrink-0 px-4 py-2 rounded-2xl font-body text-sm font-semibold whitespace-nowrap border transition-all active:scale-95',
+                messageText === msg
+                  ? 'bg-white text-d60 border-white shadow-md'
+                  : 'bg-white/15 text-white border-white/30 backdrop-blur-sm',
+              )}
             >
-              View Full Profile
-            </Button>
+              {i === 0 ? '👋 Kumusta' : i === 1 ? '💬 Tanong' : '🤝 Makipagtulungan'}
+            </button>
+          ))}
+        </div>
+
+        {/* Message input row */}
+        <div className="flex items-center gap-2">
+          <div className="flex-1 flex items-center gap-2 bg-white/90 backdrop-blur-md rounded-2xl px-4 py-3 shadow-lg border border-white/50">
+            <MessageCircle className="w-5 h-5 text-d60 flex-shrink-0" strokeWidth={2} />
+            <input
+              ref={inputRef}
+              type="text"
+              value={messageText}
+              onChange={(e) => setMessageText(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+              placeholder={`Mag-message kay ${matchedUserName.split(' ')[0]}...`}
+              className="flex-1 bg-transparent font-body text-[16px] text-i0 outline-none placeholder:text-i3 min-w-0"
+            />
+          </div>
+
+          {/* Send — Apoy when active */}
+          <motion.button
+            type="button"
+            onClick={handleSend}
+            disabled={!messageText.trim() || sending}
+            whileTap={messageText.trim() ? { scale: 0.9 } : {}}
+            transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+            style={messageText.trim() ? { boxShadow: '0 6px 20px rgba(255,95,31,0.45)' } : {}}
+            className={cn(
+              'flex-shrink-0 w-14 h-14 rounded-2xl flex items-center justify-center transition-all',
+              messageText.trim() && !sending
+                ? 'bg-a50 active:scale-95'
+                : 'bg-white/20 cursor-not-allowed',
+            )}
+          >
+            {sending ? (
+              <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+            ) : (
+              <Send className="w-5 h-5 text-white" strokeWidth={2.5} />
+            )}
+          </motion.button>
+        </div>
+
+        {/* Secondary actions */}
+        <div className="flex gap-3 pt-1">
+          {onViewProfile && (
+            <button
+              type="button"
+              onClick={onViewProfile}
+              className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/30 font-body font-bold text-sm text-white active:scale-[0.98] transition-all"
+            >
+              <span>Tingnan ang Profile</span>
+              <ArrowRight className="w-4 h-4" strokeWidth={2.5} />
+            </button>
           )}
 
           <button
+            type="button"
             onClick={onKeepSwiping}
-            className="w-full text-white/80 hover:text-white font-body text-base underline py-3"
+            className="flex-1 py-3.5 rounded-2xl font-body font-semibold text-sm text-white/70 active:text-white transition-all text-center"
           >
-            Keep Swiping
+            Mag-swipe pa
           </button>
-        </motion.div>
-
-        {/* Auto-dismiss countdown */}
-        <motion.p
-          className="mt-6 text-white/60 text-sm font-body"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 2 }}
-        >
-          Auto-closing in 10 seconds...
-        </motion.p>
+        </div>
       </motion.div>
     </motion.div>
   );
 };
+
+export default MatchNotificationModal;

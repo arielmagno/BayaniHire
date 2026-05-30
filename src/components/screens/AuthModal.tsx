@@ -119,14 +119,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={onClose}
-              className="fixed inset-0 bg-i0/60 backdrop-blur-sm z-[100]"
+              className="fixed inset-0 bg-i0/60 backdrop-blur-sm z-[1000]"
             />
 
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9 }}
-              className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[101] max-w-md mx-auto"
+              className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[1001] max-w-md mx-auto"
             >
               <div className="bg-wh rounded-3xl shadow-2xl p-8 text-center">
                 <div className="w-16 h-16 bg-pos-bg rounded-full flex items-center justify-center mx-auto mb-4">
@@ -162,7 +162,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-i0/60 backdrop-blur-sm z-[100]"
+            className="fixed inset-0 bg-i0/60 backdrop-blur-sm z-[1000]"
           />
 
           {/* Modal */}
@@ -171,7 +171,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[101] max-w-md mx-auto max-h-[90vh] overflow-y-auto"
+            className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[1001] max-w-md mx-auto max-h-[90vh] overflow-y-auto"
           >
             <div className="bg-wh rounded-3xl shadow-2xl overflow-hidden">
               {/* Close button */}

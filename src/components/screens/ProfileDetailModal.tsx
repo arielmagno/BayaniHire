@@ -41,6 +41,16 @@ import { CertificationsTab } from './CertificationsTab';
 import { PortfolioTab } from './PortfolioTab';
 import { ReviewsTab } from './ReviewsTab';
 
+const isPlaceholderPhoto = (url?: string): boolean => {
+  if (!url) return true;
+  return (
+    url.includes('ui-avatars.com') ||
+    url.includes('dicebear.com') ||
+    url.includes('placeholder') ||
+    url.includes('via.placeholder.com')
+  );
+};
+
 interface ProfileDetailModalProps {
   profile: UserProfile;
   currentUser: UserProfile;
@@ -227,9 +237,9 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
           skillInterestViewer.displayName,
         );
         setHirerInterestByOfferingId((prev) => ({ ...prev, [offeringId]: true }));
-        successToast('Naipadala ang interes', 'Makikita ito ng manggagawa.');
+        successToast('Interest sent', 'The worker will see your expression of interest.');
       } catch (e) {
-        errorToast('Hindi naipadala', e instanceof Error ? e.message : 'Subukan ulit.');
+        errorToast('Failed to send', e instanceof Error ? e.message : 'Please try again.');
       } finally {
         setSkillInterestSubmittingId(null);
       }
@@ -255,16 +265,16 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
     if (!canApplyJobs) return;
     if (appliedJobIds.has(job.id)) return;
     if (!viewerSkillsMatchJob(job) || !viewerMeetsExperience(job)) {
-      errorToast('Hindi pa tugma', 'Kailangan ang skills o karanasan sa post na ito.');
+      errorToast('Not eligible', 'This job requires matching skills or years of experience.');
       return;
     }
     setApplyingJobId(job.id);
     try {
-      await applyToJob(job.id, currentUser.id, `Application mula sa Swipe profile preview — ${job.title}.`);
+      await applyToJob(job.id, currentUser.id, `Application from swipe profile preview — ${job.title}.`);
       setAppliedJobIds((prev) => new Set(prev).add(job.id));
-      successToast('Naipadala ang application', 'Titingnan ito ng client.');
+      successToast('Application submitted', 'The client will review your application.');
     } catch (e) {
-      errorToast('Hindi na-apply', e instanceof Error ? e.message : 'Subukan ulit.');
+      errorToast('Application failed', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setApplyingJobId(null);
     }
@@ -286,10 +296,14 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   // Build full photo carousel: profile photo first, then portfolio images
   const photos = React.useMemo(() => {
     const imgs: string[] = [];
-    if (profile.photoURL) imgs.push(profile.photoURL);
+    if (profile.photoURL && !isPlaceholderPhoto(profile.photoURL)) {
+      imgs.push(profile.photoURL);
+    }
     for (const item of profile.portfolioItems ?? []) {
       for (const img of item.images ?? []) {
-        if (img && !imgs.includes(img)) imgs.push(img);
+        if (img && !imgs.includes(img) && !isPlaceholderPhoto(img)) {
+          imgs.push(img);
+        }
       }
     }
     return imgs;
@@ -311,20 +325,20 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
   const handleReport = async () => {
     if (!reportReason || !reportDescription.trim()) {
-      errorToast('Hindi kumpleto', 'Pumili ng dahilan at magbigay ng paliwanag.');
+      errorToast('Incomplete', 'Please select a reason and provide an explanation.');
       return;
     }
 
     setIsReporting(true);
     try {
       await reportUser(currentUser.id, profile.id, reportReason as any, reportDescription);
-      successToast('Naipadala ang ulat', 'Ire-review ito ng aming team.');
+      successToast('Report submitted', 'Our team will review this report.');
       setShowReportModal(false);
       setReportReason('');
       setReportDescription('');
     } catch (error) {
       console.error('Error reporting user:', error);
-      errorToast('Hindi naisumite', 'Subukan ulit.');
+      errorToast('Submission failed', 'Please try again.');
     } finally {
       setIsReporting(false);
     }
@@ -334,12 +348,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
     setIsBlocking(true);
     try {
       await blockUser(currentUser.id, profile.id, 'Blocked via profile view');
-      successToast(`Na-block na si ${profile.name}`, 'Hindi na sila makikita sa iyong mga rekomendasyon.');
+      successToast(`Blocked ${profile.name}`, 'They will no longer appear in your recommendations.');
       setShowBlockConfirm(false);
       onClose();
     } catch (error) {
       console.error('Error blocking user:', error);
-      errorToast('Hindi na-block', 'Subukan ulit.');
+      errorToast('Failed to block', 'Please try again.');
     } finally {
       setIsBlocking(false);
     }
@@ -355,7 +369,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         onClick={onClose}
       >
         <motion.div
-          className="absolute inset-x-0 bottom-0 max-h-[85vh] bg-wh rounded-t-3xl overflow-hidden flex flex-col shadow-2xl"
+          className="absolute inset-x-0 bottom-0 max-h-[85vh] bg-wh rounded-t-[20px] overflow-hidden flex flex-col shadow-2xl"
           initial={{ y: '100%' }}
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
@@ -365,23 +379,31 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 z-10 w-12 h-12 bg-wh backdrop-blur rounded-full flex items-center justify-center shadow-lg hover:bg-i0/5 transition-colors"
+            className="absolute top-4 right-4 z-10 w-12 h-12 bg-wh/90 backdrop-blur-md rounded-full flex items-center justify-center shadow-lg hover:bg-i0/5 transition-colors"
             aria-label="Close"
           >
             <X className="w-6 h-6 text-i1" />
           </button>
 
-          <div className="relative h-52 bg-i1/10 flex-shrink-0">
+          <div className="relative h-52 bg-i0 overflow-hidden flex-shrink-0">
             {photos[0] ? (
               <img src={photos[0]} alt={displayName} className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-d10 to-d30">
-                <Avatar name={displayName} size={80} />
-              </div>
+              <>
+                <div className="absolute -top-16 -right-16 w-48 h-48 bg-wh/10 rounded-full blur-2xl pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-br from-[#042E29] to-[#12A898]" />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="relative z-10 w-20 h-20 rounded-full border border-white/20 bg-white/10 backdrop-blur-md flex items-center justify-center shadow-lg">
+                    <span className="font-brand font-bold text-2xl text-white">
+                      {profile.initials || displayName.substring(0, 2).toUpperCase()}
+                    </span>
+                  </div>
+                </div>
+              </>
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-i0/50 to-transparent" />
             {personaBadge ? (
-              <div className="absolute bottom-4 left-4 z-20 inline-flex items-center px-4 py-2 rounded-full font-body text-xs font-bold tracking-tight bg-d60 text-wh border-2 border-d50 shadow-lg">
+              <div className="absolute bottom-4 left-4 z-20 inline-flex items-center px-3 py-1 rounded-full font-body text-[10px] font-extrabold uppercase tracking-wide bg-d60 text-wh border border-d50 shadow-md">
                 {personaBadge}
               </div>
             ) : null}
@@ -428,9 +450,9 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               </div>
             ) : null}
 
-            <p className="font-body text-sm text-i1 leading-relaxed">
-              Kumpletuhin ang profile mo para makita ang buong detalye, portfolio, at makipag-chat
-              pagkatapos mag-match.
+            <p className="font-body text-base text-i1 leading-relaxed">
+              Complete your profile to see full details, view portfolios, and start chatting
+              after matching.
             </p>
 
             <div className="space-y-3 pt-2">
@@ -443,10 +465,10 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   onClose();
                 }}
               >
-                Kumpletuhin ang profile
+                Complete profile
               </Button>
               <Button size="lg" fullWidth variant="outline" onClick={onClose}>
-                Sarado
+                Close
               </Button>
             </div>
           </div>
@@ -464,7 +486,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
       onClick={onClose}
     >
       <motion.div
-        className="absolute inset-x-0 bottom-0 top-[8%] bg-white rounded-t-3xl overflow-hidden flex flex-col"
+        className="absolute inset-x-0 bottom-0 top-[8%] bg-wh rounded-t-[20px] shadow-2xl overflow-hidden flex flex-col"
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
@@ -476,7 +498,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
           type="button"
           aria-label="Isara"
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 w-12 h-12 bg-wh backdrop-blur rounded-full flex items-center justify-center shadow-lg hover:bg-i0/5 transition-colors"
+          className="absolute top-4 right-4 z-10 w-12 h-12 bg-wh/90 backdrop-blur-md rounded-full flex items-center justify-center shadow-lg hover:bg-i0/5 transition-colors"
         >
           <X className="w-6 h-6 text-i1" />
         </button>
@@ -484,9 +506,9 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         {/* Report Button */}
         <button
           type="button"
-          aria-label="I-report ang user na ito"
+          aria-label="Report this user"
           onClick={() => setShowReportModal(true)}
-          className="absolute top-4 left-4 z-10 w-12 h-12 bg-wh backdrop-blur rounded-full flex items-center justify-center shadow-lg hover:bg-neg/10 transition-colors"
+          className="absolute top-4 left-4 z-10 w-12 h-12 bg-wh/90 backdrop-blur-md rounded-full flex items-center justify-center shadow-lg hover:bg-neg/10 transition-colors"
         >
           <Flag className="w-5 h-5 text-i1" />
         </button>
@@ -494,7 +516,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         {/* Hero Photo Section — full carousel: profile photo → portfolio */}
         <div
           className="relative flex-shrink-0 bg-i0 overflow-hidden"
-          style={{ height: '380px' }}
+          style={{ height: '300px' }}
         >
           {photos[currentPhotoIndex] ? (
             <img
@@ -508,11 +530,11 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               {/* Ambient glows */}
               <div className="absolute -top-32 -right-32 w-96 h-96 bg-wh/10 rounded-full blur-3xl pointer-events-none" />
               <div className="absolute -bottom-32 -left-32 w-[30rem] h-[30rem] bg-d80/40 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-br from-d80 via-d60 to-d50" />
+              <div className="absolute inset-0 bg-gradient-to-br from-[#042E29] via-[#08574D] to-[#12A898]" />
               {/* Glassmorphism initials */}
               <div className="absolute inset-0 flex items-center justify-center">
-                <div className="relative z-10 w-40 h-40 rounded-full border border-wh/20 bg-wh/10 backdrop-blur-md flex items-center justify-center shadow-2xl ring-1 ring-white/10">
-                  <span className="font-brand font-extrabold text-7xl text-wh tracking-tight drop-shadow-lg">
+                <div className="relative z-10 w-32 h-32 rounded-full border-2 border-white/30 bg-white/10 backdrop-blur-md flex items-center justify-center shadow-2xl ring-1 ring-white/10">
+                  <span className="font-brand font-black text-5xl text-white tracking-tight drop-shadow-md">
                     {profile.initials || displayName.substring(0, 2).toUpperCase()}
                   </span>
                 </div>
@@ -521,7 +543,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
           )}
 
           {/* Bottom gradient for text legibility */}
-          <div className="absolute inset-0 bg-gradient-to-t from-i0/80 via-i0/10 to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-i0/70 via-transparent to-transparent pointer-events-none" />
 
           {/* Photo strip indicators — always show when multiple photos */}
           {photos.length > 1 && (
@@ -557,25 +579,6 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             </div>
           )}
 
-          {/* Persona badge */}
-          {personaBadge ? (
-            <div className="absolute bottom-16 left-4 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-body text-[11px] font-bold uppercase tracking-wide bg-d60 text-wh shadow-lg pointer-events-none">
-              {personaBadge}
-            </div>
-          ) : null}
-
-          {/* Rate badge */}
-          {(profile.hourlyRate || profile.dailyRate) && (
-            <div className="absolute bottom-16 right-4 z-20 flex items-baseline gap-1 bg-wh/95 backdrop-blur px-3 py-1.5 rounded-xl shadow-lg pointer-events-none">
-              <span className="font-brand font-extrabold text-xl text-g50">
-                {profile.dailyRate != null ? formatPHP(profile.dailyRate) : formatPHP(profile.hourlyRate!)}
-              </span>
-              <span className="font-body text-xs text-i3 font-medium">
-                {profile.dailyRate != null ? '/day' : '/hr'}
-              </span>
-            </div>
-          )}
-
           {/* Photo counter pill (bottom-centre) */}
           {photos.length > 1 && (
             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
@@ -584,6 +587,62 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               </span>
             </div>
           )}
+        </div>
+
+        {/* Profile Header Details (Sticky below photo) */}
+        <div className="px-6 py-4 bg-wh border-b border-line/60 flex-shrink-0">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-2 min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-brand text-2xl font-black text-i0 truncate">{displayName}</h2>
+                {personaBadge && (
+                  <span className={cn(
+                    "inline-flex items-center px-2.5 py-1 rounded-full font-body text-xs font-extrabold uppercase tracking-wide border shadow-xs",
+                    effectiveListRole === 'freelancer'
+                      ? "bg-d5 border-d30/30 text-d60"
+                      : "bg-a10 border-a30/20 text-a50"
+                  )}>
+                    {personaBadge}
+                  </span>
+                )}
+                {profile.verificationTier && profile.verificationTier >= 2 && (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full font-body text-xs font-bold uppercase tracking-wide bg-pos-bg border border-pos/25 text-pos shadow-xs">
+                    <CheckCircle className="w-3 h-3 mr-1 fill-pos text-white" />
+                    Tier {profile.verificationTier}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 font-body text-sm font-semibold text-i2">
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-d60 shrink-0" />
+                  {distance.toFixed(1)} km away
+                </span>
+                {profile.rating != null && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Star className="w-4 h-4 fill-g50 text-g50 shrink-0" />
+                    {profile.rating.toFixed(1)} ({profile.testimonials?.length || 0} reviews)
+                  </span>
+                )}
+                {profile.yearsOfExperience && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Award className="w-4 h-4 text-d60 shrink-0" />
+                    {profile.yearsOfExperience} yrs exp
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {(profile.hourlyRate || profile.dailyRate) && (
+              <div className="flex flex-col items-end flex-shrink-0">
+                <span className="font-brand font-black text-2xl text-g50 leading-none">
+                  {profile.dailyRate != null ? formatPHP(profile.dailyRate) : formatPHP(profile.hourlyRate!)}
+                </span>
+                <span className="font-body text-xs text-i3 font-extrabold uppercase tracking-wider mt-1.5">
+                  {profile.dailyRate != null ? 'per day' : 'per hour'}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Tab Navigation — 2026: spring-animated indicator */}
@@ -598,7 +657,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               <FileText className="w-5 h-5" />
               Overview
               {activeTab === 'overview' && (
-                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
+                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-[3px] rounded-t-full bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
               )}
             </button>
             <button
@@ -608,31 +667,15 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               }`}
             >
               <Image className="w-5 h-5" />
-              Portfolio
-              {profile.portfolioItems && profile.portfolioItems.length > 0 && (
-                <span className="ml-1 px-2.5 py-1 bg-d10 text-d60 text-sm font-bold rounded-full">
-                  {profile.portfolioItems.length}
+              Portfolio & Certs
+              {((profile.portfolioItems && profile.portfolioItems.length > 0) ||
+                (profile.certifications && profile.certifications.length > 0)) && (
+                <span className="ml-1.5 px-2.5 py-1 bg-d10 text-d60 text-sm font-bold rounded-full">
+                  {(profile.portfolioItems?.length || 0) + (profile.certifications?.length || 0)}
                 </span>
               )}
               {activeTab === 'portfolio' && (
-                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('certifications')}
-              className={`relative flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap transition-colors ${
-                activeTab === 'certifications' ? 'text-d60' : 'text-i2 hover:text-i0'
-              }`}
-            >
-              <Award className="w-5 h-5" />
-              Certifications
-              {profile.certifications && profile.certifications.length > 0 && (
-                <span className="ml-1 px-2.5 py-1 bg-d10 text-d60 text-sm font-bold rounded-full">
-                  {profile.certifications.length}
-                </span>
-              )}
-              {activeTab === 'certifications' && (
-                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
+                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-[3px] rounded-t-full bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
               )}
             </button>
             <button
@@ -649,7 +692,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 </span>
               )}
               {activeTab === 'reviews' && (
-                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
+                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-[3px] rounded-t-full bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
               )}
             </button>
             {isMatched && (
@@ -665,7 +708,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   <span className="absolute top-2 right-2 w-2 h-2 bg-d60 rounded-full animate-pulse"></span>
                 )}
                 {activeTab === 'messages' && (
-                  <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
+                  <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-[3px] rounded-t-full bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
                 )}
               </button>
             )}
@@ -673,7 +716,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto bg-bg">
           <div className="p-6">
             {/* Overview Tab */}
             {activeTab === 'overview' && (
@@ -696,15 +739,15 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   <div className="rounded-2xl border border-line bg-d5/60 p-4">
                     <h3 className="font-brand text-lg font-bold text-i0 mb-3 flex items-center gap-2">
                       <Briefcase className="w-5 h-5 text-d60 shrink-0" />
-                      Mga job post
+                      Job Posts
                     </h3>
                     {jobsLoading ? (
                       <div className="flex items-center justify-center gap-2 py-8 text-i2">
                         <Loader2 className="w-6 h-6 animate-spin text-d60" />
-                        <span className="font-body text-sm">Kinukuha ang mga post…</span>
+                        <span className="font-body text-base">Fetching job posts...</span>
                       </div>
                     ) : hirerJobs.length === 0 ? (
-                      <p className="font-body text-sm text-i2">Walang aktibong job post sa ngayon.</p>
+                      <p className="font-body text-base text-i2">No active job posts at the moment.</p>
                     ) : (
                       <ul className="space-y-3">
                         {hirerJobs.map((job) => {
@@ -719,27 +762,30 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                               className="rounded-xl border border-line bg-wh p-4 space-y-3 shadow-sm"
                             >
                               <div>
-                                <h4 className="font-body font-bold text-base text-i0">{job.title}</h4>
-                                <p className="font-body text-sm text-i2 line-clamp-2 mt-1 leading-relaxed">
+                                <h4 className="font-brand text-lg font-bold text-i0">{job.title}</h4>
+                                <p className="font-body text-base text-i2 line-clamp-2 mt-1 leading-relaxed">
                                   {job.description}
                                 </p>
                               </div>
                               {job.skillsRequired?.length > 0 ? (
                                 <div className="flex flex-wrap gap-1.5">
                                   {job.skillsRequired.map((s) => (
-                                    <Badge key={s} variant="secondary" size="sm" className="font-body">
+                                    <span
+                                      key={s}
+                                      className="px-2.5 py-1 bg-d5 text-d70 rounded-full font-body text-xs font-semibold border border-d30/15"
+                                    >
                                       {s}
-                                    </Badge>
+                                    </span>
                                   ))}
                                 </div>
                               ) : null}
-                              <p className="font-body text-sm font-bold text-d60">
+                              <p className="font-body text-base font-bold text-d60">
                                 {formatPHP(job.budget.min)} – {formatPHP(job.budget.max)} ·{' '}
                                 {job.budget.type}
                               </p>
                               {canApplyJobs ? (
                                 applied ? (
-                                  <p className="font-body text-sm font-bold text-pos">Naka-apply ka na</p>
+                                  <p className="font-body text-base font-bold text-pos">Applied</p>
                                 ) : eligible ? (
                                   <Button
                                     type="button"
@@ -751,16 +797,15 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                                     {applying ? (
                                       <span className="flex items-center gap-2">
                                         <Loader2 className="w-4 h-4 animate-spin" />
-                                        Nag-a-apply…
+                                        Applying...
                                       </span>
                                     ) : (
-                                      'Mag-apply'
+                                      'Apply'
                                     )}
                                   </Button>
                                 ) : (
-                                  <p className="font-body text-xs text-i3 leading-relaxed">
-                                    Hindi pa tugma ang iyong skills o taon ng karanasan sa hinahanap sa post na
-                                    ito.
+                                  <p className="font-body text-sm text-i3 leading-relaxed">
+                                    Your skills or years of experience do not match this job post's requirements.
                                   </p>
                                 )
                               ) : null}
@@ -772,81 +817,65 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   </div>
                 )}
 
-                {/* Header */}
-                <div>
-                  <div className="flex items-start justify-between mb-2">
-                    <div>
-                      <h2 className="font-brand text-3xl font-extrabold text-i0">{displayName}</h2>
-                      <div className="flex items-center gap-2 mt-2 text-i2">
-                        <MapPin className="w-5 h-5" />
-                        <span className="font-body text-base font-semibold">
-                          {distance.toFixed(1)} km away
-                        </span>
-                      </div>
-                      {revealPrivate && profile.location.address ? (
-                        <p className="font-body text-base text-i2 mt-1">
-                          {profile.location.address}
-                        </p>
-                      ) : !revealPrivate ? (
-                        <p className="font-body text-sm text-i3 mt-1">
-                          Ang eksaktong address ay para lamang sa magkakatugma.
-                        </p>
-                      ) : null}
-                    </div>
-                    {profile.verificationTier && profile.verificationTier >= 2 && (
-                      <Badge variant="success">
-                        <CheckCircle className="w-4 h-4 mr-1" />
-                        Tier {profile.verificationTier}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-
-                {/* Bio & Tagline */}
-                {(profile.tagline || profile.bio) && (
-                  <div>
+                {/* Tagline, Bio and Skills Section */}
+                {(profile.tagline || profile.bio || (profile.skills && profile.skills.length > 0)) && (
+                  <div className="bg-wh border border-line/60 rounded-2xl p-5 space-y-4 shadow-sm">
                     {profile.tagline && (
-                      <div className="flex items-center gap-2 mb-2">
-                        <Briefcase className="w-5 h-5 text-i2" />
-                        <p className="font-body text-base font-bold text-i0">{profile.tagline}</p>
-                      </div>
+                      <p className="font-brand font-black text-xl text-d80 italic leading-snug">
+                        "{profile.tagline}"
+                      </p>
                     )}
                     {profile.bio && (
-                      <p className="font-body text-base text-i1 leading-relaxed">{profile.bio}</p>
+                      <p className="font-body text-base text-i1 leading-relaxed whitespace-pre-line">
+                        {profile.bio}
+                      </p>
+                    )}
+                    {profile.skills && profile.skills.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {profile.skills.map((skill) => (
+                          <span
+                            key={skill}
+                            className="rounded-full bg-d5 px-3.5 py-1 text-sm font-semibold text-d70 border border-d30/15"
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
                     )}
                   </div>
                 )}
 
+                {/* Address Box */}
+                {revealPrivate && profile.location.address ? (
+                  <div className="rounded-2xl border border-line/60 bg-wh p-5 space-y-1.5 shadow-sm">
+                    <h4 className="font-brand text-base font-bold text-i0 flex items-center gap-1.5">
+                      <MapPin className="w-4 h-4 text-d60 shrink-0" />
+                      Exact Location
+                    </h4>
+                    <p className="font-body text-base text-i1 leading-relaxed">{profile.location.address}</p>
+                  </div>
+                ) : !revealPrivate ? (
+                  <div className="rounded-2xl border border-line/60 bg-wh p-5 space-y-1.5 shadow-sm">
+                    <h4 className="font-brand text-base font-bold text-i0 flex items-center gap-1.5">
+                      <MapPin className="w-4 h-4 text-d60 shrink-0" />
+                      Exact Location
+                    </h4>
+                    <p className="font-body text-sm text-i3 leading-relaxed">
+                      Exact address is only visible after matching.
+                    </p>
+                  </div>
+                ) : null}
+
                 {/* Years of Experience */}
                 {profile.yearsOfExperience && (
-                  <div className="flex items-center gap-3 px-5 py-4 bg-d10 rounded-2xl">
-                    <Award className="w-6 h-6 text-d60" />
+                  <div className="flex items-center gap-3 px-5 py-4 bg-wh border border-line/60 rounded-2xl shadow-sm">
+                    <Award className="w-5 h-5 text-d60" />
                     <span className="font-body font-bold text-base text-d60">
                       {profile.yearsOfExperience}{' '}
                       {profile.yearsOfExperience === 1 ? 'Year' : 'Years'} of Experience
                     </span>
                   </div>
                 )}
-
-                {/* Skills */}
-                <div>
-                  <h3 className="font-brand text-xl font-bold text-i0 mb-3">Skills</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {profile.skills.map((skill, idx) => {
-                      // Alternate between brand colors for better visual hierarchy
-                      const variants: Array<'default' | 'secondary' | 'success'> = [
-                        'default',
-                        'secondary',
-                        'success',
-                      ];
-                      return (
-                        <Badge key={skill} variant={variants[idx % 3]} size="md">
-                          {skill}
-                        </Badge>
-                      );
-                    })}
-                  </div>
-                </div>
 
                 {/* Availability */}
                 {profile.availability && (
@@ -875,7 +904,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                         <div className="p-4 bg-g10 rounded-2xl text-center border border-g50/20">
                           <div className="flex items-center justify-center gap-1 text-g50 mb-1">
                             <Star className="w-5 h-5 fill-current" />
-                            <span className="font-brand text-3xl font-extrabold text-i0">
+                            <span className="font-brand text-4xl font-extrabold text-i0">
                               {profile.rating.toFixed(1)}
                             </span>
                           </div>
@@ -884,7 +913,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                       )}
                       {profile.completionRate !== undefined && (
                         <div className="p-4 bg-pos-bg rounded-2xl text-center border border-pos/20">
-                          <p className="font-brand text-3xl font-extrabold text-pos mb-1">
+                          <p className="font-brand text-4xl font-extrabold text-pos mb-1">
                             {profile.completionRate}%
                           </p>
                           <p className="font-body text-sm font-semibold text-i2">Completion</p>
@@ -894,7 +923,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                         <div className="p-4 bg-d5 rounded-2xl text-center border border-d30">
                           <div className="flex items-center justify-center gap-1 mb-1">
                             <Clock className="w-4 h-4 text-d60" />
-                            <span className="font-brand text-3xl font-extrabold text-d60">
+                            <span className="font-brand text-4xl font-extrabold text-d60">
                               {profile.responseTime}h
                             </span>
                           </div>
@@ -903,7 +932,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                       )}
                       {profile.completionRate && profile.completionRate > 90 && (
                         <div className="p-4 bg-pos-bg rounded-2xl text-center border border-pos/30">
-                          <p className="font-brand text-3xl font-extrabold text-pos mb-1">95%</p>
+                          <p className="font-brand text-4xl font-extrabold text-pos mb-1">95%</p>
                           <p className="font-body text-sm font-bold text-pos">Rehire Rate</p>
                         </div>
                       )}
@@ -913,38 +942,36 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
                 {/* Languages & Service Areas */}
                 {(profile.languages || profile.serviceAreas) && (
-                  <div className="grid grid-cols-1 gap-4">
+                  <div className="bg-wh border border-line/60 rounded-2xl p-5 space-y-4 shadow-sm">
                     {profile.languages && profile.languages.length > 0 && (
                       <div>
-                        <h4 className="font-body text-base font-bold text-i0 mb-2">Languages</h4>
+                        <h4 className="font-brand text-base font-bold text-i0 mb-2.5 uppercase tracking-wider">Languages</h4>
                         <div className="flex flex-wrap gap-2">
                           {profile.languages.map((lang) => (
-                            <Badge
+                            <span
                               key={lang}
-                              variant="default"
-                              className="bg-i0/5 text-i0 font-body font-semibold"
+                              className="px-3.5 py-1 bg-d5 text-d70 rounded-full font-body text-sm font-semibold border border-d30/15"
                             >
                               {lang}
-                            </Badge>
+                            </span>
                           ))}
                         </div>
                       </div>
                     )}
                     {profile.serviceAreas && profile.serviceAreas.length > 0 && (
                       <div>
-                        <h4 className="font-body text-base font-bold text-i0 mb-2">
-                          Service Areas
+                        <h4 className="font-brand text-base font-bold text-i0 mb-2.5 uppercase tracking-wider">
+                          Serviceable Areas
                         </h4>
                         <div className="flex flex-wrap gap-2">
                           {profile.serviceAreas.map((area) => (
-                            <Badge
+                            <span
                               key={area}
-                              variant="default"
-                              className="bg-i0/5 text-i0 font-body font-semibold"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1 bg-d5 text-d70 rounded-full font-body text-sm font-semibold border border-d30/15"
                             >
-                              <MapPin className="w-4 h-4 mr-1" />
+                              <MapPin className="w-4 h-4 text-d60 shrink-0" />
                               {area}
-                            </Badge>
+                            </span>
                           ))}
                         </div>
                       </div>
@@ -954,33 +981,33 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
                 {/* Work History */}
                 {profile.workHistory && profile.workHistory.length > 0 && (
-                  <div>
-                    <h3 className="font-brand text-xl font-bold text-i0 mb-3 flex items-center gap-2">
-                      <Briefcase className="w-6 h-6" />
+                  <div className="space-y-3">
+                    <h3 className="font-brand text-xl font-bold text-i0 mb-1.5 flex items-center gap-2">
+                      <Briefcase className="w-5 h-5 text-d60" />
                       Work History
                     </h3>
                     <div className="space-y-3">
                       {profile.workHistory.map((work) => (
-                        <div key={work.id} className="p-5 bg-i0/5 rounded-2xl">
+                        <div key={work.id} className="p-5 bg-wh border border-line/60 rounded-2xl shadow-sm">
                           <div className="flex items-start justify-between mb-2">
                             <div>
-                              <h4 className="font-body font-bold text-base text-i0">{work.role}</h4>
+                              <h4 className="font-brand text-lg font-bold text-i0">{work.role}</h4>
                               {work.company && (
-                                <p className="font-body text-base text-i2">{work.company}</p>
+                                <p className="font-body text-base text-i2 mt-0.5">{work.company}</p>
                               )}
                             </div>
                             {work.isCurrentJob && (
-                              <Badge variant="success" size="sm">
+                              <Badge variant="success" size="sm" className="font-body text-xs">
                                 Current
                               </Badge>
                             )}
                           </div>
-                          <p className="font-body text-sm text-i2 mb-2">
+                          <p className="font-body text-sm font-semibold text-i3 mb-2.5">
                             {work.startDate.toLocaleDateString()} -{' '}
                             {work.endDate ? work.endDate.toLocaleDateString() : 'Present'}
                           </p>
                           {work.description && (
-                            <p className="font-body text-base text-i1">{work.description}</p>
+                            <p className="font-body text-base text-i1 leading-relaxed">{work.description}</p>
                           )}
                         </div>
                       ))}
@@ -989,76 +1016,84 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 )}
 
                 {/* Member Since */}
-                <div className="text-center font-body text-base text-i2">
+                <div className="text-center font-body text-sm font-semibold text-i3 mt-8 pb-4">
                   Member since {profile.createdAt.toLocaleDateString()}
                 </div>
               </div>
             )}
 
-            {/* Portfolio Tab */}
+            {/* Portfolio & Certifications Tab */}
             {activeTab === 'portfolio' && (
-              <div className="space-y-5">
-                {effectiveListRole === 'freelancer' ? (
-                  <div className="rounded-2xl border-2 border-line bg-wh p-3.5 shadow-sm">
-                    <h3 className="font-brand mb-2 flex items-center gap-2 text-base font-bold text-i0">
-                      <Sparkles className="h-5 w-5 shrink-0 text-a50" aria-hidden />
-                      Mga alok
-                    </h3>
-                    {skillOfferingsLoading ? (
-                      <p className="font-body text-sm text-i2">Naglo-load…</p>
-                    ) : skillOfferings.length === 0 ? (
-                      <p className="font-body text-sm leading-relaxed text-i2">
-                        Walang naka-listang skill offering.
-                      </p>
-                    ) : (
-                      <ul className="max-h-[40vh] space-y-2 overflow-y-auto pr-1">
-                        {skillOfferings.map((o) => (
-                          <li
-                            key={o.id}
-                            className="rounded-xl border border-line bg-d5/20 px-3 py-2.5"
-                          >
-                            <p className="font-brand text-sm font-bold leading-snug text-i0">{o.title}</p>
-                            <p className="mt-0.5 font-body text-[11px] font-semibold text-a50">
-                              {formatSkillOfferingRate(o)}
-                              {o.serviceArea?.trim() ? ` · ${o.serviceArea.trim()}` : ''}
-                            </p>
-                            {skillInterestViewer ? (
-                              <div className="mt-2">
-                                <button
-                                  type="button"
-                                  disabled={
-                                    hirerInterestByOfferingId[o.id] === true ||
-                                    skillInterestSubmittingId === o.id ||
-                                    profile.id === skillInterestViewer.userId
-                                  }
-                                  onClick={() => void handleRecordSkillInterest(o.id)}
-                                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-a50 to-a60 px-3 py-1.5 font-body text-xs font-bold text-wh shadow-sm disabled:pointer-events-none disabled:opacity-55"
-                                >
-                                  <Heart
-                                    className={`h-3.5 w-3.5 shrink-0 ${hirerInterestByOfferingId[o.id] ? 'fill-wh' : ''}`}
-                                    aria-hidden
-                                  />
-                                  {skillInterestSubmittingId === o.id
-                                    ? 'Ipinapadala…'
-                                    : hirerInterestByOfferingId[o.id]
-                                      ? 'Na-interesado ka na'
-                                      : 'Interesado'}
-                                </button>
-                              </div>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ) : null}
-                <PortfolioTab items={profile.portfolioItems || []} skills={profile.skills} />
-              </div>
-            )}
+              <div className="space-y-8">
+                {/* Section 1: Portfolio & Skill Offerings */}
+                <div className="space-y-4">
+                  {effectiveListRole === 'freelancer' && (
+                    <div className="rounded-2xl border border-line bg-wh p-5 shadow-sm">
+                      <h3 className="font-brand text-lg font-bold text-i0 mb-3 flex items-center gap-2">
+                        <Sparkles className="h-5 w-5 shrink-0 text-a50" aria-hidden />
+                        Service Offerings
+                      </h3>
+                      {skillOfferingsLoading ? (
+                        <p className="font-body text-base text-i2">Loading...</p>
+                      ) : skillOfferings.length === 0 ? (
+                        <p className="font-body text-base leading-relaxed text-i2">
+                          No service offerings listed yet.
+                        </p>
+                      ) : (
+                        <ul className="max-h-[40vh] space-y-2.5 overflow-y-auto pr-1">
+                          {skillOfferings.map((o) => (
+                            <li
+                              key={o.id}
+                              className="rounded-xl border border-line/60 bg-d5/20 px-4 py-3"
+                            >
+                              <p className="font-brand text-base font-bold leading-snug text-i0">{o.title}</p>
+                              <p className="mt-1 font-body text-sm font-semibold text-d60">
+                                {formatSkillOfferingRate(o)}
+                                {o.serviceArea?.trim() ? ` · ${o.serviceArea.trim()}` : ''}
+                              </p>
+                              {skillInterestViewer ? (
+                                <div className="mt-2.5">
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      hirerInterestByOfferingId[o.id] === true ||
+                                      skillInterestSubmittingId === o.id ||
+                                      profile.id === skillInterestViewer.userId
+                                    }
+                                    onClick={() => void handleRecordSkillInterest(o.id)}
+                                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-a50 to-a60 px-4 py-2 font-body text-sm font-bold text-wh shadow-sm disabled:pointer-events-none disabled:opacity-55"
+                                  >
+                                    <Heart
+                                      className={`h-4 w-4 shrink-0 ${hirerInterestByOfferingId[o.id] ? 'fill-wh' : ''}`}
+                                      aria-hidden
+                                    />
+                                    {skillInterestSubmittingId === o.id
+                                      ? 'Sending...'
+                                      : hirerInterestByOfferingId[o.id]
+                                        ? 'Interested'
+                                        : 'Express Interest'}
+                                  </button>
+                                </div>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                  
+                  <PortfolioTab items={profile.portfolioItems || []} skills={profile.skills} />
+                </div>
 
-            {/* Certifications Tab */}
-            {activeTab === 'certifications' && (
-              <CertificationsTab certifications={profile.certifications || []} />
+                {/* Section 2: Certifications */}
+                <div className="pt-6 border-t border-line/60 space-y-4">
+                  <h3 className="font-brand text-lg font-black text-i0 flex items-center gap-2">
+                    <Award className="w-5 h-5 text-d60 shrink-0" />
+                    Certifications
+                  </h3>
+                  <CertificationsTab certifications={profile.certifications || []} />
+                </div>
+              </div>
             )}
 
             {/* Reviews Tab */}
@@ -1072,14 +1107,14 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             {/* Messages Tab - Only for matched users */}
             {activeTab === 'messages' && isMatched && (
               <div className="space-y-4">
-                <div className="bg-d10 border border-d30 rounded-2xl p-4">
+                <div className="bg-d5 border border-d30/40 rounded-2xl p-4">
                   <div className="flex items-start gap-3">
-                    <MessageSquare className="w-6 h-6 text-d60 flex-shrink-0 mt-0.5" />
+                    <MessageSquare className="w-5 h-5 text-d60 flex-shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="font-brand font-bold text-d60 text-lg mb-1">
+                      <h4 className="font-brand font-bold text-d60 text-base mb-1">
                         Start a Conversation
                       </h4>
-                      <p className="font-body text-base text-i1 leading-relaxed">
+                      <p className="font-body text-sm text-i1 leading-relaxed">
                         You matched with {profile.name}! Send them a message to get started.
                       </p>
                     </div>
@@ -1088,8 +1123,8 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
                 {/* Simple Message Interface */}
                 <div className="space-y-3">
-                  <div className="bg-i0/5 rounded-2xl p-5 text-center font-body text-base text-i2">
-                    No messages yet. Say hello! 👋
+                  <div className="bg-d5 border border-line/40 rounded-2xl p-6 text-center font-body text-sm text-i2">
+                    No messages yet. Say hello!
                   </div>
 
                   {/* Message Input */}
@@ -1099,7 +1134,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                       placeholder="Type a message..."
                       value={inlineMessage}
                       onChange={(e) => setInlineMessage(e.target.value)}
-                      className="flex-1 h-14 px-5 bg-i0/5 rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 border-2 border-transparent focus:border-d60"
+                      className="flex-1 h-14 px-5 bg-wh border-2 border-line rounded-2xl font-body text-[16px] text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60 transition-all"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey && inlineMessage.trim()) {
                           setInlineMessage('');
@@ -1109,15 +1144,15 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                     <button
                       type="button"
                       disabled={!inlineMessage.trim()}
-                      className="px-6 h-14 bg-d60 text-wh rounded-2xl font-body font-bold text-base hover:bg-d50 transition-colors shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-6 h-14 bg-a50 text-wh rounded-2xl font-body font-bold text-sm hover:bg-a60 transition-colors shadow-apoy active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                       onClick={() => { if (inlineMessage.trim()) setInlineMessage(''); }}
                     >
                       Send
                     </button>
                   </div>
 
-                  <p className="font-body text-sm text-i2 text-center">
-                    💡 Tip: Start by introducing yourself and your project needs
+                  <p className="font-body text-xs text-i3 text-center">
+                    Tip: Introduce yourself and describe your project needs.
                   </p>
                 </div>
               </div>
@@ -1138,7 +1173,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 icon={<MessageSquare className="w-5 h-5" />}
                 className="bg-a50 hover:bg-a60 text-wh shadow-[0_6px_20px_rgba(255,95,31,0.35)] font-body font-bold"
               >
-                Mag-Message
+                Send Message
               </Button>
               {onUnmatch && (
                 <button
@@ -1147,7 +1182,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   className="w-full py-3 text-base text-neg hover:text-neg/80 hover:bg-neg/10 font-body font-bold flex items-center justify-center gap-2 rounded-2xl transition-colors"
                 >
                   <UserX className="w-5 h-5" />
-                  I-Unmatch
+                  Unmatch
                 </button>
               )}
             </>
@@ -1171,7 +1206,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   onClick={onLike}
                   icon={<Handshake className="w-5 h-5" />}
                 >
-                  I-Like!
+                  Like!
                 </Button>
               </div>
               <button
@@ -1180,7 +1215,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 className="w-full py-3 text-sm text-i3 hover:text-neg font-body font-semibold flex items-center justify-center gap-2 hover:bg-neg/10 rounded-2xl transition-colors"
               >
                 <UserX className="w-4 h-4" />
-                I-Block si {profile.name}
+                Block {profile.name}
               </button>
             </>
           )}
@@ -1225,10 +1260,10 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 </div>
                 <div className="px-6 pb-8 pt-3">
                   <div className="flex items-center justify-between mb-5">
-                    <h3 className="font-brand text-xl font-bold text-i0">I-Report ang User</h3>
+                    <h3 className="font-brand text-xl font-bold text-i0">Report User</h3>
                     <button
                       type="button"
-                      aria-label="Isara"
+                      aria-label="Close"
                       onClick={() => setShowReportModal(false)}
                       className="w-10 h-10 rounded-full bg-d5 hover:bg-d10 flex items-center justify-center transition-colors"
                     >
@@ -1237,15 +1272,15 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   </div>
                   <div className="space-y-4">
                     <div>
-                      <p className="font-body text-sm font-semibold text-i1 mb-3">Dahilan ng report</p>
+                      <p className="font-body text-sm font-semibold text-i1 mb-3">Reason for report</p>
                       <div className="space-y-2">
                         {[
-                          { value: 'harassment', label: 'Harassment o banta' },
-                          { value: 'fake-profile', label: 'Peke o impersonasyon' },
-                          { value: 'inappropriate-content', label: 'Bastos na content' },
-                          { value: 'spam', label: 'Spam o solicitation' },
-                          { value: 'safety-concern', label: 'Alalahanin sa kaligtasan' },
-                          { value: 'other', label: 'Iba pa' },
+                          { value: 'harassment', label: 'Harassment or threat' },
+                          { value: 'fake-profile', label: 'Fake profile / Impersonation' },
+                          { value: 'inappropriate-content', label: 'Inappropriate content' },
+                          { value: 'spam', label: 'Spam or solicitation' },
+                          { value: 'safety-concern', label: 'Safety concern' },
+                          { value: 'other', label: 'Other' },
                         ].map((opt) => (
                           <button
                             key={opt.value}
@@ -1274,23 +1309,23 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                       </div>
                     </div>
                     <div>
-                      <p className="font-body text-sm font-semibold text-i1 mb-2">Paliwanag</p>
+                      <p className="font-body text-sm font-semibold text-i1 mb-2">Explanation</p>
                       <textarea
                         value={reportDescription}
                         onChange={(e) => setReportDescription(e.target.value)}
-                        placeholder="Ibigay ang detalye ng iyong report…"
+                        placeholder="Provide details of your report..."
                         rows={3}
-                        className="w-full px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60 resize-none transition-all"
+                        className="w-full px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-[16px] text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60 resize-none transition-all"
                       />
                     </div>
                     <div className="bg-a50/10 border border-a50/30 rounded-xl p-3 flex gap-2 items-start">
                       <AlertTriangle className="w-4 h-4 text-a50 flex-shrink-0 mt-0.5" />
-                      <p className="font-body text-sm text-i1">Ang mga maling report ay maaaring magresulta sa suspension ng account.</p>
+                      <p className="font-body text-sm text-i1">False reports may result in account suspension.</p>
                     </div>
                     <div className="flex gap-3">
-                      <Button type="button" variant="outline" className="flex-1" onClick={() => setShowReportModal(false)} disabled={isReporting}>Kanselahin</Button>
+                      <Button type="button" variant="outline" className="flex-1" onClick={() => setShowReportModal(false)} disabled={isReporting}>Cancel</Button>
                       <Button type="button" className="flex-1 bg-neg hover:bg-neg/90 text-wh border-0" onClick={handleReport} disabled={isReporting || !reportReason || !reportDescription.trim()}>
-                        {isReporting ? 'Isinusumite…' : 'Isumite'}
+                        {isReporting ? 'Submitting...' : 'Submit'}
                       </Button>
                     </div>
                   </div>
@@ -1321,14 +1356,14 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   <div className="w-12 h-12 bg-neg-bg rounded-full flex items-center justify-center mx-auto mb-4">
                     <UserX className="w-6 h-6 text-neg" />
                   </div>
-                  <h3 className="font-brand text-xl font-bold text-i0 mb-2">I-Block si {profile.name}?</h3>
+                  <h3 className="font-brand text-xl font-bold text-i0 mb-2">Block {profile.name}?</h3>
                   <p className="font-body text-base text-i1 mb-6 leading-relaxed">
-                    Hindi na sila makakakita ng iyong profile o makakausap ka. Maaari mo silang i-unblock sa settings.
+                    They will no longer be able to see your profile or message you. You can unblock them in settings.
                   </p>
                   <div className="flex gap-3">
-                    <Button type="button" variant="outline" className="flex-1" onClick={() => setShowBlockConfirm(false)} disabled={isBlocking}>Kanselahin</Button>
+                    <Button type="button" variant="outline" className="flex-1" onClick={() => setShowBlockConfirm(false)} disabled={isBlocking}>Cancel</Button>
                     <Button type="button" className="flex-1 bg-neg hover:bg-neg/90 text-wh border-0" onClick={handleBlock} disabled={isBlocking}>
-                      {isBlocking ? 'Bina-block…' : 'I-Block'}
+                      {isBlocking ? 'Blocking...' : 'Block'}
                     </Button>
                   </div>
                 </div>
@@ -1358,14 +1393,14 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   <div className="w-12 h-12 bg-neg-bg rounded-full flex items-center justify-center mx-auto mb-4">
                     <UserX className="w-6 h-6 text-neg" />
                   </div>
-                  <h3 className="font-brand text-xl font-bold text-i0 mb-2">I-Unmatch?</h3>
+                  <h3 className="font-brand text-xl font-bold text-i0 mb-2">Unmatch?</h3>
                   <p className="font-body text-base text-i1 mb-6 leading-relaxed">
-                    Hindi na mababago ang pag-unmatch kay {profile.name}. Mawawala ang inyong chat history.
+                    Unmatching {profile.name} is permanent and will delete your chat history.
                   </p>
                   <div className="flex gap-3">
-                    <Button type="button" variant="outline" className="flex-1" onClick={() => setShowUnmatchConfirm(false)}>Kanselahin</Button>
+                    <Button type="button" variant="outline" className="flex-1" onClick={() => setShowUnmatchConfirm(false)}>Cancel</Button>
                     <Button type="button" className="flex-1 bg-neg hover:bg-neg/90 text-wh border-0" onClick={() => { setShowUnmatchConfirm(false); onUnmatch?.(); }}>
-                      I-Unmatch
+                      Unmatch
                     </Button>
                   </div>
                 </div>

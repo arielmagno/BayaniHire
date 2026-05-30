@@ -1,287 +1,290 @@
-import { motion } from 'framer-motion';
-import { Check, Mic, Plus, X } from 'lucide-react';
-import React, { useState } from 'react';
-import { Button } from '../ui';
+/**
+ * OnboardingSkills — Unified skill search + add in one field.
+ *
+ * UX change: The separate "add custom skill" input is removed.
+ * The single search field doubles as the add field:
+ *   - If the query matches catalog items → show dropdown suggestions
+ *   - If no match found → show "+ Add '[query]' as new skill" inline in dropdown
+ * All copy translated to English for global accessibility.
+ */
+
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check, Plus, Search, X } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { FALLBACK_SKILL_TAGS } from '../../constants/skillTagsFallback';
+import { cn } from '../../lib/utils';
+import { getSkillSuggestions } from '../../constants/skillsCatalog';
 
 interface OnboardingSkillsProps {
   onContinue: (skills: string[]) => void;
   onBack?: () => void;
-  onVoiceInput?: () => void;
 }
 
-const skillCategories = [
-  // Construction & Trades
-  { id: 'plumbing', label: 'Plumbing', emoji: '🔧' },
-  { id: 'electrical', label: 'Electrical', emoji: '⚡' },
-  { id: 'carpentry', label: 'Carpentry', emoji: '🪚' },
-  { id: 'masonry', label: 'Masonry', emoji: '🧱' },
-  { id: 'painting', label: 'Painting', emoji: '🎨' },
-  { id: 'welding', label: 'Welding', emoji: '🔥' },
-  { id: 'roofing', label: 'Roofing', emoji: '🏠' },
-  { id: 'tiling', label: 'Tiling', emoji: '🟫' },
-  { id: 'flooring', label: 'Flooring', emoji: '📐' },
+const ALL_SKILLS = FALLBACK_SKILL_TAGS as readonly string[];
 
-  // Technical Services
-  { id: 'aircon', label: 'Aircon', emoji: '❄️' },
-  { id: 'appliance', label: 'Appliance Repair', emoji: '🔌' },
-  { id: 'it', label: 'IT/Computer', emoji: '💻' },
-  { id: 'cctv', label: 'CCTV Install', emoji: '📹' },
-  { id: 'solar', label: 'Solar Panels', emoji: '☀️' },
-  { id: 'generator', label: 'Generator Repair', emoji: '⚙️' },
-
-  // Home Services
-  { id: 'cleaning', label: 'Cleaning', emoji: '🧹' },
-  { id: 'pest', label: 'Pest Control', emoji: '🐛' },
-  { id: 'gardening', label: 'Gardening', emoji: '🌱' },
-  { id: 'laundry', label: 'Laundry', emoji: '👕' },
-  { id: 'cooking', label: 'Cooking', emoji: '👨‍🍳' },
-
-  // Care Services
-  { id: 'nanny', label: 'Nanny', emoji: '👶' },
-  { id: 'elderly', label: 'Elderly Care', emoji: '👴' },
-  { id: 'pet', label: 'Pet Care', emoji: '🐕' },
-  { id: 'massage', label: 'Massage', emoji: '💆' },
-
-  // Professional Services
-  { id: 'tutoring', label: 'Tutoring', emoji: '📚' },
-  { id: 'accounting', label: 'Accounting', emoji: '📊' },
-  { id: 'legal', label: 'Legal', emoji: '⚖️' },
-  { id: 'design', label: 'Design', emoji: '🎨' },
-  { id: 'photography', label: 'Photography', emoji: '📸' },
-  { id: 'videography', label: 'Videography', emoji: '🎥' },
-
-  // Beauty & Wellness
-  { id: 'beauty', label: 'Beauty/Hair', emoji: '💇' },
-  { id: 'makeup', label: 'Makeup', emoji: '💄' },
-  { id: 'nails', label: 'Nails', emoji: '💅' },
-  { id: 'spa', label: 'Spa Services', emoji: '🧖' },
-
-  // Transportation & Logistics
-  { id: 'moving', label: 'Moving', emoji: '📦' },
-  { id: 'delivery', label: 'Delivery', emoji: '🚚' },
-  { id: 'driver', label: 'Driver', emoji: '🚗' },
-
-  // Specialized
-  { id: 'mechanic', label: 'Mechanic', emoji: '🔧' },
-  { id: 'locksmith', label: 'Locksmith', emoji: '🔑' },
-  { id: 'security', label: 'Security', emoji: '👮' },
-  { id: 'event', label: 'Event Planning', emoji: '🎉' },
-  { id: 'catering', label: 'Catering', emoji: '🍽️' },
-];
-
-export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({
-  onContinue,
-  onBack,
-  onVoiceInput,
-}) => {
+export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, onBack }) => {
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
-  const [customSkills, setCustomSkills] = useState<string[]>([]);
-  const [customSkillInput, setCustomSkillInput] = useState('');
-  const [showCustomInput, setShowCustomInput] = useState(false);
+  const [skillSearch, setSkillSearch] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  const toggleSkill = (skillId: string) => {
+  /* Catalog suggestions that match the query */
+  const searchSuggestions = useMemo(() => getSkillSuggestions(skillSearch), [skillSearch]);
+
+  /* Is the current query value already a known skill? */
+  const queryInCatalog = useMemo(
+    () => ALL_SKILLS.some((s) => s.toLowerCase() === skillSearch.toLowerCase()),
+    [skillSearch],
+  );
+
+  /* Is the typed value not yet selected and has enough chars to add? */
+  const canAddCustom =
+    skillSearch.trim().length > 1 &&
+    !selectedSkills.includes(skillSearch.trim()) &&
+    !queryInCatalog;
+
+  const addSkill = (skill: string) => {
+    const t = skill.trim();
+    if (t && !selectedSkills.includes(t)) {
+      setSelectedSkills((prev) => [...prev, t]);
+    }
+    setSkillSearch('');
+    setDropdownOpen(false);
+  };
+
+  const toggleSkill = (skill: string) => {
     setSelectedSkills((prev) =>
-      prev.includes(skillId) ? prev.filter((id) => id !== skillId) : [...prev, skillId],
+      prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill],
     );
   };
 
-  const addCustomSkill = () => {
-    const trimmed = customSkillInput.trim();
-    if (trimmed && !customSkills.includes(trimmed)) {
-      setCustomSkills((prev) => [...prev, trimmed]);
-      setCustomSkillInput('');
-    }
-  };
-
-  const removeCustomSkill = (skill: string) => {
-    setCustomSkills((prev) => prev.filter((s) => s !== skill));
-  };
+  const filteredSkills = skillSearch.trim()
+    ? ALL_SKILLS.filter((s) => s.toLowerCase().includes(skillSearch.toLowerCase()))
+    : ALL_SKILLS;
 
   const handleNext = () => {
-    // Combine preset skills with custom skills
-    const allSkills = [
-      ...selectedSkills.map((id) => skillCategories.find((s) => s.id === id)?.label || id),
-      ...customSkills,
-    ];
-
-    if (allSkills.length > 0) {
-      onContinue(allSkills);
-    }
+    if (selectedSkills.length > 0) onContinue(selectedSkills);
   };
 
-  return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col p-6">
-      {/* Back Button */}
-      {onBack && (
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 text-gray-600 hover:text-gray-800 mb-4"
-        >
-          ← Bumalik
-        </button>
-      )}
+  /* Show dropdown when focused and there's a query */
+  const showDropdown = dropdownOpen && skillSearch.trim().length > 0;
 
-      {/* Progress Indicator */}
-      <div className="mb-6">
-        <div className="flex items-center justify-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-[#16A696]" />
-          <div className="w-2 h-2 rounded-full bg-[#16A696]" />
-          <div className="w-2 h-2 rounded-full bg-gray-300" />
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-d5/30 via-bg to-bg flex flex-col">
+      {/* Header */}
+      <div
+        className="bg-wh border-b border-line px-5 py-4 flex-shrink-0"
+        style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}
+      >
+        <div className="flex items-center justify-between mb-3">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="w-9 h-9 rounded-full bg-bg border border-line flex items-center justify-center"
+              aria-label="Go back"
+            >
+              ←
+            </button>
+          )}
+          <div className="flex gap-1.5 mx-auto">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className={cn(
+                  'rounded-full transition-all',
+                  i === 1
+                    ? 'w-6 h-2.5 bg-d60'
+                    : i < 1
+                      ? 'w-2.5 h-2.5 bg-d60'
+                      : 'w-2.5 h-2.5 bg-line',
+                )}
+              />
+            ))}
+          </div>
+          <p className="font-body text-xs text-i3 w-9 text-right">2 / 3</p>
         </div>
-        <p className="text-center text-sm text-gray-500 mt-2">Step 2 of 3</p>
+        {/* Progress bar */}
+        <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
+          <div
+            className="h-full bg-gradient-to-r from-d60 to-d50 rounded-full transition-all duration-500"
+            style={{ width: '66%' }}
+          />
+        </div>
       </div>
 
-      {/* Header */}
-      <motion.div
-        className="text-center mb-6"
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-      >
-        <h1 className="text-3xl font-bold text-gray-900 mb-1">Anong skills mo?</h1>
-        <p className="text-gray-600 text-sm">Piliin lahat ng applicable</p>
-      </motion.div>
-
-      {/* Voice Input Button */}
-      {onVoiceInput && (
+      {/* Content */}
+      <div className="flex-1 overflow-hidden flex flex-col p-5">
         <motion.div
-          initial={{ opacity: 0, y: -10 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="mb-6"
+          className="mb-5"
         >
-          <Button
-            variant="outline"
-            fullWidth
-            icon={<Mic className="w-5 h-5" />}
-            onClick={onVoiceInput}
-          >
-            Speak your skills
-          </Button>
+          <h1 className="font-brand font-extrabold text-[clamp(1.8rem,7vw,2.6rem)] leading-tight tracking-tight text-i0 mb-1">
+            What can you do?
+          </h1>
+          <p className="font-body text-base text-i2">Pick all that apply — even just one.</p>
         </motion.div>
-      )}
 
-      {/* Skills Grid */}
-      <div className="flex-1 overflow-y-auto mb-6">
-        <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
-          {skillCategories.map((skill, index) => {
-            const isSelected = selectedSkills.includes(skill.id);
-            return (
-              <motion.button
-                key={skill.id}
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: index * 0.03 }}
-                onClick={() => toggleSkill(skill.id)}
-                className={`
-                  relative aspect-square rounded-2xl p-3 flex flex-col items-center justify-center
-                  transition-all duration-200 border-2
-                  ${
-                    isSelected
-                      ? 'bg-[#16A696] border-[#16A696] text-white shadow-lg scale-105'
-                      : 'bg-white border-gray-200 text-gray-700 hover:border-[#16A696] hover:shadow-md'
-                  }
-                `}
-              >
-                {isSelected && (
-                  <div className="absolute top-1 right-1 w-5 h-5 bg-white rounded-full flex items-center justify-center">
-                    <Check className="w-3 h-3 text-[#16A696]" />
-                  </div>
-                )}
-                <span className="text-3xl mb-1">{skill.emoji}</span>
-                <span
-                  className={`text-xs font-medium text-center leading-tight ${isSelected ? 'text-white' : 'text-gray-700'}`}
-                >
-                  {skill.label}
-                </span>
-              </motion.button>
-            );
-          })}
-        </div>
-
-        {/* Custom Skill Input */}
-        <div className="max-w-md mx-auto mt-6">
-          {!showCustomInput ? (
-            <button
-              onClick={() => setShowCustomInput(true)}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-gray-300 text-gray-600 hover:border-[#16A696] hover:text-[#16A696] transition-all"
+        {/* Selected skills */}
+        <AnimatePresence>
+          {selectedSkills.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="flex flex-wrap gap-2 mb-4"
             >
-              <Plus className="w-5 h-5" />
-              <span className="font-medium">Add Custom Skill</span>
-            </button>
-          ) : (
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={customSkillInput}
-                onChange={(e) => setCustomSkillInput(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && addCustomSkill()}
-                placeholder="e.g., Drone Pilot, 3D Printing"
-                className="flex-1 px-4 py-3 rounded-xl border-2 border-gray-300 focus:border-[#16A696] focus:outline-none"
-                autoFocus
-              />
-              <button
-                onClick={addCustomSkill}
-                disabled={!customSkillInput.trim()}
-                className="px-4 py-3 rounded-xl bg-[#16A696] text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#0E7A6F] transition-colors"
-              >
-                Add
-              </button>
-              <button
-                onClick={() => {
-                  setShowCustomInput(false);
-                  setCustomSkillInput('');
-                }}
-                className="px-3 py-3 rounded-xl border-2 border-gray-300 text-gray-600 hover:bg-gray-100 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          )}
-
-          {/* Custom Skills Chips */}
-          {customSkills.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-3">
-              {customSkills.map((skill) => (
-                <span
+              {selectedSkills.map((skill) => (
+                <motion.span
                   key={skill}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#16A696] text-white text-sm font-medium"
+                  layout
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  className="inline-flex items-center gap-1.5 bg-d60 text-wh px-3 py-1.5 rounded-full font-body text-sm font-bold shadow-sm"
                 >
                   {skill}
                   <button
-                    onClick={() => removeCustomSkill(skill)}
-                    className="ml-1 hover:bg-white/20 rounded-full p-0.5 transition-colors"
+                    type="button"
+                    onClick={() => toggleSkill(skill)}
+                    aria-label={`Remove ${skill}`}
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3.5 h-3.5" strokeWidth={3} />
                   </button>
-                </span>
+                </motion.span>
               ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ── Unified search + add field ── */}
+        <div className="relative mb-3">
+          <div className="relative h-12 flex items-center bg-wh border border-line/50 shadow-sm rounded-2xl px-4 focus-within:ring-2 focus-within:ring-d60 focus-within:border-d60 transition-all">
+            <Search className="w-5 h-5 text-i3 mr-2 shrink-0 pointer-events-none" />
+            <input
+              type="text"
+              value={skillSearch}
+              onChange={(e) => {
+                setSkillSearch(e.target.value);
+                setDropdownOpen(true);
+              }}
+              onFocus={() => setDropdownOpen(true)}
+              onBlur={() => setTimeout(() => setDropdownOpen(false), 200)}
+              placeholder="Search or add a skill..."
+              className="flex-1 h-full bg-transparent font-body text-sm text-i0 outline-none placeholder:text-i3"
+            />
+            {skillSearch && (
+              <button
+                type="button"
+                onClick={() => { setSkillSearch(''); setDropdownOpen(false); }}
+                className="p-1 hover:bg-bg rounded-full text-i3 hover:text-i1 transition-colors shrink-0"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* ── Combined dropdown: suggestions + "Add" option ── */}
+          {showDropdown && (
+            <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-[130] bg-wh border border-line/60 rounded-2xl shadow-xl overflow-hidden pointer-events-auto">
+              {searchSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onMouseDown={() => addSkill(suggestion)}
+                  className="w-full text-left px-4 py-3 hover:bg-d5 border-b border-line/30 last:border-b-0 font-body text-sm text-i1 flex items-center gap-2.5 transition-colors"
+                >
+                  <Search className="w-4 h-4 text-i3 shrink-0" />
+                  <span>{suggestion}</span>
+                </button>
+              ))}
+
+              {/* "Add as new skill" row — only when no exact match exists */}
+              {canAddCustom && (
+                <button
+                  type="button"
+                  onMouseDown={() => addSkill(skillSearch)}
+                  className="w-full text-left px-4 py-3 hover:bg-d5/80 font-body text-sm text-d60 flex items-center gap-2.5 transition-colors border-t border-line/40 font-semibold"
+                >
+                  <Plus className="w-4 h-4 shrink-0" />
+                  <span>
+                    Add &ldquo;<strong>{skillSearch.trim()}</strong>&rdquo; as a new skill
+                  </span>
+                </button>
+              )}
+
+              {searchSuggestions.length === 0 && !canAddCustom && (
+                <p className="px-4 py-3 font-body text-sm text-i3">
+                  No matches — type more to add a custom skill.
+                </p>
+              )}
             </div>
           )}
         </div>
+
+        {/* Skills grid */}
+        <div className="flex-1 overflow-y-auto -mx-1 px-1 mb-3">
+          <div className="flex flex-wrap gap-2">
+            {filteredSkills.map((skill, i) => {
+              const isSelected = selectedSkills.includes(skill);
+              return (
+                <motion.button
+                  key={skill}
+                  type="button"
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: Math.min(i * 0.015, 0.3) }}
+                  onClick={() => toggleSkill(skill)}
+                  className={cn(
+                    'px-3 py-2 rounded-xl font-body text-sm font-semibold border-2 transition-all active:scale-95',
+                    isSelected
+                      ? 'bg-d60 text-wh border-d60 shadow-sm'
+                      : 'bg-wh text-i1 border-line hover:border-d30',
+                  )}
+                >
+                  {isSelected && (
+                    <Check className="inline w-3 h-3 mr-1" strokeWidth={3} />
+                  )}
+                  {skill}
+                </motion.button>
+              );
+            })}
+            {filteredSkills.length === 0 && !showDropdown && (
+              <p className="font-body text-sm text-i3 py-4 w-full text-center">
+                No matches — type above to add a custom skill.
+              </p>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Selected Count */}
-      {(selectedSkills.length > 0 || customSkills.length > 0) && (
-        <motion.p
-          className="text-center text-sm text-gray-600 mb-4"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-        >
-          {selectedSkills.length + customSkills.length} skill
-          {selectedSkills.length + customSkills.length !== 1 ? 's' : ''} selected
-        </motion.p>
-      )}
-
-      {/* Next Button */}
-      <Button
-        size="lg"
-        fullWidth
-        onClick={handleNext}
-        disabled={selectedSkills.length === 0 && customSkills.length === 0}
-        className="max-w-md mx-auto"
+      {/* Footer */}
+      <div
+        className="px-5 py-4 bg-wh border-t border-line flex-shrink-0"
+        style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
       >
-        Next
-      </Button>
+        {selectedSkills.length > 0 && (
+          <p className="font-body text-xs text-d60 font-semibold text-center mb-3">
+            {selectedSkills.length} skill{selectedSkills.length !== 1 ? 's' : ''} selected ✓
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={handleNext}
+          disabled={selectedSkills.length === 0}
+          className={cn(
+            'w-full py-4 rounded-2xl font-body font-bold text-base transition-all',
+            selectedSkills.length > 0
+              ? 'bg-a50 text-wh shadow-[0_6px_20px_rgba(255,95,31,0.35)] active:scale-[0.98]'
+              : 'bg-line text-i3 cursor-not-allowed',
+          )}
+        >
+          Continue →
+        </button>
+      </div>
     </div>
   );
 };
+
+export default OnboardingSkills;

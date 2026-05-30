@@ -101,20 +101,9 @@ export const LocationMapPreview: React.FC<LocationMapPreviewProps> = ({
           </Draggable>
         </Map>
       </div>
-      <button
-        type="button"
-        onClick={handleUseDeviceLocation}
-        className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:w-auto flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-2xl bg-d60 hover:bg-d70 text-white shadow-xl border-2 border-d70 font-body text-sm font-extrabold tracking-tight transition-colors"
-      >
-        <Navigation className="w-5 h-5 shrink-0 text-white" strokeWidth={2.6} />
-        <span className="flex items-center gap-1.5">
-          <MapPin className="w-4 h-4 shrink-0 opacity-90" />
-          Gamitin ang lokasyon ko
-        </span>
-      </button>
       <p className="flex items-center gap-1 px-3 py-2 bg-white text-xs text-i2 font-body border-t border-line">
         <MapPin className="w-3.5 h-3.5 text-d60 shrink-0" />
-        I-drag o i-tap ang mapa para ilipat ang pin. Hindi namin kinokolekta ang buong address.
+        Tap or drag the pin to move it. We do not store your full address.
       </p>
     </div>
   );

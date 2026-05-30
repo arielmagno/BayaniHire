@@ -60,7 +60,7 @@ const ToastContainer: React.FC<{ toasts: Toast[]; onClose: (id: string) => void 
   onClose,
 }) => {
   return (
-    <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-3 pointer-events-none w-full max-w-md px-4">
+    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] flex flex-col gap-3 pointer-events-none w-full max-w-md px-4">
       <AnimatePresence mode="popLayout">
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onClose={onClose} />
@@ -106,9 +106,9 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 50, scale: 0.95 }}
+      initial={{ opacity: 0, y: -50, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.95, y: 50 }}
+      exit={{ opacity: 0, scale: 0.95, y: -50 }}
       transition={{
         type: 'spring',
         stiffness: 500,

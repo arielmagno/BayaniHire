@@ -686,58 +686,47 @@ export function MatchProvider({
           setLastPassedId(null);
         }
 
-        // Record swipe in Firestore
-        console.log('📝 Recording swipe in Firestore...');
-        const result = await recordSwipe(currentUser.id, targetId, action, mode);
-        console.log('✅ Swipe recorded:', result);
+        // Update local state synchronously first
+        console.log('📍 Updating card index synchronously...');
+        setCurrentCardIndex((prev) => prev + 1);
 
-        // Remove card from stack
-        console.log('🗑️ Removing card from stack...');
-        const remainingCount = await removeCardFromStack(currentUser.id, targetId, mode);
-        console.log('📊 Cards remaining:', remainingCount);
-
-        // Update local state
-        console.log('📍 Updating card index...');
-        setCurrentCardIndex((prev) => {
-          console.log('  Current index:', prev, '→', prev + 1);
-          return prev + 1;
-        });
-
-        // If match, show notification and add to session swiped list immediately
-        if (result.isMatch) {
-          console.log("💚 It's a match!");
-          setNewMatchId(result.matchId || null);
-          // Immediately add to swiped session so matched profile doesn't reappear
-          // The matches list will update via subscribeToMatches, then card stack will refresh
-          console.log('💚 Adding matched profile to session swiped list:', targetId);
-          setSwipedInSession((prev) => new Set(prev).add(targetId));
-        }
-
-        // Increment daily like count
+        // Record daily likes synchronously
         if (action === 'like' || action === 'superlike') {
           setDailyLikeCount((prev) => prev + 1);
         }
 
-        // Track this profile as swiped in current session (prevents re-showing even if Firestore fails)
-        // Only add if not already added (match case already added above)
-        if (!result.isMatch) {
-          console.log('📝 Adding to session swiped list:', targetId);
-          setSwipedInSession((prev) => new Set(prev).add(targetId));
-        }
+        // Run Firestore operations in background and return promise
+        return (async () => {
+          try {
+            console.log('📝 Recording swipe in Firestore...');
+            const result = await recordSwipe(currentUser.id, targetId, action, mode);
+            console.log('✅ Swipe recorded:', result);
 
-        // Check if stack needs refresh (only when very few cards remain)
-        if (shouldRefreshStack(remainingCount)) {
-          console.log('🔄 Card stack low, refreshing... (remaining:', remainingCount, ')');
-          loadCardStack(true).catch((err) => {
-            console.error('❌ Error refreshing stack:', err);
-          });
-        } else {
-          console.log('✅ No refresh needed yet (remaining:', remainingCount, ')');
-        }
+            console.log('🗑️ Removing card from stack...');
+            const remainingCount = await removeCardFromStack(currentUser.id, targetId, mode);
+            console.log('📊 Cards remaining:', remainingCount);
 
-        console.log('✅ Swipe action complete');
-        console.log('👆 ===== SWIPE ACTION END (firebase) =====');
-        return result;
+            if (result.isMatch) {
+              console.log("💚 It's a match!");
+              setNewMatchId(result.matchId || null);
+              setSwipedInSession((prev) => new Set(prev).add(targetId));
+            } else {
+              setSwipedInSession((prev) => new Set(prev).add(targetId));
+            }
+
+            if (shouldRefreshStack(remainingCount)) {
+              console.log('🔄 Card stack low, refreshing...');
+              loadCardStack(true).catch((err) => {
+                console.error('❌ Error refreshing stack:', err);
+              });
+            }
+
+            return result;
+          } catch (error) {
+            console.error('❌ Error in background swipe execution:', error);
+            throw error;
+          }
+        })();
       } catch (error) {
         console.error('❌ Error during swipe:', error);
         console.error('❌ Error stack:', error instanceof Error ? error.stack : 'No stack');

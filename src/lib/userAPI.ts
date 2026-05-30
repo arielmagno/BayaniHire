@@ -24,6 +24,7 @@ import type {
   AvailabilityCalendar,
   Certification,
   PortfolioItem,
+  SkillRate,
   UserProfile,
 } from '../types/matching';
 import { db, storage } from './firebase';
@@ -97,6 +98,35 @@ function mapUserDocument(userSnap: DocumentSnapshot): UserProfile | null {
     ? data.certifications.map(normalizeCertification).filter((c): c is Certification => c != null)
     : undefined;
 
+  const skillsWithRatesNormalized = Array.isArray(data.skillsWithRates)
+    ? data.skillsWithRates
+        .map((entry): SkillRate | null => {
+          if (!entry || typeof entry !== 'object') return null;
+          const row = entry as Record<string, unknown>;
+          const name =
+            typeof row.name === 'string' && row.name.trim().length > 0 ? row.name.trim() : null;
+          const rate = typeof row.rate === 'number' ? row.rate : Number(row.rate);
+          const rateUnit =
+            row.rateUnit === 'hr' || row.rateUnit === 'day' || row.rateUnit === 'project'
+              ? row.rateUnit
+              : 'day';
+          const yearsOfExperience =
+            typeof row.yearsOfExperience === 'number'
+              ? row.yearsOfExperience
+              : Number(row.yearsOfExperience ?? 0);
+          if (!name || Number.isNaN(rate) || rate <= 0) return null;
+          return {
+            name,
+            rate,
+            rateUnit,
+            yearsOfExperience: Number.isNaN(yearsOfExperience)
+              ? 0
+              : Math.max(0, yearsOfExperience),
+          };
+        })
+        .filter((entry): entry is SkillRate => entry != null)
+    : undefined;
+
   return {
     id: userSnap.id,
     ...data,
@@ -104,6 +134,7 @@ function mapUserDocument(userSnap: DocumentSnapshot): UserProfile | null {
     createdAt: toDate(data.createdAt),
     lastActive: toDate(data.lastActive),
     ...(certificationsNormalized !== undefined ? { certifications: certificationsNormalized } : {}),
+    ...(skillsWithRatesNormalized !== undefined ? { skillsWithRates: skillsWithRatesNormalized } : {}),
     identityVerificationSubmittedAt: toOptionalDate(data.identityVerificationSubmittedAt),
     ...(identityVerificationStatus ? { identityVerificationStatus } : {}),
     identityVerificationRejectionReason:
@@ -135,6 +166,9 @@ export async function createUserProfile(
     name: data.name,
     ...(data.photoURL && { photoURL: data.photoURL }), // Only include if defined
     skills: [],
+    skillsWithRates: [],
+    tagline: '',
+    email: data.email || '',
     location: {
       lat: 10.3157, // Default to Cebu City
       lng: 123.8854,
@@ -291,7 +325,7 @@ export async function ensureUserProfileExists(
  */
 export async function updateUserRoleSelection(
   userId: string,
-  role: 'freelancer' | 'hiring-manager' | 'both',
+  role: 'freelancer' | 'hiring-manager' | 'both' | '',
 ): Promise<void> {
   if (role === 'both' && !FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED) {
     throw new Error(
@@ -300,6 +334,16 @@ export async function updateUserRoleSelection(
   }
 
   const userRef = doc(db, 'users', userId);
+
+  if (role === '') {
+    await updateDoc(userRef, {
+      accountType: deleteField(),
+      type: deleteField(),
+      lastActive: serverTimestamp(),
+    });
+    return;
+  }
+
   const legacyType =
     role === 'both' ? 'both' : role === 'hiring-manager' ? 'client' : 'worker';
   const accountType: AccountType = role === 'both' ? 'freelancer' : role;

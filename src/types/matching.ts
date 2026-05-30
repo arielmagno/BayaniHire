@@ -92,11 +92,23 @@ export interface CompanyInfo {
   description?: string;
 }
 
+export interface SkillRate {
+  name: string;
+  rate: number;
+  rateUnit: 'hr' | 'day' | 'project';
+  yearsOfExperience: number;
+}
+
 export interface UserProfile {
   id: string;
   name: string;
   photoURL?: string;
   skills: string[];
+  skillsWithRates?: SkillRate[];
+  email?: string;
+  subscriptionPlan?: 'free' | 'pro' | 'premier';
+  premiumTier?: 'free' | 'pro' | 'premier';
+  subscriptionStatus?: string;
   location: {
     lat: number;
     lng: number;
@@ -142,7 +154,7 @@ export interface UserProfile {
   // Enhanced Profile Fields
   yearsOfExperience?: number;
   bio?: string;
-  tagline?: string; // Short catchphrase (e.g., "20 Years Master Electrician")
+  tagline?: string; // Professional headline (e.g., "20 Years Master Electrician")
   portfolioItems?: PortfolioItem[];
   certifications?: Certification[];
   testimonials?: Testimonial[];
@@ -337,6 +349,7 @@ export interface SkillOffering {
   serviceArea?: string;
   status: 'active' | 'paused';
   postedAt: Date;
+  isNegotiable?: boolean;
 }
 
 export interface JobApplication {

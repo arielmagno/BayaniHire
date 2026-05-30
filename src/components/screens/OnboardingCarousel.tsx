@@ -1,18 +1,24 @@
 /**
- * OnboardingCarousel — BayaniHire 2026 Enterprise Redesign
+ * OnboardingCarousel — BayaniHire Global Revamp 2026
  *
  * Design decisions:
- * - Full-bleed hero illustrations (AI-generated, culturally authentic)
- * - Auto-advance every 5 s with a thin animated progress bar under each dot
- * - No large "Next" button — replaced by a subtle floating chevron CTA
- * - Swipe gesture support via pointer events
- * - Emotional, benefit-first copy for part-time / side-hustle workers
+ * - Slide 1: Workers — universal skilled-labor value prop (English-first)
+ * - Slide 2: Employers/Clients — post a job, hire today
+ * - Slide 3: Unified Join CTA — dual role cards (Worker / Employer)
+ * - "Skip" replaces "Laktawan" — internationally accessible
+ * - Stats updated to "Members" (inclusive of employers)
+ * - Copy: English-first with Filipino warmth ("Bayani") preserved in brand
+ * - New illustrations: diverse, culture-neutral, all trades
+ * - Auto-advance every 10 s with animated progress bar
+ * - Swipe gesture support
  */
 
 import { AnimatePresence, motion, useAnimation } from 'framer-motion';
 import {
+  Briefcase,
   CheckCircle2,
   ChevronRight,
+  Clock,
   DollarSign,
   MapPin,
   MessageSquare,
@@ -21,6 +27,7 @@ import {
   Star,
   TrendingUp,
   Users,
+  Wrench,
   Zap,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -37,64 +44,72 @@ const slides = [
   {
     id: 0,
     image: '/onboarding1.png',
-    accent: '#FF5F1F',        // Araw orange
+    accent: '#FF5F1F',
     accentLight: '#FFF0EA',
     overlayFrom: 'from-[#0a1628]/0',
     overlayTo: 'to-[#0a1628]/90',
-    eyebrow: 'Para sa Mga Bayani ng Pamilya',
-    headline: 'Kumita sa\nTamang Skills\nMo',
-    sub: 'Plomero, karpintero, elektriko — kahit anong husay, may trabaho para sa iyo sa iyong komunidad ngayon.',
+    eyebrow: '⚡ For Skilled Workers & Laborers',
+    headline: 'Turn Your\nSkills Into\nIncome',
+    sub: 'Plumber, carpenter, electrician, caregiver — whatever you do best, find jobs near you in minutes. No middlemen. No commission.',
     stats: [
-      { value: '50k+', label: 'Registered workers' },
-      { value: '₱0', label: 'Commission fee' },
+      { value: '50k+', label: 'Members' },
+      { value: '$0', label: 'Commission fee' },
       { value: '4.8★', label: 'Average rating' },
     ],
-    pills: ['Walang middleman', 'Direct booking', 'Real skills, real pay'],
+    pills: ['Set your own rate', 'Direct booking', 'Work on your terms'],
   },
   {
     id: 1,
     image: '/onboarding2.png',
-    accent: '#12A898',        // Dagat teal
+    accent: '#12A898',
     accentLight: '#E6F7F5',
     overlayFrom: 'from-[#0a1f1e]/0',
     overlayTo: 'to-[#0a1f1e]/92',
-    eyebrow: 'Bakit Kami Naiiba',
-    headline: 'Ikaw ang\nNagtatakda\nng Presyo',
-    sub: 'Itakda ang sariling rate. Direktang makipag-usap sa employer. Walang bayad sa amin — lahat ng kita, sa iyo.',
+    eyebrow: '🏗️ For Employers & Home Owners',
+    headline: 'Hire Skilled\nWorkers in\nMinutes',
+    sub: 'Post a job, browse verified workers nearby, and book directly — no agency, no markup, no hassle.',
     features: [
-      { Icon: DollarSign, label: '100% ng Kita', sub: 'Zero komisyon' },
-      { Icon: QrCode, label: 'Verified ID', sub: 'Mas mapagkakatiwalaan' },
-      { Icon: MessageSquare, label: 'Direct Chat', sub: 'Walang gatekeeper' },
-      { Icon: TrendingUp, label: 'Track Kita', sub: 'Real-time earnings' },
-      { Icon: MapPin, label: 'Malapit Lang', sub: 'Lokal na trabaho' },
-      { Icon: Zap, label: 'Instant Book', sub: 'Trabaho ngayon din' },
+      { Icon: QrCode, label: 'Verified Workers', sub: 'Trusted profiles' },
+      { Icon: Zap, label: 'Instant Booking', sub: 'Done in seconds' },
+      { Icon: MessageSquare, label: 'Direct Chat', sub: 'No gatekeepers' },
+      { Icon: DollarSign, label: 'Pay on Completion', sub: 'Safe & secure' },
+      { Icon: MapPin, label: 'Nearby Only', sub: 'Local & fast' },
+      { Icon: Star, label: 'Review System', sub: 'Quality guaranteed' },
     ],
   },
   {
     id: 2,
     image: '/onboarding3.png',
-    accent: '#F59E0B',        // Gold
+    accent: '#F59E0B',
     accentLight: '#FFFBEB',
     overlayFrom: 'from-[#1a0a00]/0',
     overlayTo: 'to-[#1a0a00]/90',
-    eyebrow: 'Sumali sa Komunidad',
-    headline: 'Trabaho Tuwing\nKailangan,\nSaan Ka Man',
-    sub: 'Side hustle o full-time — ang BayaniHire ang pinakamadaling paraan para mahanap ng trabaho sa iyong lugar.',
+    eyebrow: '🌐 Join the BayaniHire Community',
+    headline: 'Work Starts\nHere,\nRight Now',
+    sub: 'Whether you\'re finding work or finding workers — get started for free in under 2 minutes.',
     roles: [
       {
-        label: 'Para sa Manggagawa',
-        icon: Users,
-        bullets: ['Mag-set ng sariling schedule', 'Kumita sa part-time o full-time', 'Build community reputation'],
+        label: "I'm a Worker",
+        icon: Wrench,
+        bullets: [
+          'Set your skills & your rate',
+          'Get hired today',
+          'Build your reputation',
+        ],
       },
       {
-        label: 'Para sa Employer',
-        icon: Shield,
-        bullets: ['Mahanap ng verified worker', 'Direktang book in seconds', 'Bayad tuwing tapos na'],
+        label: "I'm an Employer",
+        icon: Briefcase,
+        bullets: [
+          'Post a job for free',
+          'Browse verified workers',
+          'Book & pay securely',
+        ],
       },
     ],
-    trust: 'Pinagkakatiwalaan ng 50,000+ Pilipino sa buong bansa',
+    trust: 'Trusted by 50,000+ workers and employers worldwide',
   },
-];
+] as const;
 
 /* ─────────────────────────── component ─────────────────────────── */
 export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
@@ -102,11 +117,35 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
   onSkip,
 }) => {
   const [current, setCurrent] = useState(0);
-  const [direction, setDirection] = useState(1); // 1=forward, -1=back
+  const [direction, setDirection] = useState(1);
   const progressAnim = useAnimation();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragStartX = useRef<number>(0);
   const isLast = current === slides.length - 1;
+  const isFirstMount = useRef(true);
+
+  useEffect(() => {
+    if (isFirstMount.current) {
+      isFirstMount.current = false;
+      return;
+    }
+    const triggerHaptic = async () => {
+      try {
+        const { Capacitor } = await import('@capacitor/core');
+        if (Capacitor.isPluginAvailable('Haptics')) {
+          const { Haptics, ImpactStyle } = await import('@capacitor/haptics');
+          await Haptics.impact({ style: ImpactStyle.Light });
+        } else if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate(8);
+        }
+      } catch {
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate(8);
+        }
+      }
+    };
+    void triggerHaptic();
+  }, [current]);
 
   /* ── auto-advance ── */
   const startProgress = useCallback(() => {
@@ -160,7 +199,7 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
 
   const slideVariants = {
     enter: (d: number) => ({ opacity: 0, x: d * 60 }),
-    center: { opacity: 1, x: 0, transition: { duration: 0.45, ease: [0.4, 0, 0.2, 1] } },
+    center: { opacity: 1, x: 0, transition: { duration: 0.45, ease: [0.4, 0, 0.2, 1] as const } },
     exit: (d: number) => ({ opacity: 0, x: d * -60, transition: { duration: 0.35 } }),
   };
 
@@ -190,12 +229,12 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
             style={{ opacity: 0.45 }}
             draggable={false}
           />
-          {/* Brand-teal wash — tames illustration colors, ensures text legibility */}
+          {/* Dark wash for legibility */}
           <div
             className="absolute inset-0"
             style={{ backgroundColor: 'rgba(6,28,24,0.62)' }}
           />
-          {/* Gradient scrim — strongest at bottom where UI lives */}
+          {/* Gradient scrim — strongest at bottom */}
           <div className="absolute inset-0 bg-gradient-to-t from-[#041a17]/98 via-[#041a17]/50 to-transparent" />
         </motion.div>
       </AnimatePresence>
@@ -241,7 +280,7 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
             onClick={onSkip}
             className="font-body text-sm font-semibold text-wh/70 hover:text-wh transition-colors px-2 py-1"
           >
-            Laktawan
+            Skip
           </button>
         )}
       </div>
@@ -258,21 +297,19 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
           className="absolute inset-x-0 bottom-0 z-10 px-6 pb-safe"
           style={{ paddingBottom: 'max(32px, env(safe-area-inset-bottom))' }}
         >
-          {current === 0 && <SlideContent0 slide={slide} onComplete={onComplete} isLast={isLast} advance={advance} />}
-          {current === 1 && <SlideContent1 slide={slide} isLast={isLast} advance={advance} onComplete={onComplete} />}
-          {current === 2 && <SlideContent2 slide={slide} onComplete={onComplete} />}
+          {current === 0 && <SlideContent0 slide={slides[0]} advance={advance} />}
+          {current === 1 && <SlideContent1 slide={slides[1]} advance={advance} onComplete={onComplete} />}
+          {current === 2 && <SlideContent2 slide={slides[2]} onComplete={onComplete} />}
         </motion.div>
       </AnimatePresence>
     </div>
   );
 };
 
-/* ─────────────────────── Slide 0: Hero — "Kumita sa Tamang Skills Mo" ─────────────────────── */
+/* ─────────────────────── Slide 0: Workers — "Turn Your Skills Into Income" ─────────────────────── */
 const SlideContent0: React.FC<{
   slide: typeof slides[0];
-  isLast: boolean;
   advance: (d?: 1 | -1) => void;
-  onComplete: () => void;
 }> = ({ slide, advance }) => (
   <div className="space-y-5">
     {/* eyebrow */}
@@ -283,7 +320,6 @@ const SlideContent0: React.FC<{
       className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold font-body"
       style={{ backgroundColor: slide.accent + '30', color: slide.accent, border: `1px solid ${slide.accent}55` }}
     >
-      <Star className="w-3 h-3" fill="currentColor" />
       {slide.eyebrow}
     </motion.div>
 
@@ -315,7 +351,7 @@ const SlideContent0: React.FC<{
       transition={{ delay: 0.4 }}
       className="flex gap-3"
     >
-      {slide.stats?.map((s) => (
+      {slide.stats.map((s) => (
         <div
           key={s.label}
           className="flex-1 rounded-2xl border border-wh/20 bg-wh/15 backdrop-blur-md px-3 py-3 text-center"
@@ -333,7 +369,7 @@ const SlideContent0: React.FC<{
       transition={{ delay: 0.5 }}
       className="flex flex-wrap gap-2"
     >
-      {slide.pills?.map((p) => (
+      {slide.pills.map((p) => (
         <span
           key={p}
           className="flex items-center gap-1 rounded-full px-3 py-1.5 font-body text-xs font-semibold text-wh backdrop-blur-sm border border-wh/25"
@@ -345,15 +381,13 @@ const SlideContent0: React.FC<{
       ))}
     </motion.div>
 
-    {/* subtle next */}
-    <NextCTA slide={slide} onClick={() => advance(1)} label="Alamin ang pagkakaiba →" />
+    <NextCTA slide={slide} onClick={() => advance(1)} label="See how employers hire you →" />
   </div>
 );
 
-/* ─────────────────────── Slide 1: Features — "Ikaw ang Nagtatakda ng Presyo" ─────────────────────── */
+/* ─────────────────────── Slide 1: Employers — "Hire Skilled Workers in Minutes" ─────────────────────── */
 const SlideContent1: React.FC<{
   slide: typeof slides[1];
-  isLast: boolean;
   advance: (d?: 1 | -1) => void;
   onComplete: () => void;
 }> = ({ slide, advance }) => (
@@ -365,7 +399,6 @@ const SlideContent1: React.FC<{
       className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold font-body"
       style={{ backgroundColor: slide.accent + '30', color: slide.accent, border: `1px solid ${slide.accent}55` }}
     >
-      <Zap className="w-3 h-3" />
       {slide.eyebrow}
     </motion.div>
 
@@ -388,14 +421,14 @@ const SlideContent1: React.FC<{
       {slide.sub}
     </motion.p>
 
-    {/* feature grid 3x2 */}
+    {/* feature grid 3×2 */}
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.3 }}
       className="grid grid-cols-3 gap-2"
     >
-      {slide.features?.map(({ Icon, label, sub }) => (
+      {slide.features.map(({ Icon, label, sub }) => (
         <div
           key={label}
           className="flex flex-col items-start gap-1.5 rounded-2xl border border-wh/20 bg-wh/15 backdrop-blur-md p-3"
@@ -412,11 +445,11 @@ const SlideContent1: React.FC<{
       ))}
     </motion.div>
 
-    <NextCTA slide={slide} onClick={() => advance(1)} label="Sumali sa komunidad →" />
+    <NextCTA slide={slide} onClick={() => advance(1)} label="Join the community →" />
   </div>
 );
 
-/* ─────────────────────── Slide 2: Community — Final CTA ─────────────────────── */
+/* ─────────────────────── Slide 2: Unified Join CTA ─────────────────────── */
 const SlideContent2: React.FC<{
   slide: typeof slides[2];
   onComplete: () => void;
@@ -429,7 +462,6 @@ const SlideContent2: React.FC<{
       className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold font-body"
       style={{ backgroundColor: slide.accent + '30', color: slide.accent, border: `1px solid ${slide.accent}55` }}
     >
-      <MapPin className="w-3 h-3" />
       {slide.eyebrow}
     </motion.div>
 
@@ -452,14 +484,14 @@ const SlideContent2: React.FC<{
       {slide.sub}
     </motion.p>
 
-    {/* role cards */}
+    {/* dual role cards */}
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.3 }}
       className="grid grid-cols-2 gap-3"
     >
-      {slide.roles?.map(({ label, icon: Icon, bullets }) => (
+      {slide.roles.map(({ label, icon: Icon, bullets }) => (
         <div
           key={label}
           className="rounded-2xl border border-wh/20 bg-wh/15 backdrop-blur-md p-3.5 flex flex-col gap-2"
@@ -494,7 +526,7 @@ const SlideContent2: React.FC<{
       <p className="font-body text-xs text-wh/80 leading-snug">{slide.trust}</p>
     </motion.div>
 
-    {/* primary CTA — only on last slide */}
+    {/* primary CTA */}
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
@@ -511,12 +543,12 @@ const SlideContent2: React.FC<{
           boxShadow: `0 12px 32px -6px ${slide.accent}70`,
         }}
       >
-        Simulan Ngayon
+        Get Started — It&apos;s Free
         <ChevronRight className="w-5 h-5" />
       </motion.button>
       <p className="text-center font-body text-[10px] text-wh/45">
-        Sa pag-continue, sumasang-ayon ka sa aming{' '}
-        <span className="text-wh/70 underline">Terms</span> at{' '}
+        By continuing, you agree to our{' '}
+        <span className="text-wh/70 underline">Terms</span> &amp;{' '}
         <span className="text-wh/70 underline">Privacy Policy</span>
       </p>
     </motion.div>

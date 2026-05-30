@@ -20,7 +20,9 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import type { Conversation, Message, MessageUI } from '../types/messaging';
-import { db } from './firebase';
+import { db, storage } from './firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { createNotification } from './notificationAPI';
 
 const CONVERSATIONS_COLLECTION = 'conversations';
 const MESSAGES_COLLECTION = 'messages';
@@ -148,6 +150,28 @@ export async function sendMessage(
   });
 
   await batch.commit();
+
+  // Create real-time notification in Firestore for message reply
+  try {
+    let senderName = 'Someone';
+    const senderDoc = await getDoc(doc(db, 'users', senderId));
+    if (senderDoc.exists()) {
+      senderName = senderDoc.data().name || 'Someone';
+    }
+    await createNotification(
+      receiverId,
+      'message',
+      `New message from ${senderName}`,
+      text.length > 60 ? text.substring(0, 60) + '...' : text,
+      {
+        conversationId,
+        senderId,
+        senderName,
+      }
+    );
+  } catch (err) {
+    console.error('Error creating chat message notification:', err);
+  }
 
   return messageDoc.id;
 }
@@ -289,6 +313,25 @@ export async function markMessagesAsRead(conversationId: string, userId: string)
     [`unreadCount.${userId}`]: 0,
   });
 
+  // Also update corresponding message notifications to isRead = true
+  const notificationsRef = collection(db, 'notifications');
+  const notificationsQ = query(
+    notificationsRef,
+    where('userId', '==', userId),
+    where('type', '==', 'message'),
+    where('metadata.conversationId', '==', conversationId),
+    where('isRead', '==', false),
+  );
+
+  try {
+    const notifSnapshot = await getDocs(notificationsQ);
+    notifSnapshot.docs.forEach((doc) => {
+      batch.update(doc.ref, { isRead: true });
+    });
+  } catch (err) {
+    console.error('Error querying notifications in markMessagesAsRead:', err);
+  }
+
   await batch.commit();
 }
 
@@ -313,7 +356,9 @@ export function messageToUI(message: Message, currentUserId: string): MessageUI 
       ? 'location'
       : message.type === 'rate-offer'
         ? 'rate-offer'
-        : 'text';
+        : message.type === 'image'
+          ? 'photo'
+          : 'text';
 
   return {
     id: message.id,
@@ -324,6 +369,66 @@ export function messageToUI(message: Message, currentUserId: string): MessageUI 
     type: uiType,
     metadata: message.metadata,
   };
+}
+
+/**
+ * Set user typing status in real-time
+ */
+export async function setTypingStatus(
+  conversationId: string,
+  userId: string,
+  isTyping: boolean,
+): Promise<void> {
+  const conversationRef = doc(db, CONVERSATIONS_COLLECTION, conversationId);
+  await updateDoc(conversationRef, {
+    [`typing.${userId}`]: isTyping,
+  });
+}
+
+/**
+ * Subscribe to a specific conversation document (for typing status)
+ */
+export function subscribeToConversation(
+  conversationId: string,
+  callback: (conversation: Conversation & { typing?: Record<string, boolean> }) => void,
+): Unsubscribe {
+  const conversationRef = doc(db, CONVERSATIONS_COLLECTION, conversationId);
+  return onSnapshot(conversationRef, (snapshot) => {
+    if (!snapshot.exists()) return;
+    const data = snapshot.data();
+    callback({
+      id: snapshot.id,
+      participants: data.participants,
+      participantDetails: data.participantDetails,
+      lastMessage: data.lastMessage
+        ? {
+            text: data.lastMessage.text,
+            timestamp:
+              data.lastMessage.timestamp instanceof Timestamp
+                ? data.lastMessage.timestamp.toDate()
+                : new Date(),
+            senderId: data.lastMessage.senderId,
+          }
+        : undefined,
+      unreadCount: data.unreadCount || {},
+      typing: data.typing || {},
+      createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(),
+      updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : new Date(),
+    });
+  });
+}
+
+/**
+ * Upload an image attachment to Firebase Storage
+ */
+export async function uploadChatImage(
+  conversationId: string,
+  file: File,
+): Promise<string> {
+  const filePath = `conversations/${conversationId}/${Date.now()}_${file.name}`;
+  const fileRef = ref(storage, filePath);
+  await uploadBytes(fileRef, file);
+  return getDownloadURL(fileRef);
 }
 
 /**

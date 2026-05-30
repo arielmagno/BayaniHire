@@ -9,7 +9,7 @@
  * Job status → inline left-edge color ribbon on the row itself.
  */
 
-import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion';
+import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import {
   Calendar,
   CheckCircle2,
@@ -20,8 +20,10 @@ import {
   Star,
   X,
   Zap,
+  Archive,
+  Trash2,
 } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { cn, formatPHP } from '../../lib/utils';
 import { Avatar, BrandScreenHeader } from '../ui';
 
@@ -41,6 +43,7 @@ interface Match {
   jobStatus?: 'urgent' | 'ongoing' | 'completed';
   matchQuality?: number;
   hourlyRate?: number;
+  isArchived?: boolean;
 }
 
 interface MatchesListV2Props {
@@ -49,9 +52,10 @@ interface MatchesListV2Props {
   onProfileClick: (matchId: string) => void;
   onPinToggle?: (matchId: string) => void;
   onArchive?: (matchId: string) => void;
+  onDelete?: (matchId: string) => void;
 }
 
-type FilterTab = 'active' | 'all' | 'archived';
+type FilterTab = 'active' | 'archived';
 
 // ─── Job status left-edge ribbon ─────────────────────────────────────────────
 const JOB_STATUS_RIBBON: Record<string, string> = {
@@ -73,9 +77,10 @@ interface SwipeableRowProps {
   onProfile: () => void;
   onPin?: () => void;
   onArchive?: () => void;
+  onDelete?: () => void;
 }
 
-const SWIPE_THRESHOLD = -72;
+const SWIPE_THRESHOLD = -156;
 
 const SwipeableRow: React.FC<SwipeableRowProps> = ({
   match,
@@ -83,10 +88,19 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
   onProfile,
   onPin,
   onArchive,
+  onDelete,
 }) => {
   const x = useMotionValue(0);
   const actionOpacity = useTransform(x, [-120, -60], [1, 0]);
+  const [isRevealed, setIsRevealed] = useState(false);
   const constraintsRef = useRef(null);
+  const isDraggingRef = useRef(false);
+
+  useEffect(() => {
+    return x.on('change', (latest) => {
+      setIsRevealed(latest < -20);
+    });
+  }, [x]);
 
   const jobRibbon = match.jobStatus ? JOB_STATUS_RIBBON[match.jobStatus] : null;
 
@@ -97,42 +111,21 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
         .filter(Boolean)
         .join(' · ');
 
+  const handleDragEnd = (event: any, info: any) => {
+    setTimeout(() => {
+      isDraggingRef.current = false;
+    }, 50);
+
+    const swipeThreshold = SWIPE_THRESHOLD / 2; // -78
+    if (info.offset.x < swipeThreshold || x.get() < swipeThreshold) {
+      animate(x, SWIPE_THRESHOLD, { type: 'spring', stiffness: 300, damping: 30 });
+    } else {
+      animate(x, 0, { type: 'spring', stiffness: 300, damping: 30 });
+    }
+  };
+
   return (
     <div ref={constraintsRef} className="relative overflow-hidden rounded-2xl">
-      {/* Swipe-reveal action tray — behind the row */}
-      <motion.div
-        style={{ opacity: actionOpacity }}
-        className="absolute inset-y-0 right-0 flex items-center gap-1 pr-3"
-      >
-        {onPin && (
-          <button
-            type="button"
-            aria-label={match.isPinned ? 'I-unpin' : 'I-pin'}
-            onClick={onPin}
-            className={cn(
-              'w-12 h-12 rounded-xl flex items-center justify-center transition-colors',
-              match.isPinned
-                ? 'bg-a50/20 border border-a50/40'
-                : 'bg-i0/10 border border-line',
-            )}
-          >
-            <Pin
-              className={cn('w-5 h-5', match.isPinned ? 'text-a50 fill-a50' : 'text-i1')}
-            />
-          </button>
-        )}
-        {onArchive && (
-          <button
-            type="button"
-            aria-label="I-archive"
-            onClick={onArchive}
-            className="w-12 h-12 rounded-xl bg-i0/10 border border-line flex items-center justify-center"
-          >
-            <X className="w-5 h-5 text-i1" />
-          </button>
-        )}
-      </motion.div>
-
       {/* The row itself — drags left to reveal actions */}
       <motion.button
         type="button"
@@ -140,10 +133,21 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
         dragConstraints={{ left: SWIPE_THRESHOLD, right: 0 }}
         dragElastic={0.1}
         style={{ x }}
-        onTap={() => onChat()}
+        onDragStart={() => {
+          isDraggingRef.current = true;
+        }}
+        onTap={() => {
+          if (isDraggingRef.current) return;
+          if (x.get() < -10) {
+            animate(x, 0, { type: 'spring', stiffness: 300, damping: 30 });
+          } else {
+            onChat();
+          }
+        }}
+        onDragEnd={handleDragEnd}
         className={cn(
           'relative w-full flex items-center gap-3 px-4 py-3.5 bg-wh text-left',
-          'border-b border-line active:bg-d5 transition-colors',
+          'border-b border-line active:bg-d5 transition-colors z-0',
         )}
       >
         {/* Left-edge job status ribbon */}
@@ -160,7 +164,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
         <div
           role="button"
           tabIndex={0}
-          aria-label={`Tingnan ang profile ni ${match.name}`}
+          aria-label={`View profile of ${match.name}`}
           onClick={(e) => {
             e.stopPropagation();
             onProfile();
@@ -238,6 +242,70 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
           </div>
         </div>
       </motion.button>
+
+      {/* Swipe-reveal action tray — placed on top (z-10) with pointer-events selection */}
+      <motion.div
+        style={{ opacity: actionOpacity }}
+        className={cn(
+          'absolute inset-y-0 right-0 flex items-center gap-1 pr-3 z-10 w-[156px] justify-end',
+          isRevealed ? 'pointer-events-auto' : 'pointer-events-none'
+        )}
+      >
+        {onPin && (
+          <button
+            type="button"
+            aria-label={match.isPinned ? 'Unpin' : 'Pin'}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPin();
+              animate(x, 0, { type: 'spring', stiffness: 300, damping: 30 });
+            }}
+            className={cn(
+              'w-12 h-12 rounded-xl flex items-center justify-center transition-colors active:scale-95',
+              match.isPinned
+                ? 'bg-a50/20 border border-a50/40'
+                : 'bg-i0/10 border border-line',
+            )}
+          >
+            <Pin
+              className={cn('w-5 h-5', match.isPinned ? 'text-a50 fill-a50' : 'text-i1')}
+            />
+          </button>
+        )}
+        {onArchive && (
+          <button
+            type="button"
+            aria-label={match.isArchived ? 'Unarchive' : 'Archive'}
+            onClick={(e) => {
+              e.stopPropagation();
+              onArchive();
+              animate(x, 0, { type: 'spring', stiffness: 300, damping: 30 });
+            }}
+            className={cn(
+              'w-12 h-12 rounded-xl flex items-center justify-center transition-colors active:scale-95 border',
+              match.isArchived
+                ? 'bg-d10 border-d30 text-d60'
+                : 'bg-i0/5 border-line text-i1 hover:bg-i0/10'
+            )}
+          >
+            <Archive className="w-5 h-5" />
+          </button>
+        )}
+        {onDelete && (
+          <button
+            type="button"
+            aria-label="Delete"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete();
+              animate(x, 0, { type: 'spring', stiffness: 300, damping: 30 });
+            }}
+            className="w-12 h-12 rounded-xl bg-neg-bg border border-neg/30 flex items-center justify-center hover:bg-neg/10 transition-colors active:scale-95"
+          >
+            <Trash2 className="w-5 h-5 text-neg" />
+          </button>
+        )}
+      </motion.div>
     </div>
   );
 };
@@ -249,9 +317,10 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
   onProfileClick,
   onPinToggle,
   onArchive,
+  onDelete,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [activeTab, setActiveTab] = useState<FilterTab>('active');
 
   const filteredMatches = matches
     .filter((m) =>
@@ -259,9 +328,8 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
       m.skills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase())),
     )
     .filter((m) => {
-      if (activeTab === 'active') return m.unread > 0 || m.isPinned;
-      if (activeTab === 'archived') return false;
-      return true;
+      if (activeTab === 'archived') return m.isArchived;
+      return !m.isArchived;
     })
     .sort((a, b) => {
       if (a.isPinned && !b.isPinned) return -1;
@@ -271,12 +339,13 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
       return 0;
     });
 
-  const activeCount = matches.filter((m) => m.unread > 0 || m.isPinned).length;
+  const activeCount = matches.filter((m) => !m.isArchived && (m.unread > 0 || m.isPinned)).length;
+  const totalCount = matches.filter((m) => !m.isArchived).length;
 
   return (
     <div className="absolute inset-0 bg-bg flex flex-col min-h-0">
       <BrandScreenHeader
-        subtitle={`${matches.length} na koneksyon · Usap at mag-schedule dito`}
+        subtitle={`${totalCount} connection${totalCount === 1 ? '' : 's'} · Chat and schedule here`}
         right={
           activeCount > 0 ? (
             <div className="bg-pos/10 border border-pos/20 rounded-full px-3 py-1 flex items-center gap-1.5">
@@ -290,21 +359,19 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
       {/* Filter tabs */}
       <div className="px-5 py-3 bg-wh border-b border-line flex-shrink-0">
         <div className="flex items-center gap-2">
-          {(['active', 'all', 'archived'] as FilterTab[]).map((tab) => (
+          {(['active', 'archived'] as FilterTab[]).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
               className={cn(
-                'flex-1 py-2.5 rounded-xl font-body font-bold text-sm transition-all',
+                'flex-1 py-2.5 rounded-xl font-body font-bold text-sm transition-all active:scale-[0.98]',
                 activeTab === tab
                   ? 'bg-d60 text-wh shadow-md'
                   : 'bg-i0/5 text-i2 hover:bg-i0/10',
               )}
             >
-              {tab === 'active' && `Active${activeCount > 0 ? ` (${activeCount})` : ''}`}
-              {tab === 'all' && 'Lahat'}
-              {tab === 'archived' && 'Archived'}
+              {tab === 'active' ? `Active` : 'Archived'}
             </button>
           ))}
         </div>
@@ -316,7 +383,7 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
           <Search size={16} strokeWidth={2.5} className="text-i3 flex-shrink-0" />
           <input
             type="text"
-            placeholder="Hanapin sa pangalan o skill..."
+            placeholder="Search by name or skill..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="flex-1 bg-transparent font-body text-sm text-i0 outline-none placeholder:text-i3"
@@ -326,7 +393,7 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
             {searchQuery && (
               <motion.button
                 type="button"
-                aria-label="I-clear"
+                aria-label="Clear"
                 initial={{ opacity: 0, scale: 0.7 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.7 }}
@@ -344,7 +411,7 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
       {/* Swipe hint — shown once */}
       <div className="px-4 pt-2 pb-0 flex-shrink-0">
         <p className="font-body text-[11px] text-i3 text-right">
-          ← Swipe para sa mga aksyon
+          ← Swipe left for actions
         </p>
       </div>
 
@@ -356,17 +423,34 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
               key="empty"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center justify-center h-full px-6 text-center pt-16"
+              className="flex flex-col items-center justify-center h-full px-6 text-center pt-16 pb-12"
             >
               <div className="w-20 h-20 bg-d10 rounded-full flex items-center justify-center mb-4">
                 <MessageCircle className="w-10 h-10 text-d60" />
               </div>
               <h3 className="font-brand font-bold text-xl text-i0 mb-2">
-                Walang mensahe
+                No conversations yet
               </h3>
-              <p className="font-body text-base text-i2 leading-relaxed">
-                Mag-swipe para humanap ng match — makikita ang usapan dito pagkatapos mag-connect.
+              <p className="font-body text-base text-i2 leading-relaxed max-w-sm mb-6">
+                Once you connect with another member in the community on the Swipe tab, your conversation will start here.
               </p>
+              <div className="w-full max-w-xs bg-wh rounded-2xl border border-line p-5 text-left space-y-3 shadow-sm">
+                <h4 className="font-brand font-bold text-sm text-i0 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-a50" />
+                  How to match:
+                </h4>
+                <ol className="font-body text-xs text-i2 space-y-2 list-decimal list-inside">
+                  <li>
+                    Go to the <strong className="text-i0">Swipe tab</strong> below.
+                  </li>
+                  <li>
+                    Drag right (<strong className="text-pos">CONNECT</strong>) on members you would like to work with.
+                  </li>
+                  <li>
+                    When you both swipe right on each other, it's an instant match! Your conversation opens here.
+                  </li>
+                </ol>
+              </div>
             </motion.div>
           ) : (
             <motion.div key="list" className="divide-y divide-line">
@@ -384,6 +468,7 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
                     onProfile={() => onProfileClick(match.userId)}
                     onPin={onPinToggle ? () => onPinToggle(match.userId) : undefined}
                     onArchive={onArchive ? () => onArchive(match.id) : undefined}
+                    onDelete={onDelete ? () => onDelete(match.id) : undefined}
                   />
                 </motion.div>
               ))}

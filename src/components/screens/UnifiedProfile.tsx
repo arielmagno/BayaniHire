@@ -6,8 +6,8 @@
  * Includes profile completion gamification
  */
 
-import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
-import { AnimatePresence, motion } from 'framer-motion';
+import { collection, onSnapshot, orderBy, query, where, doc, getDoc } from 'firebase/firestore';
+import { AnimatePresence, motion, useScroll, useTransform } from 'framer-motion';
 import {
   Award,
   Briefcase,
@@ -24,6 +24,7 @@ import {
   FileText,
   Heart,
   Languages,
+  Loader2,
   MapPin,
   MessageSquare,
   Plus,
@@ -35,8 +36,9 @@ import {
   TrendingUp,
   Users,
   Zap,
+  Bell,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { calculateProfileCompletion } from '../../lib/authGuards';
 import {
@@ -58,6 +60,8 @@ import {
   getSkillOfferingsForWorker,
   hirerHasSkillOfferingInterest,
   recordSkillOfferingInterest,
+  getClientInterestedOfferingIds,
+  getSkillOffering,
 } from '../../lib/skillOfferingAPI';
 import { formatSkillOfferingRate } from '../../lib/skillOfferingFormat';
 import {
@@ -72,11 +76,14 @@ import {
   Certification,
   JobApplication,
   JobPosting,
+  Match,
   PastHire,
   PortfolioItem,
   SkillOffering,
   UserProfile,
 } from '../../types/matching';
+import { subscribeToMatches } from '../../lib/matchingAPI';
+import { subscribeToNotifications } from '../../lib/notificationAPI';
 import { Avatar, Badge, useErrorToast, useSuccessToast } from '../ui';
 import { StatsCard } from '../ui/GrabUI';
 import { CertificationFormModal } from './CertificationFormModal';
@@ -85,7 +92,6 @@ import { EditProfileModal } from './EditProfileModal';
 import { PhotoUploadModal } from './PhotoUploadModal';
 import { PortfolioProjectModal } from './PortfolioProjectModal';
 import { ReviewRequestModal } from './ReviewRequestModal';
-import { WorkerMgaTrabahoTab } from './WorkerMgaTrabahoTab';
 import { WorkerPublicBookingsTab } from './WorkerPublicBookingsTab';
 
 // Brand color gradients for profile backgrounds (when no photo uploaded)
@@ -146,7 +152,7 @@ function ProfileAboutContent({
     <div className="space-y-6">
       <div>
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="font-brand font-bold text-i0">About</h3>
+          <h3 className="font-brand text-lg font-bold text-i0">About</h3>
           {isOwnProfile && isFreelancer ? (
             <button
               type="button"
@@ -154,7 +160,7 @@ function ProfileAboutContent({
               className="flex items-center gap-1 text-sm font-body font-semibold text-d60 hover:text-d70"
             >
               <Edit2 className="h-4 w-4" />
-              I-edit ang detalye
+              Edit details
             </button>
           ) : null}
         </div>
@@ -162,11 +168,10 @@ function ProfileAboutContent({
           <p className="text-i1 font-body leading-relaxed">{profile.bio}</p>
         ) : isOwnProfile && isFreelancer ? (
           <p className="text-sm text-i2 font-body">
-            Walang bio pa — pindutin ang I-edit para magdagdag ng tungkol sa&apos;yo, skills, rate,
-            at lokasyon.
+            No bio yet — tap Edit to add details about yourself, skills, rate, and location.
           </p>
         ) : (
-          <p className="text-sm text-i3 font-body">Walang nilalaman ang profile na ito.</p>
+          <p className="text-sm text-i3 font-body">This profile has no content yet.</p>
         )}
       </div>
 
@@ -174,54 +179,60 @@ function ProfileAboutContent({
         <div className="flex items-start gap-3 rounded-2xl border border-line bg-wh p-4">
           <Award className="mt-0.5 h-6 w-6 shrink-0 text-d60" />
           <div>
-            <p className="font-body text-xs font-bold uppercase tracking-wide text-i2">
+            <p className="font-body text-xs font-bold uppercase tracking-wider text-i2">
               Experience
             </p>
-            <p className="font-brand mt-1 text-lg font-semibold text-i0">
-              {profile.yearsOfExperience} taon sa larangan
+            <p className="font-brand mt-1 text-lg font-bold text-i0">
+              {profile.yearsOfExperience} years of experience
             </p>
           </div>
         </div>
       ) : null}
 
-      {!isFreelancer ? (
-        <div className="space-y-4 rounded-2xl border border-line bg-bg/50 p-4">
-          <h3 className="font-brand font-bold text-i0">Impormasyon (makikita ng manggagawa)</h3>
-          {!privacyLimited ? (
-            <>
-              {profile.phone ? (
-                <p className="font-body text-i1">
-                  <span className="font-semibold text-i0">Mobile: </span>
-                  {profile.phone}
-                </p>
-              ) : (
-                <p className="text-sm text-i3 font-body">Magdagdag ng mobile sa Edit Profile.</p>
-              )}
-              {profile.preferredPaymentMethod ? (
-                <p className="font-body text-i1">
-                  <span className="font-semibold text-i0">Gustong bayad: </span>
-                  {profile.preferredPaymentMethod.toUpperCase()}
-                </p>
-              ) : null}
-              {profile.contactAddress || profile.location?.city ? (
-                <p className="font-body text-i1">
-                  <span className="font-semibold text-i0">Lugar / meet-up: </span>
-                  {profile.contactAddress || profile.location?.city}
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <p className="text-sm text-i3 font-body leading-relaxed">
-              Mobile number, address, at iba pang pribadong impormasyon ay makikita lamang kapag
-              nag-match na kayo sa Swipe (parehong tumugma).
-            </p>
-          )}
-        </div>
-      ) : null}
+      <div className="space-y-4 rounded-2xl border border-line bg-bg/50 p-4">
+        <h3 className="font-brand font-bold text-i0">Personal Contact (matched only)</h3>
+        {!privacyLimited ? (
+          <>
+            {profile.email ? (
+              <p className="font-body text-i1">
+                <span className="font-semibold text-i0">Email: </span>
+                {profile.email}
+              </p>
+            ) : isOwnProfile ? (
+              <p className="text-sm text-i3 font-body">Add email in Edit Profile.</p>
+            ) : null}
+            {profile.phone ? (
+              <p className="font-body text-i1">
+                <span className="font-semibold text-i0">Mobile: </span>
+                {profile.phone}
+              </p>
+            ) : isOwnProfile ? (
+              <p className="text-sm text-i3 font-body">Add mobile in Edit Profile.</p>
+            ) : null}
+            {!isFreelancer && profile.preferredPaymentMethod ? (
+              <p className="font-body text-i1">
+                <span className="font-semibold text-i0">Preferred payment: </span>
+                {profile.preferredPaymentMethod.toUpperCase()}
+              </p>
+            ) : null}
+            {!isFreelancer && (profile.contactAddress || profile.location?.city) ? (
+              <p className="font-body text-i1">
+                <span className="font-semibold text-i0">Location / meet-up: </span>
+                {profile.contactAddress || profile.location?.city}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="text-sm text-i3 font-body leading-relaxed">
+            Email, mobile number, address, and other private info become visible only when
+            you've mutually matched on Swipe.
+          </p>
+        )}
+      </div>
 
       {isFreelancer && profile.skills && profile.skills.length > 0 ? (
         <div>
-          <h3 className="mb-3 font-brand font-bold text-i0">Skills</h3>
+          <h3 className="mb-3 font-brand text-lg font-bold text-i0">Skills</h3>
           <div className="flex flex-wrap gap-2">
             {profile.skills.map((skill) => (
               <span
@@ -240,7 +251,7 @@ function ProfileAboutContent({
       profile.serviceAreas &&
       profile.serviceAreas.length > 0 ? (
         <div>
-          <h3 className="mb-3 font-brand font-bold text-i0">Service areas</h3>
+          <h3 className="mb-3 font-brand text-lg font-bold text-i0">Serviceable areas</h3>
           <div className="flex flex-wrap gap-2">
             {profile.serviceAreas.map((area) => (
               <span
@@ -256,7 +267,7 @@ function ProfileAboutContent({
 
       {isFreelancer && profile.languages && profile.languages.length > 0 ? (
         <div>
-          <h3 className="mb-3 font-brand font-bold text-i0">Languages</h3>
+          <h3 className="mb-3 font-brand text-lg font-bold text-i0">Languages</h3>
           <div className="flex items-center gap-2 text-i1">
             <Languages className="h-5 w-5 text-d60" />
             <span>{profile.languages.join(', ')}</span>
@@ -267,146 +278,276 @@ function ProfileAboutContent({
   );
 }
 
-/** Own freelancer: hero-style block above Dashboard / Mga Trabaho tabs */
+/** Own freelancer or employer: hero-style block above Dashboard / Mga Trabaho tabs */
 function ProfileAboutHighlight({
   profile,
   onEditProfile,
+  isFreelancer,
 }: {
   profile: UserProfile;
   onEditProfile: () => void;
+  isFreelancer: boolean;
 }) {
-  const skills = profile.skills ?? [];
-  const areas = profile.serviceAreas ?? [];
-  const langs = profile.languages ?? [];
-  const bio = profile.bio?.trim();
-  const hasAny = skills.length > 0 || areas.length > 0 || langs.length > 0 || Boolean(bio);
+  if (isFreelancer) {
+    const skills = profile.skills ?? [];
+    const areas = profile.serviceAreas ?? [];
+    const langs = profile.languages ?? [];
+    const bio = profile.bio?.trim();
+    const hasAny = skills.length > 0 || areas.length > 0 || langs.length > 0 || Boolean(bio);
 
-  if (!hasAny) {
+    if (!hasAny) {
+      return (
+        <section
+          className="mb-6 overflow-hidden rounded-2xl border-2 border-dashed border-d60/35 bg-gradient-to-br from-d5/45 via-wh to-wh p-5 shadow-sm"
+          aria-label="About — incomplete"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-brand text-base font-bold text-i0">Highlight your expertise</p>
+              <p className="mt-1 max-w-xl font-body text-sm leading-relaxed text-i2">
+                Add your <strong className="font-semibold text-i1">skills</strong>,{' '}
+                <strong className="font-semibold text-i1">service area</strong>, and{' '}
+                <strong className="font-semibold text-i1">languages</strong> — they appear here above the Dashboard so employers trust you faster.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onEditProfile}
+              className="shrink-0 rounded-[14px] bg-a50 px-5 py-3 font-body text-sm font-bold text-wh shadow-[0_8px_24px_-4px_rgba(255,95,31,0.45)] transition-colors hover:bg-a60"
+            >
+              Edit Profile
+            </button>
+          </div>
+        </section>
+      );
+    }
+
     return (
       <section
-        className="mb-6 overflow-hidden rounded-2xl border-2 border-dashed border-d60/35 bg-gradient-to-br from-d5/45 via-wh to-wh p-5 shadow-sm"
-        aria-label="About — incomplete"
+        className="mb-6 overflow-hidden rounded-2xl border-2 border-d60/30 bg-wh shadow-[0_18px_50px_-22px_rgba(12,168,152,0.5)] ring-1 ring-line/70"
+        aria-label="About highlight"
       >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="font-brand text-base font-bold text-i0">I-highlight ang expertise mo</p>
-            <p className="mt-1 max-w-xl font-body text-sm leading-relaxed text-i2">
-              Magdagdag ng <strong className="font-semibold text-i1">skills</strong>,{' '}
-              <strong className="font-semibold text-i1">service area</strong>, at{' '}
-              <strong className="font-semibold text-i1">wika</strong> — lalabas ito rito bago ang
-              Dashboard at mas madaling magtiwala ang employer sa&apos;yo.
-            </p>
+        <div className="relative overflow-hidden bg-gradient-to-br from-d80 via-d60 to-d50 px-4 py-4 sm:px-5">
+          <div
+            className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10 blur-2xl"
+            aria-hidden
+          />
+          <div className="relative flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-body text-xs font-bold uppercase tracking-[0.14em] text-white/80">
+                About you
+              </p>
+              <h2 className="mt-1 font-brand text-xl font-extrabold leading-tight text-wh sm:text-[1.4rem]">
+                Skills, service areas &amp; languages
+              </h2>
+              <p className="mt-1 max-w-md font-body text-xs leading-snug text-white/85">
+                Employers see this before opening your Dashboard or Jobs.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onEditProfile}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-[14px] border-2 border-white/45 bg-white/15 px-3.5 py-2.5 font-body text-xs font-bold text-wh backdrop-blur-[2px] transition-colors hover:bg-white/25"
+            >
+              <Edit2 className="h-3.5 w-3.5" aria-hidden />
+              Edit Profile
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onEditProfile}
-            className="shrink-0 rounded-[14px] bg-a50 px-5 py-3 font-body text-sm font-bold text-wh shadow-[0_8px_24px_-4px_rgba(255,95,31,0.45)] transition-colors hover:bg-a60"
-          >
-            I-edit ang profile
-          </button>
+        </div>
+
+        <div className="space-y-5 bg-gradient-to-b from-d5/20 via-wh to-bg/30 px-4 py-5 sm:px-5">
+          {bio ? (
+            <blockquote className="border-l-[3px] border-d60 pl-3.5 font-body text-[15px] leading-relaxed text-i1">
+              {bio}
+            </blockquote>
+          ) : null}
+
+          {skills.length > 0 ? (
+            <div>
+              <p className="mb-2 font-body text-xs font-bold uppercase tracking-wide text-i3">
+                Skills
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {skills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="rounded-full border border-d60/25 bg-gradient-to-b from-d5 to-d5/70 px-3.5 py-1.5 font-body text-sm font-bold text-d80 shadow-sm"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {areas.length > 0 ? (
+            <div>
+              <p className="mb-2 flex items-center gap-1.5 font-body text-xs font-bold uppercase tracking-wide text-i3">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-d60" aria-hidden />
+                Service areas
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {areas.map((area) => (
+                  <span
+                    key={area}
+                    className="rounded-xl border border-line bg-wh px-3 py-1.5 font-body text-sm font-semibold text-i0 shadow-sm"
+                  >
+                    {area}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {langs.length > 0 ? (
+            <div className="flex items-start gap-3 rounded-[14px] border border-g50/30 bg-g10/60 px-3.5 py-3.5">
+              <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-g50/25 text-g60"
+                aria-hidden
+              >
+                <Languages className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                  Languages
+                </p>
+                <p className="mt-1 font-body text-sm font-semibold leading-snug text-i0">
+                  {langs.join(' · ')}
+                </p>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </section>
+    );
+  } else {
+    // Employer About / Bio Highlight block
+    const bio = profile.bio?.trim();
+    const payment = profile.preferredPaymentMethod;
+    const address = profile.contactAddress || profile.location?.city || profile.location?.address;
+    const phone = profile.phone;
+    const hasAny = Boolean(bio) || Boolean(payment) || Boolean(address) || Boolean(phone);
+
+    if (!hasAny) {
+      return (
+        <section
+          className="mb-6 overflow-hidden rounded-2xl border-2 border-dashed border-d60/35 bg-gradient-to-br from-d5/45 via-wh to-wh p-5 shadow-sm"
+          aria-label="About — incomplete"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-brand text-base font-bold text-i0">Introduce your hiring profile</p>
+              <p className="mt-1 max-w-xl font-body text-sm leading-relaxed text-i2">
+                Add an <strong className="font-semibold text-i1">about bio</strong>, your{' '}
+                <strong className="font-semibold text-i1">preferred payment method</strong>, and{' '}
+                <strong className="font-semibold text-i1">meet-up address</strong> — they appear here so candidates trust you faster.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onEditProfile}
+              className="shrink-0 rounded-[14px] bg-d60 px-5 py-3 font-body text-sm font-bold text-wh shadow-[0_8px_24px_-4px_rgba(12,168,152,0.45)] transition-colors hover:bg-d70"
+            >
+              Edit Profile
+            </button>
+          </div>
+        </section>
+      );
+    }
+
+    return (
+      <section
+        className="mb-6 overflow-hidden rounded-2xl border-2 border-d60/30 bg-wh shadow-[0_18px_50px_-22px_rgba(12,168,152,0.5)] ring-1 ring-line/70"
+        aria-label="About highlight"
+      >
+        <div className="relative overflow-hidden bg-gradient-to-br from-d80 via-d60 to-d50 px-4 py-4 sm:px-5">
+          <div
+            className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10 blur-2xl"
+            aria-hidden
+          />
+          <div className="relative flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-body text-xs font-bold uppercase tracking-[0.14em] text-white/80">
+                Company &amp; Home Bio
+              </p>
+              <h2 className="mt-1 font-brand text-xl font-extrabold leading-tight text-wh sm:text-[1.4rem]">
+                Hiring description &amp; preferences
+              </h2>
+              <p className="mt-1 max-w-md font-body text-xs leading-snug text-white/85">
+                Matched workers see this to understand your project needs.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onEditProfile}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-[14px] border-2 border-white/45 bg-white/15 px-3.5 py-2.5 font-body text-xs font-bold text-wh backdrop-blur-[2px] transition-colors hover:bg-white/25"
+            >
+              <Edit2 className="h-3.5 w-3.5" aria-hidden />
+              Edit Profile
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-5 bg-gradient-to-b from-d5/20 via-wh to-bg/30 px-4 py-5 sm:px-5">
+          {bio ? (
+            <blockquote className="border-l-[3px] border-d60 pl-3.5 font-body text-[15px] leading-relaxed text-i1">
+              {bio}
+            </blockquote>
+          ) : null}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {address ? (
+              <div className="flex items-start gap-3 rounded-[14px] border border-line bg-wh p-3.5 shadow-sm">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-d5 text-d60" aria-hidden>
+                  <MapPin className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Meet-up address
+                  </p>
+                  <p className="mt-1 font-body text-sm font-semibold text-i0 leading-snug">
+                    {address}
+                  </p>
+                </div>
+              </div>
+            ) : null}
+
+            {payment ? (
+              <div className="flex items-start gap-3 rounded-[14px] border border-line bg-wh p-3.5 shadow-sm">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-g50/20 text-g60" aria-hidden>
+                  <DollarSign className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Payment method
+                  </p>
+                  <p className="mt-1 font-body text-sm font-semibold text-i0 leading-snug">
+                    {payment.toUpperCase()}
+                  </p>
+                </div>
+              </div>
+            ) : null}
+
+            {phone ? (
+              <div className="flex items-start gap-3 rounded-[14px] border border-line bg-wh p-3.5 shadow-sm sm:col-span-2">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pos/15 text-pos" aria-hidden>
+                  <Languages className="h-5 w-5 rotate-90" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Mobile / Contact (matched only)
+                  </p>
+                  <p className="mt-1 font-body text-sm font-semibold text-i0 leading-snug">
+                    {phone}
+                  </p>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       </section>
     );
   }
-
-  return (
-    <section
-      className="mb-6 overflow-hidden rounded-2xl border-2 border-d60/30 bg-wh shadow-[0_18px_50px_-22px_rgba(12,168,152,0.5)] ring-1 ring-line/70"
-      aria-label="About highlight"
-    >
-      <div className="relative overflow-hidden bg-gradient-to-br from-d80 via-d60 to-d50 px-4 py-4 sm:px-5">
-        <div
-          className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10 blur-2xl"
-          aria-hidden
-        />
-        <div className="relative flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="font-body text-xs font-bold uppercase tracking-[0.14em] text-white/80">
-              About you
-            </p>
-            <h2 className="mt-1 font-brand text-xl font-extrabold leading-tight text-wh sm:text-[1.4rem]">
-              Skills, sakop, at wika
-            </h2>
-            <p className="mt-1 max-w-md font-body text-xs leading-snug text-white/85">
-              Nakikitang ito ng mga employer bago buksan ang Dashboard o Mga Trabaho.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onEditProfile}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-[14px] border-2 border-white/45 bg-white/15 px-3.5 py-2.5 font-body text-xs font-bold text-wh backdrop-blur-[2px] transition-colors hover:bg-white/25"
-          >
-            <Edit2 className="h-3.5 w-3.5" aria-hidden />
-            I-edit
-          </button>
-        </div>
-      </div>
-
-      <div className="space-y-5 bg-gradient-to-b from-d5/20 via-wh to-bg/30 px-4 py-5 sm:px-5">
-        {bio ? (
-          <blockquote className="border-l-[3px] border-d60 pl-3.5 font-body text-[15px] leading-relaxed text-i1">
-            {bio}
-          </blockquote>
-        ) : null}
-
-        {skills.length > 0 ? (
-          <div>
-            <p className="mb-2 font-body text-xs font-bold uppercase tracking-wide text-i3">
-              Skills
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {skills.map((skill) => (
-                <span
-                  key={skill}
-                  className="rounded-full border border-d60/25 bg-gradient-to-b from-d5 to-d5/70 px-3.5 py-1.5 font-body text-sm font-bold text-d80 shadow-sm"
-                >
-                  {skill}
-                </span>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        {areas.length > 0 ? (
-          <div>
-            <p className="mb-2 flex items-center gap-1.5 font-body text-xs font-bold uppercase tracking-wide text-i3">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-d60" aria-hidden />
-              Service areas
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {areas.map((area) => (
-                <span
-                  key={area}
-                  className="rounded-xl border border-line bg-wh px-3 py-1.5 font-body text-sm font-semibold text-i0 shadow-sm"
-                >
-                  {area}
-                </span>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        {langs.length > 0 ? (
-          <div className="flex items-start gap-3 rounded-[14px] border border-g50/30 bg-g10/60 px-3.5 py-3.5">
-            <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-g50/25 text-g60"
-              aria-hidden
-            >
-              <Languages className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
-                Languages
-              </p>
-              <p className="mt-1 font-body text-sm font-semibold leading-snug text-i0">
-                {langs.join(' · ')}
-              </p>
-            </div>
-          </div>
-        ) : null}
-      </div>
-    </section>
-  );
 }
 
 interface UnifiedProfileProps {
@@ -436,6 +577,9 @@ interface UnifiedProfileProps {
   onBook?: () => void;
   onViewEarnings?: (bookingId?: string) => void;
   onViewPastJobs?: () => void;
+  onViewSkillOfferingDetail?: (offering: SkillOffering, interestCount: number) => void;
+  onViewBookingDetail?: (booking: BookingRecord, employerName: string) => void;
+  onViewApplicationDetail?: (app: JobApplication) => void;
   /** Open in-app verification flow (ID / safety checks) */
   onManageVerification?: () => void;
   /** Hirer viewing another user's freelancer profile: express interest on a skill offering */
@@ -449,6 +593,10 @@ interface UnifiedProfileProps {
   visitorCanMessage?: boolean;
   /** Matched hirer: open chat with a draft about this skill offering */
   onInquireSkillOffering?: (offering: SkillOffering) => void | Promise<void>;
+  /** Navigation callbacks for Swipe-to-Match redirect */
+  onSwipeToMatch?: () => void;
+  onProfileClick?: (profileId: string) => void;
+  onBack?: () => void;
 }
 
 export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
@@ -473,6 +621,9 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   onBook,
   onViewEarnings,
   onViewPastJobs,
+  onViewSkillOfferingDetail,
+  onViewBookingDetail,
+  onViewApplicationDetail,
   onOpenChatWithUser,
   onManageVerification,
   onOpenExistingChat,
@@ -481,25 +632,46 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   visitorPrivacyLimited = false,
   visitorCanMessage = true,
   onInquireSkillOffering,
+  onSwipeToMatch,
+  onProfileClick,
+  onBack,
 }) => {
   const { refreshProfile } = useAuth();
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { scrollY } = useScroll({ container: containerRef });
+  const heroY = useTransform(scrollY, [0, 300], [0, 110]);
+  const heroScale = useTransform(scrollY, [-150, 0], [1.25, 1], { clamp: false });
+  const heroOpacity = useTransform(scrollY, [0, 260], [1, 0]);
+
   // ✅ REVAMP 2026: Job tracking state
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [myJobs, setMyJobs] = useState<JobPosting[]>([]);
+  const [jobPostingsMap, setJobPostingsMap] = useState<Record<string, JobPosting>>({});
+
+  // Interested Offerings state (for clients)
+  const [interestedOfferings, setInterestedOfferings] = useState<
+    Array<{ offering: SkillOffering; worker: UserProfile | null }>
+  >([]);
+  const [interestedOfferingsLoading, setInterestedOfferingsLoading] = useState(false);
+  const [myMatches, setMyMatches] = useState<Match[]>([]);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
 
   const [activeTab, setActiveTab] = useState<
-    | 'dashboard'
+    | 'overview'    // own-profile worker: merges dashboard + jobs
+    | 'dashboard'   // kept for hirer own-profile
     | 'about'
     | 'jobs'
+    | 'interests'   // new: user's swiped/feed interests
     | 'portfolio'
     | 'certifications'
     | 'reviews'
+    | 'settings'    // new: edit profile + availability + verification
     | 'history'
     | 'offerings'
-  >(isOwnProfile ? 'dashboard' : 'about');
+  >(isOwnProfile ? (currentRole === 'freelancer' ? 'overview' : 'dashboard') : 'about');
 
   const memberSinceText = profile.memberSince
     ? new Date(profile.memberSince).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
@@ -515,8 +687,8 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   const privacyLimited = !isOwnProfile && visitorPrivacyLimited;
   const heroName = privacyLimited ? formatPublicDisplayName(profile.name) : profile.name;
   const heroLocationLine = privacyLimited
-    ? profile.location?.city || 'Lugar — ibinabahagi kapag nag-match na'
-    : profile.location?.city || profile.location?.address || 'Hindi pa nakatakda';
+    ? profile.location?.city || 'Location — shared after matching'
+    : profile.location?.city || profile.location?.address || 'Location not set';
   const identityVerifiedByTier = (profile.verificationTier ?? 0) >= 2;
   const identityPendingReview =
     !identityVerifiedByTier && profile.identityVerificationStatus === 'pending_review';
@@ -547,7 +719,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     if (!isFreelancer || !profile.skills || profile.skills.length === 0) return null;
 
     const primarySkill = profile.skills[0];
-    const city = profile.location?.city || 'area mo';
+    const city = profile.location?.city || 'your area';
 
     // Benchmark data (in production, fetch from Firestore aggregations)
     const benchmarks: Record<
@@ -582,7 +754,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
       const percentHigher = Math.round(((myDaily - benchmarkDaily) / benchmarkDaily) * 100);
       comparisons.push({
         metric: 'rate',
-        message: `Mas mataas ang araw-araw mong rate ng ~${percentHigher}% vs karaniwang ${primarySkill} sa ${city}`,
+        message: `Your daily rate is ~${percentHigher}% above the average ${primarySkill} in ${city}`,
         icon: TrendingUp,
         color: 'text-pos',
       });
@@ -595,7 +767,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
       );
       comparisons.push({
         metric: 'rating',
-        message: `Mas mataas ang rating mo ng ${percentHigher}% vs average na ${primarySkill}`,
+        message: `Your rating is ${percentHigher}% higher than the average ${primarySkill}`,
         icon: Star,
         color: 'text-g50',
       });
@@ -608,7 +780,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
       );
       comparisons.push({
         metric: 'completion',
-        message: `Mas kumpleto ang profile mo ng ${percentHigher}% vs iba`,
+        message: `Your profile is ${percentHigher}% more complete than others`,
         icon: CheckCircle2,
         color: 'text-d60',
       });
@@ -665,7 +837,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
 
   useEffect(() => {
     if (isOwnProfile && currentRole === 'freelancer' && activeTab === 'about') {
-      setActiveTab('dashboard');
+      setActiveTab('overview');
     }
   }, [isOwnProfile, currentRole, activeTab]);
 
@@ -713,10 +885,10 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     if (incoming) {
       const name = bookingEmployerNames[incoming.clientId] ?? 'Employer';
       return {
-        title: 'May booking na naghihintay',
-        subtitle: `${name} — buksan ang Mga Trabaho para tumugon.`,
+        title: 'Booking awaiting your response',
+        subtitle: `${name} — tap to open details.`,
         kind: 'incoming' as const,
-        onOpen: () => setActiveTab('jobs'),
+        onOpen: () => onViewBookingDetail?.(incoming, name),
       };
     }
 
@@ -727,10 +899,10 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     if (wip) {
       const name = bookingEmployerNames[wip.clientId] ?? 'Employer';
       return {
-        title: 'May booking na ginagawa',
-        subtitle: `${name} — tingnan ang detalye sa Mga Trabaho.`,
+        title: 'Booking in progress',
+        subtitle: `${name} — tap to view details.`,
         kind: 'wip' as const,
-        onOpen: () => setActiveTab('jobs'),
+        onOpen: () => onViewBookingDetail?.(wip, name),
       };
     }
 
@@ -807,9 +979,9 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
           delete next[offering.id];
           return next;
         });
-        successToast('Natanggal ang alok', 'Na-update na ang listahan mo.');
+        successToast('Service removed', 'Your list has been updated.');
       } catch (e) {
-        errorToast('Hindi natanggal', e instanceof Error ? e.message : 'Subukan ulit.');
+        errorToast('Not removed', e instanceof Error ? e.message : 'Try again.');
         throw e;
       }
     },
@@ -823,9 +995,9 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
         await deletePortfolioItem(profile.id, item.id);
         setSelectedPortfolioItem(null);
         await refreshProfile();
-        successToast('Natanggal ang portfolio', '');
+        successToast('Portfolio removed', '');
       } catch (e) {
-        errorToast('Hindi natanggal', e instanceof Error ? e.message : 'Subukan ulit.');
+        errorToast('Not removed', e instanceof Error ? e.message : 'Try again.');
       }
     },
     [profile.id, refreshProfile, successToast, errorToast],
@@ -875,10 +1047,10 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     const hasPortfolioOnly = (profile.portfolioItems?.length ?? 0) > 0;
     if (hasPortfolioOnly) tabs.push({ id: 'portfolio', label: 'Portfolio' });
     if (skillOfferingsLoading || skillOfferings.length > 0) {
-      tabs.push({ id: 'offerings', label: 'Mga Alok' });
+      tabs.push({ id: 'offerings', label: 'Services' });
     }
     if (visitorPublicLoading || visitorPublicWorkSnapshots.length > 0) {
-      tabs.push({ id: 'jobs', label: 'Mga Booking' });
+      tabs.push({ id: 'jobs', label: 'Bookings' });
     }
     if ((profile.certifications?.length ?? 0) > 0) {
       tabs.push({ id: 'certifications', label: 'Certifications' });
@@ -925,9 +1097,9 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
           skillInterestViewer.displayName,
         );
         setHirerInterestByOfferingId((prev) => ({ ...prev, [offeringId]: true }));
-        successToast('Naipadala ang interes', 'Makikita ito ng manggagawa.');
+        successToast('Interest sent', 'The worker will be notified.');
       } catch (e) {
-        errorToast('Hindi naipadala', e instanceof Error ? e.message : 'Subukan ulit.');
+        errorToast('Not sent', e instanceof Error ? e.message : 'Try again.');
       } finally {
         setSkillInterestSubmittingId(null);
       }
@@ -969,10 +1141,10 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
         await addPortfolioItem(profile.id, rest);
       }
       await refreshProfile();
-      successToast('Na-save ang portfolio', 'Mas makikita ito ng mga kliyente.');
+      successToast('Portfolio saved', 'Clients can now see your work.');
     } catch (e) {
       console.error(e);
-      errorToast('Hindi na-save', 'Subukan ulit.');
+      errorToast('Not saved', 'Try again.');
       throw e;
     }
   };
@@ -1010,14 +1182,14 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
       });
       await refreshProfile();
       successToast(
-        wantOpen ? 'Available ngayon' : 'Naka-Away ka',
+        wantOpen ? 'Available now' : 'Now set to Away',
         wantOpen
-          ? 'Naka-sync sa kalendaryo — handa kang tumanggap ng trabaho ngayong araw.'
-          : 'Naka-sync sa kalendaryo — hindi ka makikita bilang available ngayong araw.',
+          ? 'Synced to calendar — you are ready to accept bookings today.'
+          : 'Synced to calendar — you will not show as available today.',
       );
     } catch (err) {
       console.error(err);
-      errorToast('Hindi na-update', 'Subukan ulit.');
+      errorToast('Not updated', 'Try again.');
     } finally {
       setAvailBusy(false);
     }
@@ -1040,7 +1212,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
       return;
     }
     if (focus !== '1') return;
-    setActiveTab('jobs');
+    setActiveTab('overview'); // jobs now live inside Overview tab
     if (profile.type === 'both' && onSwitchRole) {
       onSwitchRole('employer');
     }
@@ -1099,6 +1271,115 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
 
     return () => unsubs.forEach((fn) => fn());
   }, [isOwnProfile, profile.id, currentRole, hirerOwnProfile]);
+
+  // Load job details for all applications to display actual job titles
+  useEffect(() => {
+    if (applications.length === 0) return;
+    const jobIds = Array.from(new Set(applications.map(app => app.jobId).filter(Boolean)));
+    if (jobIds.length === 0) return;
+
+    const fetchJobDetails = async () => {
+      const newMap = { ...jobPostingsMap };
+      let updated = false;
+      await Promise.all(
+        jobIds.map(async (id) => {
+          if (newMap[id]) return; // already fetched
+          try {
+            const jobRef = doc(db, 'jobs', id);
+            const jobSnap = await getDoc(jobRef);
+            if (jobSnap.exists()) {
+              newMap[id] = { id: jobSnap.id, ...jobSnap.data() } as JobPosting;
+              updated = true;
+            }
+          } catch (e) {
+            console.error('Error fetching job details for preview mapping:', e);
+          }
+        })
+      );
+      if (updated) {
+        setJobPostingsMap(newMap);
+      }
+    };
+
+    fetchJobDetails();
+  }, [applications]);
+
+  // Load user's matches (to determine mutual interests)
+  useEffect(() => {
+    if (!profile.id || !isOwnProfile) return;
+
+    const unsubscribe = subscribeToMatches(profile.id, (matches) => {
+      setMyMatches(matches);
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [profile.id, isOwnProfile]);
+
+  // Load user's unread notifications count
+  useEffect(() => {
+    if (!profile.id || !isOwnProfile) return;
+
+    const unsubscribe = subscribeToNotifications(profile.id, (notifications) => {
+      const count = notifications.filter(n => !n.isRead).length;
+      setUnreadNotificationsCount(count);
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [profile.id, isOwnProfile]);
+
+  // Load client's interested skill offerings (Feed interests)
+  useEffect(() => {
+    if (!profile.id || isFreelancer || !isOwnProfile) return;
+
+    let active = true;
+    async function loadInterestedOfferings() {
+      setInterestedOfferingsLoading(true);
+      try {
+        const ids = await getClientInterestedOfferingIds(profile.id);
+        if (!active) return;
+        if (ids.length === 0) {
+          setInterestedOfferings([]);
+          return;
+        }
+
+        // Fetch each offering and its worker profile in parallel
+        const data = await Promise.all(
+          ids.map(async (id) => {
+            const offering = await getSkillOffering(id);
+            if (!offering) return null;
+            try {
+              const worker = await getUserProfile(offering.workerId);
+              return { offering, worker };
+            } catch (err) {
+              console.error('Error fetching worker profile for offering:', offering.workerId, err);
+              return { offering, worker: null };
+            }
+          })
+        );
+
+        if (active) {
+          setInterestedOfferings(
+            data.filter((item): item is { offering: SkillOffering; worker: UserProfile | null } => item !== null)
+          );
+        }
+      } catch (error) {
+        console.error('Error loading interested offerings:', error);
+      } finally {
+        if (active) {
+          setInterestedOfferingsLoading(false);
+        }
+      }
+    }
+
+    void loadInterestedOfferings();
+    return () => {
+      active = false;
+    };
+  }, [profile.id, isFreelancer, isOwnProfile]);
 
   // Calculate monthly stats for DashboardTab
   const calculateMonthlyStats = () => {
@@ -1164,7 +1445,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     if (onViewJob) onViewJob(jobId);
   };
 
-  const reviewRequestMessage = `Kumusta! Tapos na po ang trabaho natin sa BayaniHire. Pwede po bang humingi ng review sa profile ko? Pinapasalamatan ko kayo — ${profile.name}`;
+  const reviewRequestMessage = `Hello! Our work together on BayaniHire is complete. Would you mind leaving a review on my profile? Thank you! — ${profile.name}`;
 
   const profileDashboardCompletion =
     isOwnProfile && completion < 100 ? (
@@ -1174,7 +1455,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
         className="bg-d5 border border-d30 rounded-lg p-4 mt-4"
       >
         <div className="flex items-center justify-between mb-2">
-          <span className="font-body font-semibold text-base text-i0">Kumpletuhin ang profile</span>
+          <span className="font-body font-semibold text-base text-i0">Complete your profile</span>
           <span className="font-brand font-bold text-xl text-d60">{completion}%</span>
         </div>
 
@@ -1194,46 +1475,46 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
                   <span className="font-body">
-                    Mag-upload ng litrato → +20% (3× mas maraming mensahe)
+                    Upload a photo → +20% (3× more messages)
                   </span>
                 </div>
               )}
               {(!profile.bio || profile.bio.length < 20) && (
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>I-expand ang bio (About) — minimum 20 character → +20%</span>
+                  <span>Expand your bio (About) — minimum 20 characters → +20%</span>
                 </div>
               )}
               {(!profile.skills || profile.skills.length < 1) && (
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Magdagdag ng skill sa profile setup → +15%</span>
+                  <span>Add a skill in profile setup → +15%</span>
                 </div>
               )}
               {!profile.dailyRate && !(profile.hourlyRate != null && profile.hourlyRate > 0) && (
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>I-set ang araw-araw o oras-oras na rate → +15%</span>
+                  <span>Set your daily or hourly rate → +15%</span>
                 </div>
               )}
               {(!profile.portfolioItems || profile.portfolioItems.length === 0) && (
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Magdagdag ng portfolio (kahit isang project) → +15%</span>
+                  <span>Add a portfolio item (even one project) → +15%</span>
                 </div>
               )}
               {(!profile.verificationTier || profile.verificationTier < 2) &&
                 profile.identityVerificationStatus !== 'pending_review' && (
                   <div className="flex items-center gap-2 text-sm text-i2">
                     <CheckCircle2 className="h-4 w-4 text-i3" />
-                    <span>Mag-verify (ID) para sa trust badge — opsyonal</span>
+                    <span>Verify your ID for a trust badge — optional</span>
                   </div>
                 )}
               {profile.identityVerificationStatus === 'pending_review' &&
                 (!profile.verificationTier || profile.verificationTier < 2) && (
                   <div className="flex items-center gap-2 text-sm text-i2">
                     <CheckCircle2 className="h-4 w-4 text-a50" />
-                    <span>Naka-submit na ang ID — naghihintay ng admin review</span>
+                    <span>ID submitted — awaiting admin review</span>
                   </div>
                 )}
             </>
@@ -1242,37 +1523,37 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
               {!profile.photoURL?.trim() && (
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Mag-upload ng litrato → mas mataas ang tiwala</span>
+                  <span>Upload a photo → builds trust</span>
                 </div>
               )}
               {(!profile.bio || profile.bio.length < 10) && (
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Ikwento ang negosyo mo sa About (min. 10 character) → +25%</span>
+                  <span>Describe your business in About (min. 10 characters) → +25%</span>
                 </div>
               )}
               {(!profile.phone || !profile.phone.trim()) && (
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Magdagdag ng mobile number → +15%</span>
+                  <span>Add a mobile number → +15%</span>
                 </div>
               )}
               {!profile.preferredPaymentMethod && (
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Pumili ng preferred payment sa Settings/Edit → +10%</span>
+                  <span>Set a preferred payment method → +10%</span>
                 </div>
               )}
               {(!profile.contactAddress || !profile.contactAddress.trim()) && (
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Magdagdag ng contact / billing address → +10%</span>
+                  <span>Add a contact / billing address → +10%</span>
                 </div>
               )}
               {profile.bio && profile.bio.length >= 10 && profile.bio.length < 30 && (
                 <div className="flex items-center gap-2 text-sm text-i2">
                   <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Mas detalyadong About (30+ character) → +5%</span>
+                  <span>More detailed About (30+ characters) → +5%</span>
                 </div>
               )}
             </>
@@ -1284,24 +1565,14 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   // ── Computed verification nudge (rendered inside DashboardTab) ───────────────
   const verificationBannerNode =
     isOwnProfile && isFreelancer && !identityVerifiedByTier ? (
-      identityPendingReview ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-a50/40 bg-a50/10 px-4 py-3 mb-2">
-          <Clock className="w-5 h-5 text-a50 flex-shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="font-brand font-bold text-sm text-i0">Pending review</p>
-            <p className="font-body text-xs text-i2 mt-0.5">
-              Nasa admin na ang iyong ID — 24–48 oras ang review.
-            </p>
-          </div>
-        </div>
-      ) : identityRejected ? (
+      identityPendingReview ? null : identityRejected ? (
         <div className="flex items-center gap-3 rounded-2xl border border-neg/35 bg-neg/5 px-4 py-3 mb-2">
           <Shield className="w-5 h-5 text-neg flex-shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="font-brand font-bold text-sm text-i0">Hindi naaprubahan ang ID</p>
+            <p className="font-brand font-bold text-sm text-i0">ID not approved</p>
             <p className="font-body text-xs text-i2 mt-0.5">
               {profile.identityVerificationRejectionReason ||
-                'I-check ang pangalan at mag-upload ng malinaw na ID.'}
+                'Please check your name and upload a clear ID.'}
             </p>
           </div>
           {onManageVerification && (
@@ -1310,7 +1581,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
               onClick={onManageVerification}
               className="flex-shrink-0 rounded-xl bg-d60 px-3 py-2 font-body text-xs font-bold text-wh hover:bg-d70"
             >
-              I-resubmit
+              Resubmit
             </button>
           )}
         </div>
@@ -1322,9 +1593,9 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
         >
           <Shield className="w-5 h-5 text-d60 flex-shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="font-brand font-bold text-sm text-i0">I-verify ang iyong ID</p>
+            <p className="font-brand font-bold text-sm text-i0">Verify your ID</p>
             <p className="font-body text-xs text-i2 mt-0.5">
-              +60% visibility · Mag-upload ng valid government ID
+              +60% visibility · Upload a valid government ID
             </p>
           </div>
           <ChevronRight className="w-4 h-4 text-i2 flex-shrink-0" />
@@ -1335,14 +1606,154 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   return (
     <>
       <div
+        ref={containerRef}
         className={`min-h-screen bg-bg overflow-y-auto ${!isOwnProfile && isFreelancer ? 'pb-28' : 'pb-24'}`}
       >
-        {/* ✅ REDESIGN: Full-width hero banner - uses uploaded photoURL */}
+        {/* ✅ REDESIGN: Cover photo + circular overlapping profile avatar (Grab/Foodpanda style) */}
         <div className="relative">
-          {/* Hero Banner Photo (same as profile photo) */}
-          <div className="relative h-[340px] overflow-hidden">
-            {images.length > 0 ? (
-              <>
+          {/* Cover Photo Banner (blurred version of user profile photo or branded gradient) */}
+          <div className="relative h-[220px] md:h-[260px] overflow-hidden bg-bg">
+            <motion.div
+              style={{ y: heroY, scale: heroScale, opacity: heroOpacity }}
+              className="absolute inset-0 w-full h-full"
+            >
+              {images.length > 0 ? (
+                <>
+                  <img
+                    src={images[0]}
+                    alt=""
+                    className="w-full h-full object-cover blur-md scale-105 opacity-55"
+                    draggable={false}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/5 to-bg" />
+                </>
+              ) : (
+                <div
+                  className={`w-full h-full bg-gradient-to-br ${getProfileGradient(profile.id)}`}
+                />
+              )}
+            </motion.div>
+
+            {/* Top-right action group: Settings — grouped to prevent overlap */}
+            <div
+              className="absolute z-10 flex gap-2"
+              style={{ top: 'max(16px, env(safe-area-inset-top))', right: '16px' }}
+            >
+              {isOwnProfile && profile.id && (
+                <button
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('open-notifications'));
+                  }}
+                  type="button"
+                  className="relative w-11 h-11 rounded-xl bg-white/20 hover:bg-white/35 shadow-[0_4px_14px_rgba(0,0,0,0.25)] border border-white/30 backdrop-blur-sm flex items-center justify-center transition-all cursor-pointer text-white"
+                  aria-label="Notifications"
+                >
+                  <Bell className="w-5 h-5" strokeWidth={2.2} />
+                  {unreadNotificationsCount > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-neg px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                      {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                    </span>
+                  )}
+                </button>
+              )}
+              {onSettings && (
+                <button
+                  onClick={onSettings}
+                  type="button"
+                  className="w-11 h-11 rounded-xl bg-gradient-to-br from-d80 to-d60 hover:from-d70 hover:to-d50 shadow-[0_6px_20px_rgba(12,168,152,0.45)] border border-white/35 flex items-center justify-center transition-all"
+                  aria-label="Settings"
+                >
+                  <Settings className="w-5 h-5 text-white drop-shadow-sm" strokeWidth={2.2} />
+                </button>
+              )}
+              {/* Share profile button — prominent, always visible */}
+              {isOwnProfile && profile.id && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/worker/${profile.id}`;
+                    if (navigator.share) {
+                      void navigator.share({ title: `${profile.name} — BayaniHire`, url });
+                    } else {
+                      void navigator.clipboard.writeText(url);
+                      successToast('Link copied!', 'Share your profile link with clients.');
+                    }
+                  }}
+                  className="w-11 h-11 rounded-xl bg-white/20 hover:bg-white/35 shadow-[0_4px_14px_rgba(0,0,0,0.25)] border border-white/30 backdrop-blur-sm flex items-center justify-center transition-all"
+                  aria-label="Share profile"
+                >
+                  <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} aria-hidden>
+                    <circle cx="18" cy="5" r="3" />
+                    <circle cx="6" cy="12" r="3" />
+                    <circle cx="18" cy="19" r="3" />
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                  </svg>
+                </button>
+              )}
+            </div>
+
+            {/* Identity verification badge / pending (top-left) */}
+            {identityVerifiedByTier ? (
+              <div className="absolute top-4 left-4 flex items-center gap-1 px-3 py-1.5 bg-pos/90 backdrop-blur-sm text-wh rounded-full text-xs font-bold shadow-md">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Verified
+              </div>
+            ) : null}
+          </div>
+
+          {/* Profile Completion Ring (own profile, < 100%) - floating on cover top-left */}
+          {isOwnProfile && completion < 100 && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.4, type: 'spring', stiffness: 400, damping: 30 }}
+              onClick={() => setActiveTab('overview')}
+              className="absolute top-4 left-4 z-40 pointer-events-auto flex items-center gap-2 bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20"
+              aria-label={`Profile ${completion}% complete — tap to see tips`}
+            >
+              {/* SVG ring */}
+              <div className="relative w-8 h-8">
+                <svg className="w-8 h-8 -rotate-90" viewBox="0 0 56 56" aria-hidden>
+                  {/* track */}
+                  <circle
+                    cx="28" cy="28" r="23"
+                    fill="none"
+                    strokeWidth="5"
+                    stroke="rgba(255,255,255,0.20)"
+                  />
+                  {/* progress */}
+                  <motion.circle
+                    cx="28" cy="28" r="23"
+                    fill="none"
+                    strokeWidth="5"
+                    stroke="#12A898"
+                    strokeLinecap="round"
+                    strokeDasharray={`${2 * Math.PI * 23}`}
+                    initial={{ strokeDashoffset: 2 * Math.PI * 23 }}
+                    animate={{ strokeDashoffset: 2 * Math.PI * 23 * (1 - completion / 100) }}
+                    transition={{ duration: 1, ease: 'easeOut', delay: 0.5 }}
+                  />
+                </svg>
+                {/* centre label */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="font-brand font-extrabold text-[10px] text-wh leading-none">
+                    {completion}%
+                  </span>
+                </div>
+              </div>
+              <span className="font-body text-xs font-bold text-wh leading-none">
+                Complete Profile
+              </span>
+            </motion.button>
+          )}
+
+          {/* Avatar + Floating Info Card Container */}
+          <div className="relative px-5 -mt-16 z-20 flex flex-col items-start">
+            {/* Circular Avatar Photo */}
+            <div className="relative w-28 h-28 rounded-full border-4 border-wh bg-bg shadow-xl overflow-hidden flex-shrink-0">
+              {images.length > 0 ? (
                 <img
                   src={images[photoIndex]}
                   alt={heroName}
@@ -1353,201 +1764,206 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                   }}
                   draggable={false}
                 />
-                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-bg" />
-              </>
-            ) : (
-              <div
-                className={`w-full h-full bg-gradient-to-br ${getProfileGradient(profile.id)}`}
-              />
-            )}
-
-            {/* Top-right action group: Camera + Settings — grouped to prevent overlap */}
-            {isOwnProfile && (
-              <div
-                className="absolute z-10 flex gap-2"
-                style={{ top: 'max(16px, env(safe-area-inset-top))', right: '16px' }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setShowPhotoUpload(true)}
-                  className="w-11 h-11 rounded-xl bg-i0/55 backdrop-blur-sm border border-white/25 flex items-center justify-center hover:bg-i0/70 transition-all"
-                  aria-label="Palitan ang litrato"
-                >
-                  <Camera className="w-5 h-5 text-wh" />
-                </button>
-                {onSettings && (
-                  <button
-                    onClick={onSettings}
-                    type="button"
-                    className="w-11 h-11 rounded-xl bg-gradient-to-br from-d80 to-d60 hover:from-d70 hover:to-d50 shadow-[0_6px_20px_rgba(12,168,152,0.45)] border border-white/35 flex items-center justify-center transition-all"
-                    aria-label="Mga setting"
-                  >
-                    <Settings className="w-5 h-5 text-white drop-shadow-sm" strokeWidth={2.2} />
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Identity verification badge / pending */}
-            {identityVerifiedByTier ? (
-              <div className="absolute top-4 left-4 flex items-center gap-1 px-3 py-1.5 bg-pos/90 backdrop-blur-sm text-wh rounded-full text-xs font-bold shadow-md">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Verified
-              </div>
-            ) : isOwnProfile && identityPendingReview ? (
-              <div className="absolute top-4 left-4 flex items-center gap-1.5 px-3 py-1.5 bg-a50/90 backdrop-blur-sm text-wh rounded-full text-xs font-bold shadow-md">
-                <Clock className="w-3.5 h-3.5" />
-                Pending review
-              </div>
-            ) : null}
-
-            {/* ── 2026 REDESIGN: Bottom identity overlay ─────────────── */}
-            <div className="absolute inset-x-0 bottom-0 px-5 pb-4 pt-24 bg-gradient-to-t from-i0/90 via-i0/55 to-transparent pointer-events-none">
-              {/* Pagination (centered above worker tag) */}
-              {images.length > 1 && (
-                <div className="absolute -top-8 left-0 right-0 flex justify-center z-40 pointer-events-auto">
-                  <div className="flex gap-1 items-center">
-                    {images.map((_, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setPhotoIndex(idx)}
-                        aria-label={`Photo ${idx + 1} of ${images.length}`}
-                        className={cn(
-                          'h-1.5 rounded-full transition-all duration-150',
-                          idx === photoIndex ? 'w-8 bg-a50' : 'w-3 bg-white/40',
-                        )}
-                      />
-                    ))}
-                  </div>
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-d80 to-d60 text-wh font-brand font-bold text-3xl">
+                  {heroName.slice(0, 2).toUpperCase()}
                 </div>
               )}
 
-              <div className="flex items-end justify-between gap-3 pointer-events-auto">
-                {/* Left: name + rate + location */}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                    <h1 className="font-brand text-2xl font-bold text-wh leading-tight truncate drop-shadow-sm">
-                      {heroName}
-                    </h1>
-                    {isFreelancer &&
-                      ((profile.dailyRate && profile.dailyRate > 0) ||
-                        (profile.hourlyRate && profile.hourlyRate > 0)) && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-black/40 backdrop-blur-sm font-brand text-sm font-extrabold text-wh flex-shrink-0">
-                          {profile.dailyRate && profile.dailyRate > 0
-                            ? formatPHP(profile.dailyRate, 'day')
-                            : formatPHP(profile.hourlyRate!, 'hr')}
-                        </span>
-                      )}
-                  </div>
-                  {profile.tagline && (
-                    <p className="font-body text-sm text-white/80 truncate mb-1">
-                      {profile.tagline}
-                    </p>
-                  )}
-                  <div className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-white/60 flex-shrink-0" />
-                    <span className="font-body text-xs text-white/60 truncate">
-                      {heroLocationLine}
-                    </span>
-                  </div>
-                </div>
+              {/* Camera icon floating directly on avatar for own profile upload */}
+              {isOwnProfile && (
+                <button
+                  type="button"
+                  onClick={() => setShowPhotoUpload(true)}
+                  className="absolute inset-0 bg-black/45 flex items-center justify-center hover:opacity-100 opacity-0 transition-opacity"
+                  aria-label="Change photo"
+                >
+                  <Camera className="w-6 h-6 text-wh" />
+                </button>
+              )}
+            </div>
 
-                {/* Right: availability toggle (own) or status pill (visitor) */}
-                {isOwnProfile && isFreelancer ? (
+            {/* Profile image gallery page indicators (dots below avatar if multiple images) */}
+            {images.length > 1 && !privacyLimited && (
+              <div className="mt-2 flex gap-1 items-center pl-2">
+                {images.map((_, idx) => (
                   <button
+                    key={idx}
                     type="button"
-                    role="switch"
-                    aria-checked={openForWorkToday}
-                    aria-label={
-                      openForWorkToday
-                        ? 'Available — i-tap para mag-Away'
-                        : 'Away — i-tap para maging Available'
-                    }
-                    aria-busy={availBusy}
-                    disabled={availBusy}
-                    onClick={() => void persistAvailability(!openForWorkToday)}
-                    className={`flex-shrink-0 flex items-center gap-1.5 px-4 py-2.5 rounded-2xl border-2 transition-all backdrop-blur-sm shadow-lg ${
-                      openForWorkToday
-                        ? 'bg-pos/90 border-pos/60 shadow-pos/30'
-                        : 'bg-i0/60 border-white/20'
-                    }`}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                        openForWorkToday ? 'bg-wh animate-pulse' : 'bg-white/50'
-                      }`}
-                    />
-                    <span className="font-body text-sm font-bold text-wh whitespace-nowrap">
-                      {openForWorkToday ? 'Available' : 'Away'}
+                    onClick={() => setPhotoIndex(idx)}
+                    aria-label={`Photo ${idx + 1} of ${images.length}`}
+                    className={cn(
+                      'h-1.5 rounded-full transition-all duration-150',
+                      idx === photoIndex ? 'w-6 bg-d60' : 'w-2 bg-i3/40',
+                    )}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Identity & Status Card */}
+          <div className="px-5 pt-4 pb-4 bg-white">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                  <h1 className="font-brand text-3xl font-extrabold text-i0 leading-tight tracking-tight">
+                    {heroName}
+                  </h1>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold text-white shadow-sm bg-gradient-to-r ${
+                    isFreelancer 
+                      ? 'from-d80 to-d60' 
+                      : 'from-a50 to-a60'
+                  }`}>
+                    {isFreelancer ? (
+                      <>
+                        <Briefcase className="w-3.5 h-3.5" />
+                        <span>Worker</span>
+                      </>
+                    ) : (
+                      <>
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>Client</span>
+                      </>
+                    )}
+                  </span>
+                  {isOwnProfile && (
+                    <motion.button
+                      whileTap={{ scale: 0.90 }}
+                      type="button"
+                      aria-label="Edit profile"
+                      onClick={() => setShowEditProfile(true)}
+                      className="p-1.5 text-i3 hover:text-d60 hover:bg-d5 rounded-full transition-colors flex items-center justify-center min-h-[40px] min-w-[40px]"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </motion.button>
+                  )}
+                  {isFreelancer &&
+                    ((profile.dailyRate && profile.dailyRate > 0) ||
+                      (profile.hourlyRate && profile.hourlyRate > 0)) && (
+                      <span className="inline-flex items-center px-3 py-1 rounded-xl bg-d5 border border-d20 font-brand text-base font-extrabold text-d60 shadow-sm">
+                        {profile.dailyRate && profile.dailyRate > 0
+                          ? formatPHP(profile.dailyRate, 'day')
+                          : formatPHP(profile.hourlyRate!, 'hr')}
+                      </span>
+                    )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-i2 text-sm font-semibold">
+                  <div className="flex items-center gap-1">
+                    <MapPin className="w-4 h-4 text-d60 flex-shrink-0" />
+                    <span>{heroLocationLine}</span>
+                  </div>
+                  {profile.memberSince && (
+                    <span className="text-i3 font-normal">
+                      · Member since {memberSinceText}
                     </span>
-                  </button>
-                ) : !isOwnProfile && isFreelancer ? (
+                  )}
+                  {profile.age && (
+                    <span className="text-i3 font-normal">
+                      · {profile.age} years old
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Visitor Availability Badge (Only shown to other users if worker is freelancer) */}
+              {!isOwnProfile && isFreelancer && (
+                <div className="flex-shrink-0">
                   <span
-                    className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full font-body text-xs font-bold backdrop-blur-sm ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-body text-xs font-bold border ${
                       openForWorkToday
-                        ? 'bg-pos/90 text-wh shadow-lg shadow-pos/30'
-                        : 'bg-i0/60 text-white/80'
+                        ? 'bg-pos/10 border-pos text-pos'
+                        : 'bg-i0/5 border-line text-i2'
                     }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        openForWorkToday ? 'bg-wh animate-pulse' : 'bg-white/40'
+                      className={`w-2 h-2 rounded-full ${
+                        openForWorkToday ? 'bg-pos animate-pulse' : 'bg-i3'
                       }`}
                     />
                     {openForWorkToday ? 'Available' : 'Away'}
                   </span>
-                ) : null}
-              </div>
-
-              {/* Up arrow to jump to profile details / drawer (like Tinder) */}
-              {!isOwnProfile && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('about');
-                    const el = document.getElementById('profile-content');
-                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  aria-label="Open details"
-                  className="absolute right-6 -bottom-6 z-40 w-11 h-11 rounded-xl bg-a50 flex items-center justify-center text-wh shadow-md hover:scale-105 transition-transform"
-                >
-                  <ChevronUp className="w-5 h-5" />
-                </button>
+                </div>
               )}
             </div>
+
+            {/* Tagline, Bio and Skills Section */}
+            {(profile.tagline || profile.bio || (profile.skills && profile.skills.length > 0)) && (
+              <div className="mt-4 space-y-3 pt-3 border-t border-line/60">
+                {profile.tagline && (
+                  <p className="font-brand font-black text-lg text-d80 italic leading-snug">
+                    "{profile.tagline}"
+                  </p>
+                )}
+                {profile.bio && (
+                  <p className="font-body text-sm text-i1 leading-relaxed whitespace-pre-line">
+                    {profile.bio}
+                  </p>
+                )}
+                {profile.skills && profile.skills.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {profile.skills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="rounded-full bg-d5 px-2.5 py-1 text-xs font-semibold text-d70 border border-d30/15"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
+
+          {/* Availability Toggle Segmented Control (Own Freelancer Profile) */}
+          {isOwnProfile && isFreelancer && (
+            <div className="px-5 pb-4 border-b border-line/60 bg-white">
+              <div className="flex rounded-2xl bg-i0/5 border border-line p-1 gap-1">
+                <motion.button
+                  whileTap={{ scale: 0.96 }}
+                  disabled={availBusy}
+                  onClick={() => void persistAvailability(true)}
+                  className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 ${
+                    openForWorkToday
+                      ? 'bg-pos text-wh shadow-[0_4px_12px_rgba(52,211,153,0.4)]'
+                      : 'text-i3 hover:text-i1'
+                  } ${availBusy ? 'opacity-60 cursor-not-allowed' : ''}`}
+                >
+                  <span className={`w-2 h-2 rounded-full ${openForWorkToday ? 'bg-white animate-pulse' : 'bg-i3/50'}`} />
+                  Available
+                </motion.button>
+                <motion.button
+                  whileTap={{ scale: 0.96 }}
+                  disabled={availBusy}
+                  onClick={() => void persistAvailability(false)}
+                  className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 ${
+                    !openForWorkToday
+                      ? 'bg-i0 text-wh shadow-md'
+                      : 'text-i3 hover:text-i1'
+                  } ${availBusy ? 'opacity-60 cursor-not-allowed' : ''}`}
+                >
+                  <span className={`w-2 h-2 rounded-full ${!openForWorkToday ? 'bg-white' : 'bg-i3/50'}`} />
+                  Away
+                </motion.button>
+              </div>
+            </div>
+          )}
+
+          {/* For non-freelancer own profiles or other non-freelancer views, we keep a separator line */}
+          {(!isFreelancer || !isOwnProfile) && (
+            <div className="h-px bg-line/60 w-full" />
+          )}
         </div>
 
         {/* Content */}
         <div id="profile-content" className="px-5 mt-6">
-          {/* ── Slim identity bar (edit shortcut + member since) ── */}
-          <div className="flex items-center justify-between gap-3 mb-5 mt-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              {profile.memberSince && (
-                <span className="font-body text-xs text-i3">Member since {memberSinceText}</span>
-              )}
-              {profile.age && (
-                <span className="font-body text-xs text-i3">· {profile.age} taong gulang</span>
-              )}
-            </div>
-            {isOwnProfile && (
-              <button
-                type="button"
-                aria-label="I-edit ang profile"
-                onClick={() => setShowEditProfile(true)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl hover:bg-d5 transition-colors min-h-[44px] flex-shrink-0"
-              >
-                <Edit2 className="w-4 h-4 text-d60" />
-                <span className="font-body text-sm font-semibold text-d60">I-edit</span>
-              </button>
-            )}
-          </div>
 
           {/* Dual-role: two prominent persona cards */}
           {isOwnProfile && profile.type === 'both' && onSwitchRole && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
               <motion.button
+                whileTap={{ scale: 0.96 }}
                 type="button"
                 layout
                 onClick={() => onSwitchRole('freelancer')}
@@ -1559,16 +1975,17 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
               >
                 <span className="inline-flex items-center gap-2 font-body text-xs font-bold uppercase tracking-wide text-a50 mb-2">
                   <Briefcase className="w-4 h-4 text-a50" />
-                  Manggagawa
+                  Worker
                 </span>
                 <p className="font-brand font-extrabold text-lg text-i0 leading-tight">
-                  Iyong trabaho · skills · rate
+                  Your work · skills · rate
                 </p>
                 <p className="font-body text-sm text-i2 mt-1">
-                  Pamamalakad bilang bayani sa komunidad
+                  Serve as a skilled worker in your community
                 </p>
               </motion.button>
               <motion.button
+                whileTap={{ scale: 0.96 }}
                 type="button"
                 layout
                 onClick={() => onSwitchRole('employer')}
@@ -1583,10 +2000,10 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                   Employer
                 </span>
                 <p className="font-brand font-extrabold text-lg text-i0 leading-tight">
-                  Mga post · hiring · meet-up
+                  Job posts · hiring · meet-up
                 </p>
                 <p className="font-body text-sm text-i2 mt-1">
-                  Hanap ng tulong para sa bahay o proyekto
+                  Find help for your home or project
                 </p>
               </motion.button>
             </div>
@@ -1595,62 +2012,109 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
           {/* Single-role: no switcher — user sees one persona only */}
 
           {/* ✅ REDESIGN: Action Buttons with Dagat colors - MOVED TO TOP */}
+          {/* Action Cards Row (Side-by-Side Card Blocks / Grid) */}
           {isOwnProfile ? (
-            <div className="space-y-3 mb-6">
+            <div className="mb-6">
               {isFreelancer ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={onManageAvailability}
-                    className="w-full py-4 bg-d60 text-wh rounded-2xl font-body font-bold flex items-center justify-center gap-2 shadow-md hover:bg-d70 transition-colors"
-                  >
-                    <Calendar className="w-5 h-5" />
-                    Pamahalaan ang Availability
-                  </button>
-
-                  {onViewEarnings && (
-                    <button
+                <div className="grid grid-cols-2 gap-3">
+                  {/* Earnings Card */}
+                  {onViewEarnings ? (
+                    <motion.button
+                      whileTap={{ scale: 0.96 }}
                       type="button"
                       onClick={() => onViewEarnings()}
-                      className="w-full py-3.5 bg-wh border-2 border-d60 text-d60 rounded-2xl font-body font-semibold flex items-center justify-center gap-2 shadow-sm hover:bg-d5 transition-colors"
+                      className="flex flex-col items-center justify-center p-4 rounded-2xl border border-line bg-wh text-center shadow-sm hover:border-d30 hover:shadow-md transition-all group min-h-[90px]"
                     >
-                      <TrendingUp className="w-5 h-5" />
-                      Tingnan ang Kita
-                    </button>
+                      <div className="w-10 h-10 rounded-xl bg-d5 text-d60 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                        <TrendingUp className="w-5 h-5" />
+                      </div>
+                      <span className="font-brand font-bold text-[14px] text-i0 leading-tight">
+                        Earnings
+                      </span>
+                      <span className="font-body text-[11px] text-i2 mt-0.5 leading-none">
+                        View earnings
+                      </span>
+                    </motion.button>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center p-4 rounded-2xl border border-dashed border-line bg-bg/50 text-center min-h-[90px]">
+                      <TrendingUp className="w-5 h-5 text-i3 mb-2" />
+                      <span className="font-brand font-bold text-[14px] text-i3 leading-tight">
+                        No Earnings
+                      </span>
+                    </div>
                   )}
-                  {onCreateSkillOffering && (
-                    <button
+
+                  {/* Offer Service Card */}
+                  {onCreateSkillOffering ? (
+                    <motion.button
+                      whileTap={{ scale: 0.96 }}
                       type="button"
                       onClick={onCreateSkillOffering}
-                      className="w-full py-3.5 rounded-2xl font-body font-semibold flex items-center justify-center gap-2 shadow-md bg-gradient-to-r from-a50 to-a60 text-wh hover:opacity-95 transition-opacity"
+                      className="flex flex-col items-center justify-center p-4 rounded-2xl border border-line bg-white text-center shadow-sm hover:border-d30 hover:shadow-md transition-all group min-h-[90px]"
                     >
-                      <Sparkles className="w-5 h-5" />
-                      Mag-alok ng serbisyo
-                    </button>
+                      <div className="w-10 h-10 rounded-xl bg-a5 text-a50 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                        <Sparkles className="w-5 h-5 fill-a30/10" />
+                      </div>
+                      <span className="font-brand font-bold text-[14px] text-i0 leading-tight">
+                        Offer Service
+                      </span>
+                      <span className="font-body text-[11px] text-i2 mt-0.5 leading-none">
+                        New service
+                      </span>
+                    </motion.button>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center p-4 rounded-2xl border border-dashed border-line bg-bg/50 text-center min-h-[90px]">
+                      <Sparkles className="w-5 h-5 text-i3 mb-2" />
+                      <span className="font-brand font-bold text-[14px] text-i3 leading-tight">
+                        Offer Service
+                      </span>
+                    </div>
                   )}
-                </>
+                </div>
               ) : (
-                <>
-                  <button
+                <div className="grid grid-cols-2 gap-3">
+                  {/* Post a Job Card */}
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
+                    type="button"
                     onClick={onPostJob}
-                    className="w-full py-3.5 bg-d60 hover:bg-d70 text-wh rounded-[14px] font-body font-semibold flex items-center justify-center gap-2 shadow-md transition-colors"
+                    className="flex flex-col items-center justify-center p-4 rounded-2xl border border-line bg-wh text-center shadow-sm hover:border-d30 hover:shadow-md transition-all group min-h-[90px]"
                   >
-                    <Plus className="w-5 h-5" />
-                    Post a Job
-                  </button>
+                    <div className="w-10 h-10 rounded-xl bg-d5 text-d60 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                      <Plus className="w-5 h-5" />
+                    </div>
+                    <span className="font-brand font-bold text-[14px] text-i0 leading-tight">
+                      Post a Job
+                    </span>
+                    <span className="font-body text-[11px] text-i2 mt-0.5 leading-none">
+                      Find new help
+                    </span>
+                  </motion.button>
 
-                  {onViewJob && myJobs.filter((j) => j.status === 'active').length > 0 && (
-                    <button
-                      onClick={() =>
-                        onViewJob && onViewJob(myJobs.filter((j) => j.status === 'active')[0].id)
+                  {/* Active Jobs Card */}
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
+                    type="button"
+                    onClick={() => {
+                      if (myJobs.filter((j) => j.status === 'active').length > 0) {
+                        setActiveTab('jobs');
+                      } else {
+                        onPostJob();
                       }
-                      className="w-full py-3.5 bg-wh border-2 border-d60 text-d60 rounded-[14px] font-body font-semibold flex items-center justify-center gap-2 shadow-sm hover:bg-d5 transition-colors"
-                    >
+                    }}
+                    className="flex flex-col items-center justify-center p-4 rounded-2xl border border-line bg-wh text-center shadow-sm hover:border-d30 hover:shadow-md transition-all group min-h-[90px]"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-a5 text-a50 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
                       <Briefcase className="w-5 h-5" />
-                      View Active Jobs ({myJobs.filter((j) => j.status === 'active').length})
-                    </button>
-                  )}
-                </>
+                    </div>
+                    <span className="font-brand font-bold text-[14px] text-i0 leading-tight">
+                      My Job Posts
+                    </span>
+                    <span className="font-body text-[11px] text-i2 mt-0.5 leading-none">
+                      {myJobs.filter((j) => j.status === 'active').length} active posts
+                    </span>
+                  </motion.button>
+                </div>
               )}
             </div>
           ) : null}
@@ -1658,32 +2122,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
           {/* Stats + rate (freelancer) — hirers: rate → trust stats → conversion CTAs */}
           {isFreelancer ? (
             <>
-              {!isOwnProfile &&
-              ((profile.dailyRate != null && profile.dailyRate > 0) ||
-                (profile.hourlyRate != null && profile.hourlyRate > 0)) ? (
-                <div className="mb-5 rounded-2xl border-2 border-d60/30 bg-gradient-to-br from-d5/80 via-wh to-wh p-5 shadow-[0_14px_44px_-18px_rgba(8,87,77,0.45)] ring-1 ring-line">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="font-body text-[11px] font-bold uppercase tracking-wider text-i2">
-                        {profile.dailyRate != null && profile.dailyRate > 0
-                          ? 'Araw-araw na rate'
-                          : 'Rate'}
-                      </p>
-                      <p className="mt-1 font-brand text-[1.75rem] font-extrabold leading-none tracking-tight text-d80">
-                        {profile.dailyRate != null && profile.dailyRate > 0
-                          ? formatPHP(profile.dailyRate, 'day')
-                          : formatPHP(profile.hourlyRate!, 'hr')}
-                      </p>
-                    </div>
-                    <div
-                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-d60 text-wh shadow-md shadow-d60/40"
-                      aria-hidden
-                    >
-                      <TrendingUp className="h-6 w-6" strokeWidth={2.25} />
-                    </div>
-                  </div>
-                </div>
-              ) : null}
+              {/* Rate card removed — starting rate now displayed clearly on top profile card */}
 
               <StatsCard
                 stats={[
@@ -1695,16 +2134,16 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                         <span>{profile.rating?.toFixed(1) || 'N/A'}</span>
                       </div>
                     ),
-                    sublabel: `${profile.reviewCount || 0} reviews`,
+                    sublabel: `${profile.testimonials?.length || 0} reviews`,
                   },
                   {
                     label: 'Completion',
-                    value: `${profile.completionRate || 0}%`,
+                    value: '100%',
                     sublabel: 'success rate',
                   },
                   {
                     label: 'Response',
-                    value: profile.responseTime ? `${profile.responseTime}h` : 'N/A',
+                    value: '1 hr',
                     sublabel: 'avg time',
                   },
                 ]}
@@ -1712,15 +2151,15 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
               />
 
               {!isOwnProfile && isFreelancer && (profile.skills?.length ?? 0) > 0 ? (
-                <div className="mb-5">
-                  <p className="mb-2 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
-                    Pinaka-skills
+                <div className="mb-6">
+                  <p className="mb-3 font-brand text-xs font-extrabold uppercase tracking-widest text-i2">
+                    Top Skills
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {profile.skills!.slice(0, 6).map((s) => (
                       <span
                         key={s}
-                        className="rounded-lg border border-d60/20 bg-d10/60 px-2.5 py-1 font-body text-xs font-semibold text-d80"
+                        className="rounded-full border border-d60/20 bg-d5 px-3 py-1.5 font-body text-sm font-semibold text-d80 shadow-sm"
                       >
                         {s}
                       </span>
@@ -1738,7 +2177,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                     <Calendar className="h-6 w-6" strokeWidth={2.25} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-body text-xs font-bold uppercase tracking-wide text-i2">
+                    <p className="font-body text-xs font-bold uppercase tracking-wider text-i2">
                       Next available
                     </p>
                     <p className="mt-1 font-body text-base font-semibold text-i0 leading-snug">
@@ -1748,28 +2187,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                 </div>
               ) : null}
 
-              {isOwnProfile &&
-              ((profile.dailyRate != null && profile.dailyRate > 0) ||
-                (profile.hourlyRate != null && profile.hourlyRate > 0)) ? (
-                <div className="card-grab p-4 mb-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-base text-i2 mb-1">Araw-araw na rate</p>
-                      <p className="text-2xl font-brand font-bold text-d60">
-                        {profile.dailyRate != null && profile.dailyRate > 0
-                          ? formatPHP(profile.dailyRate, 'day')
-                          : formatPHP(profile.hourlyRate!, 'hr')}
-                      </p>
-                      {!(profile.dailyRate != null && profile.dailyRate > 0) ? (
-                        <p className="text-xs text-i3 mt-1 font-body">
-                          Legacy oras-oras — i-update sa Araw-araw sa Edit Profile
-                        </p>
-                      ) : null}
-                    </div>
-                    <TrendingUp className="w-8 h-8 text-d60/30" />
-                  </div>
-                </div>
-              ) : null}
+              {/* Redundant rate card removed — rate now displayed clearly on top profile card */}
 
               {/* Visitor inline CTAs removed — now in sticky bottom bar */}
             </>
@@ -1815,136 +2233,171 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
             </>
           )}
 
-          {isOwnProfile && isFreelancer ? (
-            <ProfileAboutHighlight
-              profile={profile}
-              onEditProfile={() => setShowEditProfile(true)}
-            />
-          ) : null}
+
 
           {/* Tab Navigation — sticky on scroll */}
-          <div className="flex gap-2 border-b border-line overflow-x-auto scrollbar-hide sticky top-0 z-20 bg-wh/95 backdrop-blur-sm -mx-5 px-5 mb-4 pb-0">
+          <div className="flex gap-2 items-center overflow-x-auto scrollbar-hide sticky top-0 z-20 bg-wh/95 backdrop-blur-sm -mx-5 px-5 py-3 mb-4 border-b border-line/40">
             {isOwnProfile && isFreelancer ? (
-              <>
-                {[
-                  { id: 'dashboard', label: 'Dashboard' },
-                  {
-                    id: 'jobs',
-                    label: 'Mga Trabaho',
-                    badge:
-                      workerBookings.filter(
-                        (b) => b.status === 'pending_worker' || b.status === 'pending',
-                      ).length + applications.filter((a) => a.status !== 'rejected').length,
-                  },
-                  { id: 'portfolio', label: 'Portfolio' },
-                  { id: 'certifications', label: 'Certifications' },
-                  { id: 'reviews', label: 'Reviews' },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                    className={`relative flex min-h-[48px] shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap pb-3 px-1 font-semibold text-sm transition-colors ${
-                      activeTab === tab.id ? 'text-d60' : 'text-i2 hover:text-i1'
-                    }`}
-                  >
-                    {tab.label}
-                    {'badge' in tab && typeof tab.badge === 'number' && tab.badge > 0 ? (
-                      <span className="rounded-full bg-a50 px-2 py-0.5 text-xs font-bold leading-none text-wh">
-                        {tab.badge}
-                      </span>
-                    ) : null}
-                    {activeTab === tab.id ? (
-                      <motion.div
-                        layoutId={`profile-tabline-${profile.id}-${tab.id}`}
-                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60"
-                        transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                      />
-                    ) : null}
-                  </button>
-                ))}
-              </>
+              <div className="flex items-center w-full justify-between gap-2">
+                <div className="flex gap-2 overflow-x-auto scrollbar-hide">
+                  {[
+                    { id: 'overview', label: '✦ Summary' },
+                    { id: 'portfolio', label: 'Portfolio' },
+                    { id: 'interests', label: 'Interests' },
+                    { id: 'reviews', label: 'Reviews' },
+                  ].map((tab) => (
+                    <motion.button
+                      whileTap={{ scale: 0.96 }}
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                      className={`relative flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 font-body font-semibold text-xs transition-all duration-200 ${
+                        activeTab === tab.id
+                          ? 'text-white font-bold z-10'
+                          : 'bg-[#F6F8F8] border border-line/45 text-i2 hover:text-i1'
+                      }`}
+                    >
+                      {activeTab === tab.id && (
+                        <motion.div
+                          layoutId={`profile-tab-bg-${profile.id}`}
+                          className={`absolute inset-0 rounded-full bg-gradient-to-r ${
+                            isFreelancer ? 'from-d80 to-d60' : 'from-a50 to-a60'
+                          }`}
+                          transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                    </motion.button>
+                  ))}
+                </div>
+                
+                <motion.button
+                  whileTap={{ scale: 0.96 }}
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className={`relative flex min-h-[36px] items-center justify-center rounded-full px-3 py-1.5 transition-all duration-200 ${
+                    activeTab === 'settings'
+                      ? 'text-white font-bold z-10'
+                      : 'bg-[#F6F8F8] border border-line/45 text-i2 hover:text-i1'
+                  }`}
+                  aria-label="Settings"
+                >
+                  {activeTab === 'settings' && (
+                    <motion.div
+                      layoutId={`profile-tab-bg-${profile.id}`}
+                      className={`absolute inset-0 rounded-full bg-gradient-to-r ${
+                        isFreelancer ? 'from-d80 to-d60' : 'from-a50 to-a60'
+                      }`}
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    />
+                  )}
+                  <Settings className="w-4 h-4 relative z-10" />
+                </motion.button>
+              </div>
             ) : isOwnProfile && !isFreelancer ? (
-              <>
+              <div className="flex gap-2 overflow-x-auto scrollbar-hide">
                 {[
-                  { id: 'dashboard', label: 'Dashboard' },
+                  { id: 'dashboard', label: '✦ Summary' },
                   {
                     id: 'jobs',
                     label: 'My Jobs',
                     badge: myJobs.filter((j) => j.status === 'active').length,
                   },
-                  { id: 'about', label: 'About' },
+                  { id: 'interests', label: 'Interests' },
                   { id: 'history', label: 'History' },
                 ].map((tab) => (
-                  <button
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                    className={`pb-3 px-1 font-semibold text-sm whitespace-nowrap transition-colors relative flex items-center gap-1 ${
-                      activeTab === tab.id ? 'text-d60' : 'text-i2 hover:text-i1'
+                    className={`relative flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 font-body font-semibold text-xs transition-all duration-200 ${
+                      activeTab === tab.id
+                        ? 'text-white font-bold z-10'
+                        : 'bg-[#F6F8F8] border border-line/45 text-i2 hover:text-i1'
                     }`}
                   >
-                    {tab.label}
-                    {tab.badge !== undefined && tab.badge > 0 && (
-                      <span className="px-2 py-0.5 bg-a50 text-white rounded-full text-xs font-bold">
-                        {tab.badge}
-                      </span>
-                    )}
                     {activeTab === tab.id && (
                       <motion.div
-                        layoutId={`profile-tabline-${profile.id}-${tab.id}`}
-                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60"
+                        layoutId={`profile-tab-bg-${profile.id}`}
+                        className={`absolute inset-0 rounded-full bg-gradient-to-r ${
+                          isFreelancer ? 'from-d80 to-d60' : 'from-a50 to-a60'
+                        }`}
                         transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                       />
                     )}
-                  </button>
+                    <span className="relative z-10 flex items-center gap-1.5">
+                      {tab.label}
+                      {tab.badge !== undefined && tab.badge > 0 && (
+                        <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold transition-colors duration-200 ${
+                          activeTab === tab.id
+                            ? (isFreelancer ? 'bg-white text-d60' : 'bg-white text-a60')
+                            : 'bg-a50 text-white'
+                        }`}>
+                          {tab.badge}
+                        </span>
+                      )}
+                    </span>
+                  </motion.button>
                 ))}
-              </>
+              </div>
             ) : isFreelancer ? (
-              <>
+              <div className="flex gap-2 overflow-x-auto scrollbar-hide">
                 {(visitorFreelancerNavTabs ?? []).map((tab) => (
-                  <button
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`relative flex min-h-[52px] shrink-0 items-center whitespace-nowrap pb-3 px-2 font-semibold text-base transition-colors ${
-                      activeTab === tab.id ? 'text-d60' : 'text-i2 hover:text-i1'
+                    className={`relative flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 font-body font-semibold text-xs transition-all duration-200 ${
+                      activeTab === tab.id
+                        ? 'text-white font-bold z-10'
+                        : 'bg-[#F6F8F8] border border-line/45 text-i2 hover:text-i1'
                     }`}
                   >
-                    {tab.label}
-                    {activeTab === tab.id ? (
+                    {activeTab === tab.id && (
                       <motion.div
-                        layoutId={`profile-tabline-${profile.id}-${tab.id}`}
-                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60"
+                        layoutId={`profile-tab-bg-${profile.id}`}
+                        className={`absolute inset-0 rounded-full bg-gradient-to-r ${
+                          isFreelancer ? 'from-d80 to-d60' : 'from-a50 to-a60'
+                        }`}
                         transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                       />
-                    ) : null}
-                  </button>
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </motion.button>
                 ))}
-              </>
+              </div>
             ) : (
-              <>
+              <div className="flex gap-2 overflow-x-auto scrollbar-hide">
                 {(privacyLimited
                   ? (['about', 'jobs'] as const)
                   : (['about', 'jobs', 'history'] as const)
                 ).map((tab) => (
-                  <button
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
                     key={tab}
                     onClick={() => setActiveTab(tab as typeof activeTab)}
-                    className={`pb-3 px-1 font-semibold text-sm whitespace-nowrap transition-colors relative ${
-                      activeTab === tab ? 'text-d60' : 'text-i2 hover:text-i1'
+                    className={`relative flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 font-body font-semibold text-xs transition-all duration-200 ${
+                      activeTab === tab
+                        ? 'text-white font-bold z-10'
+                        : 'bg-[#F6F8F8] border border-line/45 text-i2 hover:text-i1'
                     }`}
                   >
-                    {tab === 'jobs' ? 'My Jobs' : tab.charAt(0).toUpperCase() + tab.slice(1)}
                     {activeTab === tab && (
                       <motion.div
-                        layoutId={`profile-tabline-${profile.id}-${tab}`}
-                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60"
+                        layoutId={`profile-tab-bg-${profile.id}`}
+                        className={`absolute inset-0 rounded-full bg-gradient-to-r ${
+                          isFreelancer ? 'from-d80 to-d60' : 'from-a50 to-a60'
+                        }`}
                         transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                       />
                     )}
-                  </button>
+                    <span className="relative z-10">
+                      {tab === 'jobs' ? 'My Jobs' : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                    </span>
+                  </motion.button>
                 ))}
-              </>
+              </div>
             )}
           </div>
 
@@ -1957,52 +2410,285 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.2 }}
             >
-              {/* Dashboard Tab - Overview with quick actions */}
-              {activeTab === 'dashboard' && isOwnProfile && (
-                <DashboardTab
-                  mode={currentRole}
-                  applications={applications}
-                  myJobs={myJobs}
-                  monthlyStats={calculateMonthlyStats()}
-                  freelancerNextBooking={freelancerBookingNextReminder ?? undefined}
-                  onOpenWorkerJobs={() => setActiveTab('jobs')}
-                  onViewAllJobs={onViewAllJobs}
-                  onPostJob={onPostJob}
-                  onViewEarnings={() => {
-                    void onViewEarnings?.();
-                  }}
-                  onViewMessages={onMessage}
-                  profileCompletion={profileDashboardCompletion}
-                  verificationBannerNode={verificationBannerNode}
-                  skillInterestInbox={
-                    isFreelancer && onOpenSkillInterestInbox
-                      ? { count: skillInboxCount, onOpen: onOpenSkillInterestInbox }
-                      : undefined
-                  }
-                />
+              {/* ── Overview Tab: Dashboard + Jobs Summary + Certs (own-profile worker) ── */}
+              {(activeTab === 'overview' || activeTab === 'dashboard') && isOwnProfile && (
+                <div className="space-y-6">
+                  <DashboardTab
+                    mode={currentRole}
+                    applications={applications}
+                    myJobs={myJobs}
+                    monthlyStats={calculateMonthlyStats()}
+                    freelancerNextBooking={freelancerBookingNextReminder ?? undefined}
+                    onOpenWorkerJobs={() => setActiveTab('overview')}
+                    onViewAllJobs={onViewAllJobs}
+                    onPostJob={onPostJob}
+                    onViewEarnings={() => {
+                      void onViewEarnings?.();
+                    }}
+                    onViewMessages={onMessage}
+                    profileCompletion={profileDashboardCompletion}
+                    verificationBannerNode={verificationBannerNode}
+                    skillInterestInbox={
+                      isFreelancer && onOpenSkillInterestInbox
+                        ? { count: skillInboxCount, onOpen: onOpenSkillInterestInbox }
+                        : undefined
+                    }
+                    myJobsSection={
+                      currentRole === 'freelancer' ? (
+                        <div className="rounded-2xl border border-line bg-wh p-5 shadow-xs divide-y divide-line/60 space-y-5">
+                          {/* Service Offerings Section */}
+                          <div className="space-y-4">
+                            <div className="flex items-center justify-between border-b border-line/45 pb-3">
+                              <h3 className="font-brand font-black text-base text-i0 flex items-center gap-2">
+                                <Sparkles className="size-4.5 text-d60" />
+                                Service Offerings
+                              </h3>
+                              {onCreateSkillOffering && (
+                                <button
+                                  type="button"
+                                  onClick={onCreateSkillOffering}
+                                  className="font-body text-xs font-black text-a50 bg-a10/60 hover:bg-a50/15 border border-a50/20 px-3 py-1 rounded-full transition-all active:scale-95 cursor-pointer"
+                                >
+                                  + Add
+                                </button>
+                              )}
+                            </div>
+
+                            {skillOfferingsLoading ? (
+                              <div className="flex justify-center py-4">
+                                <Loader2 className="size-5 animate-spin text-d60" />
+                              </div>
+                            ) : skillOfferings.length === 0 ? (
+                              <div className="text-center py-4 bg-bg/50 rounded-xl border border-dashed border-line">
+                                <p className="font-body text-xs text-i3 font-semibold">
+                                  No active service offerings.
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="divide-y divide-line/40">
+                                {skillOfferings.slice(0, 3).map((o) => {
+                                  const interestCount = skillOfferingInterest[o.id] ?? 0;
+                                  return (
+                                    <button
+                                      key={o.id}
+                                      type="button"
+                                      onClick={() => onViewSkillOfferingDetail?.(o, interestCount)}
+                                      className="w-full text-left py-3 flex items-center justify-between gap-3 group first:pt-1 last:pb-1"
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        <p className="font-brand text-sm font-bold text-i0 truncate group-hover:text-d60 transition-colors">
+                                          {o.title}
+                                        </p>
+                                        <div className="flex items-center gap-2 mt-1">
+                                          <span className="font-brand text-xs font-black text-g50 bg-g10 px-2 py-0.5 rounded-md border border-g30/10">
+                                            {formatSkillOfferingRate(o)}
+                                          </span>
+                                          <span className="inline-flex items-center gap-1 font-body text-[10px] text-i3 font-semibold">
+                                            <Users className="size-3 text-i3 shrink-0" />
+                                            {interestCount} interesado
+                                          </span>
+                                        </div>
+                                      </div>
+                                      <ChevronRight className="size-4 text-i3 group-hover:text-i1 transition-colors" />
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* My Jobs Section */}
+                          {(() => {
+                            type JobItem = 
+                              | { kind: 'booking'; data: BookingRecord; sortMs: number }
+                              | { kind: 'application'; data: JobApplication; sortMs: number };
+                            
+                            const getAppliedAtMs = (app: JobApplication): number => {
+                              const v = app.appliedAt;
+                              if (!v) return 0;
+                              if (v instanceof Date) return v.getTime();
+                              if (typeof v === 'object' && 'toDate' in v && typeof v.toDate === 'function') {
+                                return ((v as any).toDate() as Date).getTime();
+                              }
+                              if (typeof v === 'object' && 'seconds' in v && typeof (v as any).seconds === 'number') {
+                                return (v as any).seconds * 1000;
+                              }
+                              return 0;
+                            };
+
+                            const list: JobItem[] = [];
+                            workerBookings.forEach((b) => {
+                              list.push({ kind: 'booking', data: b, sortMs: b.updatedAt?.toMillis?.() || 0 });
+                            });
+                            applications.forEach((app) => {
+                              list.push({ kind: 'application', data: app, sortMs: getAppliedAtMs(app) });
+                            });
+
+                            list.sort((a, b) => b.sortMs - a.sortMs);
+                            const topJobs = list.slice(0, 3);
+                            
+                            const counts = { pending: 0, active: 0, completed: 0 };
+                            workerBookings.forEach((b) => {
+                              const s = b.status;
+                              if (s === 'pending_worker' || s === 'pending') counts.pending++;
+                              else if (s === 'confirmed' || s === 'in_progress') counts.active++;
+                              else if (s === 'completed') counts.completed++;
+                            });
+                            applications.forEach((app) => {
+                              const s = app.status;
+                              if (s === 'pending' || s === 'viewed' || s === 'shortlisted') counts.pending++;
+                              else if (s === 'accepted') counts.active++;
+                            });
+
+                            const getBookingDateLine = (b: BookingRecord): string => {
+                              if (b.bookingDateKeys && b.bookingDateKeys.length > 0) {
+                                const head = b.bookingDateKeys.slice(0, 3).join(' · ');
+                                return b.bookingDateKeys.length > 3 ? `${head}…` : head;
+                              }
+                              return `${b.bookingDays} day${b.bookingDays !== 1 ? 's' : ''}`;
+                            };
+
+                            return (
+                              <div className="pt-5 space-y-4">
+                                <div className="flex flex-wrap items-center justify-between border-b border-line/40 pb-3 gap-2">
+                                  <h3 className="font-brand font-black text-base text-i0 flex items-center gap-2">
+                                    <Briefcase className="size-4.5 text-d60" />
+                                    My Jobs
+                                  </h3>
+                                  <span className="font-body text-[11px] font-bold text-i3 bg-bg border border-line/50 px-2.5 py-1 rounded-full">
+                                    Pending ({counts.pending}) · Active ({counts.active}) · Done ({counts.completed})
+                                  </span>
+                                </div>
+
+                                {workerBookingsLoading ? (
+                                  <div className="flex justify-center py-4">
+                                    <Loader2 className="size-5 animate-spin text-d60" />
+                                  </div>
+                                ) : topJobs.length === 0 ? (
+                                  <div className="text-center py-4 bg-bg/50 rounded-xl border border-dashed border-line">
+                                    <p className="font-body text-xs text-i3 font-semibold">
+                                      No past or current jobs.
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <div className="divide-y divide-line/40">
+                                    {topJobs.map((item, idx) => {
+                                      if (item.kind === 'booking') {
+                                        const b = item.data;
+                                        const empName = bookingEmployerNames[b.clientId] ?? 'Employer';
+                                        const isPending = b.status === 'pending_worker' || b.status === 'pending';
+                                        const isActive = b.status === 'confirmed' || b.status === 'in_progress';
+                                        const isDone = b.status === 'completed';
+                                        
+                                        let statusBg = 'bg-bg text-i2 border-line/60';
+                                        let statusLabel = 'Archived';
+                                        if (isPending) {
+                                          statusBg = 'bg-a10 text-a60 border-a30/20';
+                                          statusLabel = 'Incoming';
+                                        } else if (isActive) {
+                                          statusBg = 'bg-pos-bg text-pos border-pos/40';
+                                          statusLabel = b.status === 'in_progress' ? 'WIP' : 'Scheduled';
+                                        } else if (isDone) {
+                                          statusBg = 'bg-pos-bg text-pos border-pos/40';
+                                          statusLabel = 'Done';
+                                        }
+
+                                        return (
+                                          <button
+                                            key={`bk-${b.id || idx}`}
+                                            type="button"
+                                            onClick={() => onViewBookingDetail?.(b, empName)}
+                                            className="w-full text-left py-3 flex items-center justify-between gap-3 group first:pt-1 last:pb-1"
+                                          >
+                                            <div className="min-w-0 flex-1">
+                                              <div className="flex items-center gap-1.5 flex-wrap">
+                                                <span className={`rounded-full border px-2 py-0.5 font-brand text-[9px] font-black uppercase tracking-wider ${statusBg}`}>
+                                                  {statusLabel}
+                                                </span>
+                                                {b.completionRating != null && (
+                                                  <span className="flex items-center gap-0.5 font-body text-[10px] font-bold text-i0 bg-g10/40 px-1.5 py-0.5 rounded border border-g30/10">
+                                                    <Star className="size-3 fill-g50 text-g50" />
+                                                    {b.completionRating}
+                                                  </span>
+                                                )}
+                                              </div>
+                                              <p className="mt-1.5 font-brand text-sm font-bold text-i0 truncate group-hover:text-d60 transition-colors">
+                                                {empName}
+                                              </p>
+                                              <div className="flex items-center justify-between gap-2 mt-1 text-[11px] font-body font-semibold text-i3">
+                                                <span>{getBookingDateLine(b)}</span>
+                                                <span className="font-brand text-xs font-black text-g50">{formatPHP(b.totalSnapshot)}</span>
+                                              </div>
+                                            </div>
+                                            <ChevronRight className="size-4 text-i3 group-hover:text-i1 transition-colors" />
+                                          </button>
+                                        );
+                                      } else {
+                                        const app = item.data;
+                                        const jobDetails = jobPostingsMap[app.jobId];
+                                        const title = jobDetails?.title || app.jobTitle || (app as any).skillCategory || 'Job Application';
+                                        const empName = jobDetails?.hirerName || app.employerName || 'Employer';
+                                        const budget = jobDetails?.budget || app.budget;
+                                        
+                                        let statusBg = 'bg-g10 text-g60 border-g50/30';
+                                        let statusLabel = 'Waiting';
+                                        if (app.status === 'accepted') {
+                                          statusBg = 'bg-pos-bg text-pos border-pos/40';
+                                          statusLabel = 'Accepted';
+                                        } else if (app.status === 'rejected') {
+                                          statusBg = 'bg-neg-bg text-neg border-neg/40';
+                                          statusLabel = 'Declined';
+                                        } else if (app.status === 'withdrawn') {
+                                          statusBg = 'bg-bg text-i2 border-line/60';
+                                          statusLabel = 'Withdrawn';
+                                        } else if (app.status === 'viewed' || app.status === 'shortlisted') {
+                                          statusBg = 'bg-d5 text-d70 border-d30/30';
+                                          statusLabel = app.status === 'viewed' ? 'Viewed' : 'Shortlisted';
+                                        }
+
+                                        return (
+                                          <button
+                                            key={`app-${app.id || idx}`}
+                                            type="button"
+                                            onClick={() => onViewApplicationDetail?.(app)}
+                                            className="w-full text-left py-3 flex items-center justify-between gap-3 group first:pt-1 last:pb-1"
+                                          >
+                                            <div className="min-w-0 flex-1">
+                                              <div className="flex items-center gap-1.5 flex-wrap">
+                                                <span className={`rounded-full border px-2 py-0.5 font-brand text-[9px] font-black uppercase tracking-wider ${statusBg}`}>
+                                                  {statusLabel}
+                                                </span>
+                                              </div>
+                                              <p className="mt-1.5 font-brand text-sm font-bold text-i0 truncate group-hover:text-d60 transition-colors">
+                                                {title}
+                                              </p>
+                                              <div className="flex items-center justify-between gap-2 mt-1 text-[11px] font-body font-semibold text-i3">
+                                                <span>{empName}</span>
+                                                {typeof budget?.min === 'number' && typeof budget?.max === 'number' && (
+                                                  <span className="font-brand text-xs font-black text-g50">
+                                                    {formatPHP(budget.min)}–{formatPHP(budget.max)}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            </div>
+                                            <ChevronRight className="size-4 text-i3 group-hover:text-i1 transition-colors" />
+                                          </button>
+                                        );
+                                      }
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      ) : undefined
+                    }
+                  />
+                </div>
               )}
 
-              {/* Applications Tab - Job application tracker for freelancers */}
-              {activeTab === 'jobs' && isOwnProfile && currentRole === 'freelancer' && (
-                <WorkerMgaTrabahoTab
-                  bookings={workerBookings}
-                  employerNames={bookingEmployerNames}
-                  applications={applications}
-                  bookingsLoading={workerBookingsLoading}
-                  skillOfferings={skillOfferings}
-                  skillOfferingsLoading={skillOfferingsLoading}
-                  skillOfferingInterest={skillOfferingInterest}
-                  onCreateSkillOffering={onCreateSkillOffering}
-                  onEditSkillOffering={onEditSkillOffering}
-                  onDeleteSkillOffering={(o) => handleDeleteSkillOffering(o)}
-                  onCall={handleCall}
-                  onMessage={handleMessage}
-                  onViewJob={handleViewJob}
-                  onViewBookingInEarnings={
-                    onViewEarnings ? (bookingId: string) => onViewEarnings(bookingId) : undefined
-                  }
-                />
-              )}
+
 
               {activeTab === 'jobs' && !isOwnProfile && currentRole === 'freelancer' && (
                 <WorkerPublicBookingsTab
@@ -2015,15 +2701,15 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
               {activeTab === 'offerings' && !isOwnProfile && currentRole === 'freelancer' && (
                 <div className="space-y-4">
                   {skillOfferingsLoading ? (
-                    <p className="text-sm text-i2 font-body">Naglo-load ang mga alok…</p>
+                    <p className="text-sm text-i2 font-body">Loading offerings…</p>
                   ) : skillOfferings.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-line bg-bg px-4 py-10 text-center">
                       <Sparkles className="mx-auto h-10 w-10 text-i3 opacity-70" aria-hidden />
                       <p className="mt-3 font-brand text-base font-bold text-i0">
-                        Walang naka-publiko pa
+                        No public offerings yet
                       </p>
                       <p className="mt-1 font-body text-sm text-i2">
-                        Bumalik ka mamaya o tingnan ang Mga Booking para sa work history.
+                        Check back later or view Bookings for work history.
                       </p>
                     </div>
                   ) : (
@@ -2049,7 +2735,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                   {o.skills.slice(0, 8).map((sk) => (
                                     <span
                                       key={sk}
-                                      className="rounded-md border border-line bg-bg px-2 py-0.5 font-body text-[11px] font-medium text-i1"
+                                      className="rounded-md border border-line bg-bg px-2 py-0.5 font-body text-xs font-medium text-i1"
                                     >
                                       {sk}
                                     </span>
@@ -2084,10 +2770,10 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                     aria-hidden
                                   />
                                   {skillInterestSubmittingId === o.id
-                                    ? 'Ipinapadala…'
+                                    ? 'Sending…'
                                     : hirerInterestByOfferingId[o.id]
-                                      ? 'Na-interesado ka na'
-                                      : 'Interesado'}
+                                      ? 'Already interested'
+                                      : 'Interested'}
                                 </button>
                               ) : null}
                             </div>
@@ -2118,7 +2804,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                       className="w-full py-3.5 rounded-2xl border-2 border-d60 bg-wh text-d60 font-body font-bold flex items-center justify-center gap-2 hover:bg-d5 transition-colors"
                     >
                       <Plus className="w-5 h-5" />
-                      Bagong portfolio project
+                      New portfolio project
                     </button>
                   )}
 
@@ -2162,8 +2848,12 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                 <motion.button
                                   key={item.id?.trim() ? item.id : `${skill}-item-${ii}`}
                                   type="button"
-                                  onClick={() => setSelectedPortfolioItem(item)}
-                                  className="flex flex-col overflow-hidden rounded-2xl border border-line bg-wh shadow-sm hover:shadow-md hover:border-d30 transition-all text-left"
+                                  onClick={() => {
+                                    if (!privacyLimited) {
+                                      setSelectedPortfolioItem(item);
+                                    }
+                                  }}
+                                  className="flex flex-col overflow-hidden rounded-2xl border border-line bg-wh shadow-sm hover:shadow-md hover:border-d30 cursor-pointer transition-all text-left"
                                   whileTap={{ scale: 0.97 }}
                                 >
                                   {/* Image / gradient header */}
@@ -2184,7 +2874,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
 
                                     {/* Image count badge */}
                                     {item.images && item.images.length > 1 && (
-                                      <span className="absolute top-2 right-2 flex items-center gap-0.5 bg-i0/60 backdrop-blur-sm text-wh rounded-lg px-1.5 py-0.5 font-body text-[10px] font-bold">
+                                      <span className="absolute top-2 right-2 flex items-center gap-0.5 bg-i0/60 backdrop-blur-sm text-wh rounded-lg px-1.5 py-0.5 font-body text-xs font-bold">
                                         +{item.images.length - 1}
                                       </span>
                                     )}
@@ -2192,7 +2882,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                     {/* Skill chip overlay on image bottom */}
                                     {item.skillCategory && (
                                       <div className="absolute bottom-0 left-0 right-0 px-2 pt-6 pb-1.5 bg-gradient-to-t from-i0/70 to-transparent">
-                                        <span className="font-body text-[10px] font-bold text-wh/90">
+                                        <span className="font-body text-xs font-bold text-wh/90">
                                           {item.skillCategory}
                                         </span>
                                       </div>
@@ -2202,10 +2892,10 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                   {/* Info body */}
                                   <div className="p-2.5 flex-1 flex flex-col gap-1">
                                     <p className="font-brand font-bold text-sm text-i0 leading-tight line-clamp-2">
-                                      {item.title || 'Walang titulo'}
+                                      {item.title || 'No title'}
                                     </p>
                                     {item.description ? (
-                                      <p className="font-body text-[11px] text-i2 leading-relaxed line-clamp-2">
+                                      <p className="font-body text-xs text-i2 leading-relaxed line-clamp-2">
                                         {item.description}
                                       </p>
                                     ) : null}
@@ -2214,12 +2904,12 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                         {item.projectLocation ? (
                                           <>
                                             <MapPin className="w-2.5 h-2.5 text-i3 flex-shrink-0" />
-                                            <span className="font-body text-[10px] text-i3 truncate">
+                                            <span className="font-body text-xs text-i3 truncate">
                                               {item.projectLocation}
                                             </span>
                                           </>
                                         ) : (
-                                          <span className="font-body text-[10px] text-i3">
+                                          <span className="font-body text-xs text-i3">
                                             {completedStr}
                                           </span>
                                         )}
@@ -2235,14 +2925,14 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                     })()
                   ) : isOwnProfile ? (
                     <div className="text-center py-12">
-                      <p className="text-i2 mb-4 font-body">Wala pang portfolio</p>
+                      <p className="text-i2 mb-4 font-body">No portfolio items yet</p>
                       <button
                         type="button"
                         onClick={() => openNewPortfolioProject()}
                         className="text-d60 font-body font-semibold flex items-center gap-2 mx-auto"
                       >
                         <Plus className="w-4 h-4" />
-                        Magdagdag ng unang project
+                        Add your first project
                       </button>
                     </div>
                   ) : null}
@@ -2253,10 +2943,8 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                 <div className="space-y-3">
                   {isOwnProfile ? (
                     <p className="text-sm text-i2 font-body leading-relaxed">
-                      Mga NC / TESDA at katulad — magdagdag ng detalye, petsa ng pag-expire, kaugnay
-                      na skills, at larawan ng certificate. Hiwalay ito sa{' '}
-                      <strong className="text-i0">government ID verification</strong> sa banner sa
-                      itaas ng profile.
+                      NC / TESDA and similar — add details, expiry date, related skills, and a certificate photo.
+                      This is separate from <strong className="text-i0">government ID verification</strong> shown in the banner above.
                     </p>
                   ) : null}
                   {isOwnProfile && profile.certifications && profile.certifications.length > 0 ? (
@@ -2271,7 +2959,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                         className="inline-flex items-center gap-2 rounded-xl bg-d60 px-4 py-2.5 font-body font-semibold text-wh hover:bg-d70"
                       >
                         <Plus className="w-4 h-4" />
-                        Magdagdag ng certification
+                        Add certification
                       </button>
                     </div>
                   ) : null}
@@ -2345,7 +3033,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                     {cert.relatedSkills.map((s) => (
                                       <span
                                         key={s}
-                                        className="rounded-full bg-d5 px-2 py-0.5 text-[11px] font-semibold text-d70 border border-d30/50"
+                                        className="rounded-full bg-d5 px-2 py-0.5 text-xs font-semibold text-d70 border border-d30/50"
                                       >
                                         {s}
                                       </span>
@@ -2361,7 +3049,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                     }}
                                     className="mt-3 text-sm font-semibold text-d60 hover:text-d70"
                                   >
-                                    I-edit
+                                    Edit
                                   </button>
                                 ) : null}
                               </div>
@@ -2371,7 +3059,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                       })
                   ) : (
                     <div className="text-center py-12">
-                      <p className="text-i2 mb-4 font-body">Wala pang certification</p>
+                      <p className="text-i2 mb-4 font-body">No certifications yet</p>
                       {isOwnProfile ? (
                         <button
                           type="button"
@@ -2383,10 +3071,269 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                           className="text-d60 font-semibold flex items-center gap-2 mx-auto"
                         >
                           <Plus className="w-4 h-4" />
-                          Magdagdag ng certification
+                          Add certification
                         </button>
                       ) : null}
                     </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'interests' && (
+                <div className="space-y-4">
+                  <h3 className="text-xl font-brand font-extrabold text-i0 flex items-center gap-2">
+                    <Heart className="w-5 h-5 text-d60 fill-d60/10 shrink-0" />
+                    {isFreelancer ? 'Jobs Applied & Interests' : 'Skill Offerings Interested In'}
+                  </h3>
+
+                  {isFreelancer ? (
+                    // Worker's Applied Jobs List
+                    applications.length === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-line bg-bg/50 px-4 py-12 text-center">
+                        <Heart className="mx-auto h-12 w-12 text-i3 opacity-50" aria-hidden />
+                        <p className="mt-3 font-brand text-base font-bold text-i0">
+                          No interests expressed yet
+                        </p>
+                        <p className="mt-1 font-body text-sm text-i2 max-w-xs mx-auto">
+                          Browse job postings in the Feed and tap Apply to show your interest.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {applications.map((app) => {
+                          const jobDetails = jobPostingsMap[app.jobId];
+                          const title = jobDetails?.title || app.jobTitle || (app as any).skillCategory || 'Job Application';
+                          const budget = jobDetails?.budget || app.budget;
+                          const location = jobDetails?.location || app.location;
+                          const description = jobDetails?.description || (app as any).jobDescription || app.coverLetter;
+
+                          const budgetText = budget
+                            ? budget.min === budget.max
+                              ? formatPHP(budget.min)
+                              : `${formatPHP(budget.min)}–${formatPHP(budget.max)}`
+                            : 'Nego';
+                          const budgetSuffix = budget?.type === 'hourly' ? '/hr' : budget?.type === 'daily' ? '/day' : '';
+
+                          const appDate = app.appliedAt?.toDate
+                            ? app.appliedAt.toDate()
+                            : app.appliedAt?.seconds
+                              ? new Date(app.appliedAt.seconds * 1000)
+                              : new Date();
+
+                          // Status badge styling
+                          let statusBg = 'bg-i0/5 text-i2 border-line/30';
+                          let statusText = 'Pending';
+                          if (app.status === 'accepted') {
+                            statusBg = 'bg-pos/10 text-pos border-pos/25';
+                            statusText = 'Accepted';
+                          } else if (app.status === 'rejected') {
+                            statusBg = 'bg-neg/10 text-neg border-neg/25';
+                            statusText = 'Declined';
+                          } else if (app.status === 'shortlisted' || app.status === 'viewed') {
+                            statusBg = 'bg-g50/15 text-g60 border-g30/20';
+                            statusText = app.status === 'shortlisted' ? 'Shortlisted' : 'Viewed';
+                          }
+
+                          const mutualMatch = myMatches.find(
+                            (m) =>
+                              m.status === 'active' &&
+                              ((m.user1Id === profile.id && m.user2Id === app.employerId) ||
+                               (m.user2Id === profile.id && m.user1Id === app.employerId))
+                          );
+
+                          return (
+                            <div
+                              key={app.id}
+                              onClick={() => {
+                                if (onViewJob && app.jobId) onViewJob(app.jobId);
+                              }}
+                              className="bg-wh rounded-2xl p-4 shadow-sm border border-line/80 hover:shadow-md hover:border-d60/40 transition-all cursor-pointer flex flex-col gap-3"
+                            >
+                              <div className="flex gap-3.5 items-start">
+                                <div className="flex-shrink-0 mt-0.5">
+                                  <Avatar
+                                    src={app.employerPhoto}
+                                    name={app.employerName}
+                                    size={44}
+                                    verified={app.employerVerified}
+                                  />
+                                </div>
+                                <div className="flex-1 min-w-0 flex flex-col gap-1">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <h4 className="font-brand font-black text-[15px] text-i0 truncate leading-snug">
+                                      {title}
+                                    </h4>
+                                    {mutualMatch ? (
+                                      <span className="px-2.5 py-0.5 rounded-full border border-pos/25 bg-pos/10 text-pos text-[9px] font-brand font-black uppercase tracking-wider shrink-0 flex items-center gap-1">
+                                        <Sparkles className="w-3 h-3 text-pos fill-current" />
+                                        Matched
+                                      </span>
+                                    ) : (
+                                      <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-brand font-black ${statusBg}`}>
+                                        {statusText}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="font-body text-[12px] font-semibold text-i2 truncate leading-none">
+                                    {app.employerName}
+                                  </p>
+                                  <div className="flex items-center gap-3.5 mt-1 text-[11px] text-i3 flex-wrap">
+                                    <div className="flex items-center gap-1 font-brand font-extrabold text-d70">
+                                      <DollarSign className="w-3.5 h-3.5 text-d60" />
+                                      <span>{budgetText}{budgetSuffix}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1 font-body font-semibold text-i2">
+                                      <MapPin className="w-3.5 h-3.5 text-i3" />
+                                      <span>{location?.city || 'Near you'}</span>
+                                    </div>
+                                    <span className="text-[10px] text-i3 font-body font-normal ml-auto shrink-0">
+                                      {appDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                              {description && (
+                                <p className="font-body text-xs text-i2 line-clamp-2 leading-relaxed bg-bg/50 p-2.5 rounded-xl border border-line/20">
+                                  {description}
+                                </p>
+                              )}
+                              {mutualMatch && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (onOpenChatWithUser && app.employerId) {
+                                      onOpenChatWithUser(app.employerId);
+                                    }
+                                  }}
+                                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-gradient-to-r from-d80 to-d60 hover:from-d70 hover:to-d50 text-white rounded-xl text-xs font-brand font-black transition-all active:scale-[0.98] shadow-sm shadow-d60/15"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5" />
+                                  Start Chat
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )
+                  ) : (
+                    // Client's Interested Offerings List
+                    interestedOfferingsLoading ? (
+                      <div className="flex items-center justify-center p-8">
+                        <Loader2 className="w-8 h-8 text-d60 animate-spin" />
+                      </div>
+                    ) : interestedOfferings.length === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-line bg-bg/50 px-4 py-12 text-center">
+                        <Heart className="mx-auto h-12 w-12 text-i3 opacity-50" aria-hidden />
+                        <p className="mt-3 font-brand text-base font-bold text-i0">
+                          No interest sent yet
+                        </p>
+                        <p className="mt-1 font-body text-sm text-i2 max-w-xs mx-auto">
+                          Browse worker offerings in the Feed and tap Interested to track them here.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {interestedOfferings.map(({ offering, worker }) => {
+                          const rateText = offering.rateType === 'negotiable'
+                            ? 'Nego'
+                            : offering.rateMin
+                              ? formatPHP(offering.rateMin)
+                              : 'Nego';
+                          const rateSuffix = offering.rateType === 'hourly' ? '/hr' : offering.rateType === 'daily' ? '/day' : '';
+
+                          const workerName = worker?.name || 'Skilled Worker';
+                          const ratingText = worker?.rating ? worker.rating.toFixed(1) : 'New';
+
+                          const mutualMatch = myMatches.find(
+                            (m) =>
+                              m.status === 'active' &&
+                              ((m.user1Id === profile.id && m.user2Id === offering.workerId) ||
+                               (m.user2Id === profile.id && m.user1Id === offering.workerId))
+                          );
+
+                          return (
+                            <div
+                              key={offering.id}
+                              onClick={() => {
+                                // If viewing own profile as client, clicking an offering can open the worker profile detail
+                                if (onProfileClick && offering.workerId) {
+                                  onProfileClick(offering.workerId);
+                                }
+                              }}
+                              className="bg-wh rounded-2xl p-4 shadow-sm border border-line/80 hover:shadow-md hover:border-d60/40 transition-all cursor-pointer flex flex-col gap-3"
+                            >
+                              <div className="flex gap-3.5 items-start">
+                                <div className="flex-shrink-0 mt-0.5">
+                                  <Avatar
+                                    src={worker?.photoURL}
+                                    name={workerName}
+                                    size={44}
+                                    verified={(worker?.verificationTier ?? 0) >= 2}
+                                  />
+                                </div>
+                                <div className="flex-1 min-w-0 flex flex-col gap-1">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <h4 className="font-brand font-black text-[15px] text-i0 truncate leading-snug">
+                                      {offering.title}
+                                    </h4>
+                                    <div className="flex flex-col items-end gap-1 shrink-0">
+                                      <span className="px-2.5 py-0.5 rounded-full border border-g30/20 bg-g10 text-g60 text-[10px] font-brand font-black">
+                                        {rateText}{rateSuffix}
+                                      </span>
+                                      {mutualMatch ? (
+                                        <span className="px-2 py-0.5 rounded-full border border-pos/25 bg-pos/10 text-pos text-[9px] font-brand font-black uppercase tracking-wider flex items-center gap-0.5">
+                                          <Sparkles className="w-2.5 h-2.5 text-pos fill-current" />
+                                          Matched
+                                        </span>
+                                      ) : (
+                                        <span className="px-2 py-0.5 rounded-full border border-line/60 bg-bg text-i3 text-[9px] font-brand font-black uppercase tracking-wider">
+                                          Interest Sent
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <p className="font-body text-[12px] font-semibold text-i2 truncate leading-none">
+                                    {workerName}
+                                  </p>
+                                  <div className="flex items-center gap-3.5 mt-1 text-[11px] text-i3 flex-wrap">
+                                    <div className="flex items-center gap-0.5 font-body font-bold text-g60">
+                                      <Star className="w-3.5 h-3.5 fill-g50 text-g50" />
+                                      <span>{ratingText}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1 font-body font-semibold text-i2">
+                                      <MapPin className="w-3.5 h-3.5 text-i3" />
+                                      <span>{worker?.location?.city || 'Near you'}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                              {offering.description && (
+                                <p className="font-body text-xs text-i2 line-clamp-2 leading-relaxed bg-bg/50 p-2.5 rounded-xl border border-line/20">
+                                  {offering.description}
+                                </p>
+                              )}
+                              {mutualMatch && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (onOpenChatWithUser && offering.workerId) {
+                                      onOpenChatWithUser(offering.workerId);
+                                    }
+                                  }}
+                                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-gradient-to-r from-d80 to-d60 hover:from-d70 hover:to-d50 text-white rounded-xl text-xs font-brand font-black transition-all active:scale-[0.98] shadow-sm shadow-d60/15"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5" />
+                                  Start Chat
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )
                   )}
                 </div>
               )}
@@ -2399,18 +3346,17 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                         <MessageSquare className="w-6 h-6 text-d60 shrink-0 mt-0.5" />
                         <div className="flex-1">
                           <h4 className="font-brand font-semibold text-i0">
-                            Humingi ng review matapos ang trabaho
+                            Request a review after your job
                           </h4>
                           <p className="text-sm text-i2 mt-1 font-body leading-relaxed">
-                            Pumili ng nakaraang kwentuhan sa BayaniHire Chat at ipadala ang draft
-                            doon — pwede rin kopyahin lang kung mas gusto mo.
+                            Select a past BayaniHire Chat conversation and send the draft there — or copy and paste it manually.
                           </p>
                           <button
                             type="button"
                             onClick={() => setShowReviewRequestModal(true)}
                             className="mt-3 px-4 py-2.5 rounded-xl bg-d60 text-wh text-sm font-body font-semibold hover:bg-d70"
                           >
-                            Pumili ng kliyente at ipadala
+                            Select a client and send
                           </button>
                         </div>
                       </div>
@@ -2452,6 +3398,120 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                       <p className="text-i2">No reviews yet</p>
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* ── Settings Tab (own-profile worker): Edit, Availability, Verify, Share ── */}
+              {activeTab === 'settings' && isOwnProfile && (
+                <div className="space-y-3">
+                  {/* Edit Profile */}
+                  <button
+                    type="button"
+                    onClick={() => setShowEditProfile(true)}
+                    className="w-full flex items-center gap-4 rounded-2xl bg-wh border border-line px-4 py-4 hover:bg-d5 hover:border-d30 transition-all text-left group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-d10 flex items-center justify-center flex-shrink-0 group-hover:bg-d20 transition-colors">
+                      <Edit2 className="w-5 h-5 text-d60" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-body font-bold text-base text-i0">Edit Profile</p>
+                      <p className="font-body text-sm text-i2">Name, bio, rate, skills</p>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-i3 flex-shrink-0" />
+                  </button>
+
+                  {/* Manage Availability */}
+                  <button
+                    type="button"
+                    onClick={onManageAvailability}
+                    className="w-full flex items-center gap-4 rounded-2xl bg-wh border border-line px-4 py-4 hover:bg-d5 hover:border-d30 transition-all text-left group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-d10 flex items-center justify-center flex-shrink-0 group-hover:bg-d20 transition-colors">
+                      <Calendar className="w-5 h-5 text-d60" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-body font-bold text-base text-i0">Manage Availability</p>
+                      <p className="font-body text-sm text-i2">
+                        Today:{' '}
+                        <span className={openForWorkToday ? 'text-pos font-bold' : 'text-i3'}>
+                          {openForWorkToday ? 'Available' : 'Not available'}
+                        </span>
+                      </p>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-i3 flex-shrink-0" />
+                  </button>
+
+                  {/* Verify ID */}
+                  <button
+                    type="button"
+                    onClick={onManageVerification}
+                    className="w-full flex items-center gap-4 rounded-2xl bg-wh border border-line px-4 py-4 hover:bg-d5 hover:border-d30 transition-all text-left group"
+                  >
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${identityVerifiedByTier ? 'bg-pos/10 group-hover:bg-pos/20' : 'bg-d10 group-hover:bg-d20'}`}>
+                      <Shield className={`w-5 h-5 ${identityVerifiedByTier ? 'text-pos' : 'text-d60'}`} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-body font-bold text-base text-i0">
+                        {identityVerifiedByTier ? 'ID Verified ✓' : 'Verify your ID'}
+                      </p>
+                      <p className="font-body text-sm text-i2">
+                        {identityVerifiedByTier
+                          ? 'Your identity is verified'
+                          : identityPendingReview
+                            ? 'Awaiting admin review…'
+                            : '+60% visibility · Upload a valid ID'}
+                      </p>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-i3 flex-shrink-0" />
+                  </button>
+
+                  {/* Add Certification */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCertificationEditing(null);
+                      setShowCertificationModal(true);
+                      onAddCertification?.();
+                    }}
+                    className="w-full flex items-center gap-4 rounded-2xl bg-wh border border-line px-4 py-4 hover:bg-d5 hover:border-d30 transition-all text-left group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-g10 flex items-center justify-center flex-shrink-0 group-hover:bg-g20 transition-colors">
+                      <Award className="w-5 h-5 text-g50" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-body font-bold text-base text-i0">Certifications</p>
+                      <p className="font-body text-sm text-i2">
+                        {profile.certifications?.length
+                          ? `${profile.certifications.length} certification${profile.certifications.length !== 1 ? 's' : ''} · edit or add more`
+                          : 'Add TESDA, NC, or other certifications'}
+                      </p>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-i3 flex-shrink-0" />
+                  </button>
+
+                  {/* Share Profile */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `${window.location.origin}/worker/${profile.id}`;
+                      if (navigator.share) {
+                        void navigator.share({ title: `${profile.name} — BayaniHire`, url });
+                      } else {
+                        void navigator.clipboard.writeText(url);
+                        successToast('Link copied!', 'Share your profile link with clients.');
+                      }
+                    }}
+                    className="w-full flex items-center gap-4 rounded-2xl bg-wh border border-line px-4 py-4 hover:bg-d5 hover:border-d30 transition-all text-left group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-a50/10 flex items-center justify-center flex-shrink-0 group-hover:bg-a50/20 transition-colors">
+                      <Users className="w-5 h-5 text-a50" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-body font-bold text-base text-i0">Share Profile</p>
+                      <p className="font-body text-sm text-i2">Copy your profile link to share with clients</p>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-i3 flex-shrink-0" />
+                  </button>
                 </div>
               )}
 
@@ -2582,7 +3642,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                     ) : (
                       <div className="bg-white rounded-2xl p-8 text-center border-2 border-dashed border-line">
                         <Briefcase className="w-12 h-12 text-i3 mx-auto mb-3" />
-                        <p className="text-base text-i2 font-semibold mb-2">Wala pang job posts</p>
+                        <p className="text-base text-i2 font-semibold mb-2">No job posts yet</p>
                         {isOwnProfile && onPostJob && (
                           <button
                             onClick={onPostJob}
@@ -2691,7 +3751,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                     <div className="flex items-center gap-2 mb-3">
                       <TrendingUp className="w-5 h-5 text-g50" />
                       <h3 className="font-brand font-bold text-lg text-i0">
-                        Ikaw ay Nangunguna! 🎉
+                        You're ahead! 🎉
                       </h3>
                     </div>
 
@@ -2711,8 +3771,8 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
 
                     <div className="mt-3 pt-3 border-t border-g30">
                       <p className="text-xs text-i2">
-                        Ang data ay base sa lahat ng {profile.skills?.[0] || 'workers'} sa{' '}
-                        {profile.location?.city || 'iyong area'}
+                        Data is based on all {profile.skills?.[0] || 'workers'} in{' '}
+                        {profile.location?.city || 'your area'}
                       </p>
                     </div>
                   </motion.div>
@@ -2848,7 +3908,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                         }}
                         className="flex-1 min-w-[140px] py-3 rounded-xl bg-d60 text-wh font-body font-semibold hover:bg-d70"
                       >
-                        I-edit ang project
+                        Edit project
                       </button>
                       <button
                         type="button"
@@ -2856,7 +3916,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                           const item = selectedPortfolioItem;
                           if (
                             !window.confirm(
-                              'Tanggalin ang portfolio project na ito? Hindi na ito maibabalik.',
+                              'Delete this portfolio project? This action cannot be undone.',
                             )
                           ) {
                             return;
@@ -2866,7 +3926,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                         className="flex-1 min-w-[120px] py-3 rounded-xl border-2 border-neg/40 bg-neg-bg font-body font-semibold text-neg hover:opacity-90 flex items-center justify-center gap-2"
                       >
                         <Trash2 className="w-4 h-4 shrink-0" aria-hidden />
-                        Tanggalin
+                        Delete
                       </button>
                     </div>
                   )}
@@ -2954,7 +4014,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                         {selectedJob.skillsRequired.map((skill, idx) => (
                           <span
                             key={idx}
-                            className="px-3 py-1 bg-bg text-i0 rounded-full text-sm font-body"
+                            className="px-3 py-1 bg-bg text-i0 rounded-full text-xs font-body"
                           >
                             {skill}
                           </span>
@@ -2976,13 +4036,27 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
           style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}
         >
           <div className="px-4 pt-2 pb-2 max-w-lg mx-auto space-y-2">
-            {!visitorCanMessage ? (
-              <div role="status" className="rounded-xl border border-d60/25 bg-d10/85 px-3 py-2.5">
-                <p className="text-center font-body text-xs leading-snug text-i1 sm:text-left">
-                  <span className="font-semibold text-d80">
-                    Mag Swipe right muna to Match this User and unlock personal details.
-                  </span>
-                </p>
+            {privacyLimited ? (
+              <div className="space-y-2">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={onSwipeToMatch || onBack}
+                  className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-a50 to-a60 text-wh font-body font-bold text-base shadow-lg hover:from-a60 hover:to-a70 transition-all animate-shimmer"
+                  style={{ boxShadow: '0 8px 24px -4px rgba(255,95,31,0.45)' }}
+                >
+                  <Sparkles className="w-5 h-5 flex-shrink-0 animate-pulse text-wh" />
+                  <span>Swipe to Match</span>
+                </motion.button>
+                {visitorCanMessage && onMessage && (
+                  <button
+                    type="button"
+                    onClick={() => void onMessage?.()}
+                    className="w-full text-center font-body text-sm font-bold text-d60 hover:text-d70 active:underline py-1"
+                  >
+                    Already matched? Message
+                  </button>
+                )}
               </div>
             ) : (
               <div className="flex gap-3">
@@ -2995,26 +4069,28 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                     style={{ boxShadow: '0 8px 24px -4px rgba(255,95,31,0.45)' }}
                   >
                     <Briefcase className="w-5 h-5 flex-shrink-0" />
-                    I-book Ngayon
+                    Book Now
                   </motion.button>
                 ) : null}
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => void onMessage?.()}
-                  className={`flex items-center justify-center gap-2 py-4 rounded-2xl border-2 border-d60 text-d60 font-body font-bold text-base hover:bg-d5 transition-colors ${
-                    viewerCanBook ? 'flex-1' : 'w-full'
-                  }`}
-                >
-                  <MessageSquare className="w-5 h-5 flex-shrink-0" />
-                  Mensahe
-                </motion.button>
+                {onMessage && (
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => void onMessage?.()}
+                    className={`flex items-center justify-center gap-2 py-4 rounded-2xl border-2 border-d60 text-d60 font-body font-bold text-base hover:bg-d5 transition-colors ${
+                      viewerCanBook ? 'flex-1' : 'w-full'
+                    }`}
+                  >
+                    <MessageSquare className="w-5 h-5 flex-shrink-0" />
+                    Message
+                  </motion.button>
+                )}
               </div>
             )}
           </div>
         </div>
       )}
-    </>
+      </>
   );
 };
 

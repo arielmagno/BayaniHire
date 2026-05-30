@@ -7,7 +7,7 @@
  */
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { Handshake, Home, MessageCircle, Plus, Sparkles, User } from 'lucide-react';
+import { Handshake, Home, MessageCircle, Plus, Sparkles, User, Wrench } from 'lucide-react';
 import type { FC } from 'react';
 import { cn } from '../../lib/utils';
 
@@ -36,8 +36,8 @@ const HIRER_CENTER = {
 
 const WORKER_CENTER = {
   id: 'mag-post' as Tab,
-  Icon: Sparkles,
-  label: 'Alok',
+  Icon: Wrench,
+  label: 'Publish Service',
   isCenter: true,
 };
 

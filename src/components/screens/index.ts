@@ -66,6 +66,7 @@ export { MatchesListWrapperV2 } from './MatchesListWrapper.v2';
 export { PasabogBroadcast } from './PasabogBroadcast';
 export { PhotoUploadModal } from './PhotoUploadModal';
 export { QRCheckin } from './QRCheckin';
+export { ClientPinVerifyModal } from './ClientPinVerifyModal';
 export { SwipeActions } from './SwipeActions.v2';
 export { SwipeCard } from './SwipeCard.v2';
 export { SwipeFilterBar } from './SwipeFilterBar';
@@ -100,3 +101,10 @@ export { ApplicantJobPostingScreen } from './ApplicantJobPostingScreen';
 export { PostJobScreen } from './PostJobScreen';
 export { SkillOfferingWizardScreen } from './SkillOfferingWizardScreen';
 export { SkillInterestInboxScreen } from './SkillInterestInboxScreen';
+export { ServiceOfferingDetailScreen } from './ServiceOfferingDetailScreen';
+export { WorkerJobDetailScreen } from './WorkerJobDetailScreen';
+
+// Feed View (Experimental)
+export { FeedView } from './FeedView.v2';
+export { FeedDetailModal } from './FeedDetailModal';
+export type { FeedItemData } from './FeedDetailModal';

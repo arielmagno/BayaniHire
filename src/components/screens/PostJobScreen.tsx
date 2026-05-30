@@ -18,7 +18,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button, LocationMapPreview, MicDictationButton, useErrorToast, useSuccessToast } from '../ui';
 import { Confetti } from '../ui/Confetti';
 import { JobPostSuccessModal } from '../ui/JobPostSuccessModal';
-import { ALL_SKILLS, SKILLS_DATABASE, type SkillCategory } from '../../constants/skillsCatalog';
+import { ALL_SKILLS, SKILLS_DATABASE, type SkillCategory, getSkillSuggestions } from '../../constants/skillsCatalog';
 import type { NominatimHit } from '../../lib/nominatimGeocode';
 import { searchPhilippinesPlaces } from '../../lib/nominatimGeocode';
 
@@ -70,6 +70,11 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
+  const [activeSearchFocus, setActiveSearchFocus] = useState(false);
+
+  const searchSuggestions = useMemo(() => {
+    return getSkillSuggestions(searchQuery);
+  }, [searchQuery]);
 
   const [formData, setFormData] = useState<JobFormData>({
     title: '',
@@ -435,40 +440,61 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
               )}
 
               {/* Search Bar */}
-              <div className="bg-white rounded-2xl shadow-lg overflow-hidden border-2 border-a50/20">
-                <div className="flex items-center gap-3 px-4 py-3">
-                  <Search className="w-5 h-5 text-a50" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search skills..."
-                    className="flex-1 text-base font-medium border-0 focus:outline-none bg-transparent placeholder:text-i3"
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => {
-                        setSearchQuery('');
-                        setSelectedCategory(null);
-                      }}
-                      className="text-i2 hover:text-i0 transition-colors"
+              <div className="relative z-20">
+                <div className="bg-white rounded-2xl shadow-lg overflow-hidden border-2 border-a50/20">
+                  <div className="relative h-12 flex items-center px-4">
+                    <Search className="w-5 h-5 text-a50 mr-2 shrink-0 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onFocus={() => setActiveSearchFocus(true)}
+                      onBlur={() => setTimeout(() => setActiveSearchFocus(false), 200)}
+                      placeholder="Search skills..."
+                      className="flex-1 h-full text-base font-medium border-0 focus:outline-none bg-transparent placeholder:text-i3 text-i0"
+                    />
+                    {searchQuery && (
+                      <button
+                        onClick={() => {
+                          setSearchQuery('');
+                          setSelectedCategory(null);
+                        }}
+                        className="text-i2 hover:text-i0 transition-colors shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Add Custom Skill - Only show when typing and no results */}
+                  {searchQuery && filteredSkills.length === 0 && (
+                    <motion.button
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      onClick={() => addSkill(searchQuery)}
+                      className="w-full px-4 py-3 bg-gradient-to-r from-a50 to-a60 text-white font-bold text-sm flex items-center justify-center gap-2 hover:from-a60 hover:to-a50 transition-all"
                     >
-                      <X className="w-4 h-4" />
-                    </button>
+                      <Plus className="w-4 h-4" />
+                      Add "{searchQuery}" as custom skill
+                    </motion.button>
                   )}
                 </div>
 
-                {/* Add Custom Skill - Only show when typing and no results */}
-                {searchQuery && filteredSkills.length === 0 && (
-                  <motion.button
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    onClick={() => addSkill(searchQuery)}
-                    className="w-full px-4 py-3 bg-gradient-to-r from-a50 to-a60 text-white font-bold text-sm flex items-center justify-center gap-2 hover:from-a60 hover:to-a50 transition-all"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Add "{searchQuery}" as custom skill
-                  </motion.button>
+                {/* Autocomplete Suggestions dropdown */}
+                {activeSearchFocus && searchSuggestions.length > 0 && (
+                  <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-[130] bg-wh border border-line/60 rounded-2xl shadow-xl overflow-hidden pointer-events-auto">
+                    {searchSuggestions.map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onMouseDown={() => addSkill(suggestion)}
+                        className="w-full text-left px-4 py-3 hover:bg-d5 border-b border-line/30 last:border-b-0 font-body text-sm text-i1 flex items-center gap-2.5 transition-colors"
+                      >
+                        <Search className="w-4 h-4 text-i3" />
+                        <span>{suggestion}</span>
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
 

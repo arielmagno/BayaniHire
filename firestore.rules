@@ -79,25 +79,23 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAdmin() ||
         (request.auth.uid == userId && (
-          // Action: Update Contact Details
-          (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phoneNumber', 'address'])) ||
-          // Action: Wallet Transaction (Credits)
-          (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['kbCreditBalance'])) ||
-          // Action: V2 Profile Updates (any profile fields)
-          incoming().diff(existing()).affectedKeys().hasAny([
-            'accountType', 'isAvailable', 'availability', 'availabilityCalendar', 'lastActive',
-            'portfolioItems', 'bio', 'tagline', 'skills', 'location', 'hourlyRate', 'dailyRate', 'dailyRateMax', 'dailyRateMode',
-            'preferredPaymentMethod', 'yearsOfExperience',
-            'photoURL', 'name', 'certifications', 'testimonials', 'workHistory',
-            'languages', 'serviceAreas', 'accentColor', 'paymentMethods', 
-            'companyInfo', 'totalJobsPosted', 'activeJobsCount', 'totalHires',
-            'rating', 'ratingAsHirer', 'reviewCount', 'totalEarnings',
-            'responseTime', 'completionRate', 'verificationTier',
-            'identityVerificationStatus', 'identityVerificationSubmittedAt',
-            'identityVerificationIdURL', 'identityVerificationRejectionReason',
-            'profileSetupDeferred', 'referralCode', 'referredBy', 'type',
-            'phone', 'contactAddress', 'pendingInvitations'
-          ])
+          // Option 1: Update Private Contact Details
+          (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phoneNumber', 'address', 'lastActive'])) ||
+          // Option 2: Wallet Transaction (Credits)
+          (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['kbCreditBalance', 'lastActive'])) ||
+          // Option 3: Identity Verification Submission
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['identityVerificationIdURL', 'identityVerificationStatus', 'identityVerificationSubmittedAt', 'identityVerificationRejectionReason', 'lastActive'])
+            && incoming().identityVerificationStatus == 'pending_review'
+          ) ||
+          // Option 4: General Profile Updates (can change any profile field, but CANNOT touch sensitive fields)
+          (
+            !incoming().diff(existing()).affectedKeys().hasAny([
+              'kbCreditBalance', 'status', 'isVerified', 'email', 'phoneNumber', 'address',
+              'rating', 'ratingAsHirer', 'reviewCount', 'totalEarnings', 'verificationTier',
+              'identityVerificationStatus', 'identityVerificationRejectionReason'
+            ])
+          )
         ))
       );
     }
@@ -611,7 +609,7 @@ service cloud.firestore {
       allow read: if isSignedIn();
       
       // Hiring managers can create jobs
-      allow create: if isSignedIn() && isEmailVerified() 
+      allow create: if isSignedIn() 
         && isValidJobPosting(incoming())
         && incoming().hirerId == request.auth.uid;
       
@@ -801,6 +799,27 @@ service cloud.firestore {
       
       // Users can delete their own presence (on sign out)
       allow delete: if isSignedIn() && userId == request.auth.uid;
+    }
+
+    // --- Notifications ---
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() > 0
+        && data.type in ['message', 'application_update', 'worker_interest']
+        && data.title is string && data.title.size() <= 200
+        && data.body is string && data.body.size() <= 1000
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    match /notifications/{notificationId} {
+      allow read, update: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn();
+      allow delete: if false;
+    }
+
+    // Collection Group rule for interests to support client interested offerings query
+    match /{path=**}/interests/{hirerId} {
+      allow read: if isSignedIn() && (request.auth.uid == hirerId || request.auth.uid == resource.data.hirerId);
     }
   }
 }

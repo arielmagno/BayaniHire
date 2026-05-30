@@ -14,6 +14,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { JobPosting } from '../../types/matching';
 import { Badge, Button, useErrorToast, useSuccessToast } from '../ui';
+import { ALL_SKILLS, getSkillSuggestions } from '../../constants/skillsCatalog';
 
 interface EditJobScreenProps {
   job: JobPosting;
@@ -154,8 +155,7 @@ const SKILLS_DATABASE = {
   ],
 };
 
-// Flatten all skills for auto-suggest
-const ALL_SKILLS = Object.values(SKILLS_DATABASE).flat();
+// Flatten all skills for auto-suggest (Not used locally anymore, using getSkillSuggestions)
 
 // ✅ REVAMP 2026: Reduced to 12 most popular skills
 const COMMON_SKILLS = [
@@ -188,6 +188,11 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
+  const [activeSearchFocus, setActiveSearchFocus] = useState(false);
+
+  const searchSuggestions = useMemo(() => {
+    return getSkillSuggestions(searchQuery);
+  }, [searchQuery]);
 
   // Pre-fill form with existing job data
   const [formData, setFormData] = useState<JobFormData>({
@@ -437,41 +442,62 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
               )}
 
               {/* Search Bar */}
-              <div className="bg-wh rounded-2xl shadow-lg overflow-hidden">
-                <div className="flex items-center gap-3 px-4 py-3 border-b border-i5">
-                  <Search className="w-5 h-5 text-i2" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search or add skill..."
-                    className="flex-1 text-base font-medium border-0 focus:outline-none bg-transparent placeholder:text-i3"
-                    autoFocus
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery('')}
-                      className="text-i2 hover:text-i0 transition-colors"
+              <div className="relative z-20">
+                <div className="bg-wh rounded-2xl shadow-lg overflow-hidden border border-line/50">
+                  <div className="relative h-12 flex items-center px-4">
+                    <Search className="w-5 h-5 text-i2 mr-2 shrink-0 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onFocus={() => setActiveSearchFocus(true)}
+                      onBlur={() => setTimeout(() => setActiveSearchFocus(false), 200)}
+                      placeholder="Search or add skill..."
+                      className="flex-1 h-full text-base font-medium border-0 focus:outline-none bg-transparent placeholder:text-i3 text-i0"
+                      autoFocus
+                    />
+                    {searchQuery && (
+                      <button
+                        onClick={() => setSearchQuery('')}
+                        className="text-i2 hover:text-i0 transition-colors shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Add Custom Skill Button */}
+                  {searchQuery && filteredSkills.length === 0 && (
+                    <motion.button
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      onClick={() => {
+                        addSkill(searchQuery);
+                        setSearchQuery('');
+                      }}
+                      className="w-full px-4 py-3 bg-gradient-to-r from-a50 to-a60 text-wh font-medium text-sm flex items-center justify-center gap-2 hover:from-a60 hover:to-a50 transition-all"
                     >
-                      <X className="w-4 h-4" />
-                    </button>
+                      <Plus className="w-4 h-4" />
+                      Add "{searchQuery}" as custom skill
+                    </motion.button>
                   )}
                 </div>
 
-                {/* Add Custom Skill Button */}
-                {searchQuery && filteredSkills.length === 0 && (
-                  <motion.button
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    onClick={() => {
-                      addSkill(searchQuery);
-                      setSearchQuery('');
-                    }}
-                    className="w-full px-4 py-3 bg-gradient-to-r from-a50 to-a60 text-wh font-medium text-sm flex items-center justify-center gap-2 hover:from-a60 hover:to-a50 transition-all"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Add "{searchQuery}" as custom skill
-                  </motion.button>
+                {/* Autocomplete Suggestions dropdown */}
+                {activeSearchFocus && searchSuggestions.length > 0 && (
+                  <div className="absolute top-[calc(100%+4px)] left-0 right-0 z-[130] bg-wh border border-line/60 rounded-2xl shadow-xl overflow-hidden pointer-events-auto">
+                    {searchSuggestions.map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onMouseDown={() => addSkill(suggestion)}
+                        className="w-full text-left px-4 py-3 hover:bg-d5 border-b border-line/30 last:border-b-0 font-body text-sm text-i1 flex items-center gap-2.5 transition-colors"
+                      >
+                        <Search className="w-4 h-4 text-i3" />
+                        <span>{suggestion}</span>
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
 

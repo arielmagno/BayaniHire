@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import React from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { useSuccessToast } from '../ui';
+import { useSuccessToast, useInfoToast, useErrorToast } from '../ui';
 import { ReferralProgramSection } from './ReferralProgramSection';
 
 interface SettingsScreenProps {
@@ -21,6 +21,8 @@ interface SettingsScreenProps {
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
   const { user, profile, signOut } = useAuth();
   const showSuccessToast = useSuccessToast();
+  const showInfoToast = useInfoToast();
+  const showErrorToast = useErrorToast();
 
   const handleSignOut = async () => {
     try {
@@ -31,7 +33,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
       );
     } catch (error) {
       console.error('Error signing out:', error);
-      alert('Failed to sign out. Please try again.');
+      showErrorToast('Failed to sign out', 'Subukan muli ang pag-sign out.');
     }
   };
 
@@ -39,16 +41,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onClose }) => {
     {
       title: 'Account',
       items: [
-        { icon: User, label: 'Profile Settings', action: () => alert('Coming soon') },
-        { icon: Shield, label: 'Privacy & Safety', action: () => alert('Coming soon') },
-        { icon: Bell, label: 'Notifications', action: () => alert('Coming soon') },
+        { icon: User, label: 'Profile Settings', action: () => showInfoToast('Malapit na!', 'Ang Profile Settings ay paparating na sa susunod na update.') },
+        { icon: Shield, label: 'Privacy & Safety', action: () => showInfoToast('Malapit na!', 'Ang Privacy & Safety settings ay paparating na sa susunod na update.') },
+        { icon: Bell, label: 'Notifications', action: () => showInfoToast('Malapit na!', 'Ang Notifications control ay paparating na sa susunod na update.') },
       ],
     },
     {
       title: 'Support',
       items: [
-        { icon: HelpCircle, label: 'Help Center', action: () => alert('Coming soon') },
-        { icon: FileText, label: 'Terms & Privacy', action: () => alert('Coming soon') },
+        { icon: HelpCircle, label: 'Help Center', action: () => showInfoToast('Malapit na!', 'Ang Help Center ay paparating na sa susunod na update.') },
+        { icon: FileText, label: 'Terms & Privacy', action: () => showInfoToast('Malapit na!', 'Ang Terms & Privacy ay paparating na sa susunod na update.') },
       ],
     },
   ];

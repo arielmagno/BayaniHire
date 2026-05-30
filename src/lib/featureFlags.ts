@@ -8,11 +8,14 @@
  * gates are active from day 1 to collect revenue data.
  */
 
-// ✅ REVAMP 2026: Enable payments immediately (not waiting for 1000 users)
-export const CURRENT_USER_COUNT = 0; // Tracked for analytics only
+// Track current user count for dynamic feature flagging
+export const CURRENT_USER_COUNT = 120; // Set current user count (below threshold for now)
 
-// Feature flag thresholds (no longer blocking payments)
-export const MONETIZATION_THRESHOLD = 0; // ✅ Changed from 1000 to 0
+// Feature flag thresholds: premium features activate after reaching 1,000 users
+export const MONETIZATION_THRESHOLD = 1000;
+
+// Dynamic flag helper
+const isBelowThreshold = CURRENT_USER_COUNT < MONETIZATION_THRESHOLD;
 
 /**
  * Feature Flags Configuration
@@ -20,51 +23,39 @@ export const MONETIZATION_THRESHOLD = 0; // ✅ Changed from 1000 to 0
 export const FEATURE_FLAGS = {
   /**
    * PAYMENTS_ENABLED
-   * ✅ REVAMP 2026: Enabled immediately to unlock revenue
-   *
-   * Active features:
-   * - ₱15 contact unlock fee
-   * - ₱49 SOS broadcast fee
-   * - ₱49-₱349 promoted listings
-   * - ₱99 Verified Pro badge
-   * - 5% escrow transaction fee
+   * Activates premium transaction processing and contact unlocking
    */
-  PAYMENTS_ENABLED: true, // ✅ Always enabled now
+  PAYMENTS_ENABLED: !isBelowThreshold,
 
   /**
    * DAILY_LIKE_LIMIT_ENFORCED
-   * Daily connection limits to drive premium upgrades
-   *
-   * Free tier: 5 connections/day
-   * Paid tier: Unlimited (₱49/week or ₱149/month)
+   * Limits connections for free tier to drive upgrades (only enforced after threshold)
    */
-  DAILY_LIKE_LIMIT_ENFORCED: true, // ✅ Always enforced
+  DAILY_LIKE_LIMIT_ENFORCED: !isBelowThreshold,
 
   /**
    * SHOW_PRICING_PAGE
-   * Pricing/upgrade options visible to all users
+   * Pricing/upgrade options visible to users
    */
-  SHOW_PRICING_PAGE: true, // ✅ Always visible
+  SHOW_PRICING_PAGE: true,
 
   /**
    * SHOW_EARLY_ACCESS_BADGE
-   * ✅ REVAMP: Disabled (no longer in "early access")
+   * Shows early access founding member benefits for the first 1,000 users
    */
-  SHOW_EARLY_ACCESS_BADGE: false, // ✅ No longer early access
+  SHOW_EARLY_ACCESS_BADGE: isBelowThreshold,
 
   /**
    * PREMIUM_FEATURES_FREE
-   * ✅ REVAMP: Disabled (freemium model active)
+   * When true, premium features are unlocked for free during early access
    */
-  PREMIUM_FEATURES_FREE: false, // ✅ Freemium model active
+  PREMIUM_FEATURES_FREE: isBelowThreshold,
 
   /**
    * UI_VERSION
-   * ✅ REVAMP 2026: V1 deleted, always use V2
-   *
-   * V2 = Modern Design (Bricolage Grotesque + Figtree, Dagat/Apoy colors)
+   * Always v2 after the May 2026 audit
    */
-  UI_VERSION: 'v2' as const, // ✅ V1 deleted, always V2
+  UI_VERSION: 'v2' as const,
 
   /**
    * ENABLE_QR_CHECKIN
@@ -92,10 +83,7 @@ export const FEATURE_FLAGS = {
 
   /**
    * UNIFIED_DUAL_ROLE_PROFILE_ENABLED
-   * When true: one account may be Worker + Employer ("Both") — unified profile / role switch.
-   * When false (default): new users must pick Worker or Hiring only; dual role requires a separate account each.
-   *
-   * Toggle via `VITE_UNIFIED_DUAL_ROLE_PROFILE_ENABLED=true` in `.env.local`.
+   * When true: one account may be Worker + Employer ("Both")
    */
   UNIFIED_DUAL_ROLE_PROFILE_ENABLED: import.meta.env.VITE_UNIFIED_DUAL_ROLE_PROFILE_ENABLED === 'false',
 } as const;

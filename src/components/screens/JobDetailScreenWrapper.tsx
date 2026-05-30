@@ -161,7 +161,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   const handleAcceptApplicant = async (applicationId: string) => {
     if (!profile?.id) return;
     const ok = window.confirm(
-      'Isa lang ang puwedeng i-hire para sa post na ito. Ang lahat ng iba pang pending na aplikante ay awtomatikong ma-mark na hindi napili, at padadalhan sila ng system message sa chat. Ituloy?',
+      'Only one applicant can be hired for this post. All other pending applicants will be automatically marked as not selected, and a system chat message will be sent to them. Continue?',
     );
     if (!ok) return;
     try {
@@ -169,7 +169,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
       await fetchJobDetails();
     } catch (err) {
       console.error(err);
-      alert(err instanceof Error ? err.message : 'Hindi na-hire ang aplikante. Subukan ulit.');
+      alert(err instanceof Error ? err.message : 'Failed to hire applicant. Please try again.');
     }
   };
 
@@ -180,7 +180,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
       await fetchJobDetails();
     } catch (err) {
       console.error(err);
-      alert(err instanceof Error ? err.message : 'Hindi na-reject. Subukan ulit.');
+      alert(err instanceof Error ? err.message : 'Failed to reject applicant. Please try again.');
     }
   };
 
@@ -189,7 +189,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
       <div className="absolute inset-0 flex items-center justify-center bg-bg">
         <div className="text-center">
           <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-d60 border-t-transparent"></div>
-          <p className="font-body text-i2">Nilo-load ang trabaho…</p>
+          <p className="font-body text-i2">Loading job details...</p>
         </div>
       </div>
     );
@@ -200,14 +200,14 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
       <div className="absolute inset-0 flex items-center justify-center bg-bg p-6">
         <div className="max-w-sm text-center">
           <div className="mb-4 text-4xl text-neg">⚠️</div>
-          <h3 className="mb-2 font-brand text-xl text-i0">Hindi ma-load ang post</h3>
-          <p className="mb-4 font-body text-i2">{error || 'Walang ganitong job.'}</p>
+          <h3 className="mb-2 font-brand text-xl text-i0">Unable to load job posting</h3>
+          <p className="mb-4 font-body text-i2">{error || 'Job posting not found.'}</p>
           <button
             type="button"
             onClick={onBack}
             className="rounded-full bg-d60 px-6 py-2 font-body font-semibold text-wh"
           >
-            Bumalik
+            Back
           </button>
         </div>
       </div>
@@ -220,9 +220,6 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
         job={job}
         myApplication={myApplication}
         onBack={onBack}
-        onMessageEmployer={() => {
-          void onMessageHirer?.(job.hirerId);
-        }}
         onCallEmployer={(phone) => {
           window.location.href = `tel:${phone.replace(/\s+/g, '')}`;
         }}

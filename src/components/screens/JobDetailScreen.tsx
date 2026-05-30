@@ -2,17 +2,14 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   Award,
-  Briefcase,
   Calendar,
   CheckCircle,
-  Clock,
   Edit2,
   Eye,
   MapPin,
   MessageSquare,
   MoreVertical,
   Trash2,
-  TrendingUp,
   Users,
   X,
 } from 'lucide-react';
@@ -105,241 +102,277 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
 
   return (
     <div className="min-h-screen bg-bg pb-32">
-      {/* Header with Gradient */}
-      <div className="sticky top-0 z-10 bg-gradient-to-br from-d60 via-d50 to-d60 shadow-xl">
-        <div className="px-5 py-5">
-          <div className="flex items-center gap-3 mb-3">
-            <button
-              onClick={onBack}
-              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5 text-white" />
-            </button>
-            <h1 className="text-2xl font-brand font-extrabold text-white flex-1">📄 Job Details</h1>
+      {/* Cover Header & Title Banner */}
+      <div className="relative bg-gradient-to-br from-d80 via-d60 to-d50 pt-6 pb-24 px-5">
+        {/* Floating Back and Actions buttons */}
+        <div className="flex items-center justify-between mb-4">
+          <button
+            onClick={onBack}
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-white/15 backdrop-blur-md hover:bg-white/25 border border-white/20 transition-all shadow-sm"
+          >
+            <ArrowLeft className="w-5 h-5 text-white" />
+          </button>
+          
+          <div className="flex items-center gap-2">
             {job.status === 'active' && (
-              <button
-                onClick={() => setShowActions(!showActions)}
-                className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors"
-              >
-                <MoreVertical className="w-5 h-5 text-white" />
-              </button>
+              <>
+                <button
+                  onClick={onEdit}
+                  className="w-10 h-10 flex items-center justify-center rounded-full bg-white/15 backdrop-blur-md hover:bg-white/25 border border-white/20 transition-all shadow-sm"
+                  title="Edit Job"
+                >
+                  <Edit2 className="w-4 h-4 text-white" />
+                </button>
+                <button
+                  onClick={() => setShowActions(!showActions)}
+                  className="w-10 h-10 flex items-center justify-center rounded-full bg-white/15 backdrop-blur-md hover:bg-white/25 border border-white/20 transition-all shadow-sm"
+                  title="More actions"
+                >
+                  <MoreVertical className="w-5 h-5 text-white" />
+                </button>
+              </>
             )}
           </div>
+        </div>
 
-          {/* Actions Menu */}
+        {/* Brand Banner Content */}
+        <div className="relative z-10 text-white mt-4">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-xs font-bold tracking-widest uppercase opacity-75">Job Posting</span>
+            <span>•</span>
+            {getStatusBadge(job.status)}
+          </div>
+          <h1 className="text-3xl font-brand font-extrabold tracking-tight leading-tight mb-2 drop-shadow-sm">
+            {job.title}
+          </h1>
+          <p className="text-xs text-white/75 font-body">
+            Posted on {formatDate(job.postedAt)}
+          </p>
+        </div>
+        
+        {/* Decorative elements */}
+        <div className="absolute top-0 right-0 w-44 h-44 bg-white/5 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute bottom-0 left-12 w-32 h-32 bg-white/5 rounded-full blur-xl pointer-events-none" />
+      </div>
+
+      {/* Content Container */}
+      <div className="px-5 -mt-16 relative z-20 space-y-6">
+        {/* Job Info Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-white rounded-3xl p-6 shadow-xl border border-line/45"
+        >
+          {/* Action Menu dropdown */}
           <AnimatePresence>
             {showActions && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden"
+                className="overflow-hidden mb-4 border-b border-line/40 pb-4"
               >
-                <div className="space-y-2 bg-white/10 p-2 rounded-xl">
-                  <button
-                    onClick={onEdit}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/20 transition-colors text-left"
-                  >
-                    <Edit2 className="w-5 h-5 text-white" />
-                    <span className="font-body text-sm font-semibold text-white">Edit Job</span>
-                  </button>
+                <div className="grid grid-cols-2 gap-2 bg-[#F6F8F8] p-2 rounded-2xl border border-line/40">
                   <button
                     onClick={onMarkAsFilled}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/20 transition-colors text-left"
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-wh border border-transparent hover:border-line/40 transition-colors text-left"
                   >
-                    <CheckCircle className="w-5 h-5 text-white" />
-                    <span className="font-body text-sm font-semibold text-white">
-                      Mark as Filled
-                    </span>
+                    <CheckCircle className="w-4 h-4 text-pos" />
+                    <span className="font-body text-xs font-semibold text-i1">Mark as Filled</span>
                   </button>
                   <button
                     onClick={onCancel}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/20 transition-colors text-left"
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-wh border border-transparent hover:border-line/40 transition-colors text-left"
                   >
-                    <X className="w-5 h-5 text-white" />
-                    <span className="font-body text-sm font-semibold text-white">Cancel Job</span>
+                    <X className="w-4 h-4 text-i3" />
+                    <span className="font-body text-xs font-semibold text-i1">Cancel Job</span>
                   </button>
                   <button
                     onClick={onDelete}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-neg/20 transition-colors text-left"
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-neg/10 border border-transparent hover:border-neg/20 transition-colors text-left col-span-2"
                   >
-                    <Trash2 className="w-5 h-5 text-white" />
-                    <span className="font-body text-sm font-semibold text-white">Delete Job</span>
+                    <Trash2 className="w-4 h-4 text-neg" />
+                    <span className="font-body text-xs font-bold text-neg">Delete Job Posting</span>
                   </button>
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
-        </div>
-      </div>
 
-      {/* Content */}
-      <div className="px-5 py-5 space-y-4">
-        {/* Job Info Card with vibrant design */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-white rounded-2xl p-6 shadow-lg border-2 border-d60/20"
-        >
-          <div className="flex items-start justify-between mb-4">
-            <div className="flex-1 pr-3">
-              <h2 className="text-2xl font-brand font-extrabold text-i0 mb-2 flex items-center gap-2">
-                {job.title}
-                {job.status === 'active' && <TrendingUp className="w-6 h-6 text-pos" />}
-              </h2>
-            </div>
-            {getStatusBadge(job.status)}
-          </div>
-
+          {/* Job Description */}
           {job.description && (
-            <p className="font-body text-base text-i1 mb-5 leading-relaxed bg-d5 p-4 rounded-xl">
-              {job.description}
-            </p>
+            <div className="mb-6">
+              <h3 className="text-[10px] font-bold uppercase tracking-wider text-i3 mb-2">Job Description</h3>
+              <p className="font-body text-sm text-i1 leading-relaxed bg-[#F8FAFA] border border-line/30 p-4 rounded-2xl">
+                {job.description}
+              </p>
+            </div>
           )}
 
-          {/* Skills */}
-          <div className="flex flex-wrap gap-2 mb-4">
-            {job.skillsRequired.map((skill) => (
-              <Badge key={skill} variant="secondary" size="md">
-                {skill}
-              </Badge>
-            ))}
-          </div>
-
-          {/* Details */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-sm text-i2">
-              <MapPin className="w-4 h-4 flex-shrink-0" />
-              <span>{job.location.address || job.location.city || 'Location TBD'}</span>
-            </div>
-
-            <div className="flex items-center gap-2 text-sm text-i2">
-              <Briefcase className="w-4 h-4 flex-shrink-0" />
-              <span className="font-semibold text-d60">
-                {formatPHP(job.budget.min)} - {formatPHP(job.budget.max)}
-              </span>
-              <span className="text-i3">/ {job.budget.type}</span>
-            </div>
-
-            {job.duration && (
-              <div className="flex items-center gap-2 text-sm text-i2">
-                <Clock className="w-4 h-4 flex-shrink-0" />
-                <span>{job.duration}</span>
-              </div>
-            )}
-
-            {job.startDate && (
-              <div className="flex items-center gap-2 text-sm text-i2">
-                <Calendar className="w-4 h-4 flex-shrink-0" />
-                <span>Starts {formatDate(job.startDate)}</span>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 text-sm text-i3">
-              <Calendar className="w-4 h-4 flex-shrink-0" />
-              <span>Posted {formatDate(job.postedAt)}</span>
+          {/* Skills Required */}
+          <div className="mb-6">
+            <h3 className="text-[10px] font-bold uppercase tracking-wider text-i3 mb-2">Skills Needed</h3>
+            <div className="flex flex-wrap gap-1.5">
+              {job.skillsRequired.map((skill) => (
+                <span
+                  key={skill}
+                  className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-d5 border border-d20/40 text-d60 shadow-sm"
+                >
+                  {skill}
+                </span>
+              ))}
             </div>
           </div>
 
-          {/* Optional Requirements */}
-          {(job.yearsOfExperienceRequired ||
-            (job.certificationsRequired && job.certificationsRequired.length > 0)) && (
-            <div className="mt-4 pt-4 border-t border-i4">
-              <h3 className="text-sm font-semibold text-i0 mb-3">Requirements</h3>
+          <hr className="border-line/45 my-5" />
 
-              {job.yearsOfExperienceRequired && (
-                <div className="flex items-center gap-2 text-sm text-i2 mb-2">
-                  <Award className="w-4 h-4 flex-shrink-0" />
-                  <span>{job.yearsOfExperienceRequired}+ years of experience</span>
+          {/* Structured Details Panels */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Left Column: Budget & Duration */}
+            <div className="space-y-4">
+              {/* Compensation Panel */}
+              <div className="flex items-center gap-3 p-3.5 bg-[#F6F8F8] border border-line/30 rounded-2xl">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-d80 to-d60 flex items-center justify-center text-white shrink-0">
+                  <span className="font-brand font-extrabold text-lg">₱</span>
                 </div>
-              )}
-
-              {job.certificationsRequired && job.certificationsRequired.length > 0 && (
                 <div>
-                  <p className="text-sm text-i2 mb-2">Certifications:</p>
-                  <div className="flex flex-wrap gap-2">
-                    {job.certificationsRequired.map((cert) => (
-                      <Badge key={cert} size="sm" variant="secondary">
-                        <Award className="w-3 h-3 mr-1" />
-                        {cert}
-                      </Badge>
-                    ))}
+                  <h4 className="text-[10px] font-bold uppercase tracking-wider text-i3">Budget / Offer</h4>
+                  <p className="text-sm font-brand font-extrabold text-i0">
+                    {formatPHP(job.budget.min)} - {formatPHP(job.budget.max)}
+                    <span className="text-xs text-i2 font-normal lowercase ml-1">/ {job.budget.type}</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Timing Panel */}
+              {(job.duration || job.startDate) && (
+                <div className="flex items-center gap-3 p-3.5 bg-[#F6F8F8] border border-line/30 rounded-2xl">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-a50 to-a60 flex items-center justify-center text-white shrink-0">
+                    <Calendar className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-i3">Schedule & Duration</h4>
+                    <p className="text-xs font-semibold text-i1 leading-snug">
+                      {job.startDate ? `Starts: ${formatDate(job.startDate)}` : ''}
+                      {job.duration ? ` • ${job.duration}` : ''}
+                    </p>
                   </div>
                 </div>
               )}
             </div>
+
+            {/* Right Column: Location Panel */}
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 p-3.5 bg-[#F6F8F8] border border-line/30 rounded-2xl h-full">
+                <div className="w-10 h-10 rounded-xl bg-[#e0f2fe] border border-[#bae6fd] flex items-center justify-center text-[#0284c7] shrink-0">
+                  <MapPin className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-[10px] font-bold uppercase tracking-wider text-i3">Meet-up & Location</h4>
+                  <p className="text-xs font-semibold text-i1 mt-0.5 leading-snug break-words">
+                    {job.location.address || job.location.city || 'Location TBD'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Requirements */}
+          {(job.yearsOfExperienceRequired ||
+            (job.certificationsRequired && job.certificationsRequired.length > 0)) && (
+            <div className="mt-5 pt-5 border-t border-line/45">
+              <h3 className="text-[10px] font-bold uppercase tracking-wider text-i3 mb-3">Requirements</h3>
+              <div className="space-y-2">
+                {job.yearsOfExperienceRequired && (
+                  <div className="flex items-center gap-2 text-xs font-semibold text-i1">
+                    <Award className="w-4 h-4 text-d60 shrink-0" />
+                    <span>Requires {job.yearsOfExperienceRequired}+ years of experience</span>
+                  </div>
+                )}
+
+                {job.certificationsRequired && job.certificationsRequired.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {job.certificationsRequired.map((cert) => (
+                      <span
+                        key={cert}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#f0fdf4] border border-[#dcfce7] text-[#16a34a]"
+                      >
+                        <Award className="w-3 h-3 text-[#16a34a]" />
+                        {cert}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </motion.div>
 
-        {/* Stats with modern gradient cards */}
+        {/* Glassmorphic Stats Widgets */}
         <div className="grid grid-cols-3 gap-3">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.1 }}
-            className="bg-gradient-to-br from-d10 to-d5 rounded-2xl p-4 shadow-md border border-d60/20"
-          >
-            <div className="flex flex-col items-center">
-              <div className="w-10 h-10 bg-d60 rounded-xl flex items-center justify-center mb-2">
-                <Eye className="w-5 h-5 text-white" />
+          {[
+            {
+              label: 'Views',
+              value: job.viewsCount || 0,
+              icon: <Eye className="w-5 h-5 text-d60" />,
+              bg: 'bg-d5/40 border border-d20/35',
+            },
+            {
+              label: 'Applicants',
+              value: applications.length,
+              icon: <Users className="w-5 h-5 text-a50" />,
+              bg: 'bg-a5/40 border border-a20/35',
+            },
+            {
+              label: 'Accepted',
+              value: acceptedCount,
+              icon: <CheckCircle className="w-5 h-5 text-pos" />,
+              bg: 'bg-pos-bg/40 border border-pos/25',
+            },
+          ].map((stat, idx) => (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.05 * idx }}
+              className={`rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-[0_4px_12px_rgba(0,0,0,0.03)] backdrop-blur-md ${stat.bg}`}
+            >
+              <div className="mb-2 p-1.5 rounded-xl bg-white shadow-sm border border-line/20 flex items-center justify-center">
+                {stat.icon}
               </div>
-              <p className="text-2xl font-brand font-extrabold text-d60">{job.viewsCount || 0}</p>
-              <p className="text-xs font-body font-semibold text-i2">Views</p>
-            </div>
-          </motion.div>
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.15 }}
-            className="bg-gradient-to-br from-a10 to-a10/50 rounded-2xl p-4 shadow-md border border-a50/20"
-          >
-            <div className="flex flex-col items-center">
-              <div className="w-10 h-10 bg-a50 rounded-xl flex items-center justify-center mb-2">
-                <Users className="w-5 h-5 text-white" />
-              </div>
-              <p className="text-2xl font-brand font-extrabold text-a50">{applications.length}</p>
-              <p className="text-xs font-body font-semibold text-i2">Applicants</p>
-            </div>
-          </motion.div>
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.2 }}
-            className="bg-gradient-to-br from-pos-bg to-pos-bg/50 rounded-2xl p-4 shadow-md border border-pos/20"
-          >
-            <div className="flex flex-col items-center">
-              <div className="w-10 h-10 bg-pos rounded-xl flex items-center justify-center mb-2">
-                <CheckCircle className="w-5 h-5 text-white" />
-              </div>
-              <p className="text-2xl font-brand font-extrabold text-pos">{acceptedCount}</p>
-              <p className="text-xs font-body font-semibold text-i2">Accepted</p>
-            </div>
-          </motion.div>
+              <p className="text-2xl font-brand font-extrabold text-i0 leading-none mb-1">
+                {stat.value}
+              </p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-i3">
+                {stat.label}
+              </p>
+            </motion.div>
+          ))}
         </div>
 
-        {/* Applicants Section with vibrant header */}
+        {/* Applicants Section */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25 }}
-          className="bg-white rounded-2xl p-5 shadow-lg border-2 border-line"
+          transition={{ delay: 0.2 }}
+          className="bg-white rounded-3xl p-5 shadow-xl border border-line/45"
         >
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-d60 to-d50 rounded-xl flex items-center justify-center">
-              <Users className="w-6 h-6 text-white" />
+          <div className="flex items-center gap-3.5 mb-5">
+            <div className="w-12 h-12 bg-gradient-to-br from-d80 to-d60 rounded-2xl flex items-center justify-center text-white shadow-sm border border-white/20">
+              <Users className="w-6 h-6" />
             </div>
-            <div className="flex-1">
-              <h3 className="font-brand font-extrabold text-xl text-i0 flex items-center gap-2">
-                Mga Applicants 👥
+            <div>
+              <h3 className="font-brand font-extrabold text-lg text-i0 flex items-center gap-1.5">
+                Applicants 👥
               </h3>
-              <p className="font-body text-sm text-i2">
-                {applications.length} nag-apply • {pendingCount} pending
+              <p className="font-body text-xs text-i2 font-semibold">
+                {applications.length} applied • {pendingCount} pending
               </p>
             </div>
           </div>
 
-          {/* Filter */}
-          <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
+          {/* Filter Pills */}
+          <div className="flex gap-1.5 mb-5 overflow-x-auto pb-1.5 scrollbar-hide border-b border-line/35">
             {[
               { label: 'All', value: 'all' as const, count: applications.length },
               { label: 'Pending', value: 'pending' as const, count: pendingCount },
@@ -349,35 +382,45 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
               <button
                 key={filter.value}
                 onClick={() => setFilterStatus(filter.value)}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
-                  filterStatus === filter.value ? 'bg-d60 text-wh' : 'bg-i5 text-i2 hover:bg-i4'
+                className={`relative flex min-h-[30px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1 font-body font-semibold text-[11px] transition-all duration-200 ${
+                  filterStatus === filter.value
+                    ? 'bg-d60 text-white font-bold'
+                    : 'bg-[#F6F8F8] border border-line/45 text-i2 hover:text-i1'
                 }`}
               >
-                {filter.label}
-                {filter.count !== undefined && filter.count > 0 && ` (${filter.count})`}
+                <span>{filter.label}</span>
+                {filter.count !== undefined && filter.count > 0 && (
+                  <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold transition-colors duration-200 ${
+                    filterStatus === filter.value
+                      ? 'bg-white text-d60'
+                      : 'bg-d10 text-d60'
+                  }`}>
+                    {filter.count}
+                  </span>
+                )}
               </button>
             ))}
           </div>
 
           {/* Applicants List */}
           {filteredApplications.length === 0 ? (
-            <div className="text-center py-8">
-              <Users className="w-12 h-12 text-i3 mx-auto mb-2" />
-              <p className="text-sm text-i2">
+            <div className="text-center py-10">
+              <Users className="w-10 h-10 text-i3/60 mx-auto mb-3" />
+              <p className="text-xs font-semibold text-i3">
                 {filterStatus === 'all' ? 'No applicants yet' : `No ${filterStatus} applicants`}
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {filteredApplications.map((application) => (
                 <div
                   key={application.id}
-                  className="p-4 border border-i4 rounded-xl hover:bg-i5 transition-colors"
+                  className="p-4 bg-[#F8FAFA] hover:bg-[#F3F5F5] border border-line/30 rounded-2xl transition-all"
                 >
-                  <div className="flex items-start gap-3 mb-3">
+                  <div className="flex items-start gap-3 mb-4">
                     <button
                       onClick={() => onViewApplicantProfile(application.freelancerId)}
-                      className="w-12 h-12 rounded-full bg-i5 overflow-hidden flex-shrink-0"
+                      className="w-12 h-12 rounded-full bg-white overflow-hidden flex-shrink-0 border border-line/40 shadow-sm transition-transform hover:scale-105"
                     >
                       {application.freelancerPhoto ? (
                         <img
@@ -386,84 +429,95 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-i2 font-semibold">
+                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-d80 to-d60 text-white font-brand font-bold text-lg">
                           {application.freelancerName.charAt(0)}
                         </div>
                       )}
                     </button>
 
                     <div className="flex-1 min-w-0">
-                      <button
-                        onClick={() => onViewApplicantProfile(application.freelancerId)}
-                        className="font-semibold text-i0 hover:text-d60 mb-1 text-left"
-                      >
-                        {application.freelancerName}
-                      </button>
-                      <p className="text-xs text-i3 mb-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                        <button
+                          onClick={() => onViewApplicantProfile(application.freelancerId)}
+                          className="font-brand font-bold text-base text-i0 hover:text-d60 text-left transition-colors font-semibold"
+                        >
+                          {application.freelancerName}
+                        </button>
+                        {getApplicationStatusBadge(application.status)}
+                      </div>
+                      <p className="text-[10px] font-semibold text-i3">
                         Applied {formatDate(application.appliedAt)}
                       </p>
-                      {getApplicationStatusBadge(application.status)}
                     </div>
                   </div>
 
                   {application.coverLetter && (
-                    <div className="mb-3 p-3 bg-i5 rounded-lg">
-                      <p className="text-sm text-i1 italic">"{application.coverLetter}"</p>
+                    <div className="mb-4 p-3 bg-white border border-line/25 rounded-xl">
+                      <p className="text-xs font-body font-medium text-i1 italic leading-relaxed">
+                        "{application.coverLetter}"
+                      </p>
                     </div>
                   )}
 
-                  {application.proposedRate && (
-                    <p className="text-sm text-i2 mb-3">
-                      Proposed rate:{' '}
-                      <span className="font-semibold text-d60">
-                        {formatPHP(application.proposedRate)}
-                      </span>
-                    </p>
-                  )}
-
-                  {application.status === 'pending' &&
-                    job.status === 'active' &&
-                    !job.hiredFreelancerId && (
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="flex-1"
-                        onClick={() => onRejectApplicant(application.id)}
-                      >
-                        <X className="w-4 h-4 mr-1" />
-                        Reject
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="flex-1"
-                        onClick={() => onMessageApplicant(application.freelancerId)}
-                      >
-                        <MessageSquare className="w-4 h-4 mr-1" />
-                        Message
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="flex-1 bg-d60 hover:bg-d70 text-wh"
-                        onClick={() => onAcceptApplicant(application.id)}
-                      >
-                        <CheckCircle className="w-4 h-4 mr-1" />
-                        Accept
-                      </Button>
+                  <div className="flex items-center justify-between flex-wrap gap-3 mt-3 pt-3 border-t border-line/30">
+                    <div>
+                      {application.proposedRate && (
+                        <p className="text-xs font-semibold text-i2">
+                          Proposed rate:{' '}
+                          <span className="font-brand font-extrabold text-d60 text-sm">
+                            {formatPHP(application.proposedRate)}
+                          </span>
+                        </p>
+                      )}
                     </div>
-                  )}
 
-                  {application.status === 'accepted' && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full"
-                      onClick={() => onMessageApplicant(application.freelancerId)}
-                    >
-                      <MessageSquare className="w-4 h-4 mr-1" />
-                      Send Message
-                    </Button>
-                  )}
+                    <div className="flex gap-1.5 w-full sm:w-auto shrink-0 justify-end">
+                      {application.status === 'pending' &&
+                        job.status === 'active' &&
+                        !job.hiredFreelancerId && (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-xs font-semibold border-line/50 hover:bg-i5 rounded-xl h-9 px-3"
+                            onClick={() => onRejectApplicant(application.id)}
+                          >
+                            <X className="w-3.5 h-3.5 mr-1 text-i3" />
+                            Reject
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-xs font-semibold border-d20 hover:bg-d5 text-d60 rounded-xl h-9 px-3"
+                            onClick={() => onMessageApplicant(application.freelancerId)}
+                          >
+                            <MessageSquare className="w-3.5 h-3.5 mr-1" />
+                            Message
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="text-xs font-bold bg-d60 hover:bg-d70 text-white rounded-xl h-9 px-3.5 shadow-sm shadow-d60/20"
+                            onClick={() => onAcceptApplicant(application.id)}
+                          >
+                            <CheckCircle className="w-3.5 h-3.5 mr-1" />
+                            Accept
+                          </Button>
+                        </>
+                      )}
+
+                      {application.status === 'accepted' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full text-xs font-semibold border-d20 hover:bg-d5 text-d60 rounded-xl h-9 px-4"
+                          onClick={() => onMessageApplicant(application.freelancerId)}
+                        >
+                          <MessageSquare className="w-3.5 h-3.5 mr-1" />
+                          Send Message
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>

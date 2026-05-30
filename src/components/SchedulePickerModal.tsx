@@ -173,8 +173,14 @@ export const SchedulePickerModal: React.FC<SchedulePickerModalProps> = ({
             </div>
 
             {/* Time Slot Selection */}
-            {selectedDate && (
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+            {!selectedDate ? (
+              <div className="bg-a50/10 border border-a50/20 rounded-xl p-4 text-center">
+                <p className="font-body text-sm text-a50 font-semibold">
+                  Select a date to view available time slots.
+                </p>
+              </div>
+            ) : (
+              <div>
                 <h3 className="font-brand font-bold text-sm text-i0 mb-3 flex items-center gap-2">
                   <Clock className="w-4 h-4 text-d60" />
                   Select Time Slot
@@ -210,41 +216,37 @@ export const SchedulePickerModal: React.FC<SchedulePickerModalProps> = ({
                     })}
                   </div>
                 )}
-              </motion.div>
+              </div>
             )}
 
             {/* Location Input */}
-            {selectedDate && selectedTimeSlot && (
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-                <h3 className="font-brand font-bold text-sm text-i0 mb-3 flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-d60" />
-                  Work Location
-                </h3>
-                <input
-                  type="text"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="Enter address or location"
-                  className="w-full bg-bg border-2 border-line focus:border-d60 rounded-xl px-4 py-3 font-body text-sm text-i0 placeholder:text-i3 transition-colors outline-none"
-                />
-              </motion.div>
-            )}
+            <div>
+              <h3 className="font-brand font-bold text-sm text-i0 mb-3 flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-d60" />
+                Work Location
+              </h3>
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Enter address or location"
+                className="w-full bg-bg border-2 border-line focus:border-d60 rounded-xl px-4 py-3 font-body text-sm text-i0 placeholder:text-i3 transition-colors outline-none"
+              />
+            </div>
 
             {/* Notes (Optional) */}
-            {selectedDate && selectedTimeSlot && location.trim() && (
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-                <h3 className="font-brand font-bold text-sm text-i0 mb-3">
-                  Additional Notes <span className="text-i3 font-normal">(Optional)</span>
-                </h3>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Any specific requirements or details..."
-                  rows={3}
-                  className="w-full bg-bg border-2 border-line focus:border-d60 rounded-xl px-4 py-3 font-body text-sm text-i0 placeholder:text-i3 transition-colors outline-none resize-none"
-                />
-              </motion.div>
-            )}
+            <div>
+              <h3 className="font-brand font-bold text-sm text-i0 mb-3">
+                Additional Notes <span className="text-i3 font-normal">(Optional)</span>
+              </h3>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Any specific requirements or details..."
+                rows={3}
+                className="w-full bg-bg border-2 border-line focus:border-d60 rounded-xl px-4 py-3 font-body text-sm text-i0 placeholder:text-i3 transition-colors outline-none resize-none"
+              />
+            </div>
 
             {/* Schedule Summary */}
             {selectedDate && selectedTimeSlot && location.trim() && (

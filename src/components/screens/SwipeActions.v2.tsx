@@ -6,7 +6,7 @@
  */
 
 import { motion } from 'framer-motion';
-import { Handshake, RotateCcw, Megaphone, X } from 'lucide-react';
+import { Handshake, RotateCcw, Zap, X } from 'lucide-react';
 import type { FC } from 'react';
 
 interface SwipeActionsProps {
@@ -49,7 +49,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
         </motion.button>
       )}
 
-      {/* Pass — large, red ring */}
+      {/* Pass — large, solid red */}
       <motion.button
         type="button"
         whileTap={{ scale: 0.86 }}
@@ -57,10 +57,10 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
         disabled={disabled}
         aria-label="Pass"
         className="w-[64px] h-[64px] rounded-full flex items-center justify-center
-                   bg-wh/15 backdrop-blur-md border-[2.5px] border-neg shadow-[0_6px_24px_rgba(217,48,37,.45)]
+                   bg-neg border-[2.5px] border-neg/60 shadow-[0_8px_28px_rgba(217,48,37,.55)]
                    disabled:opacity-40 transition-opacity"
       >
-        <X size={28} color="#FF4D4D" strokeWidth={2.5} />
+        <X size={28} color="white" strokeWidth={2.5} />
       </motion.button>
 
       {/* SOS Pasabog Broadcast */}
@@ -73,7 +73,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
           className="w-[50px] h-[50px] rounded-full flex items-center justify-center
                      bg-wh/15 backdrop-blur-md border border-neg/60 shadow-[0_4px_16px_rgba(217,48,37,.35)]"
         >
-          <Megaphone size={22} color="#D93025" strokeWidth={2.5} />
+          <Zap size={22} color="#D93025" strokeWidth={2.5} className="fill-[#D93025]" />
         </motion.button>
       )}
 

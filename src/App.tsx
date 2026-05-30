@@ -1,65 +1,71 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bell, X, MessageSquare, Briefcase, Clock, CheckCircle } from 'lucide-react';
 import { InstallPWA } from './components/InstallPWA';
 import { LocationPreviewModal } from './components/LocationPreviewModal';
 import { PortfolioListModal } from './components/PortfolioListModal';
 import { SchedulePickerModal } from './components/SchedulePickerModal';
 import {
-  AccessibilitySettings,
-  AllJobsScreenWrapper,
-  AuthModal,
-  BookingScreen,
   BottomNavV2,
   CardStackViewV2,
-  ChatInterfaceWrapperV2,
-  CommunityDashboardV2,
-  CompleteProfilePrompt,
-  DailyLimitReached,
-  EarningsScreenWrapper,
-  EditJobScreenWrapper,
   EmptyState,
   GridMapViewV2,
-  GuestModePrompt,
-  JobDetailScreenWrapper,
-  JobInvitations,
-  JobSelectionModal,
-  ManageAvailabilityScreen,
-  MatchesListWrapperV2,
-  MatchNotificationModal,
-  ModeSelector,
-  OnboardingCarousel,
-  OnboardingLocation,
-  OnboardingPurpose,
-  OnboardingSkills,
-  PasabogBroadcast,
-  PastJobsScreen,
-  PostJobScreen,
-  SkillOfferingWizardScreen,
-  SkillInterestInboxScreen,
-  PricingPage,
-  ProfileDetailModal,
-  ProfileSetupDeferredBanner,
-  ProfileSetupWizard,
-  PublicUserProfileScreen,
-  QRCheckin,
-  ReviewPromptModal,
-  RoleSelectionScreen,
-  SeeWhoLikedYou,
-  SettingsScreen,
   SplashScreen,
-  TrabahoTracker,
-  TutorialOverlay,
-  UnifiedProfile,
-  VerificationFlow,
-  VoiceInputUI,
 } from './components/screens';
-import { WorkerBookingRequestsScreen } from './components/screens/WorkerBookingRequestsScreen';
+
+// React.lazy definitions for Code Splitting (Phase 3)
+const AccessibilitySettings = React.lazy(() => import('./components/screens/AccessibilitySettings').then(m => ({ default: m.AccessibilitySettings })));
+const AllJobsScreenWrapper = React.lazy(() => import('./components/screens/AllJobsScreenWrapper').then(m => ({ default: m.AllJobsScreenWrapper })));
+const AuthModal = React.lazy(() => import('./components/screens/AuthModal'));
+const BookingScreen = React.lazy(() => import('./components/screens/BookingScreen').then(m => ({ default: m.BookingScreen })));
+const ChatInterfaceWrapperV2 = React.lazy(() => import('./components/screens/ChatInterfaceWrapper.v2').then(m => ({ default: m.ChatInterfaceWrapperV2 })));
+const CommunityDashboardV2 = React.lazy(() => import('./components/screens/CommunityDashboard.v2').then(m => ({ default: m.CommunityDashboardV2 })));
+const CompleteProfilePrompt = React.lazy(() => import('./components/screens/CompleteProfilePrompt').then(m => ({ default: m.CompleteProfilePrompt })));
+const DailyLimitReached = React.lazy(() => import('./components/screens/DailyLimitReached').then(m => ({ default: m.DailyLimitReached })));
+const EarningsScreenWrapper = React.lazy(() => import('./components/screens/EarningsScreenWrapper').then(m => ({ default: m.EarningsScreenWrapper })));
+const EditJobScreenWrapper = React.lazy(() => import('./components/screens/EditJobScreenWrapper').then(m => ({ default: m.EditJobScreenWrapper })));
+const GuestModePrompt = React.lazy(() => import('./components/screens/GuestModePrompt'));
+const JobDetailScreenWrapper = React.lazy(() => import('./components/screens/JobDetailScreenWrapper').then(m => ({ default: m.JobDetailScreenWrapper })));
+const JobInvitations = React.lazy(() => import('./components/screens/JobInvitations').then(m => ({ default: m.JobInvitations })));
+const JobSelectionModal = React.lazy(() => import('./components/screens/JobSelectionModal').then(m => ({ default: m.JobSelectionModal })));
+const ManageAvailabilityScreen = React.lazy(() => import('./components/screens/ManageAvailabilityScreen').then(m => ({ default: m.ManageAvailabilityScreen })));
+const MatchesListWrapperV2 = React.lazy(() => import('./components/screens/MatchesListWrapper.v2').then(m => ({ default: m.MatchesListWrapperV2 })));
+const MatchNotificationModal = React.lazy(() => import('./components/screens/MatchNotificationModal'));
+const ModeSelector = React.lazy(() => import('./components/screens/ModeSelector').then(m => ({ default: m.ModeSelector })));
+const OnboardingCarousel = React.lazy(() => import('./components/screens/OnboardingCarousel'));
+const OnboardingLocation = React.lazy(() => import('./components/screens/OnboardingLocation').then(m => ({ default: m.OnboardingLocation })));
+const OnboardingPurpose = React.lazy(() => import('./components/screens/OnboardingPurpose').then(m => ({ default: m.OnboardingPurpose })));
+const OnboardingSkills = React.lazy(() => import('./components/screens/OnboardingSkills').then(m => ({ default: m.OnboardingSkills })));
+const PasabogBroadcast = React.lazy(() => import('./components/screens/PasabogBroadcast').then(m => ({ default: m.PasabogBroadcast })));
+const PastJobsScreen = React.lazy(() => import('./components/screens/PastJobsScreen').then(m => ({ default: m.PastJobsScreen })));
+const PostJobScreen = React.lazy(() => import('./components/screens/PostJobScreen').then(m => ({ default: m.PostJobScreen })));
+const SkillOfferingWizardScreen = React.lazy(() => import('./components/screens/SkillOfferingWizardScreen').then(m => ({ default: m.SkillOfferingWizardScreen })));
+const SkillInterestInboxScreen = React.lazy(() => import('./components/screens/SkillInterestInboxScreen').then(m => ({ default: m.SkillInterestInboxScreen })));
+const ServiceOfferingDetailScreen = React.lazy(() => import('./components/screens/ServiceOfferingDetailScreen').then(m => ({ default: m.ServiceOfferingDetailScreen })));
+const WorkerJobDetailScreen = React.lazy(() => import('./components/screens/WorkerJobDetailScreen').then(m => ({ default: m.WorkerJobDetailScreen })));
+const PricingPage = React.lazy(() => import('./components/screens/PricingPage').then(m => ({ default: m.PricingPage })));
+const ProfileDetailModal = React.lazy(() => import('./components/screens/ProfileDetailModal').then(m => ({ default: m.ProfileDetailModal })));
+const ProfileSetupDeferredBanner = React.lazy(() => import('./components/screens/ProfileSetupDeferredBanner').then(m => ({ default: m.ProfileSetupDeferredBanner })));
+const ProfileSetupWizard = React.lazy(() => import('./components/screens/ProfileSetupWizard'));
+const PublicUserProfileScreen = React.lazy(() => import('./components/screens/PublicUserProfileScreen').then(m => ({ default: m.PublicUserProfileScreen })));
+const QRCheckin = React.lazy(() => import('./components/screens/QRCheckin').then(m => ({ default: m.QRCheckin })));
+const ReviewPromptModal = React.lazy(() => import('./components/screens/ReviewPromptModal').then(m => ({ default: m.ReviewPromptModal })));
+const RoleSelectionScreen = React.lazy(() => import('./components/screens/RoleSelectionScreen'));
+const SeeWhoLikedYou = React.lazy(() => import('./components/screens/SeeWhoLikedYou').then(m => ({ default: m.SeeWhoLikedYou })));
+const SettingsScreen = React.lazy(() => import('./components/screens/SettingsScreen').then(m => ({ default: m.SettingsScreen })));
+const TrabahoTracker = React.lazy(() => import('./components/screens/TrabahoTracker').then(m => ({ default: m.TrabahoTracker })));
+const TutorialOverlay = React.lazy(() => import('./components/screens/TutorialOverlay').then(m => ({ default: m.TutorialOverlay })));
+const UnifiedProfile = React.lazy(() => import('./components/screens/UnifiedProfile').then(m => ({ default: m.UnifiedProfile })));
+const VerificationFlow = React.lazy(() => import('./components/screens/VerificationFlow').then(m => ({ default: m.VerificationFlow })));
+const VoiceInputUI = React.lazy(() => import('./components/screens/VoiceInputUI').then(m => ({ default: m.VoiceInputUI })));
+const WorkerBookingRequestsScreen = React.lazy(() => import('./components/screens/WorkerBookingRequestsScreen').then(m => ({ default: m.WorkerBookingRequestsScreen })));
+
 import { GlobalLoader, useErrorToast, useSuccessToast, useToast } from './components/ui';
 import type { UserMode } from './components/screens/ModeToggle';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { MatchProvider, useMatch } from './context/MatchContext';
-import { isProfileComplete, needsRoleSelection } from './lib/authGuards';
+import { isProfileComplete, needsRoleSelection, isProfileActuallyComplete } from './lib/authGuards';
 import { FEATURE_FLAGS } from './lib/featureFlags';
 import { isBookingSyntheticLedgerId } from './lib/bookingEarnings';
 import { effectiveOpenForWorkToday } from './lib/availabilityTodaySync';
@@ -68,6 +74,7 @@ import {
   canUserActAsClientForBooking,
   createBooking,
   isBookableWorkerProfile,
+  type BookingRecord,
 } from './lib/bookingAPI';
 import {
   clearGuestState,
@@ -75,12 +82,14 @@ import {
   incrementProfileView,
   recordPromptShown,
 } from './lib/guestMode';
-import { applyToJob, createJobPosting } from './lib/jobAPI';
-import { createSkillOffering, updateSkillOffering } from './lib/skillOfferingAPI';
+import { applyToJob, createJobPosting, getJobApplication, getJobPosting } from './lib/jobAPI';
+import { subscribeToNotifications, markNotificationAsRead, markAllNotificationsAsRead, InAppNotification } from './lib/notificationAPI';
+import { cn } from './lib/utils';
+import { createSkillOffering, updateSkillOffering, deleteSkillOffering, getSkillOfferingsForWorker, recordSkillOfferingInterest } from './lib/skillOfferingAPI';
 import { formatSkillOfferingRate } from './lib/skillOfferingFormat';
 import { calculateDistance, getMatchedProfileIds, getAlreadySeenIds } from './lib/matchingAlgorithm';
 import { formatPublicDisplayName } from './lib/profileDisplayName';
-import { fetchCandidates, getUserMatches, getUserLikes } from './lib/matchingAPI';
+import { fetchCandidates, getUserMatches, getUserLikes, recordSwipe } from './lib/matchingAPI';
 import {
   getConversation,
   getOrCreateConversation,
@@ -88,8 +97,7 @@ import {
   subscribeToConversationCount,
 } from './lib/messagingAPI';
 import { submitReview } from './lib/reviewAPI';
-import { MOCK_USER_PROFILES } from './MockData';
-import type { AccountType, JobPosting, SkillOffering, UserProfile } from './types/matching';
+import type { AccountType, JobApplication, JobPosting, SkillOffering, UserProfile } from './types/matching';
 import type { Message } from './types/messaging';
 import { getUserProfile, updateUserProfile, updateUserRoleSelection } from './lib/userAPI';
 
@@ -135,10 +143,30 @@ type Screen =
   | 'skill-interest-inbox'
   | 'edit-job'
   | 'job-detail'
-  | 'all-jobs';
+  | 'all-jobs'
+  | 'service-offering-detail'
+  | 'worker-job-detail';
 
 // ✅ REVAMP 2026: New 5-tab navigation (Taglish)
 type Tab = 'home' | 'mapa' | 'mag-post' | 'mensahe' | 'profile';
+
+const SCREENS_WITH_NAV: Screen[] = [
+  'grid-map',
+  'card-stack',
+  'matches-list',
+  'user-profile',
+  'accessibility-settings',
+  'komunidad',
+];
+
+const screenToTabMap: Record<string, Tab> = {
+  'grid-map': 'home',
+  'komunidad': 'home',
+  'card-stack': 'mapa',
+  'matches-list': 'mensahe',
+  'user-profile': 'profile',
+  'accessibility-settings': 'profile',
+};
 
 interface AppProps {
   currentUser: UserProfile | null; // null for guest users
@@ -159,6 +187,15 @@ function App({ currentUser }: AppProps) {
   // Load profiles from Firestore
   const [firestoreProfiles, setFirestoreProfiles] = useState<UserProfile[]>([]);
   const [loadingProfiles, setLoadingProfiles] = useState(true);
+  const [mockProfiles, setMockProfiles] = useState<UserProfile[]>([]);
+
+  useEffect(() => {
+    if (devMockDeck) {
+      void import('./MockData').then((module) => {
+        setMockProfiles(Object.values(module.MOCK_USER_PROFILES));
+      });
+    }
+  }, [devMockDeck]);
 
   useEffect(() => {
     const loadProfiles = async () => {
@@ -226,10 +263,10 @@ function App({ currentUser }: AppProps) {
   }, [currentUser, isGuestUser, devMockDeck]);
 
   const availableProfiles = useMemo(() => {
-    if (devMockDeck) return Object.values(MOCK_USER_PROFILES);
+    if (devMockDeck) return mockProfiles;
     if (loadingProfiles) return [];
     return firestoreProfiles;
-  }, [devMockDeck, loadingProfiles, firestoreProfiles]);
+  }, [devMockDeck, mockProfiles, loadingProfiles, firestoreProfiles]);
 
   console.log(
     '🎭 Profile source:',
@@ -286,6 +323,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   } = useMatch();
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
+  const { showToast } = useToast();
   const {
     user,
     profile: authProfile,
@@ -397,6 +435,11 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [skillOfferingEdit, setSkillOfferingEdit] = useState<SkillOffering | null>(null);
   const [offeringsRefreshTick, setOfferingsRefreshTick] = useState(0);
+  const [selectedSkillOffering, setSelectedSkillOffering] = useState<SkillOffering | null>(null);
+  const [selectedSkillOfferingInterest, setSelectedSkillOfferingInterest] = useState<number>(0);
+  const [selectedBooking, setSelectedBooking] = useState<BookingRecord | null>(null);
+  const [selectedBookingEmployerName, setSelectedBookingEmployerName] = useState<string>('Employer');
+  const [selectedApplication, setSelectedApplication] = useState<JobApplication | null>(null);
   const screenHistoryRef = useRef<Screen[]>([]);
 
   const clearScreenHistory = useCallback(() => {
@@ -440,6 +483,128 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   }, []);
 
   const [activeTab, setActiveTab] = useState<Tab>('home');
+
+  // Watcher effect: Auto-redirect on Profile Setup Completion from EditProfileModal
+  useEffect(() => {
+    if (!currentUser || isGuest) return;
+
+    if (currentUser.profileSetupDeferred === true && isProfileActuallyComplete(currentUser)) {
+      const completeProfile = async () => {
+        try {
+          console.log('🔄 Profile actually complete! Updating profileSetupDeferred to false...');
+          await updateUserProfile(currentUser.id, { profileSetupDeferred: false });
+          await refreshProfile?.();
+          setCurrentScreen('grid-map');
+          setActiveTab('home');
+          successToast(
+            'Kumpleto na ang Profile!',
+            'Maligayang pagdating! Pwede mo nang magamit ang lahat ng features ng BayaniHire.',
+          );
+        } catch (error) {
+          console.error('Error completing profile setup deferred:', error);
+          errorToast('Hindi ma-update ang profile', 'Subukan muli.');
+        }
+      };
+      void completeProfile();
+    }
+  }, [currentUser, isGuest, refreshProfile, successToast, errorToast]);
+
+  // ========== GUEST MODE HANDLERS ==========
+
+  const handleGuestSwipe = (direction: 'left' | 'right') => {
+    if (!isGuest) return;
+
+    const limitReached = incrementProfileView();
+    setGuestSwipeCount(getRemainingSwipes());
+
+    if (limitReached) {
+      setGuestPromptTrigger('swipe-limit');
+      setShowGuestPrompt(true);
+      recordPromptShown();
+    }
+  };
+
+  const handleGuestViewProfile = () => {
+    if (!isGuest) return;
+
+    setGuestPromptTrigger('view-profile');
+    setShowGuestPrompt(true);
+    recordPromptShown();
+  };
+
+  const handleGuestMessage = () => {
+    if (!isGuest) return;
+
+    setGuestPromptTrigger('message');
+    setShowGuestPrompt(true);
+    recordPromptShown();
+  };
+
+  const handleGuestBooking = () => {
+    if (!isGuest) return;
+
+    setGuestPromptTrigger('booking');
+    setShowGuestPrompt(true);
+    recordPromptShown();
+  };
+
+  const handleGuestPostJob = () => {
+    if (!isGuest) return;
+
+    setGuestPromptTrigger('post-job');
+    setShowGuestPrompt(true);
+    recordPromptShown();
+  };
+
+  const handleBottomCenterMagPost = useCallback(() => {
+    if (isGuest) {
+      handleGuestPostJob();
+      return;
+    }
+    if (isBrowseOnly) {
+      setShowCompleteProfilePrompt(true);
+      return;
+    }
+    if (accountType === 'hiring-manager') {
+      navigateTo('post-job');
+    } else {
+      navigateTo('skill-offer-wizard');
+    }
+  }, [isGuest, isBrowseOnly, accountType, navigateTo]);
+
+  const handleNavNavigate = useCallback((tab: Tab) => {
+    setActiveTab(tab);
+    if (tab === 'home') {
+      clearScreenHistory();
+      setCurrentScreen('grid-map');
+    } else if (tab === 'mapa') {
+      clearScreenHistory();
+      setCurrentScreen('card-stack');
+    } else if (tab === 'mag-post') {
+      handleBottomCenterMagPost();
+    } else if (tab === 'mensahe') {
+      if (isGuest) {
+        handleGuestMessage();
+        return;
+      }
+      if (isBrowseOnly) {
+        setShowCompleteProfilePrompt(true);
+        return;
+      }
+      clearScreenHistory();
+      setCurrentScreen('matches-list');
+    } else if (tab === 'profile') {
+      if (isGuest) {
+        setGuestPromptTrigger('view-profile');
+        setShowGuestPrompt(true);
+        recordPromptShown();
+        return;
+      }
+      clearScreenHistory();
+      setCurrentScreen('user-profile');
+    }
+  }, [isGuest, isBrowseOnly, clearScreenHistory, handleBottomCenterMagPost, handleGuestMessage, handleGuestViewProfile]);
+
   const [showProfileDetail, setShowProfileDetail] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [selectedProfileTab, setSelectedProfileTab] = useState<string>('overview');
@@ -452,6 +617,97 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const [userMode, setUserMode] = useState<UserMode>('client');
   const [viewedProfiles, setViewedProfiles] = useState(0);
   const [isViewingMatchedProfile, setIsViewingMatchedProfile] = useState(false);
+
+  // Real-time Notifications state and listeners
+  const [notifications, setNotifications] = useState<InAppNotification[]>([]);
+  const [showNotificationsDrawer, setShowNotificationsDrawer] = useState(false);
+  const notificationsLoadedRef = useRef(false);
+  const prevNotificationsRef = useRef<InAppNotification[]>([]);
+
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setNotifications([]);
+      notificationsLoadedRef.current = false;
+      prevNotificationsRef.current = [];
+      return;
+    }
+
+    const unsubscribe = subscribeToNotifications(currentUser.id, (list) => {
+      if (notificationsLoadedRef.current) {
+        // Find any new unread notifications that were not present in previous list
+        const prevIds = new Set(prevNotificationsRef.current.map((n) => n.id));
+        const newUnread = list.filter((n) => !n.isRead && !prevIds.has(n.id));
+
+        if (newUnread.length > 0) {
+          // Trigger toast for the first new notification
+          const newest = newUnread[0];
+          showToast({
+            type: 'info',
+            title: newest.title,
+            message: newest.body,
+            duration: 6000,
+          });
+        }
+      } else {
+        notificationsLoadedRef.current = true;
+      }
+      prevNotificationsRef.current = list;
+      setNotifications(list);
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [currentUser?.id]);
+
+  // Listen to CustomEvent for opening notifications drawer
+  useEffect(() => {
+    const handleOpen = () => setShowNotificationsDrawer(true);
+    window.addEventListener('open-notifications', handleOpen);
+    return () => window.removeEventListener('open-notifications', handleOpen);
+  }, []);
+
+  const handleNotificationClick = async (notification: InAppNotification) => {
+    setShowNotificationsDrawer(false);
+
+    try {
+      await markNotificationAsRead(notification.id);
+    } catch (err) {
+      console.error('Failed to mark notification as read:', err);
+    }
+
+    if (notification.type === 'message') {
+      const { conversationId, senderId } = notification.metadata;
+      if (conversationId && senderId) {
+        setSelectedConversationId(conversationId);
+        setSelectedOtherUserId(senderId);
+        navigateTo('chat');
+      }
+    } else if (notification.type === 'application_update') {
+      const { applicationId } = notification.metadata;
+      if (applicationId) {
+        try {
+          const app = await getJobApplication(applicationId);
+          if (app) {
+            setSelectedApplication(app);
+            setSelectedBooking(null);
+            navigateTo('worker-job-detail');
+          } else {
+            showToast({
+              type: 'error',
+              title: 'Not Found',
+              message: 'This application details could not be found.',
+              duration: 5000,
+            });
+          }
+        } catch (err) {
+          console.error('Error fetching job application for notification:', err);
+        }
+      }
+    } else if (notification.type === 'worker_interest') {
+      navigateTo('skill-interest-inbox');
+    }
+  };
 
   useEffect(() => {
     if (!isBrowseOnly) return;
@@ -537,72 +793,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       console.log('✅ Location shared successfully');
     } catch (error) {
       console.error('❌ Error sharing location:', error);
-      alert('Failed to share location. Please try again.');
+      errorToast('Hindi maibahagi', 'Subukan muli ang pag-share ng lokasyon.');
     }
   };
-
-  // ========== GUEST MODE HANDLERS ==========
-
-  const handleGuestSwipe = (direction: 'left' | 'right') => {
-    if (!isGuest) return;
-
-    const limitReached = incrementProfileView();
-    setGuestSwipeCount(getRemainingSwipes());
-
-    if (limitReached) {
-      setGuestPromptTrigger('swipe-limit');
-      setShowGuestPrompt(true);
-      recordPromptShown();
-    }
-  };
-
-  const handleGuestViewProfile = () => {
-    if (!isGuest) return;
-
-    setGuestPromptTrigger('view-profile');
-    setShowGuestPrompt(true);
-    recordPromptShown();
-  };
-
-  const handleGuestMessage = () => {
-    if (!isGuest) return;
-
-    setGuestPromptTrigger('message');
-    setShowGuestPrompt(true);
-    recordPromptShown();
-  };
-
-  const handleGuestBooking = () => {
-    if (!isGuest) return;
-
-    setGuestPromptTrigger('booking');
-    setShowGuestPrompt(true);
-    recordPromptShown();
-  };
-
-  const handleGuestPostJob = () => {
-    if (!isGuest) return;
-
-    setGuestPromptTrigger('post-job');
-    setShowGuestPrompt(true);
-    recordPromptShown();
-  };
-
-  const handleBottomCenterMagPost = useCallback(() => {
-    if (isGuest) {
-      handleGuestPostJob();
-      return;
-    }
-    if (isBrowseOnly) {
-      setShowCompleteProfilePrompt(true);
-      return;
-    }
-    if (accountType === 'hiring-manager') {
-      navigateTo('post-job');
-    } else {
-      navigateTo('skill-offer-wizard');
-    }
-  }, [isGuest, isBrowseOnly, accountType, navigateTo]);
 
   const profilePeekIsMatch =
     !!selectedProfile && !!currentUser?.id && currentUser.id !== 'guest'
@@ -725,13 +918,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
                   const profile = profiles.find((p) => p.id === id);
                   if (profile) {
-                    setProfileDetailBrowseRole(
-                      profile.accountType === 'hiring-manager' || profile.type === 'client'
-                        ? 'hiring-manager'
-                        : 'freelancer',
-                    );
                     setSelectedProfile(profile);
-                    setShowProfileDetail(true);
+                    navigateTo('worker-detail');
                   }
                 }}
                 onNavigateToMatches={() => {
@@ -742,7 +930,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   clearScreenHistory();
                   setCurrentScreen('matches-list');
                 }}
-                onOpenChat={async (otherUserId) => {
+                onOpenChat={async (otherUserId, firstMessage) => {
                   if (isGuest) {
                     handleGuestMessage();
                     return;
@@ -751,11 +939,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     setShowCompleteProfilePrompt(true);
                     return;
                   }
-
-                  // Create or get conversation and open chat directly
                   try {
                     if (!currentUser) return;
-
                     const currentUserDetails = {
                       name: currentUser.name,
                       photoURL: currentUser.photoURL || '',
@@ -777,12 +962,15 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                       currentUserDetails,
                       otherUserDetails,
                     );
+                    if (firstMessage && firstMessage.trim()) {
+                      await sendMessage(conversationId, currentUser.id, otherUserId, firstMessage.trim());
+                    }
                     setSelectedConversationId(conversationId);
                     setSelectedOtherUserId(otherUserId);
                     navigateTo('chat');
                   } catch (error) {
                     console.error('Error opening chat:', error);
-                    alert('Failed to open chat. Please try again.');
+                    errorToast('Hindi mabuksan ang chat', 'Subukan muli.');
                   }
                 }}
                 onUpgrade={() => setCurrentScreen('pricing')}
@@ -811,78 +999,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
                   // CASE 2 & 3: Match list reflects Firestore subscriptions (MatchesListWrapper).
                 }}
+                onSOSClick={() => navigateTo('pasabog-broadcast')}
               />
-
-              <BottomNavV2
-                centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
-                active="mapa"
-                onNavigate={(tab) => {
-                  setActiveTab(tab);
-                  if (tab === 'home') {
-                    clearScreenHistory();
-                    setCurrentScreen('grid-map');
-                  } else if (tab === 'mag-post') {
-                    handleBottomCenterMagPost();
-                  } else if (tab === 'mensahe') {
-                    // Guest mode check: prompt to sign up when accessing messages
-                    if (isGuest) {
-                      handleGuestMessage();
-                      return;
-                    }
-                    if (isBrowseOnly) {
-                      setShowCompleteProfilePrompt(true);
-                      return;
-                    }
-                    clearScreenHistory();
-                    setCurrentScreen('matches-list');
-                  } else if (tab === 'profile') {
-                    // Guest mode check: prompt to sign up when accessing profile
-                    if (isGuest) {
-                      setGuestPromptTrigger('view-profile');
-                      setShowGuestPrompt(true);
-                      recordPromptShown();
-                      return;
-                    }
-                    clearScreenHistory();
-                    setCurrentScreen('user-profile');
-                  }
-                }}
-                messageCount={conversationCount}
-                mensaheDisabled={blockMensaheWhilePeeking}
-                onMensaheBlocked={() =>
-                  errorToast(
-                    'Mag-match muna',
-                    'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
-                  )
-                }
-              />
-
-              {/* Floating Action Button for Pasabog Broadcast */}
-              <button
-                onClick={() => {
-                  if (isBrowseOnly) {
-                    setShowCompleteProfilePrompt(true);
-                    return;
-                  }
-                  navigateTo('pasabog-broadcast');
-                }}
-                className="absolute bottom-24 right-5 w-14 h-14 bg-gradient-to-br from-a50 to-a60 rounded-full shadow-[0_4px_20px_rgba(229,77,13,0.4)] flex items-center justify-center z-40 hover:scale-105 active:scale-95 transition-transform"
-                aria-label="Broadcast Job"
-              >
-                <svg
-                  className="w-7 h-7 text-wh"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2.5}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
-                  />
-                </svg>
-              </button>
             </div>
 
             {/* Job Selection Modal - shown when worker likes employer */}
@@ -950,7 +1068,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   }
                 } catch (error) {
                   console.error('Error loading conversation:', error);
-                  alert('Failed to open chat. Please try again.');
+                  errorToast('Hindi mabuksan ang chat', 'Subukan muli.');
                 }
               }}
               onProfileClick={async (userId) => {
@@ -975,40 +1093,6 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
               }}
             />
-            <BottomNavV2
-              centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
-              active="mensahe"
-              onNavigate={(tab) => {
-                setActiveTab(tab);
-                if (tab === 'home') {
-                  clearScreenHistory();
-                  setCurrentScreen('grid-map');
-                } else if (tab === 'mapa') {
-                  clearScreenHistory();
-                  setCurrentScreen('card-stack');
-                } else if (tab === 'mag-post') {
-                  handleBottomCenterMagPost();
-                } else if (tab === 'profile') {
-                  // Guest mode check: prompt to sign up when accessing profile
-                  if (isGuest) {
-                    setGuestPromptTrigger('view-profile');
-                    setShowGuestPrompt(true);
-                    recordPromptShown();
-                    return;
-                  }
-                  clearScreenHistory();
-                  setCurrentScreen('user-profile');
-                }
-              }}
-              messageCount={conversationCount}
-              mensaheDisabled={blockMensaheWhilePeeking}
-              onMensaheBlocked={() =>
-                errorToast(
-                  'Mag-match muna',
-                  'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
-                )
-              }
-            />
           </div>
         );
 
@@ -1018,6 +1102,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             conversationId={selectedConversationId}
             otherUserId={selectedOtherUserId}
             allowLegacyJobShortcuts={accountType === 'hiring-manager'}
+            isMutualMatch={mutualMatchIds.has(selectedOtherUserId)}
             onBack={goBack}
             onViewProfile={async () => {
               if (!selectedOtherUserId) return;
@@ -1034,13 +1119,11 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               // Show current user's portfolio
               setIsPortfolioModalOpen(true);
             }}
-            onSchedule={
-              accountType === 'hiring-manager' ? () => setIsScheduleModalOpen(true) : undefined
-            }
+             onSchedule={() => setIsScheduleModalOpen(true)}
             onShareLocation={() => {
               setIsLocationModalOpen(true);
             }}
-            onCall={() => alert('☎️ Calling feature coming soon')}
+            onCall={() => errorToast('Paparating na!', 'Ang tawag feature ay darating sa susunod na update.')}
             onStartJob={() => navigateTo('qr-checkin')}
           />
         ) : (
@@ -1069,13 +1152,26 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 setShowCompleteProfilePrompt(true);
                 return;
               }
-              if (!profilePeekIsMatch) {
-                errorToast('Mag-match muna', 'Kailangan mag-swipe pareho toward bago mag-mensahe.');
-                return;
-              }
               if (!currentUser || !selectedProfile) return;
               try {
                 const otherId = selectedProfile.id;
+                // Automatically register a swipe like
+                await recordSwipe(currentUser.id, otherId, 'like');
+                
+                // Automatically record interest in worker's active offering
+                try {
+                  const offerings = await getSkillOfferingsForWorker(otherId);
+                  if (offerings.length > 0) {
+                    await recordSkillOfferingInterest(
+                      offerings[0].id,
+                      currentUser.id,
+                      currentUser.name || 'Client'
+                    );
+                  }
+                } catch (interestErr) {
+                  console.warn('Failed to record automatic skill interest:', interestErr);
+                }
+
                 const other = (await getUserProfile(otherId)) ?? selectedProfile;
                 const conversationId = await getOrCreateConversation(
                   currentUser.id,
@@ -1095,10 +1191,10 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 setSelectedOtherUserId(otherId);
                 navigateTo('chat');
               } catch (err) {
-                console.error('Open chat failed:', err);
+                console.error('Auto-swipe & open chat failed:', err);
               }
             }}
-            onBook={() => {
+            onBook={async () => {
               if (isGuest) {
                 handleGuestBooking();
                 return;
@@ -1107,15 +1203,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 setShowCompleteProfilePrompt(true);
                 return;
               }
-              if (!profilePeekIsMatch) {
-                errorToast(
-                  'Mag-match muna',
-                  'Parehong mag-swipe toward sa Swipe tab bago mag-book o mag-apply.',
-                );
-                return;
-              }
+              if (!currentUser || !selectedProfile) return;
               if (
-                !currentUser ||
                 !canUserActAsClientForBooking(currentUser) ||
                 !isBookableWorkerProfile(selectedProfile)
               ) {
@@ -1125,7 +1214,29 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 );
                 return;
               }
-              navigateTo('booking');
+              try {
+                const otherId = selectedProfile.id;
+                // Automatically register a swipe like
+                await recordSwipe(currentUser.id, otherId, 'like');
+                
+                // Automatically record interest in worker's active offering
+                try {
+                  const offerings = await getSkillOfferingsForWorker(otherId);
+                  if (offerings.length > 0) {
+                    await recordSkillOfferingInterest(
+                      offerings[0].id,
+                      currentUser.id,
+                      currentUser.name || 'Client'
+                    );
+                  }
+                } catch (interestErr) {
+                  console.warn('Failed to record automatic skill interest:', interestErr);
+                }
+
+                navigateTo('booking');
+              } catch (err) {
+                console.error('Auto-swipe & booking redirect failed:', err);
+              }
             }}
             onViewJob={(jobId) => {
               setSelectedJobId(jobId);
@@ -1564,54 +1675,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               }}
               onUpgrade={() => setCurrentScreen('pricing')}
             />
-            <BottomNavV2
-              centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
-              active="home"
-              onNavigate={(tab) => {
-                setActiveTab(tab);
-                if (tab === 'mapa') {
-                  clearScreenHistory();
-                  setCurrentScreen('card-stack');
-                } else if (tab === 'mag-post') {
-                  handleBottomCenterMagPost();
-                } else if (tab === 'mensahe') {
-                  if (isGuest) {
-                    handleGuestMessage();
-                    return;
-                  }
-                  if (isBrowseOnly) {
-                    setShowCompleteProfilePrompt(true);
-                    return;
-                  }
-                  clearScreenHistory();
-                  setCurrentScreen('matches-list');
-                } else if (tab === 'profile') {
-                  if (isGuest) {
-                    setGuestPromptTrigger('view-profile');
-                    setShowGuestPrompt(true);
-                    recordPromptShown();
-                    return;
-                  }
-                  clearScreenHistory();
-                  setCurrentScreen('user-profile');
-                }
-              }}
-              messageCount={conversationCount}
-              mensaheDisabled={blockMensaheWhilePeeking}
-              onMensaheBlocked={() =>
-                errorToast(
-                  'Mag-match muna',
-                  'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
-                )
-              }
-            />
           </div>
         );
 
       case 'grid-map':
         // Discoverable markers from browse stack (Firestore; dev mock deck only under VITE dev flags)
-        const userLat = 10.3157; // Lahug, Cebu City
-        const userLng = 123.8854;
+        // Use the current user's actual location, fall back to Metro Manila center for guests
+        const userLat = currentUser?.location?.lat ?? 14.5995; // Metro Manila center (more central PH)
+        const userLng = currentUser?.location?.lng ?? 120.9842;
 
         const gridMapProfiles = browseProfiles.map((profile) => ({
           id: profile.id,
@@ -1643,6 +1714,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             <GridMapViewV2
               profiles={gridMapProfiles}
               profileModels={browseProfileById}
+              currentUser={currentUser}
               filterViewer={currentUser}
               browseOnlyMode={isBrowseOnly}
               onRequireCompleteProfile={() => setShowCompleteProfilePrompt(true)}
@@ -1666,50 +1738,11 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
                 navigateTo('pasabog-broadcast');
               }}
-              userLocation={{ lat: userLat, lng: userLng }}
-            />
-            <BottomNavV2
-              centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
-              active="home"
-              onNavigate={(tab) => {
-                setActiveTab(tab);
-                if (tab === 'mapa') {
-                  clearScreenHistory();
-                  setCurrentScreen('card-stack');
-                } else if (tab === 'mag-post') {
-                  handleBottomCenterMagPost();
-                } else if (tab === 'mensahe') {
-                  // Guest mode check: prompt to sign up when accessing messages
-                  if (isGuest) {
-                    handleGuestMessage();
-                    return;
-                  }
-                  if (isBrowseOnly) {
-                    setShowCompleteProfilePrompt(true);
-                    return;
-                  }
-                  clearScreenHistory();
-                  setCurrentScreen('matches-list');
-                } else if (tab === 'profile') {
-                  // Guest mode check: prompt to sign up when accessing profile
-                  if (isGuest) {
-                    setGuestPromptTrigger('view-profile');
-                    setShowGuestPrompt(true);
-                    recordPromptShown();
-                    return;
-                  }
-                  clearScreenHistory();
-                  setCurrentScreen('user-profile');
-                }
+              onMatchDetected={(matchedProfile) => {
+                setSelectedProfile(matchedProfile);
+                setShowMatchNotification(true);
               }}
-              messageCount={conversationCount}
-              mensaheDisabled={blockMensaheWhilePeeking}
-              onMensaheBlocked={() =>
-                errorToast(
-                  'Mag-match muna',
-                  'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
-                )
-              }
+              userLocation={{ lat: userLat, lng: userLng }}
             />
           </div>
         );
@@ -1752,7 +1785,6 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 profile={userProfileData}
                 currentRole={profileViewRole}
                 isOwnProfile={true}
-                refreshProfile={refreshProfile}
                 onSettings={() => navigateTo('settings')}
                 onManageAvailability={() => navigateTo('manage-availability')}
                 onManageVerification={() => navigateTo('verification')}
@@ -1795,6 +1827,22 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   if (profileViewRole !== 'freelancer') return;
                   navigateTo('skill-interest-inbox');
                 }}
+                onViewSkillOfferingDetail={(offering, interestCount) => {
+                  setSelectedSkillOffering(offering);
+                  setSelectedSkillOfferingInterest(interestCount);
+                  navigateTo('service-offering-detail');
+                }}
+                onViewBookingDetail={(booking, employerName) => {
+                  setSelectedBooking(booking);
+                  setSelectedBookingEmployerName(employerName);
+                  setSelectedApplication(null);
+                  navigateTo('worker-job-detail');
+                }}
+                onViewApplicationDetail={(app) => {
+                  setSelectedApplication(app);
+                  setSelectedBooking(null);
+                  navigateTo('worker-job-detail');
+                }}
                 onViewJob={(jobId) => {
                   setSelectedJobId(jobId);
                   navigateTo('job-detail');
@@ -1819,6 +1867,16 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   navigateTo('earnings');
                 }}
                 onViewPastJobs={() => navigateTo('past-jobs')}
+                onProfileClick={(id) => {
+                  const targetProfile = profiles.find((p) => p.id === id);
+                  if (targetProfile) {
+                    setProfileDetailBrowseRole(
+                      targetProfile.accountType === 'hiring-manager' ? 'hiring-manager' : 'freelancer',
+                    );
+                    setSelectedProfile(targetProfile);
+                    setShowProfileDetail(true);
+                  }
+                }}
                 onOpenChatWithUser={async (otherUserId) => {
                   if (isBrowseOnly) {
                     setShowCompleteProfilePrompt(true);
@@ -1853,41 +1911,6 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   setSelectedOtherUserId(otherUserId);
                   navigateTo('chat');
                 }}
-              />
-              <BottomNavV2
-                centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
-                active="profile"
-                onNavigate={(tab) => {
-                  setActiveTab(tab);
-                  if (tab === 'home') {
-                    clearScreenHistory();
-                    setCurrentScreen('grid-map');
-                  } else if (tab === 'mapa') {
-                    clearScreenHistory();
-                    setCurrentScreen('card-stack');
-                  } else if (tab === 'mag-post') {
-                    handleBottomCenterMagPost();
-                  } else if (tab === 'mensahe') {
-                    if (isGuest) {
-                      handleGuestMessage();
-                      return;
-                    }
-                    if (isBrowseOnly) {
-                      setShowCompleteProfilePrompt(true);
-                      return;
-                    }
-                    clearScreenHistory();
-                    setCurrentScreen('matches-list');
-                  }
-                }}
-                messageCount={conversationCount}
-                mensaheDisabled={blockMensaheWhilePeeking}
-                onMensaheBlocked={() =>
-                  errorToast(
-                    'Mag-match muna',
-                    'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
-                  )
-                }
               />
             </div>
           );
@@ -1966,41 +1989,6 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               </button>
             </div>
             <AccessibilitySettings />
-            <BottomNavV2
-              centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
-              active="profile"
-              onNavigate={(tab) => {
-                setActiveTab(tab);
-                if (tab === 'home') {
-                  clearScreenHistory();
-                  setCurrentScreen('grid-map');
-                } else if (tab === 'mapa') {
-                  clearScreenHistory();
-                  setCurrentScreen('card-stack');
-                } else if (tab === 'mag-post') {
-                  handleBottomCenterMagPost();
-                } else if (tab === 'mensahe') {
-                  if (isGuest) {
-                    handleGuestMessage();
-                    return;
-                  }
-                  if (isBrowseOnly) {
-                    setShowCompleteProfilePrompt(true);
-                    return;
-                  }
-                  clearScreenHistory();
-                  setCurrentScreen('matches-list');
-                }
-              }}
-              messageCount={conversationCount}
-              mensaheDisabled={blockMensaheWhilePeeking}
-              onMensaheBlocked={() =>
-                errorToast(
-                  'Mag-match muna',
-                  'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
-                )
-              }
-            />
           </div>
         );
 
@@ -2076,6 +2064,96 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           <div>No profile selected</div>
         );
 
+      case 'service-offering-detail':
+        if (!selectedSkillOffering || !currentUser) return null;
+        return (
+          <ServiceOfferingDetailScreen
+            offering={selectedSkillOffering}
+            interestCount={selectedSkillOfferingInterest}
+            onBack={goBack}
+            onEdit={() => {
+              if (isBrowseOnly) {
+                setShowCompleteProfilePrompt(true);
+                return;
+              }
+              setSkillOfferingEdit(selectedSkillOffering);
+              navigateTo('skill-offer-wizard');
+            }}
+            onDelete={async () => {
+              await deleteSkillOffering(selectedSkillOffering.id, currentUser.id);
+              // Trigger refresh in profile page
+              setOfferingsRefreshTick(prev => prev + 1);
+              goBack();
+            }}
+            onOpenInterestInbox={() => {
+              navigateTo('skill-interest-inbox');
+            }}
+          />
+        );
+
+      case 'worker-job-detail':
+        if (!selectedBooking && !selectedApplication) return null;
+        return (
+          <WorkerJobDetailScreen
+            type={selectedBooking ? 'booking' : 'application'}
+            booking={selectedBooking || undefined}
+            employerName={selectedBookingEmployerName}
+            application={selectedApplication || undefined}
+            onBack={goBack}
+            onCall={(phone) => {
+              window.open(`tel:${phone}`);
+            }}
+            onMessageEmployer={async () => {
+              let otherUserId: string | undefined = selectedBooking
+                ? selectedBooking.clientId
+                : selectedApplication?.employerId;
+
+              // Fallback: if application is missing employerId (legacy record), fetch it from the job post
+              if (!otherUserId && selectedApplication?.jobId) {
+                try {
+                  const job = await getJobPosting(selectedApplication.jobId);
+                  otherUserId = job?.hirerId;
+                } catch (e) {
+                  console.error('Failed to fetch job for employer ID fallback:', e);
+                }
+              }
+
+              if (!otherUserId || !currentUser) return;
+              try {
+                const otherUser = await getUserProfile(otherUserId);
+                const conversationId = await getOrCreateConversation(
+                  currentUser.id,
+                  otherUserId,
+                  {
+                    name: currentUser.name || 'Worker',
+                    photoURL: currentUser.photoURL || '',
+                    skills: currentUser.skills || [],
+                  },
+                  {
+                    name: otherUser?.name || 'Client',
+                    photoURL: otherUser?.photoURL || '',
+                    skills: otherUser?.skills || [],
+                  }
+                );
+                setSelectedConversationId(conversationId);
+                setSelectedOtherUserId(otherUserId);
+                navigateTo('chat');
+              } catch (e) {
+                console.error(e);
+              }
+            }}
+            onViewJob={(jobId) => {
+              setSelectedJobId(jobId);
+              navigateTo('job-detail');
+            }}
+            onViewInEarnings={() => {
+              const bId = selectedBooking?.id;
+              setEarningsHighlightBookingId(bId ?? null);
+              navigateTo('earnings');
+            }}
+          />
+        );
+
       default:
         return <div>Screen not found</div>;
     }
@@ -2094,13 +2172,172 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           exit={{ opacity: 0, x: -10 }}
           transition={{ duration: 0.2, ease: 'easeInOut' }}
         >
-          {renderScreen()}
+          <React.Suspense fallback={<GlobalLoader />}>
+            {renderScreen()}
+          </React.Suspense>
         </motion.div>
       </AnimatePresence>
 
-      {/* Modals */}
+      {SCREENS_WITH_NAV.includes(currentScreen) && (
+        <BottomNavV2
+          centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
+          active={screenToTabMap[currentScreen]}
+          onNavigate={handleNavNavigate}
+          messageCount={conversationCount}
+          mensaheDisabled={blockMensaheWhilePeeking}
+          onMensaheBlocked={() =>
+            errorToast(
+              'Mag-match muna',
+              'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
+            )
+          }
+        />
+      )}
+
+      {/* Real-time Notifications Sliding Drawer */}
       <AnimatePresence>
-        {showProfileDetail && selectedProfile && (
+        {showNotificationsDrawer && currentUser && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.4 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowNotificationsDrawer(false)}
+              className="fixed inset-0 bg-black z-[100] cursor-pointer"
+            />
+            {/* Drawer */}
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+              className="fixed inset-y-0 right-0 w-full max-w-[400px] bg-wh shadow-2xl border-l border-line z-[101] flex flex-col h-screen"
+            >
+              {/* Header */}
+              <div className="px-5 pt-[52px] pb-4 border-b border-line flex items-center justify-between shrink-0 bg-bg">
+                <div>
+                  <h2 className="font-brand font-black text-xl text-i0 flex items-center gap-2">
+                    <Bell className="w-5 h-5 text-d60" />
+                    Notifications
+                  </h2>
+                  <p className="font-body text-xs text-i2 mt-0.5">
+                    {notifications.filter(n => !n.isRead).length} unread notifications
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {notifications.some(n => !n.isRead) && (
+                    <button
+                      type="button"
+                      onClick={() => markAllNotificationsAsRead(currentUser.id, notifications)}
+                      className="font-body text-xs font-semibold text-d60 hover:text-d70 bg-d5 border border-d20 px-3 py-1.5 rounded-full transition-all active:scale-95 cursor-pointer"
+                    >
+                      Mark all as read
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowNotificationsDrawer(false)}
+                    className="w-9 h-9 rounded-full border border-line flex items-center justify-center bg-wh hover:bg-d5 transition-colors cursor-pointer text-i1"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Notification List */}
+              <div className="flex-1 overflow-y-auto divide-y divide-line/60 bg-wh">
+                {notifications.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-full px-6 text-center py-20">
+                    <div className="w-16 h-16 bg-bg border border-line rounded-full flex items-center justify-center mb-4 text-i3">
+                      <Bell className="w-8 h-8" />
+                    </div>
+                    <h3 className="font-brand font-bold text-base text-i0 mb-1">
+                      No notifications yet
+                    </h3>
+                    <p className="font-body text-sm text-i2 leading-relaxed max-w-[260px]">
+                      We will notify you here when you receive new messages or updates on jobs.
+                    </p>
+                  </div>
+                ) : (
+                  notifications.map((notification) => {
+                    let iconNode = <Bell className="w-5 h-5 text-i2" />;
+                    let iconBg = 'bg-bg border border-line';
+                    
+                    if (notification.type === 'message') {
+                      iconNode = <MessageSquare className="w-5 h-5 text-d60" />;
+                      iconBg = 'bg-d5 border border-d20';
+                    } else if (notification.type === 'application_update') {
+                      const isAccepted = notification.title.toLowerCase().includes('accept');
+                      iconNode = isAccepted ? (
+                        <CheckCircle className="w-5 h-5 text-pos" />
+                      ) : (
+                        <Briefcase className="w-5 h-5 text-a50" />
+                      );
+                      iconBg = isAccepted ? 'bg-pos/10 border border-pos/20' : 'bg-a5/80 border border-a50/20';
+                    } else if (notification.type === 'worker_interest') {
+                      iconNode = <Briefcase className="w-5 h-5 text-d60" />;
+                      iconBg = 'bg-d5 border border-d20';
+                    }
+
+                    const timeAgo = () => {
+                      const diffMs = Date.now() - new Date(notification.createdAt).getTime();
+                      const diffMins = Math.floor(diffMs / 60000);
+                      const diffHrs = Math.floor(diffMins / 60);
+                      const diffDays = Math.floor(diffHrs / 24);
+
+                      if (diffMins < 1) return 'Just now';
+                      if (diffMins < 60) return `${diffMins}m ago`;
+                      if (diffHrs < 24) return `${diffHrs}h ago`;
+                      return `${diffDays}d ago`;
+                    };
+
+                    return (
+                      <button
+                        key={notification.id}
+                        type="button"
+                        onClick={() => handleNotificationClick(notification)}
+                        className={cn(
+                          'w-full flex items-start gap-4 px-5 py-4 text-left transition-colors relative cursor-pointer',
+                          notification.isRead ? 'bg-white hover:bg-bg/40' : 'bg-d5/20 hover:bg-d5/45'
+                        )}
+                      >
+                        {!notification.isRead && (
+                          <div className="absolute left-0 top-0 bottom-0 w-1 bg-d60" />
+                        )}
+
+                        <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm', iconBg)}>
+                          {iconNode}
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <h4 className={cn('font-brand text-sm leading-tight truncate', !notification.isRead ? 'font-bold text-i0' : 'font-semibold text-i1')}>
+                              {notification.title}
+                            </h4>
+                            <span className="font-body text-[10px] text-i3 shrink-0 mt-0.5 tabular-nums flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              {timeAgo()}
+                            </span>
+                          </div>
+                          <p className="font-body text-xs text-i2 mt-1 leading-normal">
+                            {notification.body}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Modals */}
+      <React.Suspense fallback={null}>
+        <AnimatePresence>
+          {showProfileDetail && selectedProfile && (
           <ProfileDetailModal
             key="profile-detail"
             profile={selectedProfile}
@@ -2165,7 +2402,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               setShowProfileDetail(false);
               setProfileDetailBrowseRole(undefined);
               setIsViewingMatchedProfile(false);
-              alert(`You have unmatched with ${selectedProfile.name}`);
+              successToast('Na-unmatch', `Na-unmatch ka na kay ${selectedProfile.name}.`);
             }}
           />
         )}
@@ -2174,15 +2411,50 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           <MatchNotificationModal
             key="match-notification"
             yourPhoto={currentUser.photoURL || ''}
+            yourName={currentUser.name || 'Ikaw'}
             matchedUserPhoto={selectedProfile.photoURL || ''}
             matchedUserName={selectedProfile.name}
-            onSendMessage={() => {
+            matchedProfile={selectedProfile}
+            matchedUserSkills={selectedProfile.skills}
+            onSendMessage={async (messageText) => {
               setShowMatchNotification(false);
               if (isBrowseOnly) {
                 setShowCompleteProfilePrompt(true);
                 return;
               }
-              setCurrentScreen('chat');
+              if (!currentUser) return;
+              try {
+                const otherId = selectedProfile.id;
+                const conversationId = await getOrCreateConversation(
+                  currentUser.id,
+                  otherId,
+                  {
+                    name: currentUser.name,
+                    photoURL: currentUser.photoURL || '',
+                    skills: currentUser.skills || [],
+                  },
+                  {
+                    name: selectedProfile.name,
+                    photoURL: selectedProfile.photoURL || '',
+                    skills: selectedProfile.skills || [],
+                  },
+                );
+                // Send the first message typed in the match modal
+                if (messageText.trim()) {
+                  await sendMessage(conversationId, currentUser.id, otherId, messageText.trim());
+                }
+                setSelectedConversationId(conversationId);
+                setSelectedOtherUserId(otherId);
+                navigateTo('chat');
+              } catch (err) {
+                console.error('Match modal: open chat failed:', err);
+                // Fallback — navigate to chat screen without pre-send
+                navigateTo('chat');
+              }
+            }}
+            onViewProfile={() => {
+              setShowMatchNotification(false);
+              setShowProfileDetail(true);
             }}
             onKeepSwiping={() => setShowMatchNotification(false)}
           />
@@ -2366,12 +2638,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 console.log('✅ Schedule shared successfully');
               } catch (error) {
                 console.error('❌ Error sharing schedule:', error);
-                alert('Failed to share schedule. Please try again.');
+                errorToast('Hindi maibahagi', 'Subukan muli ang pag-share ng schedule.');
               }
             }}
           />
         )}
       </AnimatePresence>
+     </React.Suspense>
 
       <InstallPWA />
     </div>
@@ -2503,10 +2776,10 @@ function AppContent() {
     closeProfileSetupWizard();
     showToast({
       type: 'success',
-      title: 'Tapos na ang profile!',
+      title: 'Basic info setup completed!',
       message:
-        'Welcome sa BayaniHire — puwede mo nang lubos na gamitin ang mapa, swipe, pag-post, at iba pa.',
-      duration: 8000,
+        'Welcome sa BayaniHire! Kumpleto na ang basic info mo. Upang makakuha ng tiwala at maximum visibility, i-add ang iyong portfolio, certifications, at i-verify ang iyong account sa Profile tab.',
+      duration: 10000,
     });
   };
 
@@ -2532,7 +2805,7 @@ function AppContent() {
     );
   }
 
-  if (user && profile && (!isProfileComplete(profile) || profileWizardOpen)) {
+  if (user && profile && (profile.profileSetupDeferred === undefined || profileWizardOpen)) {
     return (
       <ProfileSetupWizard
         accountType={wizardAccountType(profile)}
@@ -2540,13 +2813,19 @@ function AppContent() {
         initialName={user.displayName || profile.name || ''}
         initialEmail={user.email || ''}
         initialPhotoURL={user.photoURL || profile.photoURL || ''}
+        premiumTier={profile.premiumTier}
+        subscriptionStatus={profile.subscriptionStatus}
         onComplete={handleProfileSetupComplete}
         onDeferSetup={handleProfileSetupDefer}
+        onBackToRoleSelection={async () => {
+          await updateUserRoleSelection(user.uid, '');
+          await refreshProfile();
+        }}
       />
     );
   }
 
-  if (user && profile && isProfileComplete(profile)) {
+  if (user && profile && profile.profileSetupDeferred !== undefined) {
     return <App currentUser={profile} />;
   }
 

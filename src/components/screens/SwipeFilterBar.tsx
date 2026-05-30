@@ -31,7 +31,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
   const roleOptions: Array<{ value: SwipeFilters['accountType']; label: string; icon: string }> = [
     { value: 'all', label: 'All', icon: '👥' },
     { value: 'freelancer', label: 'Workers', icon: '👷' },
-    { value: 'hiring-manager', label: 'Managers', icon: '👔' },
+    { value: 'hiring-manager', label: 'Clients', icon: '👔' },
   ];
 
   const currentRoleOption =

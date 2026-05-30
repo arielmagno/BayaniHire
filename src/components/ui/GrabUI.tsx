@@ -265,13 +265,13 @@ export function StatsCard({ stats, className }: StatsCardProps) {
       }}
     >
       {stats.map(({ value, label, sublabel }, i) => (
-        <div key={i} className="bg-white p-3.5 text-center">
-          <div className="font-brand font-bold text-[15px] text-i0">{value}</div>
-          <div className="font-body text-[11px] font-semibold uppercase tracking-wide text-i2 mt-1">
+        <div key={i} className="bg-white p-3 text-center flex flex-col justify-center min-h-[90px]">
+          <div className="font-brand font-extrabold text-2xl text-i0 leading-tight tracking-tight">{value}</div>
+          <div className="font-body text-[10px] md:text-xs font-extrabold uppercase tracking-widest text-i2 mt-1.5">
             {label}
           </div>
           {sublabel ? (
-            <div className="font-body text-[10px] text-i3 mt-0.5 leading-snug">{sublabel}</div>
+            <div className="font-body text-xs text-i3 mt-0.5 leading-snug">{sublabel}</div>
           ) : null}
         </div>
       ))}

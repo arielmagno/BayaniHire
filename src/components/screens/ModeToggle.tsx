@@ -20,7 +20,7 @@ export const ModeToggle: React.FC<ModeToggleProps> = ({ currentMode, onChange })
         }`}
       >
         <Search className="w-4 h-4" />
-        <span>Kliyente</span>
+        <span>Client</span>
       </button>
       <button
         onClick={() => onChange('worker')}
@@ -31,7 +31,7 @@ export const ModeToggle: React.FC<ModeToggleProps> = ({ currentMode, onChange })
         }`}
       >
         <Briefcase className="w-4 h-4" />
-        <span>Manggagawa</span>
+        <span>Worker</span>
       </button>
     </div>
   );

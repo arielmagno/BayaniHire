@@ -18,7 +18,7 @@ export const EmptyState: React.FC = () => {
   };
   
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col items-center justify-center p-6">
+    <div className="min-h-screen bg-d90 flex flex-col items-center justify-center p-6 text-wh">
       <motion.div
         className="text-center max-w-sm"
         initial={{ opacity: 0, y: 20 }}
@@ -36,29 +36,29 @@ export const EmptyState: React.FC = () => {
             ease: 'easeInOut',
           }}
         >
-          <div className="w-32 h-32 bg-gray-100 rounded-full flex items-center justify-center">
-            <SearchX className="w-16 h-16 text-gray-400" />
+          <div className="w-32 h-32 bg-wh/10 rounded-full flex items-center justify-center border border-wh/10 shadow-inner">
+            <SearchX className="w-16 h-16 text-wh/80" />
           </div>
         </motion.div>
         
         {/* Heading */}
-        <h2 className="text-3xl font-bold text-gray-900 mb-3">
+        <h2 className="text-3xl font-brand font-extrabold text-wh mb-3 drop-shadow-md">
           {isAtMaxRadius ? 'No matching profiles found' : 'No more profiles nearby'}
         </h2>
         
         {/* Description */}
-        <p className="text-gray-600 mb-8">
+        <p className="text-wh/75 font-body text-base mb-8 leading-relaxed">
           {isAtMaxRadius 
             ? 'We\'ve searched the maximum distance. Try adjusting your preferences or check back later for new profiles'
             : 'Expand your search distance to find more matching profiles nearby'}
         </p>
         
         {/* Current Distance Info */}
-        <div className="flex items-center justify-center gap-2 text-sm text-gray-500 mb-6">
-          <MapPin className="w-4 h-4" />
+        <div className="flex items-center justify-center gap-2 text-sm text-wh/60 mb-6 font-medium">
+          <MapPin className="w-4 h-4 text-d30" />
           <span>Currently searching within {maxDistance} km</span>
           {!isAtMaxRadius && (
-            <span className="text-[#16A696] font-medium">
+            <span className="text-d30 font-bold">
               • Can expand to {maxDistance === 25 ? '50' : '100'} km
             </span>
           )}
@@ -79,16 +79,16 @@ export const EmptyState: React.FC = () => {
           
           <button
             onClick={handleRefresh}
-            className="w-full flex items-center justify-center gap-2 text-[#16A696] hover:text-[#0E7A6F] py-3 transition-colors"
+            className="w-full flex items-center justify-center gap-2 text-d30 hover:text-d10 py-3 transition-colors active:scale-95 duration-150"
           >
-            <RefreshCw className="w-4 h-4" />
-            <span className="font-medium">Refresh Cards</span>
+            <RefreshCw className="w-4 h-4 animate-spin-slow" />
+            <span className="font-semibold text-sm">Refresh Cards</span>
           </button>
         </div>
         
         {/* Help text */}
         <motion.p 
-          className="mt-6 text-sm text-gray-500"
+          className="mt-6 text-sm text-wh/50 font-body"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}

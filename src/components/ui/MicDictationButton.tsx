@@ -31,7 +31,7 @@ interface MicDictationButtonProps {
 export const MicDictationButton: React.FC<MicDictationButtonProps> = ({
   onTranscript,
   className,
-  label = 'Salita',
+  label = 'Speak',
   disabled = false,
 }) => {
   const [listening, setListening] = useState(false);
@@ -72,9 +72,9 @@ export const MicDictationButton: React.FC<MicDictationButtonProps> = ({
     return (
       <span
         className={cn('font-body text-xs text-i3', className)}
-        title="Hindi suportado sa browser na ito"
+        title="Speech recognition not supported in this browser"
       >
-        Walang speech-to-text
+        No speech-to-text
       </span>
     );
   }
