@@ -7,7 +7,7 @@ import { ArrowLeft } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { canUserActAsClientForBooking, isBookableWorkerProfile } from '../../lib/bookingAPI';
 import { subscribeUserProfile } from '../../lib/userAPI';
-import type { UserProfile } from '../../types/matching';
+import type { SkillOffering, UserProfile } from '../../types/matching';
 import { UnifiedProfile } from './UnifiedProfile';
 
 function profileViewRole(profile: UserProfile): 'freelancer' | 'employer' {
@@ -17,11 +17,17 @@ function profileViewRole(profile: UserProfile): 'freelancer' | 'employer' {
 interface PublicUserProfileScreenProps {
   initialProfile: UserProfile;
   currentUser: UserProfile | null;
+  /** True when viewer and profile owner have an active mutual match from Swipe. */
+  viewerHasMutualMatch?: boolean;
   onBack: () => void;
   onMessage: () => void;
   onBook: () => void;
   onOpenChatWithUser?: (userId: string) => void | Promise<void>;
   onViewJob?: (jobId: string) => void;
+  /** When false, hirers cannot send skill-offering interest (guest / browse-only). */
+  allowSkillInterestActions?: boolean;
+  /** Matched client: open chat with a draft about a skill offering */
+  onInquireSkillOffering?: (offering: SkillOffering) => void | Promise<void>;
   /** Keeps parent state in sync for booking / navigation */
   onLiveProfileSync?: (profile: UserProfile) => void;
 }
@@ -29,11 +35,14 @@ interface PublicUserProfileScreenProps {
 export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = ({
   initialProfile,
   currentUser,
+  viewerHasMutualMatch = false,
   onBack,
   onMessage,
   onBook,
   onOpenChatWithUser,
   onViewJob,
+  allowSkillInterestActions = true,
+  onInquireSkillOffering,
   onLiveProfileSync,
 }) => {
   const [liveProfile, setLiveProfile] = useState<UserProfile | null>(null);
@@ -60,6 +69,14 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
         isBookableWorkerProfile(profile)
       : false;
 
+  const skillInterestViewer =
+    allowSkillInterestActions &&
+    currentUser &&
+    canUserActAsClientForBooking(currentUser) &&
+    currentRole === 'freelancer'
+      ? { userId: currentUser.id, displayName: currentUser.name?.trim() || 'Client' }
+      : undefined;
+
   return (
     <div className="absolute inset-0 z-40 flex flex-col bg-bg overflow-hidden">
       <button
@@ -77,10 +94,14 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
           currentRole={currentRole}
           isOwnProfile={false}
           viewerCanBook={viewerCanBook}
+          visitorPrivacyLimited={!viewerHasMutualMatch}
+          visitorCanMessage={viewerHasMutualMatch}
           onMessage={onMessage}
           onBook={onBook}
           onOpenChatWithUser={onOpenChatWithUser}
           onViewJob={onViewJob}
+          skillInterestViewer={skillInterestViewer}
+          onInquireSkillOffering={onInquireSkillOffering}
           activeJobs={[]}
           pastHires={[]}
         />

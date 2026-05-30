@@ -313,9 +313,7 @@ export function messageToUI(message: Message, currentUserId: string): MessageUI 
       ? 'location'
       : message.type === 'rate-offer'
         ? 'rate-offer'
-        : message.type === 'system'
-          ? 'system'
-          : 'text';
+        : 'text';
 
   return {
     id: message.id,

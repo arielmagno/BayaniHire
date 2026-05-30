@@ -5,7 +5,15 @@
  */
 
 import { motion } from 'framer-motion';
-import { Briefcase, CheckCircle, MessageSquare, Plus, TrendingUp } from 'lucide-react';
+import {
+  Briefcase,
+  CheckCircle,
+  ChevronRight,
+  Heart,
+  MessageSquare,
+  Plus,
+  TrendingUp,
+} from 'lucide-react';
 import React from 'react';
 import { formatPHP } from '../../lib/utils';
 import { JobApplication, JobPosting } from '../../types/matching';
@@ -40,6 +48,13 @@ interface DashboardTabProps {
   } | null;
   /** Freelancer dashboard: rendered directly under Tips (e.g. profile completion checklist) */
   profileCompletion?: React.ReactNode;
+  /** Verification nudge card — passed from parent, shown at top of dashboard */
+  verificationBannerNode?: React.ReactNode;
+  /** Freelancer: clients who tapped Interesado on skill offerings */
+  skillInterestInbox?: {
+    count: number;
+    onOpen: () => void;
+  };
 }
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
@@ -54,6 +69,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onViewMessages,
   freelancerNextBooking,
   profileCompletion,
+  verificationBannerNode,
+  skillInterestInbox,
 }) => {
   const isFreelancer = mode === 'freelancer';
 
@@ -61,8 +78,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   return (
     <div className="space-y-6 pb-6">
+      {verificationBannerNode}
       <div className="grid grid-cols-3 gap-3">
         <motion.button
+          type="button"
           whileTap={{ scale: 0.95 }}
           onClick={isFreelancer ? onOpenWorkerJobs : onViewAllJobs}
           className="flex min-h-[80px] flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-d60 to-d50 p-4 text-wh shadow-lg"
@@ -72,26 +91,28 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </motion.button>
 
         <motion.button
+          type="button"
           whileTap={{ scale: 0.95 }}
           onClick={onViewMessages}
           className="relative flex min-h-[80px] flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-a50 to-a60 p-4 text-wh shadow-lg"
         >
           <MessageSquare className="w-7 h-7" />
-          <span className="font-brand text-sm font-bold">Messages</span>
+          <span className="font-brand text-sm font-bold">Mensahe</span>
           {unreadCount > 0 ? (
             <div className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-wh">
-              <span className="text-[11px] font-bold text-a50">{unreadCount > 9 ? '9+' : unreadCount}</span>
+              <span className="text-xs font-bold text-a50">{unreadCount > 9 ? '9+' : unreadCount}</span>
             </div>
           ) : null}
         </motion.button>
 
         <motion.button
+          type="button"
           whileTap={{ scale: 0.95 }}
           onClick={isFreelancer ? onViewEarnings : onPostJob}
           className="flex min-h-[80px] flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-g50 to-g60 p-4 text-wh shadow-lg"
         >
           {isFreelancer ? <TrendingUp className="w-7 h-7" /> : <Plus className="w-7 h-7" />}
-          <span className="font-brand text-sm font-bold">{isFreelancer ? 'Earnings' : 'Post Job'}</span>
+          <span className="font-brand text-sm font-bold">{isFreelancer ? 'Kita' : 'Mag-post'}</span>
         </motion.button>
       </div>
 
@@ -110,27 +131,52 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </motion.button>
       ) : null}
 
+      {isFreelancer && skillInterestInbox ? (
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.98 }}
+          onClick={skillInterestInbox.onOpen}
+          className="flex w-full min-h-[72px] items-center justify-between gap-3 rounded-2xl border-2 border-a50/35 bg-gradient-to-r from-a10 to-wh px-4 py-3 text-left shadow-md"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-a50/20 text-a50">
+              <Heart className="size-6" aria-hidden />
+            </div>
+            <div className="min-w-0">
+              <p className="font-brand text-base font-extrabold text-i0">Interesado sa alok mo</p>
+              <p className="font-body text-sm text-i2">
+                {skillInterestInbox.count > 0
+                  ? `${skillInterestInbox.count} client${skillInterestInbox.count === 1 ? '' : 's'}`
+                  : 'Tingnan ang listahan'}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="size-5 shrink-0 text-a50" />
+        </motion.button>
+      ) : null}
+
       {isFreelancer ? (
         <>
           <div className="rounded-2xl border-2 border-line bg-wh p-5 shadow-md">
             <h3 className="mb-4 flex items-center gap-2 font-brand text-lg font-extrabold text-i0">
-              📊 This Month&apos;s Performance
+              <TrendingUp className="w-5 h-5 text-d60" />
+              Buwan-buwan na Performance
             </h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="mb-1 text-base text-i2">Jobs Applied</p>
+                <p className="mb-1 font-body text-sm text-i2">Mga Trabahong Inapplyan</p>
                 <p className="font-brand text-2xl font-extrabold text-d60">{monthlyStats.jobsApplied || 0}</p>
               </div>
               <div>
-                <p className="mb-1 text-base text-i2">Hired</p>
+                <p className="mb-1 font-body text-sm text-i2">Na-hire</p>
                 <p className="font-brand text-2xl font-extrabold text-pos">{monthlyStats.hired || 0}</p>
               </div>
               <div>
-                <p className="mb-1 text-base text-i2">Success Rate</p>
+                <p className="mb-1 font-body text-sm text-i2">Success Rate</p>
                 <p className="font-brand text-2xl font-extrabold text-g50">{monthlyStats.successRate || 0}%</p>
               </div>
               <div>
-                <p className="mb-1 text-sm text-i2">Total Earned</p>
+                <p className="mb-1 font-body text-sm text-i2">Kabuuang Kita</p>
                 <p className="font-brand text-2xl font-extrabold text-g50">{formatPHP(monthlyStats.totalEarned || 0)}</p>
               </div>
             </div>
@@ -138,26 +184,36 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
           <div className="rounded-2xl border-2 border-a50/25 bg-gradient-to-br from-a10 to-g10 p-5">
             <h3 className="mb-3 flex items-center gap-2 font-brand text-lg font-extrabold text-i0">
-              💡 Tips to Get Hired Faster
+              <Briefcase className="w-5 h-5 text-a50" />
+              Mga Tips para Makapasok Agad
             </h3>
-            <ul className="space-y-2">
-              <li className="flex items-start gap-2">
-                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-pos" />
-                <span className="text-sm text-i1">
-                  Add 2 more portfolio photos → <strong className="text-pos">+40% hire rate</strong>
-                </span>
+            <ul className="space-y-3">
+              <li>
+                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
+                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-pos" />
+                  <span className="font-body text-sm text-i1 flex-1">
+                    Magdagdag ng 2 litrato sa portfolio → <strong className="text-pos">+40% hire rate</strong>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
+                </button>
               </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-d60" />
-                <span className="text-sm text-i1">
-                  Complete verification → <strong className="text-d60">+60% visibility</strong>
-                </span>
+              <li>
+                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
+                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-d60" />
+                  <span className="font-body text-sm text-i1 flex-1">
+                    Kumpletuhin ang verification → <strong className="text-d60">+60% visibility</strong>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
+                </button>
               </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-g50" />
-                <span className="text-sm text-i1">
-                  Respond within 1 hour → <strong className="text-g50">2x more jobs</strong>
-                </span>
+              <li>
+                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
+                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-g50" />
+                  <span className="font-body text-sm text-i1 flex-1">
+                    Sumagot sa loob ng 1 oras → <strong className="text-g50">2× na trabaho</strong>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
+                </button>
               </li>
             </ul>
           </div>
@@ -170,50 +226,61 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         <>
           <div className="rounded-2xl border-2 border-line bg-wh p-5 shadow-md">
             <h3 className="mb-4 flex items-center gap-2 font-brand text-lg font-extrabold text-i0">
-              📊 This Month&apos;s Hiring
+              <TrendingUp className="w-5 h-5 text-d60" />
+              Buwan-buwan na Pag-hire
             </h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="mb-1 text-base text-i2">Total Earned</p>
-                <p className="font-brand text-xl font-extrabold text-g50">{monthlyStats.jobsPosted || 0}</p>
+                <p className="mb-1 font-body text-sm text-i2">Mga Job na Na-post</p>
+                <p className="font-brand text-2xl font-extrabold text-d60">{monthlyStats.jobsPosted || 0}</p>
               </div>
               <div>
-                <p className="mb-1 text-sm text-i2">Successfully Hired</p>
-                <p className="font-brand text-3xl font-extrabold text-pos">{monthlyStats.successfullyHired || 0}</p>
+                <p className="mb-1 font-body text-sm text-i2">Matagumpay na Na-hire</p>
+                <p className="font-brand text-2xl font-extrabold text-pos">{monthlyStats.successfullyHired || 0}</p>
               </div>
               <div>
-                <p className="mb-1 text-sm text-i2">Avg Time to Hire</p>
-                <p className="font-brand text-2xl font-extrabold text-g50">{monthlyStats.avgTimeToHire || 0} days</p>
+                <p className="mb-1 font-body text-sm text-i2">Avg Oras ng Hire</p>
+                <p className="font-brand text-2xl font-extrabold text-g50">{monthlyStats.avgTimeToHire || 0} araw</p>
               </div>
               <div>
-                <p className="mb-1 text-sm text-i2">Total Applicants</p>
-                <p className="font-brand text-3xl font-extrabold text-g50">{monthlyStats.totalApplicants || 0}</p>
+                <p className="mb-1 font-body text-sm text-i2">Kabuuang Aplikante</p>
+                <p className="font-brand text-2xl font-extrabold text-g50">{monthlyStats.totalApplicants || 0}</p>
               </div>
             </div>
           </div>
 
           <div className="rounded-2xl border-2 border-d60/25 bg-gradient-to-br from-d10 to-a10 p-5">
             <h3 className="mb-3 flex items-center gap-2 font-brand text-lg font-extrabold text-i0">
-              💡 Tips to Find Workers Faster
+              <Briefcase className="w-5 h-5 text-d60" />
+              Mga Tips para Mahanap ang Pinakamahusay
             </h3>
-            <ul className="space-y-2">
-              <li className="flex items-start gap-2">
-                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-pos" />
-                <span className="text-sm text-i1">
-                  Add job photos → <strong className="text-pos">+50% applications</strong>
-                </span>
+            <ul className="space-y-3">
+              <li>
+                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
+                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-pos" />
+                  <span className="font-body text-sm text-i1 flex-1">
+                    Magdagdag ng larawan sa trabaho → <strong className="text-pos">+50% aplikante</strong>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
+                </button>
               </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-d60" />
-                <span className="text-sm text-i1">
-                  Respond within 2 hours → <strong className="text-d60">+70% acceptance</strong>
-                </span>
+              <li>
+                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
+                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-d60" />
+                  <span className="font-body text-sm text-i1 flex-1">
+                    Sumagot sa loob ng 2 oras → <strong className="text-d60">+70% acceptance</strong>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
+                </button>
               </li>
-              <li className="flex items-start gap-2">
-                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-g50" />
-                <span className="text-sm text-i1">
-                  Clear budget range → <strong className="text-g50">2x quality applicants</strong>
-                </span>
+              <li>
+                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
+                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-g50" />
+                  <span className="font-body text-sm text-i1 flex-1">
+                    Malinaw na budget range → <strong className="text-g50">2× mas magandang kandidato</strong>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
+                </button>
               </li>
             </ul>
           </div>

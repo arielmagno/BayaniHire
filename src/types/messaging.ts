@@ -29,6 +29,12 @@ export interface Message {
     location?: { lat: number; lng: number; address: string };
     amount?: number;
     status?: 'pending' | 'accepted' | 'declined';
+    portfolioShare?: {
+      title: string;
+      description?: string;
+      imageUrls?: string[];
+      skills?: string[];
+    };
   };
 }
 
@@ -88,6 +94,12 @@ export interface MessageUI {
       lat: number;
       lng: number;
       address: string;
+    };
+    portfolioShare?: {
+      title: string;
+      description?: string;
+      imageUrls?: string[];
+      skills?: string[];
     };
   };
 }

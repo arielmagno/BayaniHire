@@ -34,6 +34,8 @@ import {
   PasabogBroadcast,
   PastJobsScreen,
   PostJobScreen,
+  SkillOfferingWizardScreen,
+  SkillInterestInboxScreen,
   PricingPage,
   ProfileDetailModal,
   ProfileSetupDeferredBanner,
@@ -52,7 +54,7 @@ import {
   VoiceInputUI,
 } from './components/screens';
 import { WorkerBookingRequestsScreen } from './components/screens/WorkerBookingRequestsScreen';
-import { useErrorToast, useSuccessToast, useToast } from './components/ui';
+import { GlobalLoader, useErrorToast, useSuccessToast, useToast } from './components/ui';
 import type { UserMode } from './components/screens/ModeToggle';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -74,7 +76,10 @@ import {
   recordPromptShown,
 } from './lib/guestMode';
 import { applyToJob, createJobPosting } from './lib/jobAPI';
+import { createSkillOffering, updateSkillOffering } from './lib/skillOfferingAPI';
+import { formatSkillOfferingRate } from './lib/skillOfferingFormat';
 import { calculateDistance, getMatchedProfileIds, getAlreadySeenIds } from './lib/matchingAlgorithm';
+import { formatPublicDisplayName } from './lib/profileDisplayName';
 import { fetchCandidates, getUserMatches, getUserLikes } from './lib/matchingAPI';
 import {
   getConversation,
@@ -84,7 +89,7 @@ import {
 } from './lib/messagingAPI';
 import { submitReview } from './lib/reviewAPI';
 import { MOCK_USER_PROFILES } from './MockData';
-import type { AccountType, UserProfile } from './types/matching';
+import type { AccountType, JobPosting, SkillOffering, UserProfile } from './types/matching';
 import type { Message } from './types/messaging';
 import { getUserProfile, updateUserProfile, updateUserRoleSelection } from './lib/userAPI';
 
@@ -126,26 +131,14 @@ type Screen =
   | 'earnings'
   | 'past-jobs'
   | 'post-job'
+  | 'skill-offer-wizard'
+  | 'skill-interest-inbox'
   | 'edit-job'
   | 'job-detail'
   | 'all-jobs';
 
 // ✅ REVAMP 2026: New 5-tab navigation (Taglish)
 type Tab = 'home' | 'mapa' | 'mag-post' | 'mensahe' | 'profile';
-
-interface Match {
-  id: string;
-  name: string;
-  photo: string;
-  lastMessage?: string;
-  unread: number;
-  matchedAt: string;
-  skills: string[];
-  rating?: number;
-  distance?: string;
-  location: { lat: number; lng: number; address?: string };
-  availability?: { availableNow: boolean };
-}
 
 interface AppProps {
   currentUser: UserProfile | null; // null for guest users
@@ -157,15 +150,19 @@ function App({ currentUser }: AppProps) {
   const isGuestUser = !currentUser;
   const { user: authUser } = useAuth();
 
+  const devMockDeck =
+    import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_PROFILES === 'true';
+
+  const matchDemoModeDevOnly =
+    import.meta.env.DEV && import.meta.env.VITE_MATCH_DEMO_MODE === 'true';
+
   // Load profiles from Firestore
   const [firestoreProfiles, setFirestoreProfiles] = useState<UserProfile[]>([]);
   const [loadingProfiles, setLoadingProfiles] = useState(true);
 
   useEffect(() => {
     const loadProfiles = async () => {
-      const useMockProfiles = import.meta.env.VITE_USE_MOCK_PROFILES === 'true';
-
-      if (useMockProfiles) {
+      if (devMockDeck) {
         setLoadingProfiles(false);
         return;
       }
@@ -203,6 +200,7 @@ function App({ currentUser }: AppProps) {
         ]);
         const dedupe = new Set<string>();
         let profiles = [...workers, ...employers].filter((p) => {
+          if (p.id === uid) return false;
           if (dedupe.has(p.id)) return false;
           dedupe.add(p.id);
           return true;
@@ -225,22 +223,21 @@ function App({ currentUser }: AppProps) {
     };
 
     loadProfiles();
-  }, [currentUser, isGuestUser]);
+  }, [currentUser, isGuestUser, devMockDeck]);
 
-  const USE_MOCK_DATA_FOR_TESTING = import.meta.env.VITE_USE_MOCK_PROFILES === 'true';
-
-  // Use mock profiles when VITE_USE_MOCK_PROFILES=true, or Firestore (+ mock fallback)
-  const availableProfiles = USE_MOCK_DATA_FOR_TESTING
-    ? Object.values(MOCK_USER_PROFILES)
-    : firestoreProfiles.length > 0
-      ? firestoreProfiles
-      : Object.values(MOCK_USER_PROFILES);
+  const availableProfiles = useMemo(() => {
+    if (devMockDeck) return Object.values(MOCK_USER_PROFILES);
+    if (loadingProfiles) return [];
+    return firestoreProfiles;
+  }, [devMockDeck, loadingProfiles, firestoreProfiles]);
 
   console.log(
     '🎭 Profile source:',
-    USE_MOCK_DATA_FOR_TESTING
-      ? 'MOCK DATA (75 profiles)'
-      : `FIRESTORE (${firestoreProfiles.length} profiles)`,
+    devMockDeck
+      ? 'DEV MOCK DECK (MockData.ts)'
+      : loadingProfiles
+        ? `loading (${firestoreProfiles.length} buffered)`
+        : `Firestore (${firestoreProfiles.length})`,
   );
 
   return (
@@ -258,7 +255,7 @@ function App({ currentUser }: AppProps) {
           } as UserProfile)
         }
         premiumTier="free"
-        demoMode={import.meta.env.VITE_MATCH_DEMO_MODE === 'true'}
+        demoMode={matchDemoModeDevOnly}
         availableProfiles={availableProfiles}
       >
         <AppInner
@@ -279,7 +276,14 @@ interface AppInnerProps {
 }
 
 function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProps) {
-  const { swipe: matchContextSwipe, updateFilters, excludedBrowseIds } = useMatch();
+  const {
+    swipe: matchContextSwipe,
+    updateFilters,
+    excludedBrowseIds,
+    matches: contextMatches,
+    syncBrowseStack,
+    isLoadingStack,
+  } = useMatch();
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
   const {
@@ -345,15 +349,10 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     );
   }, [currentUser?.id, currentUser?.accountType]);
 
-  useEffect(() => {
-    const stackTarget: 'freelancer' | 'hiring-manager' =
-      accountType === 'hiring-manager' ? 'freelancer' : 'hiring-manager';
-    updateFilters({ accountType: stackTarget });
-  }, [accountType, updateFilters]);
+
 
   // Full candidate list (swipe stack + lookups). Home/map hide passed & matched via excludedBrowseIds.
-  const profiles =
-    availableProfiles.length > 0 ? availableProfiles : Object.values(MOCK_USER_PROFILES);
+  const profiles = availableProfiles;
 
   const browseProfiles = useMemo(() => {
     if (isGuest || !currentUser?.id) return profiles;
@@ -365,39 +364,39 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     [browseProfiles],
   );
 
+  const mutualMatchIds = useMemo(() => {
+    if (!currentUser?.id || currentUser.id === 'guest') return new Set<string>();
+    return new Set(getMatchedProfileIds(contextMatches, currentUser.id));
+  }, [contextMatches, currentUser?.id]);
+
+  const browseIdsSyncKey = useMemo(() => browseProfiles.map((p) => p.id).join(','), [browseProfiles]);
+
+  useEffect(() => {
+    if (isLoadingStack) return;
+    syncBrowseStack(browseProfiles.map((p) => p.id));
+  }, [browseIdsSyncKey, syncBrowseStack, browseProfiles, isLoadingStack]);
+
+  const profileSourceLabel =
+    import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_PROFILES === 'true'
+      ? 'dev-mock-deck'
+      : 'firestore';
+
   console.log(
     '📊 Using profiles:',
     profiles.length,
     'browse:',
     browseProfiles.length,
-    '(from',
-    availableProfiles.length > 0 ? 'Firestore' : 'MockData',
+    '(',
+    profileSourceLabel,
     ')',
   );
-
-  // Use comprehensive mock profiles from MockData for backwards compatibility
-  const mockProfiles = MOCK_USER_PROFILES;
-
-  const mockMessages = [
-    {
-      id: '1',
-      text: 'Hi! I saw your profile and I need help with carpentry work.',
-      sender: 'me' as const,
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      read: true,
-    },
-    {
-      id: '2',
-      text: 'Hello! Yes, I can help. What kind of work do you need?',
-      sender: 'them' as const,
-      timestamp: new Date(Date.now() - 3000000).toISOString(),
-    },
-  ];
 
   const [currentScreen, setCurrentScreen] = useState<Screen>(
     isGuest ? 'grid-map' : 'grid-map',
   );
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [skillOfferingEdit, setSkillOfferingEdit] = useState<SkillOffering | null>(null);
+  const [offeringsRefreshTick, setOfferingsRefreshTick] = useState(0);
   const screenHistoryRef = useRef<Screen[]>([]);
 
   const clearScreenHistory = useCallback(() => {
@@ -422,6 +421,24 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     }
   }, []);
 
+  const goBackRef = useRef(goBack);
+  goBackRef.current = goBack;
+
+  useEffect(() => {
+    let listener: { remove: () => Promise<void> } | undefined;
+    void (async () => {
+      const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor.getPlatform() === 'web') return;
+      const { App } = await import('@capacitor/app');
+      listener = await App.addListener('backButton', () => {
+        goBackRef.current();
+      });
+    })();
+    return () => {
+      void listener?.remove();
+    };
+  }, []);
+
   const [activeTab, setActiveTab] = useState<Tab>('home');
   const [showProfileDetail, setShowProfileDetail] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
@@ -440,6 +457,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     if (!isBrowseOnly) return;
     const blocked: Screen[] = [
       'post-job',
+      'skill-offer-wizard',
+      'skill-interest-inbox',
       'chat',
       'booking',
       'matches-list',
@@ -490,40 +509,6 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   useEffect(() => {
     if (currentScreen !== 'earnings') setEarningsHighlightBookingId(null);
   }, [currentScreen]);
-
-  const [matches, setMatches] = useState<Match[]>([
-    {
-      id: '1',
-      name: mockProfiles['1'].name,
-      photo: mockProfiles['1'].photoURL || undefined,
-      lastMessage: 'Thanks! See you tomorrow.',
-      unread: 0,
-      matchedAt: '2 days ago',
-      skills: mockProfiles['1'].skills,
-      rating: mockProfiles['1'].rating,
-      distance: '0.8 km',
-      location: mockProfiles['1'].location,
-      availability: mockProfiles['1'].availability,
-    },
-    {
-      id: '2',
-      name: mockProfiles['2'].name,
-      photo: mockProfiles['2'].photoURL || undefined,
-      unread: 2,
-      matchedAt: '1 hour ago',
-      skills: mockProfiles['2'].skills,
-      rating: mockProfiles['2'].rating,
-      distance: '1.2 km',
-      location: mockProfiles['2'].location,
-      availability: mockProfiles['2'].availability,
-    },
-  ]);
-
-  // Initialize demo mode - populate card stack with all mock profile IDs
-  React.useEffect(() => {
-    // This would normally be handled by MatchContext, but for demo we'll pass profiles directly
-    console.log('Demo mode: Using mock profiles directly');
-  }, []);
 
   // Handler for sharing location in chat
   const handleShareLocation = async (latitude: number, longitude: number, address: string) => {
@@ -603,6 +588,33 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     recordPromptShown();
   };
 
+  const handleBottomCenterMagPost = useCallback(() => {
+    if (isGuest) {
+      handleGuestPostJob();
+      return;
+    }
+    if (isBrowseOnly) {
+      setShowCompleteProfilePrompt(true);
+      return;
+    }
+    if (accountType === 'hiring-manager') {
+      navigateTo('post-job');
+    } else {
+      navigateTo('skill-offer-wizard');
+    }
+  }, [isGuest, isBrowseOnly, accountType, navigateTo]);
+
+  const profilePeekIsMatch =
+    !!selectedProfile && !!currentUser?.id && currentUser.id !== 'guest'
+      ? mutualMatchIds.has(selectedProfile.id)
+      : false;
+  const blockMensaheWhilePeeking =
+    !isGuest &&
+    !!currentUser?.id &&
+    !!selectedProfile &&
+    !profilePeekIsMatch &&
+    (currentScreen === 'worker-detail' || showProfileDetail);
+
   const renderScreen = () => {
     switch (currentScreen) {
       case 'splash':
@@ -666,18 +678,19 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
       case 'card-stack':
         const profilesMap =
-          profiles.length > 0
-            ? profiles.reduce(
+          browseProfiles.length > 0
+            ? browseProfiles.reduce(
                 (acc, p) => ({ ...acc, [p.id]: p }),
                 {} as Record<string, UserProfile>,
               )
-            : mockProfiles;
+            : {};
 
         return (
           <>
-            <div className="h-screen flex flex-col pb-16">
-              {/* Added pb-16 for bottom nav space */}
+            {/* Full-screen stack: bottom nav overlaid, no padding needed */}
+            <div className="h-screen flex flex-col relative overflow-hidden">
               <CardStackViewV2
+                mutualMatchIds={mutualMatchIds}
                 browseOnlyMode={isBrowseOnly}
                 onRequireCompleteProfile={() => setShowCompleteProfilePrompt(true)}
                 allowJobApply={
@@ -710,7 +723,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     return;
                   }
 
-                  const profile = profiles.find((p) => p.id === id) || mockProfiles[id];
+                  const profile = profiles.find((p) => p.id === id);
                   if (profile) {
                     setProfileDetailBrowseRole(
                       profile.accountType === 'hiring-manager' || profile.type === 'client'
@@ -748,8 +761,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                       photoURL: currentUser.photoURL || '',
                       skills: currentUser.skills || [],
                     };
-                    const otherUser =
-                      profiles.find((p) => p.id === otherUserId) || mockProfiles[otherUserId];
+                    const otherUser = profiles.find((p) => p.id === otherUserId);
                     if (!otherUser) {
                       console.error('Other user not found:', otherUserId);
                       return;
@@ -797,59 +809,12 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     return;
                   }
 
-                  // CASE 2: Employer likes Worker — sync matches list (match modal is CardStackView)
-                  if (userAccountType === 'hiring-manager' && matchedAccountType === 'freelancer') {
-                    const distance =
-                      currentUser?.location?.lat && matchedProfile?.location?.lat
-                        ? Math.sqrt(
-                            Math.pow(currentUser.location.lat - matchedProfile.location.lat, 2) +
-                              Math.pow(currentUser.location.lng - matchedProfile.location.lng, 2),
-                          ) * 111
-                        : 0;
-
-                    const newMatch: Match = {
-                      id: matchedProfile.id,
-                      name: matchedProfile.name,
-                      photo: matchedProfile.photoURL || undefined,
-                      unread: 1,
-                      matchedAt: 'Just now',
-                      skills: matchedProfile.skills,
-                      rating: matchedProfile.rating,
-                      distance: `${distance.toFixed(1)} km`,
-                      location: matchedProfile.location,
-                      availability: matchedProfile.availability,
-                    };
-                    setMatches((prev) => [newMatch, ...prev]);
-                    return;
-                  }
-
-                  // CASE 3: Same-role match (worker–worker, client–client, o legacy type) — list sync lang
-                  {
-                    const distance =
-                      currentUser?.location?.lat && matchedProfile?.location?.lat
-                        ? Math.sqrt(
-                            Math.pow(currentUser.location.lat - matchedProfile.location.lat, 2) +
-                              Math.pow(currentUser.location.lng - matchedProfile.location.lng, 2),
-                          ) * 111
-                        : 0;
-                    const newMatch: Match = {
-                      id: matchedProfile.id,
-                      name: matchedProfile.name,
-                      photo: matchedProfile.photoURL || undefined,
-                      unread: 1,
-                      matchedAt: 'Just now',
-                      skills: matchedProfile.skills,
-                      rating: matchedProfile.rating,
-                      distance: `${distance.toFixed(1)} km`,
-                      location: matchedProfile.location,
-                      availability: matchedProfile.availability,
-                    };
-                    setMatches((prev) => [newMatch, ...prev]);
-                  }
+                  // CASE 2 & 3: Match list reflects Firestore subscriptions (MatchesListWrapper).
                 }}
               />
 
               <BottomNavV2
+                centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
                 active="mapa"
                 onNavigate={(tab) => {
                   setActiveTab(tab);
@@ -857,17 +822,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     clearScreenHistory();
                     setCurrentScreen('grid-map');
                   } else if (tab === 'mag-post') {
-                    // Guest mode check: prompt to sign up when posting jobs
-                    if (isGuest) {
-                      handleGuestPostJob();
-                      return;
-                    }
-                    if (isBrowseOnly) {
-                      setShowCompleteProfilePrompt(true);
-                      return;
-                    }
-                    clearScreenHistory();
-                    setCurrentScreen('post-job');
+                    handleBottomCenterMagPost();
                   } else if (tab === 'mensahe') {
                     // Guest mode check: prompt to sign up when accessing messages
                     if (isGuest) {
@@ -893,6 +848,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   }
                 }}
                 messageCount={conversationCount}
+                mensaheDisabled={blockMensaheWhilePeeking}
+                onMensaheBlocked={() =>
+                  errorToast(
+                    'Mag-match muna',
+                    'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
+                  )
+                }
               />
 
               {/* Floating Action Button for Pasabog Broadcast */}
@@ -1014,6 +976,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               }}
             />
             <BottomNavV2
+              centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
               active="mensahe"
               onNavigate={(tab) => {
                 setActiveTab(tab);
@@ -1024,17 +987,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   clearScreenHistory();
                   setCurrentScreen('card-stack');
                 } else if (tab === 'mag-post') {
-                  // Guest mode check: prompt to sign up when posting jobs
-                  if (isGuest) {
-                    handleGuestPostJob();
-                    return;
-                  }
-                  if (isBrowseOnly) {
-                    setShowCompleteProfilePrompt(true);
-                    return;
-                  }
-                  clearScreenHistory();
-                  setCurrentScreen('post-job');
+                  handleBottomCenterMagPost();
                 } else if (tab === 'profile') {
                   // Guest mode check: prompt to sign up when accessing profile
                   if (isGuest) {
@@ -1048,6 +1001,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
               }}
               messageCount={conversationCount}
+              mensaheDisabled={blockMensaheWhilePeeking}
+              onMensaheBlocked={() =>
+                errorToast(
+                  'Mag-match muna',
+                  'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
+                )
+              }
             />
           </div>
         );
@@ -1096,6 +1056,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           <PublicUserProfileScreen
             initialProfile={selectedProfile}
             currentUser={currentUser ?? null}
+            viewerHasMutualMatch={profilePeekIsMatch}
+            allowSkillInterestActions={!isGuest && !isBrowseOnly}
             onLiveProfileSync={(p) => setSelectedProfile(p)}
             onBack={goBack}
             onMessage={async () => {
@@ -1105,6 +1067,10 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               }
               if (isBrowseOnly) {
                 setShowCompleteProfilePrompt(true);
+                return;
+              }
+              if (!profilePeekIsMatch) {
+                errorToast('Mag-match muna', 'Kailangan mag-swipe pareho toward bago mag-mensahe.');
                 return;
               }
               if (!currentUser || !selectedProfile) return;
@@ -1139,6 +1105,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               }
               if (isBrowseOnly) {
                 setShowCompleteProfilePrompt(true);
+                return;
+              }
+              if (!profilePeekIsMatch) {
+                errorToast(
+                  'Mag-match muna',
+                  'Parehong mag-swipe toward sa Swipe tab bago mag-book o mag-apply.',
+                );
                 return;
               }
               if (
@@ -1185,6 +1158,54 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 navigateTo('chat');
               } catch (err) {
                 console.error('Open chat failed:', err);
+              }
+            }}
+            onInquireSkillOffering={async (offering) => {
+              if (isGuest) {
+                handleGuestMessage();
+                return;
+              }
+              if (isBrowseOnly) {
+                setShowCompleteProfilePrompt(true);
+                return;
+              }
+              if (!profilePeekIsMatch) {
+                errorToast(
+                  'Mag-match muna',
+                  'Mag-swipe pareho toward bago magtanong tungkol sa alok na ito.',
+                );
+                return;
+              }
+              if (!currentUser || !selectedProfile) return;
+              try {
+                const otherId = selectedProfile.id;
+                const other = (await getUserProfile(otherId)) ?? selectedProfile;
+                const conversationId = await getOrCreateConversation(
+                  currentUser.id,
+                  otherId,
+                  {
+                    name: currentUser.name,
+                    photoURL: currentUser.photoURL || '',
+                    skills: currentUser.skills || [],
+                  },
+                  {
+                    name: other.name,
+                    photoURL: other.photoURL || '',
+                    skills: other.skills || [],
+                  },
+                );
+                const rateLine = formatSkillOfferingRate(offering);
+                await sendMessage(
+                  conversationId,
+                  currentUser.id,
+                  otherId,
+                  `Kumusta! Interesado ako sa alok mo: "${offering.title}" (${rateLine}). Pwede ba nating pag-usapan?`,
+                );
+                setSelectedConversationId(conversationId);
+                setSelectedOtherUserId(otherId);
+                navigateTo('chat');
+              } catch (err) {
+                console.error('Inquire skill offering failed:', err);
               }
             }}
           />
@@ -1305,50 +1326,116 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       case 'post-job':
         return (
           <PostJobScreen
+            skipSuccessCelebration
             onBack={goBack}
             onSubmit={async (jobData) => {
+              if (!currentUser?.id) {
+                errorToast('Walang user', 'Mag-sign in ulit at subukan.');
+                throw new Error('No user ID');
+              }
+
+              type JobCreatePayload = Omit<
+                JobPosting,
+                'id' | 'hirerId' | 'postedAt' | 'status' | 'applicantsCount' | 'viewsCount'
+              >;
+
+              const jobPayload: JobCreatePayload = {
+                hirerName: currentUser.name || 'Anonymous User',
+                title: jobData.title,
+                description: jobData.description || '',
+                skillsRequired: jobData.skillsRequired,
+                location: jobData.location,
+                budget: {
+                  min: jobData.budgetMin,
+                  max: jobData.budgetMax,
+                  currency: 'PHP',
+                  type: jobData.budgetType,
+                },
+              };
+
+              if (currentUser.photoURL) jobPayload.hirerPhoto = currentUser.photoURL;
+              if (currentUser.name?.trim()) {
+                jobPayload.hirerCompany = currentUser.name.trim();
+              }
+              if (jobData.startDate) jobPayload.startDate = new Date(jobData.startDate);
+              if (jobData.duration) jobPayload.duration = jobData.duration;
+
               try {
-                if (!currentUser?.id) {
-                  console.error('No user ID found');
-                  return;
-                }
-
-                // Prepare job data, filtering out undefined values for optional fields
-                const jobPayload: any = {
-                  hirerName: currentUser.name || 'Anonymous User',
-                  title: jobData.title,
-                  description: jobData.description || '',
-                  skillsRequired: jobData.skillsRequired,
-                  location: jobData.location,
-                  budget: {
-                    min: jobData.budgetMin,
-                    max: jobData.budgetMax,
-                    currency: 'PHP',
-                    type: jobData.budgetType,
-                  },
-                };
-
-                // Add optional fields only if they have values
-                if (currentUser.photoURL) jobPayload.hirerPhoto = currentUser.photoURL;
-                if (currentUser.name?.trim()) {
-                  jobPayload.hirerCompany = currentUser.name.trim();
-                }
-                if (jobData.startDate) jobPayload.startDate = new Date(jobData.startDate);
-                if (jobData.duration) jobPayload.duration = jobData.duration;
-                if (jobData.yearsOfExperienceRequired)
-                  jobPayload.yearsOfExperienceRequired = jobData.yearsOfExperienceRequired;
-                if (jobData.certificationsRequired && jobData.certificationsRequired.length > 0) {
-                  jobPayload.certificationsRequired = jobData.certificationsRequired;
-                }
-
-                // Create the job posting in Firestore
                 const jobId = await createJobPosting(currentUser.id, jobPayload);
-
                 console.log('✅ Job posted successfully with ID:', jobId);
-                navigateTo('all-jobs', { replace: true });
+                try {
+                  sessionStorage.setItem('bh_profile_focus_my_jobs', '1');
+                } catch {
+                  /* private mode / quota */
+                }
+                void refreshProfile?.();
+                successToast('Nai-post na ang trabaho', 'Nasa My Jobs mo na — active hanggang mag-expire.');
+                clearScreenHistory();
+                setCurrentScreen('user-profile');
               } catch (error) {
                 console.error('❌ Failed to post job:', error);
-                // You might want to show an error toast here
+                errorToast(
+                  'Hindi na-post',
+                  error instanceof Error ? error.message : 'Subukan ulit.',
+                );
+                throw error;
+              }
+            }}
+          />
+        );
+
+      case 'skill-offer-wizard':
+        if (!currentUser?.id) return null;
+        return (
+          <SkillOfferingWizardScreen
+            initialOffering={skillOfferingEdit}
+            onBack={() => {
+              setSkillOfferingEdit(null);
+              goBack();
+            }}
+            onPublished={() => setOfferingsRefreshTick((t) => t + 1)}
+            onSubmit={async (draft) => {
+              if (skillOfferingEdit) {
+                await updateSkillOffering(skillOfferingEdit.id, currentUser.id, draft);
+              } else {
+                await createSkillOffering(currentUser.id, draft);
+              }
+            }}
+          />
+        );
+
+      case 'skill-interest-inbox':
+        if (!currentUser?.id) return null;
+        return (
+          <SkillInterestInboxScreen
+            workerId={currentUser.id}
+            onBack={goBack}
+            onMessageHirer={async (hirerId) => {
+              if (isBrowseOnly) {
+                setShowCompleteProfilePrompt(true);
+                return;
+              }
+              try {
+                const other = await getUserProfile(hirerId);
+                const conversationId = await getOrCreateConversation(
+                  currentUser.id,
+                  hirerId,
+                  {
+                    name: currentUser.name,
+                    photoURL: currentUser.photoURL || '',
+                    skills: currentUser.skills || [],
+                  },
+                  {
+                    name: other?.name || 'User',
+                    photoURL: other?.photoURL || '',
+                    skills: other?.skills || [],
+                  },
+                );
+                setSelectedConversationId(conversationId);
+                setSelectedOtherUserId(hirerId);
+                navigateTo('chat');
+              } catch (err) {
+                console.error('Open chat failed:', err);
               }
             }}
           />
@@ -1478,6 +1565,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               onUpgrade={() => setCurrentScreen('pricing')}
             />
             <BottomNavV2
+              centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
               active="home"
               onNavigate={(tab) => {
                 setActiveTab(tab);
@@ -1485,16 +1573,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   clearScreenHistory();
                   setCurrentScreen('card-stack');
                 } else if (tab === 'mag-post') {
-                  if (isGuest) {
-                    handleGuestPostJob();
-                    return;
-                  }
-                  if (isBrowseOnly) {
-                    setShowCompleteProfilePrompt(true);
-                    return;
-                  }
-                  clearScreenHistory();
-                  setCurrentScreen('post-job');
+                  handleBottomCenterMagPost();
                 } else if (tab === 'mensahe') {
                   if (isGuest) {
                     handleGuestMessage();
@@ -1518,18 +1597,27 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
               }}
               messageCount={conversationCount}
+              mensaheDisabled={blockMensaheWhilePeeking}
+              onMensaheBlocked={() =>
+                errorToast(
+                  'Mag-match muna',
+                  'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
+                )
+              }
             />
           </div>
         );
 
       case 'grid-map':
-        // Map discoverable users to markers (same sources as Home: Firestore candidates or mock fallback)
+        // Discoverable markers from browse stack (Firestore; dev mock deck only under VITE dev flags)
         const userLat = 10.3157; // Lahug, Cebu City
         const userLng = 123.8854;
 
         const gridMapProfiles = browseProfiles.map((profile) => ({
           id: profile.id,
-          name: profile.name,
+          name: mutualMatchIds.has(profile.id)
+            ? profile.name
+            : formatPublicDisplayName(profile.name),
           photo: profile.photoURL || undefined,
           distance: calculateDistance(userLat, userLng, profile.location.lat, profile.location.lng),
           rating: profile.rating || 0,
@@ -1581,6 +1669,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               userLocation={{ lat: userLat, lng: userLng }}
             />
             <BottomNavV2
+              centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
               active="home"
               onNavigate={(tab) => {
                 setActiveTab(tab);
@@ -1588,17 +1677,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   clearScreenHistory();
                   setCurrentScreen('card-stack');
                 } else if (tab === 'mag-post') {
-                  // Guest mode check: prompt to sign up when posting jobs
-                  if (isGuest) {
-                    handleGuestPostJob();
-                    return;
-                  }
-                  if (isBrowseOnly) {
-                    setShowCompleteProfilePrompt(true);
-                    return;
-                  }
-                  clearScreenHistory();
-                  setCurrentScreen('post-job');
+                  handleBottomCenterMagPost();
                 } else if (tab === 'mensahe') {
                   // Guest mode check: prompt to sign up when accessing messages
                   if (isGuest) {
@@ -1624,6 +1703,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
               }}
               messageCount={conversationCount}
+              mensaheDisabled={blockMensaheWhilePeeking}
+              onMensaheBlocked={() =>
+                errorToast(
+                  'Mag-match muna',
+                  'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
+                )
+              }
             />
           </div>
         );
@@ -1666,6 +1752,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 profile={userProfileData}
                 currentRole={profileViewRole}
                 isOwnProfile={true}
+                refreshProfile={refreshProfile}
                 onSettings={() => navigateTo('settings')}
                 onManageAvailability={() => navigateTo('manage-availability')}
                 onManageVerification={() => navigateTo('verification')}
@@ -1682,6 +1769,31 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     return;
                   }
                   navigateTo('post-job');
+                }}
+                onCreateSkillOffering={() => {
+                  if (isBrowseOnly) {
+                    setShowCompleteProfilePrompt(true);
+                    return;
+                  }
+                  setSkillOfferingEdit(null);
+                  navigateTo('skill-offer-wizard');
+                }}
+                onEditSkillOffering={(offering) => {
+                  if (isBrowseOnly) {
+                    setShowCompleteProfilePrompt(true);
+                    return;
+                  }
+                  setSkillOfferingEdit(offering);
+                  navigateTo('skill-offer-wizard');
+                }}
+                offeringsRefreshTick={offeringsRefreshTick}
+                onOpenSkillInterestInbox={() => {
+                  if (isBrowseOnly) {
+                    setShowCompleteProfilePrompt(true);
+                    return;
+                  }
+                  if (profileViewRole !== 'freelancer') return;
+                  navigateTo('skill-interest-inbox');
                 }}
                 onViewJob={(jobId) => {
                   setSelectedJobId(jobId);
@@ -1743,6 +1855,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }}
               />
               <BottomNavV2
+                centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
                 active="profile"
                 onNavigate={(tab) => {
                   setActiveTab(tab);
@@ -1753,16 +1866,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     clearScreenHistory();
                     setCurrentScreen('card-stack');
                   } else if (tab === 'mag-post') {
-                    if (isGuest) {
-                      handleGuestPostJob();
-                      return;
-                    }
-                    if (isBrowseOnly) {
-                      setShowCompleteProfilePrompt(true);
-                      return;
-                    }
-                    clearScreenHistory();
-                    setCurrentScreen('post-job');
+                    handleBottomCenterMagPost();
                   } else if (tab === 'mensahe') {
                     if (isGuest) {
                       handleGuestMessage();
@@ -1777,6 +1881,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   }
                 }}
                 messageCount={conversationCount}
+                mensaheDisabled={blockMensaheWhilePeeking}
+                onMensaheBlocked={() =>
+                  errorToast(
+                    'Mag-match muna',
+                    'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
+                  )
+                }
               />
             </div>
           );
@@ -1856,6 +1967,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             </div>
             <AccessibilitySettings />
             <BottomNavV2
+              centerMode={isGuest || accountType === 'hiring-manager' ? 'hirer' : 'worker'}
               active="profile"
               onNavigate={(tab) => {
                 setActiveTab(tab);
@@ -1866,16 +1978,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   clearScreenHistory();
                   setCurrentScreen('card-stack');
                 } else if (tab === 'mag-post') {
-                  if (isGuest) {
-                    handleGuestPostJob();
-                    return;
-                  }
-                  if (isBrowseOnly) {
-                    setShowCompleteProfilePrompt(true);
-                    return;
-                  }
-                  clearScreenHistory();
-                  setCurrentScreen('post-job');
+                  handleBottomCenterMagPost();
                 } else if (tab === 'mensahe') {
                   if (isGuest) {
                     handleGuestMessage();
@@ -1890,6 +1993,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
               }}
               messageCount={conversationCount}
+              mensaheDisabled={blockMensaheWhilePeeking}
+              onMensaheBlocked={() =>
+                errorToast(
+                  'Mag-match muna',
+                  'Kailangan mag-swipe pareho toward bago buksan ang Mensahe.',
+                )
+              }
             />
           </div>
         );
@@ -1992,12 +2102,25 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       <AnimatePresence>
         {showProfileDetail && selectedProfile && (
           <ProfileDetailModal
+            key="profile-detail"
             profile={selectedProfile}
             currentUser={currentUser}
             listBrowseRole={profileDetailBrowseRole}
             defaultTab={selectedProfileTab}
             browseOnlyMode={isBrowseOnly}
             onRequireCompleteProfile={() => setShowCompleteProfilePrompt(true)}
+            skillInterestViewer={
+              currentUser &&
+              !isGuest &&
+              !isBrowseOnly &&
+              canUserActAsClientForBooking(currentUser) &&
+              profileDetailBrowseRole === 'freelancer'
+                ? {
+                    userId: currentUser.id,
+                    displayName: currentUser.name?.trim() || 'Client',
+                  }
+                : undefined
+            }
             allowJobApply={
               Boolean(
                 currentUser &&
@@ -2037,11 +2160,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               setProfileDetailBrowseRole(undefined);
               setIsViewingMatchedProfile(false);
             }}
-            isMatched={isViewingMatchedProfile}
+            isMatched={selectedProfile ? mutualMatchIds.has(selectedProfile.id) : false}
             onUnmatch={() => {
-              setMatches((prev) =>
-                prev.filter((m) => m.id !== selectedProfile.id && m.name !== selectedProfile.name),
-              );
               setShowProfileDetail(false);
               setProfileDetailBrowseRole(undefined);
               setIsViewingMatchedProfile(false);
@@ -2052,6 +2172,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
         {showMatchNotification && selectedProfile && (
           <MatchNotificationModal
+            key="match-notification"
             yourPhoto={currentUser.photoURL || ''}
             matchedUserPhoto={selectedProfile.photoURL || ''}
             matchedUserName={selectedProfile.name}
@@ -2070,6 +2191,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         {/* ✅ REVAMP 2026 Phase 2.3: Review Prompt Modal */}
         {showReviewPrompt && completedJobData && currentUser && (
           <ReviewPromptModal
+            key="review-prompt"
             isOpen={showReviewPrompt}
             workerName={completedJobData.workerName}
             workerPhoto={completedJobData.workerPhoto}
@@ -2109,6 +2231,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
         {showCompleteProfilePrompt && (
           <CompleteProfilePrompt
+            key="complete-profile"
             isOpen={showCompleteProfilePrompt}
             onClose={() => setShowCompleteProfilePrompt(false)}
             onCompleteProfile={() => openProfileSetupWizard()}
@@ -2118,6 +2241,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         {/* Guest Mode Prompt */}
         {showGuestPrompt && (
           <GuestModePrompt
+            key="guest-prompt"
             isOpen={showGuestPrompt}
             onClose={() => setShowGuestPrompt(false)}
             onSignUp={() => {
@@ -2137,6 +2261,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         {/* Auth Modal for Guest Users */}
         {showAuthModal && (
           <AuthModal
+            key="auth-modal"
             isOpen={showAuthModal}
             mode={authModalMode}
             onClose={() => setShowAuthModal(false)}
@@ -2178,6 +2303,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
         {/* Location Preview Modal */}
         <LocationPreviewModal
+          key="location-preview"
           isOpen={isLocationModalOpen}
           onClose={() => setIsLocationModalOpen(false)}
           onShareLocation={handleShareLocation}
@@ -2191,6 +2317,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         {/* Portfolio List Modal */}
         {currentUser && (
           <PortfolioListModal
+            key="portfolio-list"
             isOpen={isPortfolioModalOpen}
             onClose={() => setIsPortfolioModalOpen(false)}
             portfolioItems={currentUser.portfolioItems || []}
@@ -2201,6 +2328,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         {/* Schedule Picker Modal */}
         {selectedOtherUserId && (
           <SchedulePickerModal
+            key="schedule-picker"
             isOpen={isScheduleModalOpen}
             onClose={() => setIsScheduleModalOpen(false)}
             availability={
@@ -2318,14 +2446,7 @@ function AppContent() {
   }, []);
 
   if (loading || (user && !profile)) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-teal-400 to-blue-500 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-4 border-white border-t-transparent mx-auto mb-4"></div>
-          <p className="text-white font-semibold">Loading BayaniHire...</p>
-        </div>
-      </div>
-    );
+    return <GlobalLoader />;
   }
 
   const markOnboardingSeen = () => {

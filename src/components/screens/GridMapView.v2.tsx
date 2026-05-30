@@ -8,6 +8,7 @@ import {
   Search,
   Star,
   User,
+  X,
   Zap,
 } from 'lucide-react';
 import { Map, Marker, ZoomControl } from 'pigeon-maps';
@@ -16,8 +17,7 @@ import { useMatch } from '../../context/MatchContext';
 import { profileMatchesSwipeFilters } from '../../lib/discoveryFilters';
 import type { UserProfile } from '../../types/matching';
 import { cn, formatPHP } from '../../lib/utils';
-import { Avatar, VerificationBadge } from '../ui';
-import { GrabTopBar } from '../ui/GrabUI';
+import { Avatar, BrandScreenHeader, VerificationBadge } from '../ui';
 import { FilterBottomSheet } from './FilterBottomSheet';
 
 type ViewMode = 'grid' | 'map';
@@ -167,34 +167,62 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   }, [selectedProfile]);
 
   return (
-    <div className="h-screen flex flex-col bg-bg">
-      {/* Header */}
-      <div className="bg-wh border-b border-line shadow-sm">
-        <GrabTopBar
-          title="Home"
-          sub={`${filteredProfiles.length} ${filteredProfiles.length === 1 ? 'trabahante' : 'mga trabahante'}`}
+    <div className="h-full min-h-0 flex flex-col bg-bg">
+      {/* Branded header */}
+      <div className="bg-wh border-b border-line shadow-sm flex-shrink-0">
+        <BrandScreenHeader
+          subtitle={`${filteredProfiles.length} ${filteredProfiles.length === 1 ? 'trabahante' : 'mga trabahante'} · Hanapin ang bayani sa iyong lugar`}
           onBack={onBack}
         />
 
-        {/* ✅ REVAMP 2026: Search bar + Filter button */}
+        {/* Search bar + Pasabog chip + Filter */}
         <div className="px-4 py-3">
-          <div className="flex gap-2">
-            {/* Search Input */}
-            <div className="relative flex-1">
+          <div className="flex gap-2 items-stretch">
+            <div className="relative flex-1 min-w-0">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-i3" />
               <input
                 type="text"
                 placeholder="Hanap: plomero, karpintero..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-11 pr-4 py-3.5 bg-wh border-2 border-line rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60 transition-all"
+                className="w-full pl-11 pr-10 py-3.5 bg-wh border-2 border-line rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60 transition-all"
               />
+              <AnimatePresence>
+                {searchQuery && (
+                  <motion.button
+                    type="button"
+                    aria-label="I-clear ang search"
+                    initial={{ opacity: 0, scale: 0.7 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.7 }}
+                    transition={{ duration: 0.15 }}
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-i3/20 hover:bg-i3/40 flex items-center justify-center transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5 text-i1" />
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </div>
 
-            {/* Filter Button */}
+            {onSOSClick ? (
+              <button
+                type="button"
+                onClick={onSOSClick}
+                aria-label="SOS Pasabog broadcast"
+                className="shrink-0 px-3.5 py-3 rounded-2xl bg-gradient-to-br from-a50 to-a60 text-wh shadow-md hover:opacity-95 active:scale-[0.98] transition-all flex flex-col items-center justify-center min-w-[3.25rem]"
+              >
+                <Zap className="w-6 h-6 fill-white text-white" />
+                <span className="font-body font-extrabold text-[9px] leading-tight mt-0.5 tracking-wide">
+                  SOS
+                </span>
+              </button>
+            ) : null}
+
             <button
+              type="button"
               onClick={() => setShowFilterSheet(true)}
-              className="relative px-4 py-3.5 bg-gradient-to-r from-d60 to-d50 text-wh rounded-2xl shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center gap-2"
+              className="relative shrink-0 px-4 py-3.5 bg-gradient-to-r from-d60 to-d50 text-wh rounded-2xl shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center gap-2"
             >
               <Filter className="w-5 h-5" />
               {(filters.verifiedOnly ||
@@ -236,42 +264,25 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
           </div>
         </div>
 
-        {/* ✅ REVAMP 2026: SOS Pasabog button */}
-        {onSOSClick && (
-          <div className="mx-4 mb-3">
-            <button
-              onClick={onSOSClick}
-              className="w-full bg-gradient-to-r from-a50 to-a60 hover:from-a60 hover:to-a70 text-white rounded-xl p-4 shadow-lg hover:shadow-xl transition-all active:scale-[0.98] flex items-center gap-3"
-            >
-              <div className="flex-shrink-0 w-12 h-12 bg-white/20 rounded-full flex items-center justify-center">
-                <Zap className="w-6 h-6 fill-white text-white" />
-              </div>
-              <div className="flex-1 text-left">
-                <div className="font-brand font-bold text-base mb-0.5 flex items-center gap-2">
-                  SOS PASABOG!
-                  <span className="text-xs font-body font-semibold bg-white/20 px-2 py-0.5 rounded-full">
-                    ₱49
-                  </span>
-                </div>
-                <p className="font-body text-xs text-white/90 leading-snug">
-                  I-notify lahat ng manggagawa sa area mo sa loob ng 5 minuto
-                </p>
-              </div>
-            </button>
-          </div>
-        )}
-
         {/* ✅ REVAMP 2026: TARA! live banner */}
-        {onlineWorkers.length > 0 && (
-          <div className="mx-4 mb-3 p-3 bg-pos-bg border-l-4 border-pos rounded-r-lg">
-            <div className="flex items-center gap-2">
-              <div className="h-2 w-2 rounded-full bg-pos animate-pulse" />
-              <span className="font-body font-bold text-sm text-pos">
-                TARA! {onlineWorkers.length} manggagawa available NOW
-              </span>
-            </div>
-          </div>
-        )}
+        <AnimatePresence>
+          {onlineWorkers.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, x: -16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+              className="mx-4 mb-3 p-3 bg-pos-bg border-l-4 border-pos rounded-r-lg"
+            >
+              <div className="flex items-center gap-2">
+                <div className="h-2 w-2 rounded-full bg-pos animate-pulse" />
+                <span className="font-body font-bold text-sm text-pos">
+                  TARA! {onlineWorkers.length} manggagawa available NOW
+                </span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* View Mode Toggle - Enhanced Design */}
@@ -307,7 +318,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
       {/* Content */}
       <div className="flex-1 overflow-hidden">
         {viewMode === 'grid' ? (
-          <div className="h-full overflow-y-auto p-5">
+          <div className="h-full overflow-y-auto px-3 py-4 pb-nav">
             {filteredProfiles.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center px-6">
                 <motion.div
@@ -325,12 +336,11 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   for different skills
                 </p>
                 <button
+                  type="button"
                   onClick={() => {
                     setSearchQuery('');
                     setSelectedCategory('Lahat');
-                    setVerifiedOnly(false);
-                    setAvailableOnly(false);
-                    setMinRating(undefined);
+                    resetFilters();
                   }}
                   className="px-6 py-3 bg-gradient-to-r from-d60 to-d50 text-wh font-body font-bold rounded-xl shadow-md hover:shadow-lg transition-all"
                 >
@@ -338,7 +348,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 w-full max-w-full">
                 {filteredProfiles.map((profile) => {
                   const photoUrl = profile.photo || profile.photoURL;
                   const isAvailable = profile.available || profile.availability === 'available';
@@ -353,10 +363,10 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         }
                         onProfileClick(profile.id);
                       }}
-                      className="bg-wh rounded-2xl overflow-hidden text-left shadow-sm hover:shadow-md active:shadow-lg transition-all border border-line"
+                      className="bg-wh rounded-2xl overflow-hidden text-left w-full min-w-0 premium-shadow hover:shadow-lg active:shadow-xl transition-all border border-line"
                       whileTap={{ scale: 0.97 }}
-                      whileHover={{ y: -2 }}
-                      transition={{ duration: 0.15 }}
+                      whileHover={{ y: -3 }}
+                      transition={{ type: 'spring', stiffness: 400, damping: 22 }}
                     >
                       {/* ✅ REVAMP 2026: Compact photo with gradient overlay */}
                       <div className="aspect-square bg-d5 relative">
@@ -374,9 +384,9 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
 
                         {/* Availability Badge */}
                         {isAvailable && (
-                          <div className="absolute top-2 right-2 px-2.5 py-1 bg-pos text-wh text-[10px] font-extrabold rounded-full flex items-center gap-1 shadow-md">
+                          <div className="absolute top-2 right-2 px-2.5 py-1 bg-pos text-wh text-xs font-extrabold rounded-full flex items-center gap-1 shadow-md">
                             <span className="w-1.5 h-1.5 rounded-full bg-wh animate-pulse" />
-                            AVAILABLE
+                            OPEN
                           </div>
                         )}
 
@@ -399,9 +409,9 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                             {profile.name}
                           </h3>
                           {profile.yearsOfExperience && (
-                            <p className="font-body text-[11px] text-i2 mt-0.5">
+                            <p className="font-body text-xs text-i2 mt-0.5">
                               {profile.yearsOfExperience}{' '}
-                              {profile.yearsOfExperience === 1 ? 'year' : 'years'} experience
+                              {profile.yearsOfExperience === 1 ? 'yr' : 'yrs'} exp
                             </p>
                           )}
                         </div>
@@ -422,9 +432,8 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
 
                         {/* Rate */}
                         {(profile.hourlyRate || profile.dailyRate) && (
-                          <div className="flex items-center gap-1.5 py-1.5 px-2.5 bg-g10 rounded-lg">
-                            <span className="font-body font-bold text-[10px] text-g50">Php</span>
-                            <span className="font-brand font-extrabold text-sm text-g50">
+                          <div className="flex items-center gap-1 py-1.5 px-2.5 bg-g10 rounded-lg">
+                            <span className="font-brand font-extrabold text-xs text-g50">
                               {profile.dailyRate
                                 ? formatPHP(profile.dailyRate, 'day')
                                 : formatPHP(profile.hourlyRate!, 'hr')}
@@ -437,13 +446,13 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           {profile.skills.slice(0, 2).map((skill) => (
                             <span
                               key={skill}
-                              className="text-[10px] font-semibold px-2 py-1 bg-d10 text-d60 rounded-full"
+                              className="font-body text-xs font-semibold px-2 py-1 bg-d10 text-d60 rounded-full"
                             >
                               {skill}
                             </span>
                           ))}
                           {profile.skills.length > 2 && (
-                            <span className="text-[10px] font-semibold px-2 py-1 bg-d5 text-i2 rounded-full">
+                            <span className="font-body text-xs font-semibold px-2 py-1 bg-d5 text-i2 rounded-full">
                               +{profile.skills.length - 2}
                             </span>
                           )}
@@ -500,12 +509,14 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         return true;
                       }}
                     >
-                      <div
+                      <motion.div
                         className={cn(
-                          'rounded-full border-[3px] border-wh shadow-xl transition-all',
-                          isSelected && 'ring-4 ring-d60 scale-110',
+                          'rounded-full border-[3px] border-wh shadow-xl',
                           isAvailable ? 'bg-pos' : 'bg-i2',
+                          isSelected && 'ring-4 ring-d60',
                         )}
+                        animate={{ scale: isSelected ? 1.18 : 1 }}
+                        transition={{ type: 'spring', stiffness: 400, damping: 22 }}
                         style={{
                           width: markerSize,
                           height: markerSize,
@@ -514,7 +525,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           alignItems: 'center',
                           justifyContent: 'center',
                           cursor: 'pointer',
-                          pointerEvents: 'auto', // CRITICAL: Enables clicks on custom marker
+                          pointerEvents: 'auto',
                         }}
                       >
                         {photoUrl ? (
@@ -532,7 +543,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                             {profile.initials || profile.name[0]}
                           </div>
                         )}
-                      </div>
+                      </motion.div>
                     </Marker>
                   );
                 })}
@@ -561,18 +572,17 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   className="absolute bottom-0 left-0 right-0 z-[100]"
                 >
                   <div
-                    className="bg-wh mx-4 mb-4 p-5 rounded-2xl shadow-2xl border-2 border-d60 bg-white/90 backdrop-blur-sm relative"
+                    className="bg-wh mx-4 mb-4 p-5 rounded-[24px] shadow-2xl border border-line relative"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* Close button */}
                     <button
-                      onClick={() => {
-                        console.log('❌ Closing modal');
-                        setSelectedProfile(null);
-                      }}
-                      className="absolute top-4 right-4 w-8 h-8 rounded-full bg-d5 hover:bg-d10 flex items-center justify-center text-i1 transition-colors z-10"
+                      type="button"
+                      aria-label="Isara"
+                      onClick={() => setSelectedProfile(null)}
+                      className="absolute top-4 right-4 w-10 h-10 rounded-full bg-d5 hover:bg-d10 flex items-center justify-center text-i1 transition-colors z-10"
                     >
-                      ×
+                      <X className="w-4 h-4" />
                     </button>
 
                     <div className="flex gap-3 mb-3">
@@ -661,7 +671,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         console.log('👁️ View full profile:', selectedProfile.id);
                         onProfileClick(selectedProfile.id);
                       }}
-                      className="w-full py-3 bg-d60 hover:bg-d70 text-wh rounded-xl font-semibold text-sm transition-colors shadow-sm active:scale-[0.98]"
+                     className="w-full py-3.5 bg-a50 hover:bg-a60 text-wh rounded-xl font-body font-semibold text-sm transition-all shadow-md active:scale-[0.98]"
                     >
                       {browseOnlyMode ? 'Kumpletuhin ang profile para sa buong detalye' : 'View Full Profile'}
                     </button>

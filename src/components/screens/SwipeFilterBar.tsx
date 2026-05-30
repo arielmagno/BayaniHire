@@ -10,19 +10,22 @@ import { Check, Clock, MapPin, Settings, Star, UserCheck } from 'lucide-react';
 import React, { useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
 import { cn } from '../../lib/utils';
+import { BrandScreenHeader } from '../ui/BrandScreenHeader';
 import { SwipeFilters } from '../../types/matching';
 
 interface SwipeFilterBarProps {
   onOpenAdvancedFilters?: () => void;
-  profileCount?: number; // Number of profiles matching current filters
+  profileCount?: number;
+  /** When true, renders as a translucent overlay on top of the full-screen card stack */
+  overlayMode?: boolean;
 }
 
 export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
   onOpenAdvancedFilters,
   profileCount,
+  overlayMode = false,
 }) => {
   const { filters, updateFilters } = useMatch();
-  const [isRoleDropdownOpen, setIsRoleDropdownOpen] = useState(false);
 
   // Role toggle options
   const roleOptions: Array<{ value: SwipeFilters['accountType']; label: string; icon: string }> = [
@@ -36,7 +39,6 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
 
   const handleRoleChange = (role: SwipeFilters['accountType']) => {
     updateFilters({ accountType: role });
-    setIsRoleDropdownOpen(false);
   };
 
   const toggleFilter = (filterKey: keyof SwipeFilters) => {
@@ -58,150 +60,195 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
     filters.prioritySkills && filters.prioritySkills.length > 0,
   ].filter(Boolean).length;
 
-  return (
-    <div className="bg-wh border-b border-line px-4 py-4 shadow-sm">
-      {/* ✅ TINDER-STYLE: Large prominent role selector */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="relative flex-1 mr-3">
-          <button
-            onClick={() => setIsRoleDropdownOpen(!isRoleDropdownOpen)}
-            className="w-full flex items-center justify-center gap-3 px-5 py-3.5 bg-gradient-to-r from-d60 to-d50 text-wh rounded-2xl font-brand font-bold text-lg shadow-md hover:shadow-lg active:scale-[0.98] transition-all"
-          >
-            <span className="text-2xl">{currentRoleOption.icon}</span>
-            <span className="flex-1 text-left">Show: {currentRoleOption.label}</span>
-            <svg
-              className={cn('w-5 h-5 transition-transform', isRoleDropdownOpen && 'rotate-180')}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.5}
-                d="M19 9l-7 7-7-7"
-              />
-            </svg>
-          </button>
+  if (overlayMode) {
+    /* ── Glassmorphism overlay mode (sits on top of full-screen card) ── */
+    return (
+      <div
+        className="w-full"
+        style={{
+          background:
+            'linear-gradient(to bottom, rgba(0,0,0,0.70) 0%, rgba(0,0,0,0.30) 60%, transparent 100%)',
+          paddingTop: 'env(safe-area-inset-top, 12px)',
+        }}
+      >
+        <div className="px-4 pt-2 pb-4">
+          {/* Row: segmented control + filter btn */}
+          <div className="flex items-center gap-2 mb-2.5">
+            <div className="flex-1 bg-wh/15 backdrop-blur-md p-1 rounded-2xl flex items-center border border-wh/20">
+              {roleOptions.map((option) => {
+                const isActive = filters.accountType === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    onClick={() => handleRoleChange(option.value)}
+                    className={cn(
+                      'flex-1 flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-brand font-bold transition-all',
+                      isActive
+                        ? 'bg-wh/90 text-i0 shadow-sm'
+                        : 'text-wh/70 hover:text-wh hover:bg-wh/10',
+                    )}
+                  >
+                    <span className="hidden sm:inline">{option.icon}</span>
+                    <span className="truncate">{option.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* Role Dropdown - Solid opaque background for visibility */}
-          <AnimatePresence>
-            {isRoleDropdownOpen && (
-              <>
-                {/* Backdrop to prevent background interference */}
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="fixed inset-0 z-40"
-                  onClick={() => setIsRoleDropdownOpen(false)}
-                />
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border-2 border-d60 py-2 z-50 overflow-hidden"
+            <button
+              onClick={onOpenAdvancedFilters}
+              className="relative p-2.5 rounded-2xl bg-wh/15 backdrop-blur-md border border-wh/20 shadow-sm"
+              aria-label="Advanced filters"
+            >
+              <Settings className="w-5 h-5 text-wh" />
+              {activeFilterCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-a50 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Quick filter pills */}
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide">
+            <FilterPill
+              icon={<UserCheck className="w-3.5 h-3.5" />}
+              label="Verified"
+              active={filters.verifiedOnly}
+              onClick={() => toggleFilter('verifiedOnly')}
+              overlay
+            />
+            <FilterPill
+              icon={<Clock className="w-3.5 h-3.5" />}
+              label="Available"
+              active={filters.availableNow}
+              onClick={() => toggleFilter('availableNow')}
+              overlay
+            />
+            <FilterPill
+              icon={<Star className="w-3.5 h-3.5" />}
+              label={filters.minRating ? `${filters.minRating}★+` : 'Rating'}
+              active={filters.minRating !== undefined}
+              onClick={() => {
+                if (!filters.minRating) updateFilters({ minRating: 4.0 });
+                else if (filters.minRating === 4.0) updateFilters({ minRating: 4.5 });
+                else updateFilters({ minRating: undefined });
+              }}
+              overlay
+            />
+            <FilterPill
+              icon={<MapPin className="w-3.5 h-3.5" />}
+              label={`${filters.maxDistance}km`}
+              active
+              variant="info"
+              onClick={handleDistanceChange}
+              overlay
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── Default opaque mode (used in empty/filter states) ── */
+  return (
+    <div className="bg-wh border-b border-line shadow-sm flex-shrink-0">
+      <BrandScreenHeader
+        subtitle={
+          profileCount !== undefined
+            ? profileCount === 0
+              ? 'Walang tumugma sa filter mo'
+              : profileCount === 1
+                ? '1 profile · Swipe para mag-connect'
+                : `${profileCount} profiles · Swipe para mag-connect`
+            : 'Swipe para humanap ng trabahante'
+        }
+      />
+
+      <div className="px-4 pb-4">
+        {/* Role Segmented Control */}
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex-1 bg-bg p-1.5 rounded-2xl flex items-center shadow-inner mr-3 border border-line">
+            {roleOptions.map((option) => {
+              const isActive = filters.accountType === option.value;
+              return (
+                <button
+                  key={option.value}
+                  onClick={() => handleRoleChange(option.value)}
+                  className={cn(
+                    'flex-1 flex items-center justify-center gap-1.5 py-2 px-1 rounded-xl text-sm font-brand font-bold transition-all',
+                    isActive
+                      ? 'bg-white text-d60 shadow-sm border border-line/50'
+                      : 'text-i2 hover:text-i0 hover:bg-black/5',
+                  )}
                 >
-                  {roleOptions.map((option) => (
-                    <button
-                      key={option.value}
-                      onClick={() => handleRoleChange(option.value)}
-                      className={cn(
-                        'w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-d10 transition-colors bg-wh',
-                        option.value === filters.accountType && 'bg-d10 border-l-4 border-d60',
-                      )}
-                    >
-                      <span className="text-3xl">{option.icon}</span>
-                      <span className="flex-1 font-brand font-bold text-base text-i0">
-                        {option.label}
-                      </span>
-                      {option.value === filters.accountType && (
-                        <Check className="w-6 h-6 text-d60" />
-                      )}
-                    </button>
-                  ))}
-                </motion.div>
-              </>
+                  <span className="text-base hidden sm:inline">{option.icon}</span>
+                  <span className="truncate">{option.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            onClick={onOpenAdvancedFilters}
+            className="relative p-3.5 hover:bg-d10 rounded-2xl transition-colors bg-d5 shadow-sm"
+            aria-label="Advanced filters"
+          >
+            <Settings className="w-6 h-6 text-d60" />
+            {activeFilterCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-a50 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                {activeFilterCount}
+              </span>
             )}
-          </AnimatePresence>
+          </button>
         </div>
 
-        {/* Advanced Settings Button - Larger for mobile */}
-        <button
-          onClick={onOpenAdvancedFilters}
-          className="relative p-3.5 hover:bg-d10 rounded-2xl transition-colors bg-d5 shadow-sm"
-          aria-label="Advanced filters"
-        >
-          <Settings className="w-6 h-6 text-d60" />
-          {activeFilterCount > 0 && (
-            <span className="absolute -top-1 -right-1 bg-a50 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
-              {activeFilterCount}
+        {/* Quick Filters */}
+        <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-hide pb-1">
+          <FilterPill
+            icon={<UserCheck className="w-4 h-4" />}
+            label="Verified"
+            active={filters.verifiedOnly}
+            onClick={() => toggleFilter('verifiedOnly')}
+          />
+          <FilterPill
+            icon={<Clock className="w-4 h-4" />}
+            label="Available"
+            active={filters.availableNow}
+            onClick={() => toggleFilter('availableNow')}
+          />
+          <FilterPill
+            icon={<Star className="w-4 h-4" />}
+            label={filters.minRating ? `${filters.minRating}★+` : 'Rating'}
+            active={filters.minRating !== undefined}
+            onClick={() => {
+              if (!filters.minRating) updateFilters({ minRating: 4.0 });
+              else if (filters.minRating === 4.0) updateFilters({ minRating: 4.5 });
+              else updateFilters({ minRating: undefined });
+            }}
+          />
+          <FilterPill
+            icon={<MapPin className="w-4 h-4" />}
+            label={`${filters.maxDistance}km`}
+            active={true}
+            variant="info"
+            onClick={handleDistanceChange}
+          />
+        </div>
+
+        {profileCount !== undefined && profileCount > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -5 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-3 text-sm text-i2 text-center font-body font-medium"
+          >
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-d5 text-d70 font-semibold text-xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-pos animate-pulse" />
+              Swipe right = interested · left = pass
             </span>
-          )}
-        </button>
+          </motion.div>
+        )}
       </div>
-
-      {/* Quick Filters (Scrollable Pills) - Larger for mobile */}
-      <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-hide pb-1">
-        {/* Verified Only Filter */}
-        <FilterPill
-          icon={<UserCheck className="w-4 h-4" />}
-          label="Verified"
-          active={filters.verifiedOnly}
-          onClick={() => toggleFilter('verifiedOnly')}
-        />
-
-        {/* Available Now Filter */}
-        <FilterPill
-          icon={<Clock className="w-4 h-4" />}
-          label="Available"
-          active={filters.availableNow}
-          onClick={() => toggleFilter('availableNow')}
-        />
-
-        {/* Rating Filter */}
-        <FilterPill
-          icon={<Star className="w-4 h-4" />}
-          label={filters.minRating ? `${filters.minRating}★+` : 'Rating'}
-          active={filters.minRating !== undefined}
-          onClick={() => {
-            // Cycle through: undefined → 4.0 → 4.5 → undefined
-            if (!filters.minRating) {
-              updateFilters({ minRating: 4.0 });
-            } else if (filters.minRating === 4.0) {
-              updateFilters({ minRating: 4.5 });
-            } else {
-              updateFilters({ minRating: undefined });
-            }
-          }}
-        />
-
-        {/* Distance Filter */}
-        <FilterPill
-          icon={<MapPin className="w-4 h-4" />}
-          label={`${filters.maxDistance}km`}
-          active={true}
-          variant="info"
-          onClick={handleDistanceChange}
-        />
-      </div>
-
-      {/* Profile Count Indicator - Larger text */}
-      {profileCount !== undefined && (
-        <motion.div
-          initial={{ opacity: 0, y: -5 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mt-3 text-sm text-i1 text-center font-body font-medium"
-        >
-          {profileCount === 0 ? (
-            <span className="text-neg font-semibold">No profiles match your filters</span>
-          ) : profileCount === 1 ? (
-            <span>{profileCount} profile matches</span>
-          ) : (
-            <span>{profileCount} profiles match your preferences</span>
-          )}
-        </motion.div>
-      )}
     </div>
   );
 };
@@ -212,6 +259,7 @@ interface FilterPillProps {
   label: string;
   active: boolean;
   variant?: 'default' | 'info';
+  overlay?: boolean;
   onClick: () => void;
 }
 
@@ -220,8 +268,27 @@ const FilterPill: React.FC<FilterPillProps> = ({
   label,
   active,
   variant = 'default',
+  overlay = false,
   onClick,
 }) => {
+  if (overlay) {
+    return (
+      <motion.button
+        whileTap={{ scale: 0.95 }}
+        onClick={onClick}
+        className={cn(
+          'flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap transition-all font-body backdrop-blur-md border',
+          active
+            ? 'bg-d60/95 text-wh border-d60/60 shadow-[0_2px_8px_rgba(18,168,152,0.4)]'
+            : 'bg-wh/25 text-wh border-wh/30 hover:bg-wh/35 shadow-sm',
+        )}
+      >
+        {icon}
+        <span>{label}</span>
+      </motion.button>
+    );
+  }
+
   return (
     <motion.button
       whileTap={{ scale: 0.95 }}

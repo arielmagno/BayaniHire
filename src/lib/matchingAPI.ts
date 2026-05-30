@@ -2,6 +2,7 @@
  * Matching API - Firebase operations for likes, matches, and card stacks
  * Production-ready with proper error handling and logging
  */
+import { FirebaseError } from 'firebase/app';
 import {
   collection,
   doc,
@@ -31,6 +32,43 @@ import { addDiversityToStack, generateCardStack, getAlreadySeenIds } from './mat
 import { getOrCreateConversation } from './messagingAPI';
 import { getUserProfile } from './userAPI';
 
+function isFirestoreIndexError(error: unknown): boolean {
+  if (error instanceof FirebaseError && error.code === 'failed-precondition') return true;
+  const code =
+    error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : '';
+  if (code === 'failed-precondition') return true;
+  const msg = error instanceof Error ? error.message : String(error);
+  return /requires an index|failed-precondition|index.*not.*found/i.test(msg);
+}
+
+/** Remove empties, self-id, duplicates (stale persisted stacks can contain any of these). */
+export function sanitizeCardStackIds(cardIds: string[], userId: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of cardIds) {
+    const id = typeof raw === 'string' ? raw.trim() : '';
+    if (!id || id === userId || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+function buildMatchesQuery(opts: {
+  field: 'user1Id' | 'user2Id';
+  userId: string;
+  mode: 'worker' | 'rental';
+}) {
+  const matchesRef = collection(db, COLLECTIONS.MATCHES);
+  return query(
+    matchesRef,
+    where(opts.field, '==', opts.userId),
+    where('status', '==', 'active'),
+    where('mode', '==', opts.mode),
+    orderBy('matchedAt', 'desc'),
+  );
+}
+
 /**
  * Record a swipe action (like, superlike, or pass)
  */
@@ -41,6 +79,11 @@ export async function recordSwipe(
   mode: 'worker' | 'rental' = 'worker',
 ): Promise<SwipeResult> {
   try {
+    if (userId === targetId) {
+      logger.warn('Ignored self-swipe', { userId, action });
+      return { action, targetId, isMatch: false };
+    }
+
     const likeId = `${userId}_${targetId}`;
     const likeRef = doc(db, COLLECTIONS.LIKES, likeId);
 
@@ -95,6 +138,8 @@ async function checkForMutualMatch(
   mode: 'worker' | 'rental',
 ): Promise<boolean> {
   try {
+    if (userId === targetId) return false;
+
     // Production logic: Check if target user has liked current user
     const reverseLikeId = `${targetId}_${userId}`;
     const reverseLikeRef = doc(db, COLLECTIONS.LIKES, reverseLikeId);
@@ -129,6 +174,10 @@ async function createMatch(
   mode: 'worker' | 'rental',
 ): Promise<string> {
   try {
+    if (user1Id === user2Id) {
+      throw new Error('Cannot create match between identical users');
+    }
+
     // Create deterministic match ID (sorted user IDs)
     const sortedIds = [user1Id, user2Id].sort();
     const matchId = `${sortedIds[0]}_${sortedIds[1]}_${mode}`;
@@ -204,52 +253,54 @@ async function createMatch(
 /**
  * Get all matches for a user
  */
+async function fetchUserMatchesViaSimpleQueries(userId: string, mode?: 'worker' | 'rental'): Promise<Match[]> {
+  const modesToFetch = mode ? [mode] : (['worker', 'rental'] as const);
+  const matchesRef = collection(db, COLLECTIONS.MATCHES);
+
+  const buildSimpleSide = (
+    field: 'user1Id' | 'user2Id',
+    m: 'worker' | 'rental',
+  ) =>
+    query(
+      matchesRef,
+      where(field, '==', userId),
+      where('status', '==', 'active'),
+      where('mode', '==', m),
+    );
+
+  const queries = modesToFetch.flatMap((m) => [
+    buildSimpleSide('user1Id', m),
+    buildSimpleSide('user2Id', m),
+  ]);
+
+  const snapshots = await Promise.all(queries.map((q) => getDocs(q)));
+  const byId = new Map<string, Match>();
+
+  snapshots.forEach((snap) => {
+    snap.forEach((d) => {
+      const data = d.data();
+      const u1 = data.user1Id as string | undefined;
+      const u2 = data.user2Id as string | undefined;
+      if (u1 && u2 && u1 === u2) return;
+
+      const mat = data as { matchedAt?: Timestamp };
+      byId.set(d.id, {
+        id: d.id,
+        ...data,
+        matchedAt: mat.matchedAt?.toDate?.() ?? new Date(0),
+      } as Match);
+    });
+  });
+
+  const matches = Array.from(byId.values()).filter((m) => m.user1Id !== m.user2Id);
+  matches.sort((a, b) => b.matchedAt.getTime() - a.matchedAt.getTime());
+  logger.debug('Fetched user matches (no orderBy / index-neutral)', { userId, count: matches.length });
+  return matches;
+}
+
 export async function getUserMatches(userId: string, mode?: 'worker' | 'rental'): Promise<Match[]> {
   try {
-    const matchesRef = collection(db, COLLECTIONS.MATCHES);
-
-    // Need two queries since Firestore doesn't support OR on different fields
-    const query1 = query(
-      matchesRef,
-      where('user1Id', '==', userId),
-      where('status', '==', 'active'),
-      mode ? where('mode', '==', mode) : where('mode', 'in', ['worker', 'rental']),
-      orderBy('matchedAt', 'desc'),
-    );
-
-    const query2 = query(
-      matchesRef,
-      where('user2Id', '==', userId),
-      where('status', '==', 'active'),
-      mode ? where('mode', '==', mode) : where('mode', 'in', ['worker', 'rental']),
-      orderBy('matchedAt', 'desc'),
-    );
-
-    const [snap1, snap2] = await Promise.all([getDocs(query1), getDocs(query2)]);
-
-    const matches: Match[] = [];
-
-    snap1.forEach((doc) => {
-      matches.push({
-        id: doc.id,
-        ...doc.data(),
-        matchedAt: doc.data().matchedAt.toDate(),
-      } as Match);
-    });
-
-    snap2.forEach((doc) => {
-      matches.push({
-        id: doc.id,
-        ...doc.data(),
-        matchedAt: doc.data().matchedAt.toDate(),
-      } as Match);
-    });
-
-    // Sort by date descending
-    matches.sort((a, b) => b.matchedAt.getTime() - a.matchedAt.getTime());
-
-    logger.debug('Fetched user matches', { userId, count: matches.length });
-    return matches;
+    return await fetchUserMatchesViaSimpleQueries(userId, mode);
   } catch (error) {
     logger.error('Failed to fetch user matches', error, { userId });
     return [];
@@ -260,22 +311,21 @@ export async function getUserMatches(userId: string, mode?: 'worker' | 'rental')
  * Get user's likes/passes (to exclude from card stack)
  */
 export async function getUserLikes(userId: string): Promise<Like[]> {
+  const likesRef = collection(db, COLLECTIONS.LIKES);
+
+  const mapLikeDoc = (d: { id: string; data(): { timestamp: Timestamp; [key: string]: unknown } }) => ({
+    id: d.id,
+    ...d.data(),
+    timestamp: d.data().timestamp.toDate(),
+  } as Like);
+
   try {
-    const likesRef = collection(db, COLLECTIONS.LIKES);
-    const q = query(likesRef, where('userId', '==', userId), orderBy('timestamp', 'desc'));
+    const qSimple = query(likesRef, where('userId', '==', userId));
+    const snapshot = await getDocs(qSimple);
+    const likes = snapshot.docs.map(mapLikeDoc);
+    likes.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
 
-    const snapshot = await getDocs(q);
-    const likes: Like[] = [];
-
-    snapshot.forEach((doc) => {
-      likes.push({
-        id: doc.id,
-        ...doc.data(),
-        timestamp: doc.data().timestamp.toDate(),
-      } as Like);
-    });
-
-    logger.debug('Fetched user likes', { userId, count: likes.length });
+    logger.debug('Fetched user likes (single-field query + sort)', { userId, count: likes.length });
     return likes;
   } catch (error) {
     logger.error('Failed to fetch user likes', error, { userId });
@@ -511,6 +561,7 @@ export async function generateAndStoreCardStack(
 
     console.log('🎲 Adding diversity to stack...');
     stack = addDiversityToStack(stack, candidates, allSeenIds);
+    stack = sanitizeCardStackIds(stack, currentUser.id);
     console.log('📊 Final stack size:', stack.length);
     console.log('🃏 Card IDs:', stack.slice(0, 10));
 
@@ -551,8 +602,13 @@ export async function getCardStack(
 
     if (stackSnap.exists()) {
       const data = stackSnap.data() as CardStack;
-      logger.debug('Found existing card stack', { userId, cardCount: data.cards?.length || 0 });
-      return data.cards || [];
+      const cleaned = sanitizeCardStackIds(data.cards || [], userId);
+      logger.debug('Found existing card stack', {
+        userId,
+        cardCount: cleaned.length,
+        rawCount: data.cards?.length ?? 0,
+      });
+      return cleaned;
     }
 
     logger.debug('No existing card stack found', { userId });
@@ -607,10 +663,22 @@ export function subscribeToMatches(
 
   const q2 = query(matchesRef, where('user2Id', '==', userId), where('status', '==', 'active'));
 
-  let allMatches: Match[] = [];
+  let latest1: Match[] = [];
+  let latest2: Match[] = [];
+
+  const emit = () => {
+    const byId = new Map<string, Match>();
+    for (const m of [...latest1, ...latest2]) {
+      if (m.user1Id === m.user2Id) continue;
+      byId.set(m.id, m);
+    }
+    const merged = Array.from(byId.values());
+    merged.sort((a, b) => b.matchedAt.getTime() - a.matchedAt.getTime());
+    callback(merged);
+  };
 
   const unsubscribe1 = onSnapshot(q1, (snapshot) => {
-    const matches1 = snapshot.docs.map(
+    latest1 = snapshot.docs.map(
       (doc) =>
         ({
           id: doc.id,
@@ -618,13 +686,11 @@ export function subscribeToMatches(
           matchedAt: doc.data().matchedAt.toDate(),
         }) as Match,
     );
-
-    allMatches = [...matches1];
-    callback(allMatches);
+    emit();
   });
 
   const unsubscribe2 = onSnapshot(q2, (snapshot) => {
-    const matches2 = snapshot.docs.map(
+    latest2 = snapshot.docs.map(
       (doc) =>
         ({
           id: doc.id,
@@ -632,12 +698,9 @@ export function subscribeToMatches(
           matchedAt: doc.data().matchedAt.toDate(),
         }) as Match,
     );
-
-    allMatches = [...allMatches, ...matches2];
-    callback(allMatches);
+    emit();
   });
 
-  // Return cleanup function
   return () => {
     unsubscribe1();
     unsubscribe2();
@@ -688,20 +751,38 @@ export async function archiveMatch(matchId: string): Promise<void> {
  * Get daily like count for free tier limits
  */
 export async function getDailyLikeCount(userId: string): Promise<number> {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayStartMs = today.getTime();
+
+  const likesRef = collection(db, COLLECTIONS.LIKES);
+
+  const countFromSnapshotDocs = (
+    docs: Array<{ id: string; data(): { type?: string; timestamp?: Timestamp } }>,
+  ) => {
+    let count = 0;
+    docs.forEach((d) => {
+      const raw = d.data();
+      const type = raw.type;
+      if (type !== 'like' && type !== 'superlike') return;
+      const ts = raw.timestamp;
+      const ms =
+        ts && typeof ts.toMillis === 'function'
+          ? ts.toMillis()
+          : ts instanceof Date
+            ? ts.getTime()
+            : typeof ts === 'number'
+              ? ts
+              : 0;
+      if (ms >= todayStartMs) count++;
+    });
+    return count;
+  };
+
   try {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const likesRef = collection(db, COLLECTIONS.LIKES);
-    const q = query(
-      likesRef,
-      where('userId', '==', userId),
-      where('type', 'in', ['like', 'superlike']),
-      where('timestamp', '>=', Timestamp.fromDate(today)),
-    );
-
-    const snapshot = await getDocs(q);
-    return snapshot.size;
+    const qSimple = query(likesRef, where('userId', '==', userId));
+    const snapshot = await getDocs(qSimple);
+    return countFromSnapshotDocs(snapshot.docs);
   } catch (error) {
     console.error('Error getting daily like count:', error);
     return 0;

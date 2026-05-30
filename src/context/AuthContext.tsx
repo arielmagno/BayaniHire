@@ -5,6 +5,7 @@ import {
   signOut as firebaseSignOut,
   onAuthStateChanged,
   sendEmailVerification,
+  signInAnonymously,
   signInWithEmailAndPassword,
   signInWithPopup,
   updateProfile,
@@ -176,6 +177,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const signInWithGoogle = async () => {
+    const useMockGoogle = import.meta.env.VITE_USE_MOCK_GOOGLE_SIGNIN === 'true';
+
+    if (useMockGoogle) {
+      const res = await signInAnonymously(auth);
+      console.warn(
+        '🎭 Mock Google sign-in: signed in anonymously as',
+        res.user.uid,
+        '— use VITE_USE_MOCK_PROFILES=true to populate Swipe with demo cards.',
+      );
+      return;
+    }
+
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);

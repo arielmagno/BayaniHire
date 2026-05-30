@@ -4,7 +4,7 @@
  */
 
 import { ArrowLeft, Briefcase, CalendarDays, ChevronRight, Loader2, Star } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { BookingPublicSnapshot } from '../../lib/bookingPublicSnapshot';
 import { formatPHP } from '../../lib/utils';
 
@@ -148,33 +148,46 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
 export interface WorkerPublicBookingsTabProps {
   snapshots: BookingPublicSnapshot[];
   loading?: boolean;
+  /**
+   * Public freelancer profile (visitor): hide scheduled + explainer; Upwork-style active/completed only.
+   */
+  visitorUpworkStyle?: boolean;
 }
 
 export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = ({
   snapshots,
   loading,
+  visitorUpworkStyle = false,
 }) => {
   const [bookingFilter, setBookingFilter] = useState<PublicFilter>('all');
   const [detailId, setDetailId] = useState<string | null>(null);
+
+  const baseSnapshots = useMemo(() => {
+    if (!visitorUpworkStyle) return snapshots;
+    return snapshots.filter((s) => {
+      const k = bucketOf(s);
+      return k === 'ongoing' || k === 'done';
+    });
+  }, [snapshots, visitorUpworkStyle]);
 
   const counts = useMemo(() => {
     let scheduled = 0;
     let ongoing = 0;
     let done = 0;
-    snapshots.forEach((s) => {
+    baseSnapshots.forEach((s) => {
       const k = bucketOf(s);
       if (k === 'scheduled') scheduled += 1;
       else if (k === 'ongoing') ongoing += 1;
       else done += 1;
     });
-    return { scheduled, ongoing, done, total: snapshots.length };
-  }, [snapshots]);
+    return { scheduled, ongoing, done, total: baseSnapshots.length };
+  }, [baseSnapshots]);
 
   const sorted = useMemo(() => {
-    return [...snapshots].sort(
+    return [...baseSnapshots].sort(
       (a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0),
     );
-  }, [snapshots]);
+  }, [baseSnapshots]);
 
   const filteredRows = useMemo(() => {
     if (bookingFilter === 'all') return sorted;
@@ -183,12 +196,23 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
 
   const detail = detailId !== null ? (sorted.find((s) => s.bookingId === detailId) ?? null) : null;
 
-  const filterChips: { id: PublicFilter; label: string; count: number }[] = [
-    { id: 'all', label: 'Lahat', count: counts.total },
-    { id: 'scheduled', label: 'Naka-iskedyul', count: counts.scheduled },
-    { id: 'ongoing', label: 'Ginagawa', count: counts.ongoing },
-    { id: 'done', label: 'Tapos', count: counts.done },
-  ];
+  const filterChips: { id: PublicFilter; label: string; count: number }[] = visitorUpworkStyle
+    ? [
+        { id: 'all', label: 'Lahat', count: counts.total },
+        { id: 'ongoing', label: 'Ginagawa', count: counts.ongoing },
+        { id: 'done', label: 'Tapos', count: counts.done },
+      ]
+    : [
+        { id: 'all', label: 'Lahat', count: counts.total },
+        { id: 'scheduled', label: 'Naka-iskedyul', count: counts.scheduled },
+        { id: 'ongoing', label: 'Ginagawa', count: counts.ongoing },
+        { id: 'done', label: 'Tapos', count: counts.done },
+      ];
+
+  useEffect(() => {
+    if (!visitorUpworkStyle || bookingFilter !== 'scheduled') return;
+    setBookingFilter('all');
+  }, [visitorUpworkStyle, bookingFilter]);
 
   if (loading) {
     return (
@@ -204,13 +228,15 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
 
   return (
     <div className="pb-10">
-      <div className="mb-5 rounded-[14px] border-l-4 border-d60 bg-d5 px-4 py-3 shadow-sm">
-        <p className="font-brand text-base font-semibold text-d60">Hanapbuhay sa BayaniHire</p>
-        <p className="mt-1 font-body text-sm leading-relaxed text-i2">
-          Mga booking na tinanggap na ng manggagawa (<strong>naka-iskedyul</strong>), kasalukuyang{' '}
-          <strong>ginagawa</strong>, o <strong>tapos na. </strong>
-        </p>
-      </div>
+      {!visitorUpworkStyle ? (
+        <div className="mb-5 rounded-[14px] border-l-4 border-d60 bg-d5 px-4 py-3 shadow-sm">
+          <p className="font-brand text-base font-semibold text-d60">Hanapbuhay sa BayaniHire</p>
+          <p className="mt-1 font-body text-sm leading-relaxed text-i2">
+            Mga booking na tinanggap na ng manggagawa (<strong>naka-iskedyul</strong>), kasalukuyang{' '}
+            <strong>ginagawa</strong>, o <strong>tapos na. </strong>
+          </p>
+        </div>
+      ) : null}
 
       <div className="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pb-2">
         {filterChips.map((c) => {
@@ -291,11 +317,21 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
         <div className="mt-10 rounded-[14px] border-2 border-dashed border-line bg-bg px-6 py-12 text-center">
           <Briefcase className="mx-auto size-14 text-i3 opacity-70" aria-hidden />
           <p className="mt-4 font-brand text-xl font-bold text-i0 leading-snug">
-            Walang publikong work history pa rito
+            {visitorUpworkStyle ? 'Walang aktibo o natapos na trabaho na ipinapakita' : 'Walang publikong work history pa rito'}
           </p>
           <p className="mt-2 font-body text-sm leading-relaxed text-i2">
-            Kapag may tinanggap at isinulong na booking ang manggagawa, lalabas dito bilang aktibo /
-            ginagawa / tapos na — <strong>hindi kasama ang pribadong nakabinbing request</strong>.
+            {visitorUpworkStyle ? (
+              <>
+                Ipinapakita lang dito ang mga booking na <strong>kasalukuyang ginagawa</strong> o{' '}
+                <strong>tapos na</strong>. Tingnan ang tab na <strong>Mga Alok</strong> para sa mga
+                serbisyo nila.
+              </>
+            ) : (
+              <>
+                Kapag may tinanggap at isinulong na booking ang manggagawa, lalabas dito bilang aktibo
+                / ginagawa / tapos na — <strong>hindi kasama ang pribadong nakabinbing request</strong>.
+              </>
+            )}
           </p>
         </div>
       ) : null}

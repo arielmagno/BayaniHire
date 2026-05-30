@@ -1,7 +1,6 @@
 /**
- * BayaniHire Logo Components (V2)
- *
- * Custom SVG logo with brand colors and optional wordmark
+ * BayaniHire Logo Components — Official 2026 Brand Mark
+ * Hammer + Community mark (from brand asset suite)
  */
 
 import type { FC } from 'react';
@@ -9,80 +8,220 @@ import { cn } from '../../lib/utils';
 
 interface LogoBadgeProps {
   size?: number;
+  variant?: 'dark' | 'light' | 'fire';
+  className?: string;
 }
 
-/**
- * Logo Badge (Icon only)
- * Used in navigation, cards, and small spaces
- */
-export const LogoBadge: FC<LogoBadgeProps> = ({ size = 36 }) => (
+const MARK_VIEWBOX = '0 0 100 100';
+
+function MarkPaths({ variant }: { variant: 'dark' | 'light' | 'fire' }) {
+  if (variant === 'light') {
+    return (
+      <>
+        <circle cx="50" cy="50" r="48" fill="#EBF9F7" />
+        <rect x="18" y="46" width="58" height="22" rx="5" fill="#12A898" />
+        <rect x="44" y="62" width="13" height="28" rx="4.5" fill="#12A898" />
+        <rect x="18" y="56" width="58" height="2" rx="1" fill="rgba(0,0,0,0.1)" />
+        <circle cx="27" cy="30" r="7.5" fill="#22BFB0" />
+        <path
+          d="M19 44 Q27 37 35 44"
+          stroke="#22BFB0"
+          strokeWidth="3"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <circle cx="50" cy="24" r="8.5" fill="#0D8073" />
+        <path
+          d="M41 44 Q50 35 59 44"
+          stroke="#0D8073"
+          strokeWidth="3.5"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <circle cx="73" cy="30" r="7.5" fill="#22BFB0" />
+        <path
+          d="M65 44 Q73 37 81 44"
+          stroke="#22BFB0"
+          strokeWidth="3"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <path
+          d="M34 29 Q50 18 66 29"
+          stroke="rgba(13,128,115,0.4)"
+          strokeWidth="2"
+          fill="none"
+        />
+        <circle cx="74" cy="57" r="5" fill="#F0A500" />
+        <text x="74" y="60.5" textAnchor="middle" fill="white" fontSize="7" fontWeight="800">
+          ★
+        </text>
+      </>
+    );
+  }
+
+  if (variant === 'fire') {
+    return (
+      <>
+        <circle cx="50" cy="50" r="48" fill="rgba(0,0,0,0.15)" />
+        <rect x="18" y="46" width="58" height="22" rx="5" fill="white" />
+        <rect x="44" y="62" width="13" height="28" rx="4.5" fill="white" />
+        <rect x="18" y="56" width="58" height="2" rx="1" fill="rgba(0,0,0,0.08)" />
+        <circle cx="27" cy="30" r="7.5" fill="rgba(255,255,255,0.8)" />
+        <path
+          d="M19 44 Q27 37 35 44"
+          stroke="rgba(255,255,255,0.8)"
+          strokeWidth="3"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <circle cx="50" cy="24" r="8.5" fill="white" />
+        <path
+          d="M41 44 Q50 35 59 44"
+          stroke="white"
+          strokeWidth="3.5"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <circle cx="73" cy="30" r="7.5" fill="rgba(255,255,255,0.8)" />
+        <path
+          d="M65 44 Q73 37 81 44"
+          stroke="rgba(255,255,255,0.8)"
+          strokeWidth="3"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <path
+          d="M34 29 Q50 18 66 29"
+          stroke="rgba(255,255,255,0.35)"
+          strokeWidth="2"
+          fill="none"
+        />
+        <circle cx="74" cy="57" r="5" fill="#F0A500" />
+        <text x="74" y="60.5" textAnchor="middle" fill="white" fontSize="7" fontWeight="800">
+          ★
+        </text>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <circle cx="50" cy="50" r="48" fill="#0A5549" />
+      <circle cx="50" cy="50" r="48" fill="url(#bh-logo-glow)" opacity="0.6" />
+      <defs>
+        <radialGradient id="bh-logo-glow" cx="35%" cy="25%">
+          <stop offset="0%" stopColor="#22BFB0" stopOpacity="0.6" />
+          <stop offset="100%" stopColor="#042E29" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect x="18" y="46" width="58" height="22" rx="5" fill="white" />
+      <rect x="44" y="62" width="13" height="28" rx="4.5" fill="white" />
+      <rect x="18" y="56" width="58" height="2" rx="1" fill="rgba(0,0,0,0.12)" />
+      <circle cx="27" cy="30" r="7.5" fill="#6DD4C9" />
+      <path
+        d="M19 44 Q27 37 35 44"
+        stroke="#6DD4C9"
+        strokeWidth="3"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <circle cx="50" cy="24" r="8.5" fill="white" />
+      <path
+        d="M41 44 Q50 35 59 44"
+        stroke="white"
+        strokeWidth="3.5"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <circle cx="73" cy="30" r="7.5" fill="#6DD4C9" />
+      <path
+        d="M65 44 Q73 37 81 44"
+        stroke="#6DD4C9"
+        strokeWidth="3"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <path
+        d="M34 29 Q50 18 66 29"
+        stroke="rgba(255,255,255,0.45)"
+        strokeWidth="2"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <circle cx="74" cy="57" r="5" fill="#F0A500" />
+      <text x="74" y="60.5" textAnchor="middle" fill="white" fontSize="7" fontWeight="800">
+        ★
+      </text>
+    </>
+  );
+}
+
+export const LogoBadge: FC<LogoBadgeProps> = ({
+  size = 36,
+  variant = 'dark',
+  className,
+}) => (
   <svg
     width={size}
     height={size}
-    viewBox="0 0 40 40"
+    viewBox={MARK_VIEWBOX}
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
-    aria-label="BayaniHire logo"
+    aria-hidden
+    className={cn('flex-shrink-0', className)}
   >
-    {/* Badge background */}
-    <rect width="40" height="40" rx="12" fill="#12A898" />
-
-    {/* B — vertical bar */}
-    <rect x="11" y="9" width="4" height="22" rx="2" fill="white" />
-
-    {/* B — top bump */}
-    <path d="M15 9H22C24.2 9 26 10.8 26 13C26 15.2 24.2 17 22 17H15V9Z" fill="white" />
-    <path d="M15 11H21.5C22.9 11 24 12.1 24 13.5C24 14.1 23.7 14.6 23.3 15H15V11Z" fill="#12A898" />
-
-    {/* B — bottom bump */}
-    <path d="M15 17H22.5C25 17 27 19 27 21.5C27 24 25 26 22.5 26H15V17Z" fill="white" />
-    <path
-      d="M15 19.5H22C23.4 19.5 24.5 20.6 24.5 22C24.5 23.4 23.4 24.5 22 24.5H15V19.5Z"
-      fill="#12A898"
-    />
-
-    {/* Apoy accent — verification/trust dot */}
-    <circle cx="31" cy="10" r="6" fill="#FF5F1F" />
-    <path
-      d="M28.5 10L30.3 11.8L33.5 8"
-      stroke="white"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
+    <title>BayaniHire</title>
+    <MarkPaths variant={variant} />
   </svg>
 );
 
 interface LogoProps {
   size?: number;
   showWordmark?: boolean;
+  showTagline?: boolean;
   variant?: 'color' | 'white' | 'dark';
   className?: string;
 }
 
-/**
- * Full Logo with Wordmark
- * Used in headers, splash screens, and branding
- */
 export const Logo: FC<LogoProps> = ({
   size = 22,
   showWordmark = true,
+  showTagline = false,
   variant = 'color',
   className,
 }) => {
-  const textColor = variant === 'white' ? 'text-white' : 'text-i0';
-  const accentColor = variant === 'white' ? 'text-a30' : 'text-a50';
+  const bayaniColor = variant === 'white' ? 'text-wh' : 'text-d90';
+  const accentColor = variant === 'white' ? 'text-g50' : 'text-a50';
+  const taglineColor = variant === 'white' ? 'text-white/60' : 'text-i3';
+  const badgeVariant = variant === 'white' ? 'fire' : 'dark';
 
   return (
-    <div className={cn('flex items-center gap-2.5', className)}>
-      <LogoBadge size={size * 1.6} />
+    <div className={cn('flex items-center gap-2.5 min-w-0', className)}>
+      <LogoBadge size={size * 1.55} variant={badgeVariant} />
       {showWordmark && (
-        <span
-          className={cn('font-brand font-bold tracking-[-0.04em] leading-none', textColor)}
-          style={{ fontSize: size }}
-        >
-          Bayani<span className={accentColor}>Hire</span>
-        </span>
+        <div className="min-w-0">
+          <span
+            className={cn(
+              'font-brand font-extrabold tracking-[-0.04em] leading-none block truncate',
+              bayaniColor,
+            )}
+            style={{ fontSize: size }}
+          >
+            Bayani<span className={accentColor}>Hire</span>
+          </span>
+          {showTagline && (
+            <span
+              className={cn(
+                'font-body font-semibold uppercase tracking-[0.14em] leading-none mt-0.5 block',
+                taglineColor,
+              )}
+              style={{ fontSize: Math.max(8, size * 0.38) }}
+            >
+              Ang Bayani ng Trabaho
+            </span>
+          )}
+        </div>
       )}
     </div>
   );

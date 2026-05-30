@@ -179,7 +179,7 @@ And that your account has **Storage Admin** permissions for the project.
 
 ## Current CORS Configuration
 
-The `storage.cors.json` file allows requests from:
+The `storage.cors.json` file allows requests from common dev origins (including `http://localhost:3003`) and:
 
 - `http://localhost:3005` (your Vite dev server)
 - `http://localhost:3000` (alternative port)

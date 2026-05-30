@@ -1,106 +1,171 @@
 /**
- * Bottom Navigation Component (V2 - Revamp 2026)
+ * Bottom Navigation Component (V2 — Brand 2026)
  *
- * 5-tab layout with center raised "Mag-Post" button
- * Taglish labels, familiar service marketplace UX
+ * 5-tab layout with centre raised "Mag-Post" Apoy CTA.
+ * Glass-morphic background, spring-animated active indicator,
+ * safe-area-inset padding for modern iOS/Android devices.
  */
 
-import { Handshake, Home, MessageCircle, Plus, User } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Handshake, Home, MessageCircle, Plus, Sparkles, User } from 'lucide-react';
 import type { FC } from 'react';
 import { cn } from '../../lib/utils';
 
 type Tab = 'home' | 'mapa' | 'mag-post' | 'mensahe' | 'profile';
 
+export type BottomNavCenterMode = 'hirer' | 'worker';
+
 interface BottomNavV2Props {
   active: Tab;
   onNavigate: (tab: Tab) => void;
   messageCount?: number;
+  /** Hirer: center = Mag-Post (job). Worker: center = Alok (skill offering). */
+  centerMode?: BottomNavCenterMode;
   className?: string;
+  /** When set (e.g. peeking a non-matched profile), Mensahe tab is inactive. */
+  mensaheDisabled?: boolean;
+  onMensaheBlocked?: () => void;
 }
 
-const TABS = [
-  { id: 'home' as Tab, Icon: Home, label: 'Home' },
-  { id: 'mapa' as Tab, Icon: Handshake, label: 'Swipe' },
-  { id: 'mag-post' as Tab, Icon: Plus, label: 'Mag-Post', isCenter: true },
-  { id: 'mensahe' as Tab, Icon: MessageCircle, label: 'Mensahe' },
-  { id: 'profile' as Tab, Icon: User, label: 'Profile' },
-];
+const HIRER_CENTER = {
+  id: 'mag-post' as Tab,
+  Icon: Plus,
+  label: 'Mag-Post',
+  isCenter: true,
+};
+
+const WORKER_CENTER = {
+  id: 'mag-post' as Tab,
+  Icon: Sparkles,
+  label: 'Alok',
+  isCenter: true,
+};
 
 export const BottomNavV2: FC<BottomNavV2Props> = ({
   active,
   onNavigate,
   messageCount = 0,
+  centerMode = 'hirer',
   className,
+  mensaheDisabled = false,
+  onMensaheBlocked,
 }) => {
+  const center = centerMode === 'worker' ? WORKER_CENTER : HIRER_CENTER;
+  const TABS = [
+    { id: 'home' as Tab, Icon: Home, label: 'Home' },
+    { id: 'mapa' as Tab, Icon: Handshake, label: 'Swipe' },
+    center,
+    { id: 'mensahe' as Tab, Icon: MessageCircle, label: 'Mensahe' },
+    { id: 'profile' as Tab, Icon: User, label: 'Profile' },
+  ];
+
   return (
     <nav
       className={cn(
-        'fixed bottom-0 left-0 right-0 h-[68px] bg-white border-t border-line',
-        'flex items-center z-50',
+        'fixed bottom-0 left-0 right-0 z-50',
+        'bg-white/90 backdrop-blur-xl border-t border-line/60',
+        'flex items-center',
+        'shadow-[0_-4px_24px_rgba(8,87,77,0.07)]',
         className,
       )}
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', minHeight: '68px' }}
     >
-      {TABS.map(({ id, Icon, label, isCenter }) => {
+      {TABS.map((tab) => {
+        const { id, Icon, label } = tab;
+        const isCenter = 'isCenter' in tab && tab.isCenter === true;
         const isActive = active === id;
 
-        // Center "Mag-Post" button with special styling
+        // Centre "Mag-Post" — raised Apoy button
         if (isCenter) {
           return (
-            <button
+            <motion.button
               key={id}
               onClick={() => onNavigate(id)}
               aria-label={label}
-              className="flex-1 flex flex-col items-center relative -top-4"
+              whileTap={{ scale: 0.92 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+              className="flex-1 flex flex-col items-center relative"
+              style={{ marginTop: '-24px' }}
             >
-              {/* Raised circular button */}
-              <div
+              <motion.div
+                animate={isActive ? { scale: 1.08 } : { scale: 1 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 22 }}
                 className={cn(
-                  'w-14 h-14 rounded-full shadow-[0_4px_16px_rgba(255,95,31,0.3)]',
-                  'flex items-center justify-center transition-all',
+                  'w-14 h-14 rounded-full',
+                  'flex items-center justify-center',
                   'bg-gradient-to-br from-a50 to-a60',
-                  'border-4 border-white',
-                  'hover:scale-105 active:scale-95',
+                  'border-[3px] border-white',
+                  'shadow-[0_6px_20px_rgba(255,95,31,0.40)]',
                 )}
               >
-                <Icon size={26} strokeWidth={2.5} className="text-white" />
-              </div>
+                <Icon size={26} strokeWidth={2.8} className="text-white" />
+              </motion.div>
               <span className="font-body font-bold text-[9.5px] text-a50 mt-1 tracking-wide">
                 {label}
               </span>
-            </button>
+            </motion.button>
           );
         }
 
-        // Regular tabs
+        if (id === 'mensahe' && mensaheDisabled) {
+          return (
+            <motion.button
+              key={id}
+              type="button"
+              onClick={() => onMensaheBlocked?.()}
+              aria-label={label}
+              aria-disabled
+              whileTap={{ scale: 0.93 }}
+              className="flex-1 flex flex-col items-center gap-0.5 py-3 relative min-h-[48px] justify-center opacity-45"
+            >
+              <Icon size={22} strokeWidth={1.8} className="text-i3" />
+              <span className="font-body text-[9.5px] tracking-wide font-medium text-i3">{label}</span>
+            </motion.button>
+          );
+        }
+
+        // Regular tab
         return (
-          <button
+          <motion.button
             key={id}
             onClick={() => onNavigate(id)}
             aria-label={label}
             aria-current={isActive ? 'page' : undefined}
-            className="flex-1 flex flex-col items-center gap-0.5 py-2 relative
-                       transition-transform active:scale-95"
+            whileTap={{ scale: 0.93 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+            className="flex-1 flex flex-col items-center gap-0.5 py-3 relative min-h-[48px] justify-center"
           >
-            {/* Active indicator bar */}
-            {isActive && (
-              <span
-                className="absolute top-0 left-1/2 -translate-x-1/2
-                           w-7 h-[3px] bg-d60 rounded-b-full"
-              />
-            )}
-
-            <Icon
-              size={20}
-              strokeWidth={isActive ? 2 : 1.8}
-              className={cn(
-                'transition-all duration-200',
-                isActive ? 'text-d60 scale-110' : 'text-i3',
+            {/* Animated active pill */}
+            <AnimatePresence>
+              {isActive && (
+                <motion.span
+                  layoutId="nav-indicator"
+                  initial={{ opacity: 0, width: 0 }}
+                  animate={{ opacity: 1, width: 28 }}
+                  exit={{ opacity: 0, width: 0 }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                  className="absolute top-0 left-1/2 -translate-x-1/2 h-[3px] bg-d60 rounded-b-full"
+                />
               )}
-            />
+            </AnimatePresence>
+
+            <motion.div
+              animate={isActive ? { scale: 1.12, y: -1 } : { scale: 1, y: 0 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+            >
+              <Icon
+                size={22}
+                strokeWidth={isActive ? 2.2 : 1.8}
+                className={cn(
+                  'transition-colors duration-200',
+                  isActive ? 'text-d60' : 'text-i3',
+                )}
+              />
+            </motion.div>
             <span
               className={cn(
                 'font-body text-[9.5px] tracking-wide transition-colors duration-200',
-                isActive ? 'font-bold text-d60' : 'font-medium text-i2',
+                isActive ? 'font-bold text-d60' : 'font-medium text-i3',
               )}
             >
               {label}
@@ -108,16 +173,18 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
 
             {/* Unread badge for messages */}
             {id === 'mensahe' && messageCount > 0 && (
-              <span
-                className="absolute top-1.5 right-[calc(50%-20px)]
+              <motion.span
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                className="absolute top-2 right-[calc(50%-18px)]
                            min-w-[16px] h-4 rounded-full bg-neg border-2 border-white
                            text-white font-body font-bold text-[9px]
                            flex items-center justify-center px-1"
               >
                 {messageCount > 9 ? '9+' : messageCount}
-              </span>
+              </motion.span>
             )}
-          </button>
+          </motion.button>
         );
       })}
     </nav>

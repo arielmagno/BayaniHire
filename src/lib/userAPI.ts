@@ -841,6 +841,14 @@ export async function uploadPortfolioImage(userId: string, file: File): Promise<
     return downloadURL;
   } catch (error) {
     console.error('Error uploading portfolio image:', error);
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      const origin = window.location.origin;
+      throw new Error(
+        `Hindi na-upload ang larawan (${error instanceof Error ? error.message : 'network'}). ` +
+          `Sa localhost, karaniwang kailangan ng CORS sa Firebase Storage bucket: idagdag ang ${origin} sa storage.cors.json ` +
+          `pagkatapos i-run ang ./scripts/configure-storage-cors.sh (tingnan FIREBASE_STORAGE_CORS_SETUP.md).`,
+      );
+    }
     throw error;
   }
 }

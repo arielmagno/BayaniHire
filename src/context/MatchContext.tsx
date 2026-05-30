@@ -1,6 +1,13 @@
 // Match Context - State management for matching system
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { MOCK_USER_PROFILES } from '../MockData';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { FEATURE_FLAGS } from '../lib/featureFlags';
 import {
   generateAndStoreCardStack,
@@ -68,6 +75,12 @@ interface MatchContextType {
 
   /** Matched + passed/liked-in-session IDs — hide from Home map/grid (still in stack map for swipe) */
   excludedBrowseIds: ReadonlySet<string>;
+
+  /** Align swipe deck with Home browse order (excludes session-passed + matched). */
+  syncBrowseStack: (orderedProfileIds: string[]) => void;
+  /** Restore the last left-swipe in the current session (local undo). */
+  undoLastPass: () => boolean;
+  canUndoPass: boolean;
 }
 
 const MatchContext = createContext<MatchContextType | undefined>(undefined);
@@ -154,6 +167,17 @@ export function MatchProvider({
 
   const [cardStack, setCardStack] = useState<string[]>([]);
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
+  const cardStackRef = useRef<string[]>([]);
+  const currentCardIndexRef = useRef(0);
+  const [lastPassedId, setLastPassedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    cardStackRef.current = cardStack;
+  }, [cardStack]);
+  useEffect(() => {
+    currentCardIndexRef.current = currentCardIndex;
+  }, [currentCardIndex]);
+
   const [isLoadingStack, setIsLoadingStack] = useState(false);
 
   // Debug: Log whenever cardStack changes
@@ -179,9 +203,17 @@ export function MatchProvider({
   // Even if Firebase index fails, we'll never show the same card twice in one session
   const [swipedInSession, setSwipedInSession] = useState<Set<string>>(new Set());
 
+  const swipedInSessionRef = useRef(swipedInSession);
+  const matchesRef = useRef(matches);
+  const availableProfilesRef = useRef(availableProfiles);
+  swipedInSessionRef.current = swipedInSession;
+  matchesRef.current = matches;
+  availableProfilesRef.current = availableProfiles;
+
   const excludedBrowseIds = useMemo(() => {
     const s = new Set(swipedInSession);
-    if (currentUser?.id) {
+    if (currentUser?.id && currentUser.id !== 'guest') {
+      s.add(currentUser.id);
       for (const id of getMatchedProfileIds(matches, currentUser.id)) {
         s.add(id);
       }
@@ -195,7 +227,7 @@ export function MatchProvider({
     verifiedOnly: false,
     availableNow: false,
     minRating: undefined,
-    maxDistance: 25,
+    maxDistance: 100,
     yearsOfExperience: undefined,
     prioritySkills: [],
     hidePassedProfiles: false,
@@ -218,7 +250,7 @@ export function MatchProvider({
       verifiedOnly: false,
       availableNow: false,
       minRating: undefined,
-      maxDistance: 25,
+      maxDistance: 100,
       yearsOfExperience: undefined,
       prioritySkills: [],
       hidePassedProfiles: false,
@@ -234,14 +266,13 @@ export function MatchProvider({
         return;
       }
 
-      // Use real Firestore profiles if available, otherwise fall back to mock
       const profilesPool =
         availableProfiles.length > 0
           ? availableProfiles.reduce(
               (acc, p) => ({ ...acc, [p.id]: p }),
               {} as Record<string, UserProfile>,
             )
-          : MOCK_USER_PROFILES;
+          : {};
 
       console.log('🔍 Starting demo mode matching...', {
         currentUserType: currentUser.type,
@@ -253,7 +284,8 @@ export function MatchProvider({
           : 'No coords',
         maxDistance: `${filters.maxDistance}km`,
         totalProfiles: Object.keys(profilesPool).length,
-        profileSource: availableProfiles.length >= 60 ? 'MOCK_DATA' : 'FIRESTORE',
+        profileSource:
+          availableProfiles.length > 0 ? 'AVAILABLE_PROFILES_POOL' : 'EMPTY',
         usingRealProfiles: availableProfiles.length > 0,
         activeFilters: filters,
       });
@@ -429,12 +461,12 @@ export function MatchProvider({
           console.log('📊 Using availableProfiles from props:', availableProfiles.length);
 
           // Pass locally swiped IDs to ensure we never re-show them
-          const localSwipedArray = Array.from(swipedInSession);
+          const localSwipedArray = Array.from(swipedInSessionRef.current);
           console.log('🏠 Passing', localSwipedArray.length, 'locally swiped IDs to filter');
 
           // CRITICAL: Extract matched profile IDs and filter them out from card stack
           // This ensures matched profiles never appear in Para Sa Iyo tab
-          const matchedIds = getMatchedProfileIds(matches, currentUser.id);
+          const matchedIds = getMatchedProfileIds(matchesRef.current, currentUser.id);
           console.log('💚 Passing', matchedIds.length, 'matched profile IDs to filter');
 
           // Use availableProfiles from props instead of fetching again
@@ -444,7 +476,7 @@ export function MatchProvider({
             mode,
             localSwipedArray,
             matchedIds,
-            availableProfiles, // Pass the profiles already loaded by App.tsx
+            availableProfilesRef.current, // Pass the profiles already loaded by App.tsx
           );
           console.log('✨ Generated card stack:', stack.length, 'cards');
         }
@@ -452,14 +484,11 @@ export function MatchProvider({
         console.log('✅ Card stack loaded:', stack.length, 'cards', 'IDs:', stack.slice(0, 5));
         console.log('📝 About to call setCardStack with:', stack);
 
-        // IMPORTANT: When refreshing (not initial load), don't reset the card index
-        // This prevents showing cards the user already swiped
-        if (forceRefresh && currentCardIndex > 0) {
-          console.log('🔄 Refresh mode: Keeping card index at', currentCardIndex);
-          // Stack will continue from current position
-        } else {
-          console.log('🆕 New stack: Resetting index to 0');
+        const hadStack = cardStackRef.current.length > 0;
+        if (stack.length === 0 || !hadStack) {
           setCurrentCardIndex(0);
+        } else {
+          setCurrentCardIndex((i) => Math.min(i, Math.max(0, stack.length - 1)));
         }
 
         setCardStack(stack);
@@ -474,17 +503,11 @@ export function MatchProvider({
         setIsLoadingStack(false);
       }
     },
-    [
-      currentUser,
-      preferences,
-      mode,
-      demoMode,
-      swipedInSession,
-      currentCardIndex,
-      matches,
-      availableProfiles,
-    ],
+    [currentUser?.id, preferences, mode, demoMode],
   );
+
+  const loadCardStackRef = useRef(loadCardStack);
+  loadCardStackRef.current = loadCardStack;
 
   /**
    * Expand search radius progressively: 25km → 50km → 100km
@@ -501,6 +524,42 @@ export function MatchProvider({
       console.log('Already at maximum search radius (100km)');
     }
   }, [filters.maxDistance, updateFilters]);
+
+  const syncBrowseStack = useCallback(
+    (orderedProfileIds: string[]) => {
+      if (demoMode) return;
+      if (!currentUser?.id) return;
+      const prevStack = cardStackRef.current;
+      const idx = currentCardIndexRef.current;
+      const currentId = prevStack.length ? prevStack[Math.min(idx, prevStack.length - 1)] : undefined;
+      const next = [...orderedProfileIds];
+      const newIdx =
+        currentId !== undefined && next.includes(currentId)
+          ? next.indexOf(currentId)
+          : Math.min(idx, Math.max(0, next.length - 1));
+      cardStackRef.current = next;
+      currentCardIndexRef.current = newIdx;
+      setCardStack(next);
+      setCurrentCardIndex(newIdx);
+    },
+    [demoMode, currentUser?.id],
+  );
+
+  const undoLastPass = useCallback(() => {
+    const tid = lastPassedId;
+    if (!tid || currentCardIndex <= 0) return false;
+    setLastPassedId(null);
+    setCurrentCardIndex((i) => Math.max(0, i - 1));
+    currentCardIndexRef.current = Math.max(0, currentCardIndexRef.current - 1);
+    setSwipedInSession((prev) => {
+      const n = new Set(prev);
+      n.delete(tid);
+      return n;
+    });
+    return true;
+  }, [lastPassedId, currentCardIndex]);
+
+  const canUndoPass = lastPassedId !== null && currentCardIndex > 0;
 
   // Load card stack on mount and mode change (Firebase mode only)
   useEffect(() => {
@@ -533,13 +592,18 @@ export function MatchProvider({
       return;
     }
 
+    if (currentUser.id === 'guest') {
+      console.log('⚠️ Skipping persisted card stack for guest — deck follows Home/browse list');
+      return;
+    }
+
     // Load card stack even without preferences (will use defaults)
     console.log('☁️ Loading card stack from Firebase for user:', currentUser.id);
-    loadCardStack(false).catch((err) => {
+    loadCardStackRef.current(false).catch((err) => {
       console.error('💥 Fatal error in loadCardStack:', err);
-      console.error('💥 Error stack:', err.stack);
+      console.error('💥 Error stack:', err instanceof Error ? err.stack : String(err));
     });
-  }, [currentUser?.id, mode, preferences, demoMode, loadCardStack]);
+  }, [currentUser?.id, mode, preferences, demoMode]);
 
   /**
    * Handle swipe action
@@ -553,12 +617,23 @@ export function MatchProvider({
         throw new Error('No current user');
       }
 
+      if (targetId === currentUser.id) {
+        console.warn('Ignored self-swipe in MatchContext', { targetId });
+        return { action, targetId, isMatch: false };
+      }
+
       try {
         // DEMO MODE: Skip Firebase, just update local state
         if (demoMode) {
           console.log('🎮 Demo mode swipe:', { action, targetId, currentCardIndex });
 
           setSwipedInSession((prev) => new Set(prev).add(targetId));
+
+          if (action === 'pass') {
+            setLastPassedId(targetId);
+          } else {
+            setLastPassedId(null);
+          }
 
           // Check daily limit in demo mode
           if (action === 'like' || action === 'superlike') {
@@ -603,6 +678,12 @@ export function MatchProvider({
             console.log('⚠️ Daily limit reached');
             throw new Error('DAILY_LIMIT_REACHED');
           }
+        }
+
+        if (action === 'pass') {
+          setLastPassedId(targetId);
+        } else {
+          setLastPassedId(null);
         }
 
         // Record swipe in Firestore
@@ -782,6 +863,9 @@ export function MatchProvider({
     getRemainingCards,
     canLikeMore,
     excludedBrowseIds,
+    syncBrowseStack,
+    undoLastPass,
+    canUndoPass,
   };
 
   return <MatchContext.Provider value={value}>{children}</MatchContext.Provider>;

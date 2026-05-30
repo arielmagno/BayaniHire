@@ -49,7 +49,7 @@
   --color-neg-bg: #fcecea;
 
   /* V2 Colors - Neutral (warm-tinted) */
-  /* --color-bg: #f5f2ee; */
+  --color-bg: #f5f2ee;
   /* Cards & modals (maps to Tailwind bg-wh / text-wh) */
   --color-wh: #ffffff;
   --color-i0: #1a1209;
@@ -79,23 +79,21 @@
     font-size: 14px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent; /* Remove blue highlight on iOS tap */
+    overscroll-behavior-y: none; /* Prevent iOS bouncy scroll on root */
   }
 
   body {
-    @apply font-body bg-gray-50 text-gray-800;
-    /* ✅ REVAMP 2026: Changed from font-sans (Sora) to font-body (Figtree) */
+    @apply font-body bg-bg text-i0;
     font-size: 14px;
-    /* ✅ REVAMP 2026: Base size 14px (Figtree is more compact than Sora) */
     line-height: 1.65;
-    /* ✅ Optimized line height */
     letter-spacing: 0.01em;
-    /* ✅ Subtle letter spacing */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none; /* Prevent iOS bouncy scroll on body */
   }
 
   /* Brand-optimized Heading Hierarchy */
-  /* ✅ REVAMP 2026: All headings use Bricolage Grotesque (font-brand) */
   h1,
   h2,
   h3,
@@ -103,7 +101,6 @@
   h5,
   h6 {
     @apply font-brand text-gray-900;
-    /* ✅ Changed from font-display to font-brand */
   }
 
   h1 {
@@ -128,8 +125,21 @@
 
   /* Focus rings for accessibility */
   *:focus-visible {
-    @apply outline-none ring-2 ring-bayanihan-teal ring-offset-2;
+    @apply outline-none ring-2 ring-d60 ring-offset-2; /* Changed to Dagat 60 */
   }
+}
+
+/* Premium Utilities */
+.glass-effect {
+  @apply bg-white/80 backdrop-blur-md border border-white/40 shadow-sm;
+}
+
+.premium-shadow {
+  box-shadow: 0 8px 32px rgba(8, 87, 77, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.tappable {
+  @apply active:scale-[0.98] transition-transform duration-150 ease-out;
 }
 
 .kb-card-shadow {
@@ -277,7 +287,16 @@
 
 /* Safe area padding for bottom nav */
 .pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Clear fixed bottom navigation (68px bar + safe area) */
+.pb-nav {
+  padding-bottom: calc(var(--spacing-nav) + env(safe-area-inset-bottom, 0px));
+}
+
+.mb-nav {
+  margin-bottom: calc(var(--spacing-nav) + env(safe-area-inset-bottom, 0px));
 }
 
 /* ✅ REVAMP 2026: Hide scrollbars (for category pills) */
@@ -310,13 +329,19 @@
       transparent 100%);
 }
 
-/* Tinder-style LIKE/PASS stamps */
+/* Tinder-style LIKE/PASS stamps — centred in the full-screen card image */
 .stamp-like {
-  @apply absolute top-16 left-4 rotate-[-14deg] border-[3px] border-white bg-pos text-white font-brand font-bold text-xl px-4 py-2 rounded-xl;
+  @apply absolute left-5 border-[3px] border-pos bg-pos/90 backdrop-blur-sm text-white font-brand font-black text-xl px-5 py-2.5 rounded-2xl shadow-xl;
+  top: 38%;
+  transform: rotate(-14deg);
+  letter-spacing: 0.04em;
 }
 
 .stamp-pass {
-  @apply absolute top-16 right-4 rotate-[14deg] border-[3px] border-white bg-neg text-white font-brand font-bold text-xl px-4 py-2 rounded-xl;
+  @apply absolute right-5 border-[3px] border-neg bg-neg/90 backdrop-blur-sm text-white font-brand font-black text-xl px-5 py-2.5 rounded-2xl shadow-xl;
+  top: 38%;
+  transform: rotate(14deg);
+  letter-spacing: 0.04em;
 }
 
 /* V2 Animations */

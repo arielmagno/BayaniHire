@@ -46,6 +46,22 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    /** Crowdsourced skill labels (sign-up / skill offering custom entries). */
+    match /sharedSkills/{docId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn()
+        && incoming().keys().hasOnly(['label', 'normalized', 'createdBy', 'createdAt'])
+        && incoming().label is string
+        && incoming().label.size() > 1
+        && incoming().label.size() <= 100
+        && incoming().normalized is string
+        && incoming().normalized.size() > 1
+        && incoming().normalized.size() <= 100
+        && incoming().createdBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     match /users/{userId} {
       // Allow reading any user's profile for matching and conversations
       // Note: Consider moving sensitive data to a separate private collection in production
@@ -486,6 +502,74 @@ service cloud.firestore {
       
       // No deletes
       allow delete: if false;
+    }
+
+    // --- Skill offerings (workers) & hirer interest ---
+    function isNonNegativeRateCap1M(val) {
+      return (val is int && val >= 0 && val <= 1000000)
+        || (val is float && val >= 0.0 && val <= 1000000.0);
+    }
+    function skillOfferingSkillSlotOk(skills, i) {
+      return skills.size() <= i
+        || (skills[i] is string && skills[i].size() > 0 && skills[i].size() <= 100);
+    }
+    function isValidSkillOfferingSkills(skills) {
+      return skills is list && skills.size() >= 1 && skills.size() <= 20
+        && skillOfferingSkillSlotOk(skills, 0)
+        && skillOfferingSkillSlotOk(skills, 1)
+        && skillOfferingSkillSlotOk(skills, 2)
+        && skillOfferingSkillSlotOk(skills, 3)
+        && skillOfferingSkillSlotOk(skills, 4)
+        && skillOfferingSkillSlotOk(skills, 5)
+        && skillOfferingSkillSlotOk(skills, 6)
+        && skillOfferingSkillSlotOk(skills, 7)
+        && skillOfferingSkillSlotOk(skills, 8)
+        && skillOfferingSkillSlotOk(skills, 9)
+        && skillOfferingSkillSlotOk(skills, 10)
+        && skillOfferingSkillSlotOk(skills, 11)
+        && skillOfferingSkillSlotOk(skills, 12)
+        && skillOfferingSkillSlotOk(skills, 13)
+        && skillOfferingSkillSlotOk(skills, 14)
+        && skillOfferingSkillSlotOk(skills, 15)
+        && skillOfferingSkillSlotOk(skills, 16)
+        && skillOfferingSkillSlotOk(skills, 17)
+        && skillOfferingSkillSlotOk(skills, 18)
+        && skillOfferingSkillSlotOk(skills, 19);
+    }
+    function isValidSkillOfferingCreate(data) {
+      return data.workerId is string && data.workerId == request.auth.uid
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.description is string && data.description.size() >= 20 && data.description.size() <= 2000
+        && isValidSkillOfferingSkills(data.skills)
+        && data.rateType in ['hourly', 'daily', 'fixed', 'negotiable']
+        && data.status == 'active'
+        && data.postedAt == request.time
+        && (data.get('serviceArea', '') is string && data.get('serviceArea', '').size() <= 200)
+        && (!('rateMin' in data) || data.get('rateMin', null) == null || isNonNegativeRateCap1M(data.rateMin))
+        && (!('rateMax' in data) || data.get('rateMax', null) == null || isNonNegativeRateCap1M(data.rateMax));
+    }
+
+    match /skillOfferings/{offeringId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidSkillOfferingCreate(incoming());
+      allow update: if isSignedIn() && resource.data.workerId == request.auth.uid
+        && incoming().workerId == resource.data.workerId;
+      allow delete: if isSignedIn() && resource.data.workerId == request.auth.uid;
+
+      match /interests/{hirerId} {
+        function offeringOwner() {
+          return get(/databases/$(database)/documents/skillOfferings/$(offeringId)).data.workerId;
+        }
+        allow read: if isSignedIn() && (request.auth.uid == offeringOwner() || request.auth.uid == hirerId);
+        allow create: if isSignedIn()
+          && request.auth.uid == hirerId
+          && hirerId != offeringOwner()
+          && incoming().hirerId == hirerId
+          && incoming().hirerName is string
+          && incoming().hirerName.size() > 0 && incoming().hirerName.size() <= 120
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
     }
 
     // --- USERPROFILE V2: Job Postings ---

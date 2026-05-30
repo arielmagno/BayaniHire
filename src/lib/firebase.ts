@@ -23,31 +23,67 @@ export const db = initializeFirestore(app, {
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
-// Use Firebase Emulators in development
-// To enable: Run `firebase emulators:start` in a separate terminal
-if (import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true') {
-  console.log('🔧 Using Firebase Emulators (Firestore:8288, Auth:9099, Storage:9199)');
+function isEmulatorPortReachable(host: string, port: number, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      ctrl.abort();
+      resolve(false);
+    }, timeoutMs);
+    fetch(`http://${host}:${port}/`, { method: 'GET', signal: ctrl.signal })
+      .then(() => {
+        clearTimeout(timer);
+        resolve(true);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(false);
+      });
+  });
+}
+
+async function connectEmulatorsWhenReachable(): Promise<void> {
+  if (!(import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true')) {
+    return;
+  }
+
+  const firestoreUp = await isEmulatorPortReachable('127.0.0.1', 8288, 1500);
+  if (!firestoreUp) {
+    console.warn(
+      '⚠️ VITE_USE_FIREBASE_EMULATOR is true, pero hindi abot ang Firestore emulator sa 127.0.0.1:8288. Gagamitin ang production Firebase. I-start ang emulator o i-set ang VITE_USE_FIREBASE_EMULATOR=false.',
+    );
+    return;
+  }
 
   try {
     connectFirestoreEmulator(db, 'localhost', 8288);
     connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
     connectStorageEmulator(storage, 'localhost', 9199);
-    console.log('✅ Connected to Firebase Emulators');
+    console.log('🔧 Using Firebase Emulators (Firestore:8288, Auth:9099, Storage:9199)');
   } catch (error) {
     console.warn('⚠️ Error connecting to emulators (may already be connected):', error);
   }
 }
 
-// Enable verbose Firestore SDK logs to help diagnose connectivity issues
-setLogLevel('debug');
+/**
+ * Resolves after emulator auto-connect attempt (prod path resolves immediately).
+ * `main.tsx` awaits this before importing `App` so Firestore is never used before `connectFirestoreEmulator`.
+ */
+export const firebaseBootstrap: Promise<void> = connectEmulatorsWhenReachable().then(() => {
+  if (import.meta.env.VITE_FIRESTORE_DEBUG === 'true') {
+    void testConnection();
+  }
+});
+
+if (import.meta.env.VITE_FIRESTORE_DEBUG === 'true') {
+  setLogLevel('debug');
+}
 
 /**
- * Validates connection to Firestore.
- * CRITICAL: This helps diagnose "Backend didn't respond" errors early.
+ * Validates connection to Firestore (diagnostics only).
  */
 async function testConnection() {
   try {
-    // Attempting to reach the server directly
     await getDocFromServer(doc(db, 'test', 'connection'));
     console.log('Firestore connection verified.');
   } catch (error) {
@@ -60,9 +96,6 @@ async function testConnection() {
     }
   }
 }
-
-// Run connection test in the background
-testConnection();
 
 export enum OperationType {
   CREATE = 'create',
@@ -112,7 +145,6 @@ export function handleFirestoreError(
     operationType,
     path,
   };
-  // Log the error for diagnostics but do not throw so UI code can handle offline/network cases
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   return errInfo;
 }

@@ -33,27 +33,10 @@ import {
 } from 'lucide-react';
 import { Map, Marker } from 'pigeon-maps';
 import React, { useEffect, useRef, useState } from 'react';
-import type { BookingMessageEvent } from '../../types/messaging';
+import type { BookingMessageEvent, Message as CoreMessage, MessageUI } from '../../types/messaging';
 import { cn, formatPHP } from '../../lib/utils';
 import { Avatar } from '../ui/Avatar';
 import { BookingChatRequestCard } from './BookingChatRequestCard';
-
-interface Message {
-  id: string;
-  text: string;
-  sender: 'me' | 'them' | 'system';
-  timestamp: string;
-  read?: boolean;
-  type?: 'text' | 'rate-offer' | 'project-brief' | 'photo' | 'location' | 'system';
-  metadata?: {
-    amount?: number;
-    status?: 'pending' | 'accepted' | 'rejected';
-    photoUrl?: string;
-    bookingId?: string;
-    bookingEvent?: BookingMessageEvent;
-    location?: { lat: number; lng: number; name: string };
-  };
-}
 
 function chatAvatarInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -70,7 +53,7 @@ interface ChatInterfaceV2Props {
   matchYearsExp?: number;
   matchHourlyRate?: number;
   matchPortfolioCount?: number;
-  messages: Message[];
+  messages: MessageUI[];
   /** Open for new work (synced from profile / Firestore) */
   workAvailable?: boolean;
   /** App session presence (separate from work availability) */
@@ -81,7 +64,11 @@ interface ChatInterfaceV2Props {
   suppressLegacyJobControls?: boolean;
   /** Enables interactive booking requests in-thread (Firestore booking card). */
   currentUserId?: string;
-  onSendMessage: (text: string, type?: Message['type'], metadata?: Message['metadata']) => void;
+  onSendMessage: (
+    text: string,
+    type?: CoreMessage['type'],
+    metadata?: CoreMessage['metadata'],
+  ) => void;
   onBack: () => void;
   onViewProfile: () => void;
   onViewPortfolio?: () => void;
@@ -89,6 +76,23 @@ interface ChatInterfaceV2Props {
   onShareLocation?: () => void;
   onStartJob?: () => void;
   onCompleteJob?: () => void;
+  /** When false, hides rate negotiation (e.g. worker-to-worker chat). */
+  showNegotiate?: boolean;
+  /** Sender's portfolio (when non-empty, quick-share is available). */
+  myPortfolioItems?: Array<{
+    id: string;
+    title: string;
+    description?: string;
+    images?: string[];
+    skills?: string[];
+  }>;
+  onSharePortfolioItem?: (item: {
+    id: string;
+    title: string;
+    description?: string;
+    images?: string[];
+    skills?: string[];
+  }) => void;
 }
 
 export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
@@ -114,8 +118,12 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   onShareLocation,
   onStartJob,
   onCompleteJob,
+  showNegotiate = true,
+  myPortfolioItems = [],
+  onSharePortfolioItem,
 }) => {
   const [inputText, setInputText] = useState('');
+  const [showPortfolioPicker, setShowPortfolioPicker] = useState(false);
   const [showRateNegotiation, setShowRateNegotiation] = useState(false);
   const [rateAmount, setRateAmount] = useState('');
   const [rateUnit, setRateUnit] = useState<'hour' | 'day' | 'milestone'>('hour');
@@ -146,67 +154,59 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   return (
     <div className="absolute inset-0 bg-bg flex flex-col">
       {/* Sticky Worker Preview Header */}
-      <div className="flex-shrink-0">
-        {/* Back button bar */}
-        <div
-          className="px-5 py-3 bg-white border-b border-line flex items-center gap-3"
-          style={{ paddingTop: '52px' }}
-        >
-          <button
-            onClick={onBack}
-            className="flex items-center justify-center p-2 hover:bg-d5 rounded-full transition-colors"
+        {/* Premium sticky header */}
+        <div className="flex-shrink-0 shadow-sm">
+          {/* Back button + profile info row */}
+          <div
+            className="px-4 py-3 bg-wh border-b border-line flex items-center gap-3"
+            style={{ paddingTop: 'max(52px, env(safe-area-inset-top))' }}
           >
-            <ArrowLeft size={22} strokeWidth={2.5} className="text-d60" />
-          </button>
+            <button
+              onClick={onBack}
+              aria-label="Bumalik"
+              type="button"
+              className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-full bg-d5 hover:bg-d10 active:scale-95 transition-all"
+            >
+              <ArrowLeft size={20} strokeWidth={2.5} className="text-d60" />
+            </button>
 
-          <button onClick={onViewProfile} className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="relative flex-shrink-0">
-              <Avatar
-                src={matchPhoto || undefined}
-                initials={chatAvatarInitials(matchName)}
-                size={48}
-                alt={matchName}
-              />
-              {workAvailable && (
-                <div
-                  className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white bg-d60 shadow-sm"
-                  title="Available para sa trabaho"
+            <button onClick={onViewProfile} className="flex items-center gap-3 flex-1 min-w-0">
+              <div className="relative flex-shrink-0">
+                <Avatar
+                  src={matchPhoto || undefined}
+                  name={matchName}
+                  size={44}
+                  alt={matchName}
+                  verified={verified >= 2}
+                  online={workAvailable}
                 />
-              )}
-              {verified >= 2 && (
-                <div className="absolute -top-1 -right-1 w-4 h-4 bg-d60 rounded-full border-2 border-white flex items-center justify-center">
-                  <CheckCircle2 className="w-2.5 h-2.5 text-white" strokeWidth={3} />
-                </div>
-              )}
-            </div>
-            <div className="flex-1 min-w-0 text-left">
-              <div className="font-brand font-bold text-lg text-i0 truncate">{matchName}</div>
-              <div className="mt-0.5 space-y-0.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className={`font-body font-semibold text-sm truncate ${
-                      workAvailable ? 'text-d60' : 'text-i2'
-                    }`}
-                  >
-                    {workAvailable ? 'Available ngayon para sa trabaho' : 'Hindi tumatanggap ng bagong trabaho'}
-                  </span>
-                </div>
-                <p className="font-body text-xs text-i3">
-                  {presenceOnline ? 'Aktibo sa app' : 'Hindi aktibo sa app'}
-                </p>
               </div>
-            </div>
-          </button>
+              <div className="flex-1 min-w-0 text-left">
+                <div className="font-brand font-bold text-base text-i0 truncate leading-tight">{matchName}</div>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  {workAvailable ? (
+                    <>
+                      <span className="w-1.5 h-1.5 rounded-full bg-pos flex-shrink-0" />
+                      <span className="font-body font-semibold text-xs text-pos truncate">
+                        Available para sa trabaho
+                      </span>
+                    </>
+                  ) : (
+                    <span className="font-body text-xs text-i3 truncate">
+                      {presenceOnline ? 'Aktibo sa app' : 'Offline'}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </button>
 
-          <button
-            onClick={onViewProfile}
-            className="w-10 h-10 rounded-full bg-d10 border border-d30 flex items-center justify-center hover:bg-d20 transition-colors"
-          >
-            <Eye className="w-5 h-5 text-d60" />
-          </button>
-        </div>
-
-        {/* Worker Quick Info */}
+            <button
+              onClick={onViewProfile}
+              className="flex-shrink-0 w-11 h-11 rounded-full bg-d10 border border-d30 flex items-center justify-center hover:bg-d20 active:scale-95 transition-all"
+            >
+              <Eye className="w-5 h-5 text-d60" />
+            </button>
+          </div>
         <div className="px-5 py-3 bg-d10 border-b border-d30">
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-1.5">
@@ -279,6 +279,17 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                 <span className="font-body font-bold text-sm text-i1">Location</span>
               </button>
             )}
+            {onSharePortfolioItem && myPortfolioItems.length > 0 && (
+              <button
+                onClick={() => setShowPortfolioPicker(true)}
+                className="flex items-center gap-2 bg-d10 hover:bg-d20 border border-d30 rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
+                type="button"
+              >
+                <ImageIcon className="w-4 h-4 text-d60" />
+                <span className="font-body font-bold text-sm text-d60">I-share ang portfolio</span>
+              </button>
+            )}
+            {showNegotiate && (
             <button
               onClick={() => setShowRateNegotiation(!showRateNegotiation)}
               className="flex items-center gap-2 bg-a50/10 hover:bg-a50/20 border border-a50/30 rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
@@ -286,6 +297,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               <DollarSign className="w-4 h-4 text-a50" />
               <span className="font-body font-bold text-sm text-a50">Negotiate</span>
             </button>
+            )}
           </div>
         </div>
 
@@ -420,8 +432,11 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           }
 
           return (
-            <div
+            <motion.div
               key={msg.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
               className={cn(
                 'flex mb-5 gap-2 items-end',
                 msg.sender === 'me' ? 'justify-end' : 'justify-start',
@@ -430,6 +445,48 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               {msg.sender === 'them' && <Avatar src={matchPhoto} name={matchName} size={32} />}
 
             <div className="max-w-[74%]">
+              {msg.metadata?.portfolioShare && (
+                <div
+                  className={cn(
+                    'px-4 py-3 rounded-2xl border-2',
+                    msg.sender === 'me'
+                      ? 'bg-d10 border-d30 rounded-br-md'
+                      : 'bg-wh border-line rounded-bl-md shadow-sm',
+                  )}
+                >
+                  <p className="font-body text-xs font-bold uppercase text-d60 tracking-wide">
+                    Portfolio
+                  </p>
+                  <p className="font-brand font-bold text-base text-i0 mt-1">
+                    {msg.metadata.portfolioShare.title}
+                  </p>
+                  {msg.metadata.portfolioShare.description ? (
+                    <p className="font-body text-sm text-i2 mt-2 whitespace-pre-wrap leading-relaxed">
+                      {msg.metadata.portfolioShare.description}
+                    </p>
+                  ) : null}
+                  {msg.metadata.portfolioShare.skills && msg.metadata.portfolioShare.skills.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {msg.metadata.portfolioShare.skills.map((s) => (
+                        <span
+                          key={s}
+                          className="text-xs font-body font-semibold px-2 py-1 rounded-full bg-d5 text-d70"
+                        >
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {msg.metadata.portfolioShare.imageUrls && msg.metadata.portfolioShare.imageUrls[0] ? (
+                    <img
+                      src={msg.metadata.portfolioShare.imageUrls[0]}
+                      alt=""
+                      className="mt-3 rounded-xl w-full max-h-48 object-cover border border-line"
+                    />
+                  ) : null}
+                </div>
+              )}
+
               {/* Rate offer message */}
               {msg.type === 'rate-offer' && (
                 <div
@@ -471,7 +528,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               )}
 
               {/* Regular text message */}
-              {msg.type === 'text' && (
+              {msg.type === 'text' && !msg.metadata?.portfolioShare && (
                 <div
                   className={cn(
                     'px-4 py-3 rounded-2xl',
@@ -545,7 +602,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                 )}
               </div>
             </div>
-          </div>
+          </motion.div>
           );
         })}
 
@@ -666,58 +723,112 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
         )}
       </AnimatePresence>
 
-      {/* Input bar */}
-      <div className="px-5 py-4 bg-wh border-t border-line flex-shrink-0">
+      {/* Premium Input bar — glass effect, Apoy send button */}
+      <div
+        className="px-4 py-3 bg-wh/95 backdrop-blur-md border-t border-line/60 flex-shrink-0"
+        style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
+      >
         {!suppressLegacyJobControls && jobStatus === 'not-started' && onStartJob && (
           <button
             onClick={onStartJob}
-            className="w-full bg-pos hover:bg-pos/90 text-wh rounded-xl py-3 font-body font-bold text-base mb-3 transition-colors flex items-center justify-center gap-2"
+            className="w-full bg-pos hover:bg-pos/90 text-wh rounded-2xl py-3.5 font-body font-bold text-base mb-3 transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-md"
           >
             <Zap className="w-5 h-5" />
-            Start Job with {matchName}
+            Simulan ang trabaho kay {matchName}
           </button>
         )}
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
             onClick={() => setShowQuickReplies(!showQuickReplies)}
-            className="w-10 h-10 rounded-full bg-i0/5 hover:bg-i0/10 border border-line flex items-center justify-center transition-colors"
+            className="flex-shrink-0 w-11 h-11 rounded-full bg-d5 hover:bg-d10 border border-line flex items-center justify-center transition-all active:scale-95"
           >
-            <MessageCircle className="w-5 h-5 text-i1" />
+            <MessageCircle className="w-5 h-5 text-d60" />
           </button>
 
-          <div className="flex-1 flex items-center gap-2 bg-bg border-2 border-line rounded-2xl px-4 py-3 focus-within:border-d60 focus-within:ring-2 focus-within:ring-d10 transition-all">
+          <div className="flex-1 flex items-center gap-2 bg-bg border-2 border-line rounded-2xl px-4 py-2.5 focus-within:border-d60 focus-within:ring-2 focus-within:ring-d10 transition-all">
             <input
               type="text"
-              placeholder="Type a message..."
+              placeholder="Mag-type ng mensahe..."
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              onKeyPress={(e) => e.key === 'Enter' && handleSend()}
-              className="flex-1 bg-transparent font-body text-base text-i0 outline-none placeholder:text-i3"
+              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
+              className="flex-1 bg-transparent font-body text-[16px] text-i0 outline-none placeholder:text-i3"
             />
-            <button className="text-i2 hover:text-i1">
-              <Paperclip size={20} strokeWidth={2.5} />
+            <button className="flex-shrink-0 text-i3 hover:text-i1 active:scale-90 transition-all">
+              <Paperclip size={18} strokeWidth={2} />
             </button>
           </div>
 
-          <button
+          {/* Send — Apoy when active, muted when empty */}
+          <motion.button
             onClick={handleSend}
             disabled={!inputText.trim()}
+            whileTap={inputText.trim() ? { scale: 0.93 } : {}}
+            transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+            style={inputText.trim() ? { boxShadow: 'var(--shadow-apoy)' } : {}}
             className={cn(
-              'w-12 h-12 rounded-full flex items-center justify-center transition-all',
-              inputText.trim()
-                ? 'bg-d60 hover:bg-d50 shadow-lg scale-105'
-                : 'bg-i0/10 cursor-not-allowed',
+              'flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center transition-all',
+              inputText.trim() ? 'bg-a50' : 'bg-i0/10 cursor-not-allowed',
             )}
           >
             <Send
-              size={20}
+              size={18}
               strokeWidth={2.5}
               className={inputText.trim() ? 'text-wh' : 'text-i3'}
             />
-          </button>
+          </motion.button>
         </div>
       </div>
+
+      <AnimatePresence>
+        {showPortfolioPicker && onSharePortfolioItem && myPortfolioItems.length > 0 ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[90] flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+            role="dialog"
+            aria-modal
+          >
+            <motion.div
+              initial={{ y: 40 }}
+              animate={{ y: 0 }}
+              exit={{ y: 24 }}
+              className="w-full max-w-lg bg-wh rounded-t-3xl shadow-2xl max-h-[72vh] overflow-hidden flex flex-col"
+            >
+              <div className="px-5 py-4 border-b border-line flex items-center justify-between">
+                <span className="font-brand font-bold text-lg text-i0">Pumili ng portfolio</span>
+                <button
+                  type="button"
+                  className="font-body font-bold text-d60 text-sm"
+                  onClick={() => setShowPortfolioPicker(false)}
+                >
+                  Sarado
+                </button>
+              </div>
+              <div className="overflow-y-auto p-4 space-y-3">
+                {myPortfolioItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSharePortfolioItem(item);
+                      setShowPortfolioPicker(false);
+                    }}
+                    className="w-full text-left rounded-2xl border-2 border-line p-4 hover:border-d60 transition-colors"
+                  >
+                    <p className="font-brand font-bold text-i0">{item.title}</p>
+                    {item.description ? (
+                      <p className="font-body text-sm text-i2 mt-1 line-clamp-3">{item.description}</p>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 };

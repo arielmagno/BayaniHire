@@ -26,20 +26,20 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-semibold rounded-xl  transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed font-black';
+      'inline-flex items-center justify-center font-body font-semibold rounded-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed';
 
     const variantStyles = {
-      primary: 'bg-[#16A696] hover:bg-[#0E7A6F] text-white shadow-sm active:scale-95',
-      secondary: 'bg-[#FDB913] hover:bg-[#E5A611] text-gray-900 shadow-sm active:scale-95',
-      outline: 'bg-white hover:bg-gray-50 text-[#16A696] border-2 border-[#16A696] active:scale-95',
-      ghost: 'bg-transparent hover:bg-gray-100 text-gray-700',
-      danger: 'bg-[#FF6B6B] hover:bg-red-600 text-white shadow-sm active:scale-95',
+      primary: 'bg-a50 hover:bg-a60 text-white shadow-sm active:scale-95',
+      secondary: 'bg-white border-2 border-d60 text-d60 hover:bg-d5 active:scale-95',
+      outline: 'bg-white hover:bg-gray-50 text-d60 border-2 border-d60 active:scale-95',
+      ghost: 'bg-transparent hover:bg-d5 text-d60',
+      danger: 'bg-neg hover:bg-red-700 text-white shadow-sm active:scale-95',
     };
 
     const sizeStyles = {
       sm: 'h-10 px-4 text-sm',
       md: 'h-12 px-6 text-base',
-      lg: 'h-12 px-6 text-lg',
+      lg: 'h-14 px-8 text-lg rounded-2xl',
     };
 
     const widthStyle = fullWidth ? 'w-full' : '';
@@ -47,10 +47,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <motion.button
         ref={ref}
-        whileTap={{ scale: disabled ? 1 : 0.98 }}
+        whileTap={{ scale: disabled ? 1 : 0.97 }}
         className={`${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${widthStyle} ${className}`}
         disabled={disabled || loading}
-        style={{ color: 'black' }}
         {...props}
       >
         {loading ? (

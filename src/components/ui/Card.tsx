@@ -19,34 +19,34 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
     },
     ref,
   ) => {
-    const baseStyles = 'bg-white rounded-2xl';
+    const baseStyles = 'bg-white rounded-[28px]';
 
     const variantStyles = {
-      default: 'shadow-[0px_2px_8px_rgba(0,0,0,0.08)]',
-      elevated: 'shadow-[0px_4px_16px_rgba(0,0,0,0.12)]',
-      outlined: 'border-2 border-gray-200',
+      default: 'shadow-sm border border-line',
+      elevated: 'premium-shadow',
+      outlined: 'border-2 border-line',
     };
 
     const paddingStyles = {
       none: '',
-      sm: 'p-3',
-      md: 'p-4',
-      lg: 'p-6',
+      sm: 'p-4',
+      md: 'p-6',
+      lg: 'p-8',
     };
 
     const Component = interactive ? motion.div : 'div';
     const motionProps = interactive
       ? {
-          whileHover: { scale: 1.02 },
+          whileHover: { scale: 1.01 },
           whileTap: { scale: 0.98 },
-          transition: { duration: 0.2 },
+          transition: { type: 'spring', stiffness: 400, damping: 25 },
         }
       : {};
 
     return (
       <Component
         ref={ref}
-        className={`${baseStyles} ${variantStyles[variant]} ${paddingStyles[padding]} ${className}`}
+        className={`${baseStyles} ${variantStyles[variant]} ${paddingStyles[padding]} ${interactive ? 'cursor-pointer select-none' : ''} ${className}`}
         {...motionProps}
         {...props}
       >
@@ -70,19 +70,19 @@ export const Badge: React.FC<BadgeProps> = ({
   className = '',
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center font-medium rounded-full';
+  const baseStyles = 'inline-flex items-center font-bold font-body uppercase tracking-wide rounded-full';
 
   const variantStyles = {
-    default: 'bg-[#16A696] text-white',
-    success: 'bg-[#51CF66] text-white',
-    warning: 'bg-[#FFA94D] text-white',
-    error: 'bg-[#FF6B6B] text-white',
-    secondary: 'bg-[#E9ECEF] text-[#495057]',
+    default: 'bg-d60 text-white',
+    success: 'bg-pos-bg text-pos border border-pos',
+    warning: 'bg-g10 text-g50 border border-g50',
+    error: 'bg-neg-bg text-neg border border-neg',
+    secondary: 'bg-d5 text-d60',
   };
 
   const sizeStyles = {
-    sm: 'px-2 py-1 text-xs',
-    md: 'px-3 py-1.5 text-sm',
+    sm: 'px-2 py-1 text-[10px]',
+    md: 'px-3 py-1.5 text-xs',
   };
 
   return (

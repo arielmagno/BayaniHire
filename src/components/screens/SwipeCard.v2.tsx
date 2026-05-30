@@ -1,228 +1,408 @@
 /**
- * SwipeCard Component (V2) - Revamp 2026
+ * SwipeCard Component (V2) - Tinder-Style Revamp 2026
  *
- * Tinder-style swipeable card with solid backgrounds and full profile images
- * ✅ Top 60%: Full profile photo
- * ✅ Bottom 40%: Info overlay with portfolio, skills, bio
+ * - Full-screen image carousel (profile photo first, then portfolio)
+ * - Instant swipe recognition: low offset/velocity thresholds
+ * - Snappy spring exit, no rubber-band resistance
+ * - Overlay action buttons with dark gradient scrim
+ * - LIKE / PASS stamps visible immediately on drag
  */
 
-import { motion, useMotionValue, useTransform } from 'framer-motion';
+import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
 import { Briefcase, Handshake, MapPin, Star, X } from 'lucide-react';
+import { memo, useCallback, useEffect, useRef, useState, type FC } from 'react';
 import { browseRoleLabel, resolveBrowseRole } from '../../lib/browseProfileRole';
-import { type FC } from 'react';
-import { cn, formatPHP } from '../../lib/utils';
+import { formatPublicDisplayName } from '../../lib/profileDisplayName';
+import { getUserProfile } from '../../lib/userAPI';
+import { cn, formatPHP, getInitials } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
 import { VerificationBadge } from '../ui/VerificationBadge';
 
+// ── Swipe thresholds ─────────────────────────────────────────────────────────
+// Lower = snappier / more responsive (Tinder uses ~80px offset or 300 px/s velocity)
+const SWIPE_OFFSET_THRESHOLD = 60; // px — was 72, lowered for instant feel
+const SWIPE_VELOCITY_THRESHOLD = 280; // px/s — was 350, lowered for faster recognition
+
+// ── Exit spring ──────────────────────────────────────────────────────────────
+// High stiffness + low damping = card flies off screen instantly
+const EXIT_SPRING = { type: 'spring' as const, stiffness: 500, damping: 32, restDelta: 0.5 };
+
 interface SwipeCardProps {
   profile: UserProfile;
-  stackIndex: number; // 0 = top card, 1 = second, etc.
+  stackIndex: number;
+  isMutuallyMatched?: boolean;
   onSwipe: (profileId: string, direction: 'like' | 'pass') => void;
   onTap: (profile: UserProfile) => void;
 }
 
-export const SwipeCard: FC<SwipeCardProps> = ({ profile, stackIndex, onSwipe, onTap }) => {
-  const isTop = stackIndex === 0;
-  const x = useMotionValue(0);
-  const rotate = useTransform(x, [-200, 0, 200], [-25, 0, 25]);
-  const likeOpacity = useTransform(x, [10, 100], [0, 1]);
-  const passOpacity = useTransform(x, [-100, -10], [1, 0]);
-  const cardOpacity = useTransform(x, [-300, 0, 300], [0, 1, 0]);
-
-  const scale = [1, 0.956, 0.912][stackIndex] ?? 0.912;
-  const yOffset = stackIndex * 12;
-
-  function handleDragEnd(
-    _: unknown,
-    { offset, velocity }: { offset: { x: number }; velocity: { x: number } },
-  ) {
-    const swipePower = Math.abs(offset.x) * velocity.x;
-    if (swipePower > 10_000) onSwipe(profile.id, 'like');
-    else if (swipePower < -10_000) onSwipe(profile.id, 'pass');
+/** Build the ordered image array: profile photo first, then portfolio images */
+function buildImageArray(profile: UserProfile): string[] {
+  const images: string[] = [];
+  if (profile.photoURL) images.push(profile.photoURL);
+  for (const item of profile.portfolioItems ?? []) {
+    for (const img of item.images ?? []) {
+      if (img && !images.includes(img)) images.push(img);
+    }
   }
+  return images;
+}
 
-  // Get first portfolio image or use placeholder
-  const portfolioImage = profile.portfolioItems?.[0]?.images?.[0];
-  const displayImage = profile.photoURL || portfolioImage;
+export const SwipeCard: FC<SwipeCardProps> = memo(
+  ({ profile, stackIndex, isMutuallyMatched = false, onSwipe, onTap }) => {
+    const isTop = stackIndex === 0;
 
-  return (
-    <motion.div
-      drag={isTop ? 'x' : false}
-      dragConstraints={{ left: 0, right: 0 }}
-      dragElastic={0.9}
-      onDragEnd={handleDragEnd}
-      onClick={isTop ? () => onTap(profile) : undefined}
-      style={{
-        x: isTop ? x : 0,
-        rotate: isTop ? rotate : 0,
-        opacity: isTop ? cardOpacity : 1,
-        scale,
-        y: -yOffset,
-        zIndex: 10 - stackIndex,
-      }}
-      className={cn(
-        'absolute inset-3.5 rounded-[28px] bg-wh overflow-hidden',
-        'shadow-[0_12px_40px_rgba(8,87,77,.16),_0_2px_8px_rgba(0,0,0,.08)] select-none',
-        isTop ? 'card-grab' : 'pointer-events-none',
-      )}
-    >
-      {/* ✅ TOP 60%: Full Profile Photo */}
-      <div className="absolute top-0 left-0 right-0 h-[60%] bg-d5 overflow-hidden">
-        {displayImage ? (
-          <img src={displayImage} alt={profile.name} className="w-full h-full object-cover" />
-        ) : (
-          <div
-            className="w-full h-full flex items-center justify-center"
-            style={{
-              background: `linear-gradient(135deg, ${profile.accentColor || '#12A898'}40, ${profile.accentColor || '#12A898'}60)`,
-            }}
-          >
-            <span className="font-brand font-extrabold text-6xl text-wh/80">
-              {profile.initials || profile.name[0]}
-            </span>
+    const [liveProfile, setLiveProfile] = useState<UserProfile>(profile);
+
+    useEffect(() => {
+      setLiveProfile(profile);
+    }, [profile]);
+
+    useEffect(() => {
+      if (isTop && profile.id && profile.id !== 'guest') {
+        getUserProfile(profile.id)
+          .then((fresh) => {
+            if (fresh) {
+              setLiveProfile((prev) => ({
+                ...prev,
+                ...fresh,
+                distance: prev.distance,
+                initials: prev.initials,
+                accentColor: prev.accentColor,
+                age: prev.age,
+                skill: prev.skill,
+              }));
+            }
+          })
+          .catch(() => {}); // silently fail if mock deck or offline
+      }
+    }, [isTop, profile.id]);
+
+    const x = useMotionValue(0);
+
+    // Rotation: subtle, like Tinder
+    const rotate = useTransform(x, [-220, 0, 220], [-18, 0, 18]);
+
+    // Stamps visible from the very first pixel of drag
+    const likeOpacity = useTransform(x, [10, 80], [0, 1]);
+    const passOpacity = useTransform(x, [-80, -10], [1, 0]);
+
+    // Card tint to reinforce direction
+    const likeTint = useTransform(x, [0, 80], ['rgba(22,160,87,0)', 'rgba(22,160,87,0.18)']);
+    const passTint = useTransform(x, [-80, 0], ['rgba(217,48,37,0.18)', 'rgba(217,48,37,0)']);
+
+    const dragDistanceRef = useRef(0);
+    const [isAnimatingOut, setIsAnimatingOut] = useState(false);
+
+    // Image carousel state uses liveProfile to get latest portfolio items
+    const images = buildImageArray(liveProfile);
+    const [photoIndex, setPhotoIndex] = useState(0);
+
+    const scale = [1, 0.958, 0.916][stackIndex] ?? 0.916;
+    const yOffset = stackIndex * 14;
+
+    const commitSwipe = useCallback(
+      (direction: 'like' | 'pass') => {
+        if (isAnimatingOut) return;
+        setIsAnimatingOut(true);
+        const exitX = direction === 'like' ? window.innerWidth + 100 : -(window.innerWidth + 100);
+        void animate(x, exitX, {
+          ...EXIT_SPRING,
+          onComplete: () => onSwipe(profile.id, direction),
+        });
+      },
+      [isAnimatingOut, x, onSwipe, profile.id],
+    );
+
+    function handleDragEnd(_: unknown, { offset, velocity }: PanInfo) {
+      if (!isTop || isAnimatingOut) return;
+
+      if (offset.x > SWIPE_OFFSET_THRESHOLD || velocity.x > SWIPE_VELOCITY_THRESHOLD) {
+        commitSwipe('like');
+        return;
+      }
+      if (offset.x < -SWIPE_OFFSET_THRESHOLD || velocity.x < -SWIPE_VELOCITY_THRESHOLD) {
+        commitSwipe('pass');
+        return;
+      }
+
+      // Snap back — fast spring so card doesn't feel sticky
+      void animate(x, 0, { type: 'spring', stiffness: 600, damping: 40 });
+    }
+
+    const cardDisplayName = isMutuallyMatched
+      ? liveProfile.name
+      : formatPublicDisplayName(liveProfile.name);
+
+    const goNextPhoto = useCallback(
+      (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setPhotoIndex((i) => Math.min(i + 1, images.length - 1));
+      },
+      [images.length],
+    );
+
+    const goPrevPhoto = useCallback((e: React.MouseEvent) => {
+      e.stopPropagation();
+      setPhotoIndex((i) => Math.max(i - 1, 0));
+    }, []);
+
+    return (
+      <motion.div
+        drag={isTop && !isAnimatingOut ? 'x' : false}
+        // No hard constraint walls — let the card move freely then fly off
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={0.9} // near-1 = direct 1:1 with finger, zero rubber-band lag
+        dragMomentum={false} // don't add momentum after release — we handle it ourselves
+        onDrag={(_, info) => {
+          dragDistanceRef.current = Math.max(dragDistanceRef.current, Math.abs(info.offset.x));
+        }}
+        onDragEnd={handleDragEnd}
+        onClick={() => {
+          if (!isTop || isAnimatingOut) return;
+          if (dragDistanceRef.current < 8) onTap(liveProfile);
+          dragDistanceRef.current = 0;
+        }}
+        style={{
+          x: isTop ? x : 0,
+          rotate: isTop ? rotate : 0,
+          scale,
+          y: -yOffset,
+          zIndex: 10 - stackIndex,
+        }}
+        className={cn(
+          'absolute inset-x-2 top-1 bottom-1 rounded-[28px] overflow-hidden touch-none select-none',
+          'shadow-[0_16px_48px_rgba(0,0,0,0.28),_0_4px_12px_rgba(0,0,0,0.12)]',
+          isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none',
+        )}
+      >
+        {/* ── Full-screen image ── */}
+        <div className="absolute inset-0 bg-i0">
+          {images.length > 0 ? (
+            <img
+              key={images[photoIndex]}
+              src={images[photoIndex]}
+              alt={cardDisplayName}
+              className="w-full h-full object-cover"
+              draggable={false}
+            />
+          ) : (
+            /* Fallback avatar when no images */
+            <div className="relative w-full h-full flex items-center justify-center bg-gradient-to-br from-d80 via-d60 to-d50">
+              <div className="absolute -top-20 -right-20 w-72 h-72 bg-wh/10 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-20 -left-20 w-80 h-80 bg-d80/40 rounded-full blur-3xl pointer-events-none" />
+              <div className="relative z-10 w-32 h-32 rounded-full border border-wh/20 bg-wh/10 backdrop-blur-md flex items-center justify-center shadow-2xl">
+                <span className="font-brand font-extrabold text-5xl text-wh tracking-tight drop-shadow-lg">
+                  {liveProfile.initials && isMutuallyMatched
+                    ? liveProfile.initials
+                    : getInitials(cardDisplayName)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Colour tint overlays that appear as you drag */}
+          {isTop && (
+            <>
+              <motion.div
+                style={{ backgroundColor: likeTint }}
+                className="absolute inset-0 pointer-events-none z-10"
+              />
+              <motion.div
+                style={{ backgroundColor: passTint }}
+                className="absolute inset-0 pointer-events-none z-10"
+              />
+            </>
+          )}
+        </div>
+
+        {/* ── Photo strip indicators (Tinder-style top dots) ── */}
+        {images.length > 1 && (
+          <div className="absolute top-3 inset-x-3 flex gap-1 z-30 pointer-events-none">
+            {images.map((_, idx) => (
+              <div
+                key={idx}
+                className={cn(
+                  'flex-1 h-[3px] rounded-full transition-all duration-200',
+                  idx === photoIndex ? 'bg-wh shadow-[0_1px_4px_rgba(0,0,0,0.5)]' : 'bg-wh/40',
+                )}
+              />
+            ))}
           </div>
         )}
 
-        {/* Available badge — top right */}
-        {profile.isAvailable && (
-          <div
-            className="absolute top-4 right-4 bg-pos text-wh font-body font-extrabold
-                        text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg"
-          >
+        {/* ── Invisible tap zones for carousel navigation ── */}
+        {images.length > 1 && isTop && (
+          <div className="absolute inset-0 z-20 flex pointer-events-auto">
+            <button
+              type="button"
+              aria-label="Previous photo"
+              className="w-1/3 h-full"
+              onClick={goPrevPhoto}
+            />
+            <button
+              type="button"
+              aria-label="Next photo"
+              className="w-2/3 h-full"
+              onClick={goNextPhoto}
+            />
+          </div>
+        )}
+
+        {/* ── Verification badge ── */}
+        {liveProfile.verificationTier && liveProfile.verificationTier >= 2 && (
+          <div className="absolute top-10 left-3 z-30 pointer-events-none">
+            <VerificationBadge tier={liveProfile.verificationTier as 1 | 2 | 3 | 4} size="md" />
+          </div>
+        )}
+
+        {/* ── Available badge ── */}
+        {liveProfile.isAvailable && (
+          <div className="absolute top-10 right-3 z-30 bg-pos text-wh font-body font-extrabold text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-lg pointer-events-none">
             <span className="w-2 h-2 rounded-full bg-wh animate-pulse" />
             AVAILABLE
           </div>
         )}
 
-        {/* Verification badge - top left */}
-        {profile.verificationTier && profile.verificationTier >= 2 && (
-          <div className="absolute top-4 left-4">
-            <VerificationBadge tier={profile.verificationTier as 1 | 2 | 3 | 4} size="md" />
-          </div>
-        )}
-
-        {/* Gradient overlay for readability */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/60" />
-
-        {(() => {
-          const r = resolveBrowseRole(profile);
-          return (
-            <div className="pointer-events-none absolute bottom-3 left-4 z-20 px-2.5 py-1 rounded-full bg-i0/80 text-wh text-[11px] font-bold uppercase tracking-wide">
-              {browseRoleLabel(r)}
-            </div>
-          );
-        })()}
-      </div>
-
-      {/* LIKE stamp */}
-      {isTop && (
-        <motion.div style={{ opacity: likeOpacity }} className="stamp-like pointer-events-none">
-          <Handshake size={18} strokeWidth={3} className="inline mr-1" /> INTERESTED
-        </motion.div>
-      )}
-
-      {/* PASS stamp */}
-      {isTop && (
-        <motion.div style={{ opacity: passOpacity }} className="stamp-pass pointer-events-none">
-          <X size={18} strokeWidth={3} className="inline mr-1" /> PASS
-        </motion.div>
-      )}
-
-      {/* ✅ BOTTOM 40%: Info Section with solid white background */}
-      <div className="absolute bottom-0 left-0 right-0 bg-white h-[40%] bg-wh px-5 pt-4 pb-5 flex flex-col">
-        {/* Name + Age Row */}
-        <div className="flex items-start justify-between mb-2">
-          <div className="flex-1 min-w-0 pr-2">
-            <h2 className="font-brand font-extrabold text-3xl text-i0 leading-tight tracking-tight truncate">
-              {profile.name.split(' ')[0]}
-              {profile.age ? `, ${profile.age}` : ''}
-            </h2>
-            <p className="font-body font-semibold text-base text-i2 mt-0.5 truncate">
-              {profile.skill || profile.skills[0] || 'Skilled Worker'}
-              {profile.yearsOfExperience && ` • ${profile.yearsOfExperience} yrs exp`}
-            </p>
-          </div>
-        </div>
-
-        {/* Trust signals: Rating + Distance + Portfolio count */}
-        <div className="flex items-center gap-3 mb-3">
-          {profile.rating && (
-            <div className="flex items-center gap-1.5">
-              <Star size={15} fill="#F0A500" color="#F0A500" />
-              <span className="font-body font-bold text-base text-i0">
-                {profile.rating.toFixed(1)}
-              </span>
-              {profile.reviewCount && (
-                <span className="font-body text-sm text-i3">({profile.reviewCount})</span>
-              )}
-            </div>
-          )}
-
-          {profile.distance !== undefined && (
-            <>
-              <span className="text-i3 text-sm">·</span>
-              <div className="flex items-center gap-1">
-                <MapPin size={14} className="text-i3" strokeWidth={2.5} />
-                <span className="font-body text-sm text-i2 font-medium">
-                  {profile.distance.toFixed(1)}km
-                </span>
-              </div>
-            </>
-          )}
-
-          {profile.portfolioItems && profile.portfolioItems.length > 0 && (
-            <>
-              <span className="text-i3 text-sm">·</span>
-              <div className="flex items-center gap-1">
-                <Briefcase size={14} className="text-d60" strokeWidth={2.5} />
-                <span className="font-body text-sm text-d60 font-bold">
-                  {profile.portfolioItems.length} projects
-                </span>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Skills chips - max 3 */}
-        <div className="flex flex-wrap gap-1.5 mb-2.5">
-          {profile.skills.slice(0, 3).map((skill) => (
-            <span
-              key={skill}
-              className="bg-d10 text-d60 font-body font-semibold
-                         text-xs px-3 py-1.5 rounded-full border border-d30"
+        {/* ── LIKE / PASS stamps ── */}
+        {isTop && (
+          <>
+            <motion.div
+              style={{ opacity: likeOpacity }}
+              className="stamp-like pointer-events-none z-40"
             >
-              {skill}
-            </span>
-          ))}
-          {profile.skills.length > 3 && (
-            <span className="bg-i1/10 text-i2 font-body font-semibold text-xs px-3 py-1.5 rounded-full">
-              +{profile.skills.length - 3}
-            </span>
-          )}
-        </div>
-
-        {/* Bio snippet - 2 lines max */}
-        {profile.bio && (
-          <p className="font-body text-sm text-i2 leading-snug line-clamp-2 mb-2">{profile.bio}</p>
+              <Handshake size={18} strokeWidth={3} className="inline mr-1" />
+              INTERESTED
+            </motion.div>
+            <motion.div
+              style={{ opacity: passOpacity }}
+              className="stamp-pass pointer-events-none z-40"
+            >
+              <X size={18} strokeWidth={3} className="inline mr-1" />
+              PASS
+            </motion.div>
+          </>
         )}
 
-        {/* Rate + CTA hint */}
-        <div className="flex items-center justify-between mt-auto">
-          {(profile.dailyRate != null && profile.dailyRate > 0) || profile.hourlyRate ? (
-            <div className="flex items-center gap-2">
-              <span className="font-brand font-extrabold text-xl text-g50">
-                {profile.dailyRate != null && profile.dailyRate > 0
-                  ? formatPHP(profile.dailyRate)
-                  : formatPHP(profile.hourlyRate!)}
-              </span>
-              <span className="font-body text-xs text-i3 font-medium">
-                {profile.dailyRate != null && profile.dailyRate > 0 ? '/day' : '/hr'}
-              </span>
+        {/* ── Bottom dark gradient scrim + info overlay ── */}
+        <div
+          className="absolute inset-x-0 bottom-0 z-30 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.75) 40%, rgba(0,0,0,0.20) 75%, transparent 100%)',
+            paddingBottom: 'calc(95px + env(safe-area-inset-bottom, 0px))',
+          }}
+        >
+          <div className="px-4 pb-5 pt-16">
+            {/* Role label */}
+            {(() => {
+              const r = resolveBrowseRole(liveProfile);
+              return (
+                <div className="mb-2 inline-block px-2.5 py-1 rounded-full bg-wh/20 backdrop-blur-sm text-wh text-[11px] font-bold uppercase tracking-wide border border-wh/10">
+                  {browseRoleLabel(r)}
+                </div>
+              );
+            })()}
+
+            {/* Name + age */}
+            <h2 className="font-brand font-extrabold text-3xl text-wh leading-tight tracking-tighter drop-shadow-md">
+              {cardDisplayName}
+              {liveProfile.age ? (
+                <span className="text-2xl font-bold text-wh/80">, {liveProfile.age}</span>
+              ) : null}
+            </h2>
+
+            {/* Skill + experience */}
+            <p className="font-body font-semibold text-base text-wh/90 mt-0.5 drop-shadow-sm">
+              {liveProfile.skill || liveProfile.skills[0] || 'Skilled Worker'}
+              {liveProfile.yearsOfExperience ? (
+                <span className="text-wh/60"> · {liveProfile.yearsOfExperience} yrs exp</span>
+              ) : null}
+            </p>
+
+            {/* Meta row: rating · distance · portfolio count */}
+            <div className="flex items-center gap-3 mt-2 flex-wrap">
+              {liveProfile.rating ? (
+                <div className="flex items-center gap-1">
+                  <Star size={14} fill="#F0A500" color="#F0A500" />
+                  <span className="font-body font-bold text-sm text-wh">
+                    {liveProfile.rating.toFixed(1)}
+                  </span>
+                  {liveProfile.reviewCount ? (
+                    <span className="font-body text-xs text-wh/60">
+                      ({liveProfile.reviewCount})
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {liveProfile.distance !== undefined && (
+                <>
+                  {liveProfile.rating ? <span className="text-wh/40 text-xs">·</span> : null}
+                  <div className="flex items-center gap-1">
+                    <MapPin size={13} className="text-wh/70" strokeWidth={2.5} />
+                    <span className="font-body text-sm text-wh/80 font-semibold">
+                      {liveProfile.distance.toFixed(1)} km
+                    </span>
+                  </div>
+                </>
+              )}
+
+              {liveProfile.portfolioItems && liveProfile.portfolioItems.length > 0 ? (
+                <>
+                  <span className="text-wh/40 text-xs">·</span>
+                  <div className="flex items-center gap-1">
+                    <Briefcase size={13} className="text-wh/70" strokeWidth={2.5} />
+                    <span className="font-body text-sm text-wh/80 font-bold">
+                      {liveProfile.portfolioItems.length} projects
+                    </span>
+                  </div>
+                </>
+              ) : null}
             </div>
-          ) : null}
-          <span className="font-body text-sm text-d60 font-bold">Tap to view full profile →</span>
+
+            {/* Skills chips */}
+            <div className="flex flex-wrap gap-1.5 mt-3">
+              {liveProfile.skills.slice(0, 3).map((skill) => (
+                <span
+                  key={skill}
+                  className="bg-wh/15 backdrop-blur-sm text-wh font-body font-bold text-xs px-3 py-1 rounded-full border border-wh/20"
+                >
+                  {skill}
+                </span>
+              ))}
+              {liveProfile.skills.length > 3 ? (
+                <span className="bg-wh/10 text-wh/70 font-body font-bold text-xs px-3 py-1 rounded-full">
+                  +{liveProfile.skills.length - 3}
+                </span>
+              ) : null}
+            </div>
+
+            {/* Rate + tap hint row */}
+            <div className="flex items-center justify-between mt-3">
+              {(liveProfile.dailyRate != null && liveProfile.dailyRate > 0) ||
+              liveProfile.hourlyRate ? (
+                <div className="flex items-baseline gap-1 bg-wh/15 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-wh/20">
+                  <span className="font-brand font-extrabold text-lg text-wh">
+                    {liveProfile.dailyRate != null && liveProfile.dailyRate > 0
+                      ? formatPHP(liveProfile.dailyRate)
+                      : formatPHP(liveProfile.hourlyRate!)}
+                  </span>
+                  <span className="font-body text-xs text-wh/60 font-medium">
+                    {liveProfile.dailyRate != null && liveProfile.dailyRate > 0 ? '/day' : '/hr'}
+                  </span>
+                </div>
+              ) : (
+                <span />
+              )}
+              <span className="font-body text-xs text-wh/50">Tap for details →</span>
+            </div>
+          </div>
         </div>
-      </div>
-    </motion.div>
-  );
-};
+      </motion.div>
+    );
+  },
+  (prev, next) =>
+    prev.profile.id === next.profile.id &&
+    prev.stackIndex === next.stackIndex &&
+    prev.isMutuallyMatched === next.isMutuallyMatched,
+);

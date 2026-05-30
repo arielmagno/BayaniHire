@@ -1,5 +1,19 @@
 import type { AvailabilityCalendar, TimeSlot } from '../types/matching';
 
+const WEEK_KEYS: (keyof AvailabilityCalendar['weeklySchedule'])[] = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+];
+
+function scheduleDayKey(d: Date): keyof AvailabilityCalendar['weeklySchedule'] {
+  return WEEK_KEYS[d.getDay()] ?? 'monday';
+}
+
 const DEFAULT_SLOT: TimeSlot[] = [{ startTime: '09:00', endTime: '17:00' }];
 
 /** Baseline calendar when none exists on the profile yet (matches Manage Availability defaults). */
@@ -74,4 +88,38 @@ export function alignAvailableNowWithToday(cal: AvailabilityCalendar): Availabil
     availableNow: openToday,
     lastUpdated: new Date(),
   };
+}
+
+/**
+ * Visitor-facing copy: next calendar day that has weekly slots and is not blocked.
+ * When open today, encourages same-day intent. When none in range, neutral fallback.
+ */
+export function describeNextAvailableBookingDay(
+  cal: AvailabilityCalendar | undefined | null,
+): string | null {
+  if (!cal) return null;
+  if (effectiveOpenForWorkToday(cal)) {
+    return 'Available ngayon — handa tumanggap ng booking ayon sa kalendaryo.';
+  }
+  const blocked = new Set(cal.blockedDates);
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start.getTime() + i * 86_400_000);
+    const key = scheduleDayKey(d);
+    const slots = cal.weeklySchedule[key];
+    const iso = localISODate(d);
+    if (slots && slots.length > 0 && !blocked.has(iso)) {
+      const nice = d.toLocaleDateString('fil-PH', {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+      });
+      if (i === 0) return `Susunod na bukas na araw: ngayon (${nice})`;
+      if (i === 1) return `Susunod na bukas na araw: bukas (${nice})`;
+      return `Susunod na bukas na araw: ${nice}`;
+    }
+  }
+  return null;
 }

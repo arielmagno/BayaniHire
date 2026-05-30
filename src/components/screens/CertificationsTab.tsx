@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Award, Calendar, CheckCircle, X, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Award, Calendar, CheckCircle2, ChevronRight, Clock, ExternalLink, Shield, ShieldCheck, X } from 'lucide-react';
 import { Certification } from '../../types/matching';
-import { Badge } from '../ui';
 
 interface CertificationsTabProps {
   certifications: Certification[];
@@ -11,202 +10,222 @@ interface CertificationsTabProps {
 export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certifications }) => {
   const [selectedCert, setSelectedCert] = useState<Certification | null>(null);
 
-  const formatDate = (date: Date) => {
-    return new Date(date).toLocaleDateString('en-PH', { 
-      year: 'numeric', 
-      month: 'short' 
-    });
-  };
+  const fmt = (date: Date | string) =>
+    new Date(date).toLocaleDateString('en-PH', { year: 'numeric', month: 'short' });
 
-  const isExpired = (cert: Certification) => {
-    if (!cert.expiryDate) return false;
-    return new Date(cert.expiryDate) < new Date();
-  };
+  const fmtFull = (date: Date | string) =>
+    new Date(date).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  const isExpired = (cert: Certification) =>
+    cert.expiryDate != null && new Date(cert.expiryDate) < new Date();
 
   const sortedCerts = [...certifications].sort((a, b) => {
-    // Verified first
     if (a.verified !== b.verified) return a.verified ? -1 : 1;
-    // Non-expired first
-    const aExpired = isExpired(a);
-    const bExpired = isExpired(b);
-    if (aExpired !== bExpired) return aExpired ? 1 : -1;
-    // Most recent first
+    const aExp = isExpired(a), bExp = isExpired(b);
+    if (aExp !== bExp) return aExp ? 1 : -1;
     return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {certifications.length === 0 ? (
-        <div className="text-center py-12">
-          <Award className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-          <p className="text-gray-500">No certifications yet</p>
+        <div className="flex flex-col items-center py-14 text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-d5 border border-line">
+            <Award className="h-8 w-8 text-d60/40" />
+          </div>
+          <p className="font-brand font-bold text-i0">Wala pang certification</p>
+          <p className="mt-1 font-body text-sm text-i2 max-w-[220px]">
+            Magdagdag ng NC, TESDA, o ibang propesyonal na sertipiko.
+          </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {sortedCerts.map((cert) => {
-            const expired = isExpired(cert);
-            return (
-              <motion.div
-                key={cert.id}
-                onClick={() => setSelectedCert(cert)}
-                className="bg-white border border-gray-200 rounded-xl p-4 cursor-pointer hover:border-[#16A696] transition-colors"
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.99 }}
-              >
-                <div className="flex items-start gap-3">
-                  <div className={`w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                    cert.verified 
-                      ? 'bg-green-50' 
-                      : expired 
-                      ? 'bg-gray-50' 
-                      : 'bg-blue-50'
-                  }`}>
-                    {cert.verified ? (
-                      <ShieldCheck className="w-6 h-6 text-green-600" />
-                    ) : (
-                      <Award className={`w-6 h-6 ${expired ? 'text-gray-400' : 'text-blue-600'}`} />
-                    )}
+        sortedCerts.map((cert) => {
+          const expired = isExpired(cert);
+          const daysUntilExpiry = cert.expiryDate
+            ? Math.ceil((new Date(cert.expiryDate).getTime() - Date.now()) / 86400000)
+            : null;
+          const expiringSoon = daysUntilExpiry !== null && daysUntilExpiry > 0 && daysUntilExpiry <= 30;
+
+          return (
+            <motion.button
+              key={cert.id}
+              type="button"
+              onClick={() => setSelectedCert(cert)}
+              className={`w-full flex gap-3 rounded-2xl border p-4 text-left transition-all hover:shadow-md ${
+                expired
+                  ? 'border-line bg-bg opacity-70'
+                  : cert.verified
+                  ? 'border-pos/30 bg-gradient-to-r from-pos/5 to-wh'
+                  : 'border-line bg-wh hover:border-d30'
+              }`}
+              whileTap={{ scale: 0.98 }}
+            >
+              {/* Icon */}
+              <div className={`w-12 h-12 flex-shrink-0 rounded-xl flex items-center justify-center ${
+                cert.verified ? 'bg-pos/15' : expired ? 'bg-i0/8' : 'bg-d5'
+              }`}>
+                {cert.verified ? (
+                  <ShieldCheck className="w-6 h-6 text-pos" />
+                ) : expired ? (
+                  <Award className="w-6 h-6 text-i3" />
+                ) : (
+                  <Award className="w-6 h-6 text-d60" />
+                )}
+              </div>
+
+              {/* Content */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className={`font-brand font-bold text-base leading-tight ${expired ? 'text-i2' : 'text-i0'}`}>
+                      {cert.name}
+                    </p>
+                    <p className="font-body text-sm text-i2 mt-0.5 truncate">{cert.issuer}</p>
                   </div>
-                  
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-2 mb-1">
-                      <h4 className={`font-semibold ${expired ? 'text-gray-500' : 'text-gray-900'}`}>
-                        {cert.name}
-                      </h4>
-                      {cert.verified && (
-                        <Badge variant="success" className="text-xs">
-                          <CheckCircle className="w-3 h-3 mr-1" />
-                          Verified
-                        </Badge>
-                      )}
-                      {expired && (
-                        <Badge variant="default" className="text-xs bg-gray-100 text-gray-600">
-                          Expired
-                        </Badge>
-                      )}
-                    </div>
-                    
-                    <p className="text-sm text-gray-600 mb-2">{cert.issuer}</p>
-                    
-                    <div className="flex items-center gap-4 text-xs text-gray-500">
-                      <div className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        <span>Issued {formatDate(cert.issueDate)}</span>
-                      </div>
-                      {cert.expiryDate && (
-                        <div className="flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          <span className={expired ? 'text-red-600' : ''}>
-                            Expires {formatDate(cert.expiryDate)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    
-                    {cert.credentialId && (
-                      <p className="text-xs text-gray-400 mt-1 font-mono">
-                        ID: {cert.credentialId}
-                      </p>
+                  <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                    {cert.verified && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-pos/15 text-pos rounded-full font-body text-xs font-bold">
+                        <CheckCircle2 className="w-3 h-3" />
+                        Verified
+                      </span>
+                    )}
+                    {expired && (
+                      <span className="inline-flex px-2 py-0.5 bg-i0/10 text-i3 rounded-full font-body text-xs font-bold">
+                        Expired
+                      </span>
+                    )}
+                    {expiringSoon && !expired && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-a50/15 text-a50 rounded-full font-body text-xs font-bold">
+                        <Clock className="w-3 h-3" />
+                        {daysUntilExpiry}d left
+                      </span>
                     )}
                   </div>
                 </div>
-              </motion.div>
-            );
-          })}
-        </div>
+
+                {/* Dates row */}
+                <div className="flex items-center gap-3 mt-2 flex-wrap">
+                  <span className="flex items-center gap-1 font-body text-xs text-i3">
+                    <Calendar className="w-3 h-3 flex-shrink-0" />
+                    {fmt(cert.issueDate)}
+                  </span>
+                  {cert.expiryDate && (
+                    <span className={`flex items-center gap-1 font-body text-xs ${expired ? 'text-neg' : expiringSoon ? 'text-a50' : 'text-i3'}`}>
+                      <Shield className="w-3 h-3 flex-shrink-0" />
+                      Exp: {fmt(cert.expiryDate)}
+                    </span>
+                  )}
+                  {cert.credentialId && (
+                    <span className="font-mono text-xs text-i3 truncate max-w-[100px]">
+                      #{cert.credentialId}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 mt-1 self-start" />
+            </motion.button>
+          );
+        })
       )}
 
-      {/* Certification Detail Modal */}
+      {/* Detail bottom-sheet */}
       <AnimatePresence>
         {selectedCert && (
           <motion.div
-            className="fixed inset-0 bg-black/50 flex items-center justify-center p-6 z-50"
+            className="fixed inset-0 bg-i0/50 backdrop-blur-sm flex items-end justify-center z-50 p-4"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setSelectedCert(null)}
           >
             <motion.div
-              className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[80vh] overflow-y-auto"
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-wh rounded-3xl w-full max-w-md overflow-hidden"
+              initial={{ y: 60, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 60, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 30 }}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xl font-bold text-gray-900">Certification Details</h3>
-                <button
-                  onClick={() => setSelectedCert(null)}
-                  className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center hover:bg-gray-200"
-                >
-                  <X className="w-5 h-5 text-gray-600" />
-                </button>
+              {/* Header */}
+              <div className={`px-5 pt-5 pb-4 ${selectedCert.verified ? 'bg-gradient-to-r from-pos/10 to-wh' : 'bg-wh'}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-12 h-12 flex-shrink-0 rounded-xl flex items-center justify-center ${
+                      selectedCert.verified ? 'bg-pos/15' : 'bg-d5'
+                    }`}>
+                      {selectedCert.verified
+                        ? <ShieldCheck className="w-6 h-6 text-pos" />
+                        : <Award className="w-6 h-6 text-d60" />
+                      }
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-brand font-bold text-lg text-i0 leading-tight">{selectedCert.name}</p>
+                      <p className="font-body text-sm text-i2">{selectedCert.issuer}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCert(null)}
+                    className="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-full bg-bg hover:bg-d5 transition-colors"
+                    aria-label="Isara"
+                  >
+                    <X className="w-5 h-5 text-i2" />
+                  </button>
+                </div>
+
+                {selectedCert.verified && (
+                  <div className="mt-3 flex items-center gap-1.5 text-pos">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span className="font-body text-sm font-bold">Admin Verified ng BayaniHire</span>
+                  </div>
+                )}
               </div>
 
+              {/* Cert image */}
               {selectedCert.imageUrl && (
-                <div className="mb-4 rounded-xl overflow-hidden">
-                  <img
-                    src={selectedCert.imageUrl}
-                    alt={selectedCert.name}
-                    className="w-full h-auto"
-                  />
+                <div className="mx-5 mb-4 rounded-2xl overflow-hidden border border-line">
+                  <img src={selectedCert.imageUrl} alt={selectedCert.name} className="w-full h-auto" />
                 </div>
               )}
 
-              <div className="space-y-4">
-                <div>
-                  <h4 className="font-semibold text-gray-900 text-lg mb-1">
-                    {selectedCert.name}
-                  </h4>
-                  {selectedCert.verified && (
-                    <div className="flex items-center gap-2 text-green-600 mb-2">
-                      <ShieldCheck className="w-5 h-5" />
-                      <span className="text-sm font-medium">Admin Verified</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600">Issuing Organization</span>
-                    <span className="font-medium text-gray-900">{selectedCert.issuer}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-600">Issue Date</span>
-                    <span className="font-medium text-gray-900">
-                      {new Date(selectedCert.issueDate).toLocaleDateString('en-PH', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                      })}
-                    </span>
-                  </div>
-                  {selectedCert.expiryDate && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-600">Expiry Date</span>
-                      <span className={`font-medium ${
-                        isExpired(selectedCert) ? 'text-red-600' : 'text-gray-900'
-                      }`}>
-                        {new Date(selectedCert.expiryDate).toLocaleDateString('en-PH', {
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric'
-                        })}
-                      </span>
-                    </div>
-                  )}
-                  {selectedCert.credentialId && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-600">Credential ID</span>
-                      <span className="font-mono text-xs text-gray-900">{selectedCert.credentialId}</span>
-                    </div>
-                  )}
-                </div>
+              {/* Details */}
+              <div className="px-5 pb-6 space-y-3">
+                {[
+                  { label: 'Nagbigay', value: selectedCert.issuer },
+                  {
+                    label: 'Petsa ng pag-isyu',
+                    value: fmtFull(selectedCert.issueDate),
+                  },
+                  selectedCert.expiryDate
+                    ? {
+                        label: 'Petsa ng pag-expire',
+                        value: fmtFull(selectedCert.expiryDate),
+                        highlight: isExpired(selectedCert) ? 'text-neg' : undefined,
+                      }
+                    : null,
+                  selectedCert.credentialId
+                    ? { label: 'Credential ID', value: selectedCert.credentialId, mono: true }
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .map((row) => {
+                    const r = row as { label: string; value: string; highlight?: string; mono?: boolean };
+                    return (
+                      <div key={r.label} className="flex items-center justify-between gap-4 py-2 border-b border-line/60 last:border-0">
+                        <span className="font-body text-sm text-i2 flex-shrink-0">{r.label}</span>
+                        <span className={`font-body text-sm font-semibold text-right ${r.highlight ?? 'text-i0'} ${r.mono ? 'font-mono text-xs' : ''}`}>
+                          {r.value}
+                        </span>
+                      </div>
+                    );
+                  })}
 
                 {!selectedCert.verified && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                    <p className="text-xs text-amber-800">
-                      This certification has not been verified by BayaniHire admins yet.
+                  <div className="mt-2 flex items-start gap-2 rounded-xl bg-a50/10 border border-a50/25 px-3 py-2.5">
+                    <Clock className="w-4 h-4 text-a50 flex-shrink-0 mt-0.5" />
+                    <p className="font-body text-xs text-i1 leading-relaxed">
+                      Ang certification na ito ay hindi pa na-verify ng mga admin ng BayaniHire.
                     </p>
                   </div>
                 )}

@@ -14,19 +14,27 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
-import { Button, useErrorToast, useSuccessToast } from '../ui';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Button, LocationMapPreview, MicDictationButton, useErrorToast, useSuccessToast } from '../ui';
 import { Confetti } from '../ui/Confetti';
 import { JobPostSuccessModal } from '../ui/JobPostSuccessModal';
+import { ALL_SKILLS, SKILLS_DATABASE, type SkillCategory } from '../../constants/skillsCatalog';
+import type { NominatimHit } from '../../lib/nominatimGeocode';
+import { searchPhilippinesPlaces } from '../../lib/nominatimGeocode';
+
+const DESCRIPTION_MAX_LEN = 8000;
 
 interface PostJobScreenProps {
   onBack: () => void;
-  onSubmit: (jobData: JobFormData) => void;
+  /** Return a Promise when persisting (e.g. Firestore); errors will skip success UI. */
+  onSubmit: (jobData: JobFormData) => void | Promise<void>;
+  /** Parent handles toast + navigation (e.g. jump to Profile → My Jobs). */
+  skipSuccessCelebration?: boolean;
 }
 
 export interface JobFormData {
   title: string;
-  description?: string;
+  description: string;
   skillsRequired: string[];
   location: {
     lat: number;
@@ -39,138 +47,22 @@ export interface JobFormData {
   budgetType: 'hourly' | 'fixed' | 'daily';
   startDate?: string;
   duration?: string;
-  yearsOfExperienceRequired?: number;
-  certificationsRequired?: string[];
-  otherRequirements?: string;
 }
-
-// Comprehensive skills database organized by category
-const SKILLS_DATABASE = {
-  'Construction & Trades': [
-    'Carpentry',
-    'Plumbing',
-    'Electrical',
-    'Masonry',
-    'Welding',
-    'Roofing',
-    'Tiling',
-    'Painting',
-    'Concrete Work',
-    'Drywall Installation',
-    'HVAC',
-    'Scaffolding',
-    'Demolition',
-  ],
-  'Home Services': [
-    'House Cleaning',
-    'Deep Cleaning',
-    'Airbnb Cleaning',
-    'Aircon Cleaning',
-    'Appliance Repair',
-    'Furniture Assembly',
-    'General Maintenance',
-    'Locksmith',
-    'Pest Control',
-    'Window Cleaning',
-    'Upholstery Cleaning',
-    'Carpet Cleaning',
-  ],
-  'Landscaping & Outdoor': [
-    'Gardening',
-    'Landscaping',
-    'Lawn Mowing',
-    'Tree Trimming',
-    'Pool Maintenance',
-    'Plant Care',
-    'Irrigation',
-  ],
-  'Transportation & Delivery': [
-    'Driver',
-    'Delivery Driver',
-    'Moving Services',
-    'Courier',
-    'Logistics',
-    'Motorcycle Driver',
-    'Truck Driver',
-  ],
-  'Personal Care & Beauty': [
-    'Hairstylist',
-    'Barber',
-    'Makeup Artist',
-    'Nail Technician',
-    'Massage Therapist',
-    'Spa Services',
-    'Esthetician',
-    'Beautician',
-  ],
-  'Childcare & Eldercare': [
-    'Nanny',
-    'Babysitter',
-    'Tutor',
-    'Elderly Care',
-    'Special Needs Care',
-    'Child Minding',
-  ],
-  'Food & Hospitality': [
-    'Cook',
-    'Chef',
-    'Catering',
-    'Waiter/Waitress',
-    'Bartender',
-    'Event Server',
-    'Dishwasher',
-    'Kitchen Helper',
-  ],
-  'Technical & IT': [
-    'Computer Repair',
-    'Network Setup',
-    'CCTV Installation',
-    'Smart Home Setup',
-    'WiFi Installation',
-    'Data Recovery',
-  ],
-  'Event & Entertainment': [
-    'Event Planning',
-    'Photography',
-    'Videography',
-    'DJ',
-    'Musician',
-    'Party Organizer',
-    'Decorator',
-    'MC/Host',
-  ],
-  'Pet Care': [
-    'Pet Grooming',
-    'Dog Walking',
-    'Pet Sitting',
-    'Pet Training',
-    'Veterinary Assistant',
-  ],
-  'Other Services': [
-    'Security Guard',
-    'Warehouse Worker',
-    'Packing Helper',
-    'Tailor/Seamstress',
-    'Laundry Services',
-    'Ironing',
-    'Personal Assistant',
-    'Errand Runner',
-  ],
-};
-
-// Flatten all skills for auto-suggest
-const ALL_SKILLS = Object.values(SKILLS_DATABASE).flat();
 
 const steps = [
   { id: 1, title: 'Job Title', icon: Briefcase, color: 'd60', emoji: '🎯' },
   { id: 2, title: 'Skills', icon: Award, color: 'a50', emoji: '⚡' },
   { id: 3, title: 'Location', icon: MapPin, color: 'g50', emoji: '📍' },
   { id: 4, title: 'Budget', icon: DollarSign, color: 'pos', emoji: '💰' },
-  { id: 5, title: 'Details', icon: FileText, color: 'a50', emoji: '📝' },
+  { id: 5, title: 'Scope ng proyekto', icon: FileText, color: 'a50', emoji: '📝' },
   { id: 6, title: 'Review', icon: Check, color: 'pos', emoji: '✨' },
 ];
 
-export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }) => {
+export const PostJobScreen: React.FC<PostJobScreenProps> = ({
+  onBack,
+  onSubmit,
+  skipSuccessCelebration = false,
+}) => {
   const [currentStep, setCurrentStep] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -193,6 +85,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
     budgetMax: 0,
     budgetType: 'fixed',
   });
+  const [locSuggestions, setLocSuggestions] = useState<NominatimHit[]>([]);
+  const [workLocationValidated, setWorkLocationValidated] = useState(false);
 
   // Get categories or skills based on selection
   const categories = useMemo(() => Object.keys(SKILLS_DATABASE), []);
@@ -200,7 +94,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
   // Get skills for selected category
   const categorySkills = useMemo(() => {
     if (!selectedCategory) return [];
-    return SKILLS_DATABASE[selectedCategory as keyof typeof SKILLS_DATABASE] || [];
+    return SKILLS_DATABASE[selectedCategory as SkillCategory] || [];
   }, [selectedCategory]);
 
   // Filter skills based on search query
@@ -215,6 +109,36 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
     return ALL_SKILLS.filter((skill) => skill.toLowerCase().includes(query));
   }, [searchQuery, selectedCategory, categorySkills]);
 
+  useEffect(() => {
+    const q = formData.location.address.trim();
+    if (q.length < 4) {
+      setLocSuggestions([]);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      void searchPhilippinesPlaces(q, 8).then(setLocSuggestions);
+    }, 450);
+    return () => window.clearTimeout(t);
+  }, [formData.location.address]);
+
+  const pickWorkLocation = (hit: NominatimHit) => {
+    const cityLabel =
+      hit.city?.trim() ||
+      hit.displayName.split(',')[0]?.trim() ||
+      '';
+    setFormData((prev) => ({
+      ...prev,
+      location: {
+        lat: hit.lat,
+        lng: hit.lng,
+        address: hit.displayName,
+        city: cityLabel || prev.location.city,
+      },
+    }));
+    setWorkLocationValidated(true);
+    setLocSuggestions([]);
+  };
+
   const canProceed = () => {
     switch (currentStep) {
       case 1:
@@ -222,7 +146,12 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
       case 2:
         return formData.skillsRequired.length > 0;
       case 3:
-        return formData.location.address.trim().length > 0;
+        return (
+          formData.location.address.trim().length >= 8 &&
+          workLocationValidated &&
+          Number.isFinite(formData.location.lat) &&
+          Number.isFinite(formData.location.lng)
+        );
       case 4:
         if (formData.budgetType === 'fixed') {
           return formData.budgetMin > 0;
@@ -233,7 +162,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
           formData.budgetMax >= formData.budgetMin
         );
       case 5:
-        return true; // Optional step
+        return formData.description.trim().length >= 30;
       case 6:
         return true; // Review step
       default:
@@ -241,25 +170,32 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
     }
   };
 
-  const handleNext = () => {
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleNext = async () => {
     if (currentStep < 6 && canProceed()) {
       if (currentStep === 4 && formData.budgetType === 'fixed') {
         setFormData((prev) => ({ ...prev, budgetMax: prev.budgetMin }));
       }
       setCurrentStep(currentStep + 1);
-    } else if (currentStep === 6) {
-      try {
-        const normalized =
-          formData.budgetType === 'fixed'
-            ? { ...formData, budgetMax: formData.budgetMin }
-            : formData;
-        onSubmit(normalized);
-        setShowConfetti(true);
-        setShowSuccessModal(true);
-        successToast('Ayos! Job Posted! 🎉', 'Your job is live and workers can see it now!');
-      } catch (error) {
-        errorToast('Oops! Something went wrong', 'Please try posting again.');
-      }
+      return;
+    }
+    if (currentStep !== 6) return;
+    const normalized =
+      formData.budgetType === 'fixed'
+        ? { ...formData, budgetMax: formData.budgetMin }
+        : formData;
+    setSubmitting(true);
+    try {
+      await Promise.resolve(onSubmit(normalized));
+      if (skipSuccessCelebration) return;
+      setShowConfetti(true);
+      setShowSuccessModal(true);
+      successToast('Ayos! Job Posted! 🎉', 'Your job is live and workers can see it now!');
+    } catch {
+      errorToast('Hindi na-post', 'Subukan ulit o tingnan ang koneksyon.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -313,7 +249,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
   const currentStepData = steps[currentStep - 1];
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col">
+    <div className="min-h-screen bg-bg flex flex-col [&_input]:text-[1.0625rem] [&_textarea]:text-[1.0625rem] [&_button]:text-[1.0625rem] [&_label]:text-base">
       {/* Confetti */}
       <Confetti active={showConfetti} onComplete={() => setShowConfetti(false)} />
 
@@ -655,26 +591,61 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                       Work Address
                     </label>
                     <input
-                      type="text"
+                      type="search"
+                      enterKeyHint="search"
+                      autoComplete="off"
                       value={formData.location.address}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setWorkLocationValidated(false);
                         setFormData({
                           ...formData,
                           location: { ...formData.location, address: e.target.value },
-                        })
-                      }
+                        });
+                      }}
                       placeholder="e.g., 123 Mabolo St, Cebu City"
                       className="w-full text-base font-medium border-0 border-b-2 border-g50/30 focus:border-g50 focus:outline-none bg-transparent placeholder:text-i3 py-2"
                       autoFocus
                     />
                   </div>
                 </div>
-                <p className="text-xs text-i3 leading-relaxed">
-                  💡 Include street name, barangay, and city for better matches!
+                {locSuggestions.length > 0 ? (
+                  <div className="mt-3 max-h-44 overflow-y-auto rounded-xl border border-line divide-y divide-line">
+                    {locSuggestions.map((hit) => (
+                      <button
+                        key={`${hit.lat}-${hit.lng}-${hit.displayName.slice(0, 24)}`}
+                        type="button"
+                        onClick={() => pickWorkLocation(hit)}
+                        className="w-full text-left px-3 py-2.5 font-body text-sm text-i0 hover:bg-d5"
+                      >
+                        {hit.displayName}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <p className="text-sm text-i3 leading-relaxed mt-3">
+                  Pumili ng address mula sa listahan (Nominatim / Philippines) para ma-validate ang
+                  pin — may map preview sa ibaba.
+                </p>
+                <div className="mt-4">
+                  <LocationMapPreview
+                    height={200}
+                    lat={formData.location.lat}
+                    lng={formData.location.lng}
+                    onPositionChange={(la, ln) => {
+                      setWorkLocationValidated(true);
+                      setFormData((prev) => ({
+                        ...prev,
+                        location: { ...prev.location, lat: la, lng: ln },
+                      }));
+                    }}
+                  />
+                </div>
+                <p className="text-xs text-i3 leading-relaxed mt-2">
+                  💡 Puwede mo ding i-drag ang pin sa mapa pagkatapos pumili mula sa listahan.
                 </p>
               </div>
 
-              <div className="bg-g10 rounded-2xl p-4 border border-g50/20">
+              <div className="bg-g10 rounded-2xl p-4 border border-g50/20 hidden" aria-hidden>
                 <p className="text-sm text-i1 leading-relaxed">
                   <span className="font-bold text-g50">🎯 Did you know?</span> Jobs with specific
                   addresses get 5x more applicants than vague locations!
@@ -901,7 +872,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
             </motion.div>
           )}
 
-          {/* Step 5: Details (Optional) */}
+          {/* Step 5: Project scope (required) + optional timeline */}
           {currentStep === 5 && (
             <motion.div
               key="step5"
@@ -920,45 +891,57 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                   <FileText className="w-10 h-10 text-white" />
                 </motion.div>
                 <h2 className="text-3xl font-brand font-extrabold text-i0 mb-2">
-                  Extra Details? 📝
+                  Ano ang buong scope? 📝
                 </h2>
-                <p className="text-i2 font-body">Optional but helpful! (Feel free to skip)</p>
+                <p className="text-i2 font-body max-w-md mx-auto">
+                  Kinakailangan ang maikling paliwanag para alam ng mga worker kung sapat ang skills nila bago mag-apply.
+                </p>
               </div>
 
               <div className="space-y-4">
                 <div className="card-grab bg-wh rounded-2xl p-5 shadow-sm border border-line">
                   <label className="font-body text-sm font-bold text-i1 mb-2 flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-g50" />
-                    Job Description
-                    <span className="text-i3 font-normal">(Optional)</span>
+                    Deskripsyon ng proyekto
+                    <span className="text-a50 font-bold">(required)</span>
                   </label>
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-2 mt-2">
                   <textarea
                     value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder="Tell workers more about this job... What exactly needs to be done? Any special requirements?"
-                    rows={5}
-                    className="w-full mt-2 border border-line rounded-xl px-3 py-2 focus:outline-none focus:border-d60 bg-wh/80 resize-none text-i0 placeholder:text-i3 font-body shadow-inner"
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        description: e.target.value.slice(0, DESCRIPTION_MAX_LEN),
+                      })
+                    }
+                    placeholder="Hal. kung ano ang gagawin, materyales ng kliyente o ikaw ang magdadala, access sa site, oras, at anumang delikado o espesyal na kailangan."
+                    rows={6}
+                    maxLength={DESCRIPTION_MAX_LEN}
+                    className="w-full min-w-0 flex-1 border border-line rounded-xl px-3 py-2 focus:outline-none focus:border-d60 bg-wh/80 resize-none text-i0 placeholder:text-i3 font-body shadow-inner"
                   />
+                  <MicDictationButton
+                    className="min-h-[56px] shrink-0 self-end sm:self-start"
+                    onTranscript={(t) =>
+                      setFormData((prev) => {
+                        const next = `${prev.description}${prev.description ? ' ' : ''}${t}`;
+                        return { ...prev, description: next.slice(0, DESCRIPTION_MAX_LEN) };
+                      })
+                    }
+                  />
+                </div>
                   <p className="text-xs text-i3 mt-2">
-                    {formData.description?.length || 0} characters •{' '}
-                    {formData.description && formData.description.length >= 20
-                      ? '✓ Great detail!'
-                      : '20+ chars recommended'}
+                    {formData.description?.length || 0} characters — minimum 30
                   </p>
                 </div>
 
-                <div className="card-grab bg-wh rounded-2xl p-5 shadow-sm border border-line">
-                  <label className="font-body text-sm font-bold text-i1 mb-2 block">
-                    🗓️ Start Date <span className="text-i3 font-normal">(Optional)</span>
-                  </label>
-
-                  {/* Quick presets */}
-                  <div className="grid grid-cols-2 gap-2 mb-4">
+                <div className="card-grab bg-d5 rounded-2xl p-5 shadow-sm border border-line">
+                  <p className="font-body text-sm font-bold text-i1 mb-3">Timeline (opsyonal)</p>
+                  <div className="grid grid-cols-2 gap-2 mb-3">
                     {[
                       { label: '⚡ ASAP', days: 0 },
-                      { label: '📅 After 1 week', days: 7 },
-                      { label: '📆 In 2 weeks', days: 14 },
-                      { label: '🗓️ Next month', days: 30 },
+                      { label: '+1 linggo', days: 7 },
+                      { label: '+2 linggo', days: 14 },
+                      { label: 'Susunod na buwan', days: 30 },
                     ].map((preset) => (
                       <button
                         key={preset.label}
@@ -968,39 +951,31 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
                           date.setDate(date.getDate() + preset.days);
                           setFormData({ ...formData, startDate: date.toISOString().split('T')[0] });
                         }}
-                        className="px-3 py-2.5 rounded-xl bg-d5 text-d60 text-sm font-semibold hover:bg-d10 active:bg-d60 active:text-white transition-all"
+                        className="px-3 py-2.5 rounded-xl bg-wh text-d60 text-xs font-semibold border border-line hover:border-d60 transition-all"
                       >
                         {preset.label}
                       </button>
                     ))}
                   </div>
-
                   <input
                     type="date"
-                    value={formData.startDate}
+                    value={formData.startDate || ''}
                     onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    className="w-full mt-2 px-4 py-3 border border-line focus:border-d60 rounded-xl focus:outline-none bg-wh font-body shadow-sm text-i0"
+                    className="w-full px-3 py-2 border border-line focus:border-d60 rounded-xl focus:outline-none bg-wh font-body text-sm text-i0 mb-3"
                   />
-                </div>
-
-                <div className="card-grab bg-wh rounded-2xl p-5 shadow-sm border border-line">
-                  <label className="font-body text-sm font-bold text-i1 mb-2 block">
-                    ⏱️ Expected Duration <span className="text-i3 font-normal">(Optional)</span>
-                  </label>
                   <input
                     type="text"
-                    value={formData.duration}
+                    value={formData.duration || ''}
                     onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
-                    placeholder='e.g., "2 hours", "1 day", "1 week"'
-                    className="w-full mt-2 px-4 py-3 border border-line focus:border-d60 rounded-xl focus:outline-none bg-wh text-i0 placeholder:text-i3 font-body shadow-sm"
+                    placeholder='Inaasahang tagal (hal. "4 na oras", "2 araw")'
+                    className="w-full px-3 py-2 border border-line focus:border-d60 rounded-xl focus:outline-none bg-wh text-i0 placeholder:text-i3 font-body text-sm"
                   />
                 </div>
               </div>
 
               <div className="bg-d5 rounded-2xl p-4 border border-d60/20">
-                <p className="text-sm text-i1 leading-relaxed text-center">
-                  💡 Jobs with descriptions get <span className="font-bold text-d60">60% more</span>{' '}
-                  applications!
+                <p className="text-sm text-i1 leading-relaxed text-center font-body">
+                  Mas detailed = mas tamang applications. Walang humigit sa isang text box para hindi mabigat ang proseso.
                 </p>
               </div>
             </motion.div>
@@ -1156,11 +1131,11 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
             </Button>
           )}
           <Button
-            onClick={handleNext}
-            disabled={!canProceed()}
+            onClick={() => void handleNext()}
+            disabled={!canProceed() || submitting}
             className={`${currentStep === 1 ? 'w-full' : 'flex-1'} h-14 text-base font-body font-bold shadow-lg transition-all ${
               currentStep === 6
-                ? 'bg-gradient-to-r from-pos via-g50 to-d60 hover:from-d60 hover:via-g50 hover:to-pos'
+                ? 'bg-gradient-to-r from-a50 to-a60 hover:from-a60 hover:to-a50'
                 : currentStepData.color === 'a50'
                   ? 'bg-gradient-to-r from-a50 to-a60 hover:from-a60 hover:to-a50'
                   : currentStepData.color === 'g50'
@@ -1173,11 +1148,11 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
             {currentStep === 6 ? (
               <span className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5" />
-                Post Job Now! 🚀
+                {submitting ? 'Pino-post...' : 'Post Job Now! 🚀'}
               </span>
             ) : currentStep === 5 ? (
               <span className="flex items-center gap-2">
-                Skip / Continue
+                Continue
                 <ChevronRight className="w-5 h-5" />
               </span>
             ) : (
@@ -1188,7 +1163,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
             )}
           </Button>
         </div>
-        {!canProceed() && currentStep !== 5 && (
+        {!canProceed() && currentStep >= 1 && currentStep <= 5 && (
           <motion.p
             initial={{ opacity: 0, y: -5 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1198,6 +1173,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({ onBack, onSubmit }
             {currentStep === 2 && 'Please select at least one skill'}
             {currentStep === 3 && 'Please enter the job location'}
             {currentStep === 4 && 'Magtakda ng wastong budget'}
+            {currentStep === 5 && 'Maglagay ng deskripsyon ng proyekto (minimum 30 characters)'}
           </motion.p>
         )}
       </div>

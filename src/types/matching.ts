@@ -175,6 +175,11 @@ export interface UserProfile {
   /** Fixed single rate vs min–max range shown to clients. */
   dailyRateMode?: 'fixed' | 'flexible';
 
+  /** Freelancer: count of completed bookings/jobs (denormalized on user doc). */
+  completedJobs?: number;
+  /** Freelancer: lifetime earnings in PHP (denormalized; see earnings API). */
+  totalEarnings?: number;
+
   // Pending invitations count (for notification badge)
   pendingInvitations?: number;
 
@@ -317,6 +322,21 @@ export interface JobPosting {
   // Hired freelancer (once filled)
   hiredFreelancerId?: string;
   completedAt?: Date;
+}
+
+/** Worker-published skill/service offering (community marketplace light). */
+export interface SkillOffering {
+  id: string;
+  workerId: string;
+  title: string;
+  description: string;
+  skills: string[];
+  rateType: 'hourly' | 'daily' | 'fixed' | 'negotiable';
+  rateMin?: number;
+  rateMax?: number;
+  serviceArea?: string;
+  status: 'active' | 'paused';
+  postedAt: Date;
 }
 
 export interface JobApplication {

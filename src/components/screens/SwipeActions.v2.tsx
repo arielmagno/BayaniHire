@@ -1,11 +1,12 @@
 /**
- * Swipe Actions Component (V2)
+ * Swipe Actions Component (V2) — Overlay Edition
  *
- * Tinder-style action buttons for swiping
+ * Positioned as a fixed overlay above the bottom nav.
+ * Dark gradient scrim ensures buttons are readable on any image.
  */
 
 import { motion } from 'framer-motion';
-import { Handshake, RotateCcw, Star, X } from 'lucide-react';
+import { Handshake, RotateCcw, Megaphone, X } from 'lucide-react';
 import type { FC } from 'react';
 
 interface SwipeActionsProps {
@@ -23,57 +24,73 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
   onSuperLike,
   disabled,
 }) => (
-  <div className="flex items-center justify-center gap-5 pb-[82px] pt-3.5">
-    {/* Pass */}
-    <motion.button
-      whileTap={{ scale: 0.88 }}
-      onClick={onPass}
-      disabled={disabled}
-      aria-label="Pass"
-      className="w-[58px] h-[58px] rounded-full bg-wh border-[1.5px] border-neg
-                 flex items-center justify-center shadow-[0_4px_18px_rgba(217,48,37,.26)]
-                 disabled:opacity-40 transition-opacity"
-    >
-      <X size={24} color="#D93025" strokeWidth={2.5} />
-    </motion.button>
+  <div
+    className="w-full flex flex-col items-center"
+    style={{
+      /* Dark gradient scrim rising from bottom — keeps buttons visible on any photo colour */
+      background:
+        'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.38) 55%, transparent 100%)',
+      paddingBottom: 'calc(82px + env(safe-area-inset-bottom, 0px))',
+      paddingTop: '24px',
+    }}
+  >
+    <div className="flex items-center justify-center gap-5">
+      {/* Rewind */}
+      {onRewind && (
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.86 }}
+          onClick={onRewind}
+          aria-label="Bawi last pass"
+          className="w-[50px] h-[50px] rounded-full flex items-center justify-center
+                     bg-wh/15 backdrop-blur-md border border-wh/25 shadow-lg"
+        >
+          <RotateCcw size={20} color="white" strokeWidth={2} />
+        </motion.button>
+      )}
 
-    {/* Rewind */}
-    {onRewind && (
+      {/* Pass — large, red ring */}
       <motion.button
-        whileTap={{ scale: 0.88 }}
-        onClick={onRewind}
-        aria-label="Rewind"
-        className="w-[46px] h-[46px] rounded-full bg-wh border-[1.5px] border-i3
-                   flex items-center justify-center shadow-sm"
+        type="button"
+        whileTap={{ scale: 0.86 }}
+        onClick={onPass}
+        disabled={disabled}
+        aria-label="Pass"
+        className="w-[64px] h-[64px] rounded-full flex items-center justify-center
+                   bg-wh/15 backdrop-blur-md border-[2.5px] border-neg shadow-[0_6px_24px_rgba(217,48,37,.45)]
+                   disabled:opacity-40 transition-opacity"
       >
-        <RotateCcw size={18} color="#B5AFA8" strokeWidth={2} />
+        <X size={28} color="#FF4D4D" strokeWidth={2.5} />
       </motion.button>
-    )}
 
-    {/* Super Like */}
-    {onSuperLike && (
+      {/* SOS Pasabog Broadcast */}
+      {onSuperLike && (
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.86 }}
+          onClick={onSuperLike}
+          aria-label="SOS Pasabog Broadcast"
+          className="w-[50px] h-[50px] rounded-full flex items-center justify-center
+                     bg-wh/15 backdrop-blur-md border border-neg/60 shadow-[0_4px_16px_rgba(217,48,37,.35)]"
+        >
+          <Megaphone size={22} color="#D93025" strokeWidth={2.5} />
+        </motion.button>
+      )}
+
+      {/* Like — Apoy gradient */}
       <motion.button
-        whileTap={{ scale: 0.88 }}
-        onClick={onSuperLike}
-        aria-label="Super Like"
-        className="w-[46px] h-[46px] rounded-full bg-wh border-[1.5px] border-g50
-                   flex items-center justify-center shadow-[0_4px_14px_rgba(240,165,0,.28)]"
+        type="button"
+        whileTap={{ scale: 0.86 }}
+        onClick={onLike}
+        disabled={disabled}
+        aria-label="Interested — job match"
+        className="w-[64px] h-[64px] rounded-full flex items-center justify-center
+                   bg-gradient-to-br from-a50 to-a60 border-[2.5px] border-a30/60
+                   shadow-[0_8px_28px_rgba(255,95,31,.55)]
+                   disabled:opacity-40 transition-opacity"
       >
-        <Star size={20} color="#F0A500" strokeWidth={2} />
+        <Handshake size={28} color="white" strokeWidth={2.5} />
       </motion.button>
-    )}
-
-    {/* Like */}
-    <motion.button
-      whileTap={{ scale: 0.88 }}
-      onClick={onLike}
-      disabled={disabled}
-      aria-label="Interested — job match"
-      className="w-[58px] h-[58px] rounded-full bg-gradient-to-br from-d50 to-d60
-                 flex items-center justify-center shadow-[0_6px_22px_rgba(12,168,152,.40)]
-                 disabled:opacity-40 transition-opacity"
-    >
-      <Handshake size={24} color="white" strokeWidth={2.5} />
-    </motion.button>
+    </div>
   </div>
 );

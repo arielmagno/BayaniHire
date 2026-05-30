@@ -4,8 +4,9 @@
  */
 
 import { Loader2 } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { isBookableWorkerProfile } from '../../lib/bookingAPI';
 import {
   markMessagesAsRead,
   messageToUI,
@@ -15,7 +16,7 @@ import {
 import { subscribeToUserPresence } from '../../lib/presenceAPI';
 import { effectiveOpenForWorkToday } from '../../lib/availabilityTodaySync';
 import { subscribeUserProfile } from '../../lib/userAPI';
-import type { UserProfile } from '../../types/matching';
+import type { PortfolioItem, UserProfile } from '../../types/matching';
 import type { Message, UserPresence } from '../../types/messaging';
 import { ChatInterfaceV2 } from './ChatInterface.v2';
 
@@ -62,6 +63,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   const [messages, setMessages] = useState<Message[]>([]);
   const [otherUserPresence, setOtherUserPresence] = useState<UserPresence | null>(null);
   const [otherUserProfile, setOtherUserProfile] = useState<UserProfile | null>(null);
+  const [myProfile, setMyProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [jobStatus, setJobStatus] = useState<'not-started' | 'in-progress' | 'completed'>(
@@ -74,6 +76,17 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     });
     return unsub;
   }, [otherUserId]);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setMyProfile(null);
+      return;
+    }
+    const unsub = subscribeUserProfile(user.uid, (profile) => {
+      setMyProfile(profile);
+    });
+    return unsub;
+  }, [user?.uid]);
 
   useEffect(() => {
     if (!conversationId) return;
@@ -163,6 +176,26 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   const workAvailable = isOpenForWork(otherUserProfile);
   const presenceOnline = otherUserPresence?.online === true;
 
+  const negotiateEnabled = useMemo(() => {
+    if (!myProfile || !otherUserProfile) return false;
+    if (!isBookableWorkerProfile(otherUserProfile)) return false;
+    return myProfile.accountType === 'hiring-manager' || myProfile.type === 'client';
+  }, [myProfile, otherUserProfile]);
+
+  const handleSharePortfolioItem = useCallback(
+    async (item: PortfolioItem) => {
+      await handleSendMessage(`Portfolio: ${item.title}`, 'text', {
+        portfolioShare: {
+          title: item.title,
+          description: item.description,
+          imageUrls: item.images,
+          skills: [item.skillCategory],
+        },
+      });
+    },
+    [handleSendMessage],
+  );
+
   if (loading) {
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-bg">
@@ -176,9 +209,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
 
   return (
     <ChatInterfaceV2
-      matchName={
-        otherUserProfile?.displayName || otherUserProfile?.name || otherUserProfile?.email || 'User'
-      }
+      matchName={otherUserProfile?.name?.trim() || 'User'}
       matchPhoto={otherUserProfile?.photoURL || ''}
       matchSkill={otherUserProfile?.skills?.[0] || 'Worker'}
       matchRating={otherUserProfile?.rating}
@@ -192,6 +223,9 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
       verified={otherUserProfile?.verificationTier ?? 0}
       jobStatus={jobStatus}
       suppressLegacyJobControls={suppressLegacyJobControls}
+      showNegotiate={negotiateEnabled}
+      myPortfolioItems={myProfile?.portfolioItems ?? []}
+      onSharePortfolioItem={handleSharePortfolioItem}
       onSendMessage={handleSendMessage}
       onBack={onBack}
       onViewProfile={onViewProfile}

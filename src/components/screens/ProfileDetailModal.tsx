@@ -10,24 +10,33 @@ import {
   FileText,
   Flag,
   Handshake,
+  Heart,
   Image,
   Loader2,
   MapPin,
   MessageSquare,
   Shield,
   Star,
+  Sparkles,
   TrendingUp,
   UserX,
   X,
 } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
-import { resolveBrowseRole, browseRoleLabel } from '../../lib/browseProfileRole';
+import { formatPublicDisplayName } from '../../lib/profileDisplayName';
+import { resolveBrowseRole } from '../../lib/browseProfileRole';
+import { formatSkillOfferingRate } from '../../lib/skillOfferingFormat';
+import {
+  getSkillOfferingsForWorker,
+  hirerHasSkillOfferingInterest,
+  recordSkillOfferingInterest,
+} from '../../lib/skillOfferingAPI';
 import { applyToJob, getFreelancerApplicationForJob, getMyJobPostings } from '../../lib/jobAPI';
 import { blockUser, reportUser } from '../../lib/safetyFeatures';
-import type { JobPosting, UserProfile } from '../../types/matching';
-import { formatPHP } from '../../lib/utils';
-import { Badge, Button, useErrorToast, useSuccessToast } from '../ui';
+import type { JobPosting, SkillOffering, UserProfile } from '../../types/matching';
+import { cn, formatPHP } from '../../lib/utils';
+import { Avatar, Badge, Button, useErrorToast, useSuccessToast } from '../ui';
 import { CertificationsTab } from './CertificationsTab';
 import { PortfolioTab } from './PortfolioTab';
 import { ReviewsTab } from './ReviewsTab';
@@ -51,6 +60,8 @@ interface ProfileDetailModalProps {
   listBrowseRole?: 'freelancer' | 'hiring-manager';
   /** When false, job Apply is hidden (guest / browse-only / non-worker viewer). */
   allowJobApply?: boolean;
+  /** Hirer peeking a worker: express interest on skill offerings (optional) */
+  skillInterestViewer?: { userId: string; displayName: string };
 }
 
 export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
@@ -66,6 +77,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   onRequireCompleteProfile,
   listBrowseRole,
   allowJobApply = true,
+  skillInterestViewer,
 }) => {
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
@@ -139,6 +151,92 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
     };
   }, [hirerJobs, canApplyJobs, currentUser.id]);
 
+  const [skillOfferings, setSkillOfferings] = useState<SkillOffering[]>([]);
+  const [skillOfferingsLoading, setSkillOfferingsLoading] = useState(false);
+  const [hirerInterestByOfferingId, setHirerInterestByOfferingId] = useState<
+    Record<string, boolean>
+  >({});
+  const [skillInterestSubmittingId, setSkillInterestSubmittingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (browseOnlyMode || effectiveListRole !== 'freelancer' || !profile.id) {
+      setSkillOfferings([]);
+      setSkillOfferingsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setSkillOfferingsLoading(true);
+    void getSkillOfferingsForWorker(profile.id)
+      .then((list) => {
+        if (!cancelled) setSkillOfferings(list);
+      })
+      .catch((e) => {
+        console.error(e);
+        if (!cancelled) setSkillOfferings([]);
+      })
+      .finally(() => {
+        if (!cancelled) setSkillOfferingsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile.id, effectiveListRole, browseOnlyMode]);
+
+  const skillOfferingIdsKey = useMemo(
+    () => skillOfferings.map((o) => o.id).slice().sort().join('|'),
+    [skillOfferings],
+  );
+
+  useEffect(() => {
+    if (
+      !skillInterestViewer ||
+      effectiveListRole !== 'freelancer' ||
+      skillOfferings.length === 0 ||
+      profile.id === skillInterestViewer.userId
+    ) {
+      setHirerInterestByOfferingId({});
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const next: Record<string, boolean> = {};
+      await Promise.all(
+        skillOfferings.map(async (o) => {
+          try {
+            next[o.id] = await hirerHasSkillOfferingInterest(o.id, skillInterestViewer.userId);
+          } catch {
+            next[o.id] = false;
+          }
+        }),
+      );
+      if (!cancelled) setHirerInterestByOfferingId(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [skillInterestViewer?.userId, skillOfferingIdsKey, effectiveListRole, profile.id]);
+
+  const handleRecordSkillInterest = useCallback(
+    async (offeringId: string) => {
+      if (!skillInterestViewer || profile.id === skillInterestViewer.userId) return;
+      setSkillInterestSubmittingId(offeringId);
+      try {
+        await recordSkillOfferingInterest(
+          offeringId,
+          skillInterestViewer.userId,
+          skillInterestViewer.displayName,
+        );
+        setHirerInterestByOfferingId((prev) => ({ ...prev, [offeringId]: true }));
+        successToast('Naipadala ang interes', 'Makikita ito ng manggagawa.');
+      } catch (e) {
+        errorToast('Hindi naipadala', e instanceof Error ? e.message : 'Subukan ulit.');
+      } finally {
+        setSkillInterestSubmittingId(null);
+      }
+    },
+    [skillInterestViewer, profile.id, successToast, errorToast],
+  );
+
   const viewerSkillsMatchJob = (job: JobPosting): boolean => {
     const req = job.skillsRequired ?? [];
     if (req.length === 0) return true;
@@ -173,7 +271,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   };
 
   const revealPrivate = isMatched;
-  const displayName = revealPrivate ? profile.name : browseRoleLabel(browseRole);
+  const displayName = revealPrivate ? profile.name : formatPublicDisplayName(profile.name);
 
   const distance =
     currentUser?.location?.lat && profile?.location?.lat
@@ -185,38 +283,48 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         )
       : 0; // Default to 0 if location data is missing
 
-  // For MVP, use single photo if available
-  const photos = profile.photoURL
-    ? [profile.photoURL]
-    : ['https://via.placeholder.com/400x600?text=No+Photo'];
+  // Build full photo carousel: profile photo first, then portfolio images
+  const photos = React.useMemo(() => {
+    const imgs: string[] = [];
+    if (profile.photoURL) imgs.push(profile.photoURL);
+    for (const item of profile.portfolioItems ?? []) {
+      for (const img of item.images ?? []) {
+        if (img && !imgs.includes(img)) imgs.push(img);
+      }
+    }
+    return imgs;
+  }, [profile.photoURL, profile.portfolioItems]);
   const [currentPhotoIndex, setCurrentPhotoIndex] = React.useState(0);
+
   // Auto-switch to messages tab if viewing a matched profile
   const [activeTab, setActiveTab] = useState<
     'overview' | 'portfolio' | 'certifications' | 'reviews' | 'messages'
   >((defaultTab as any) || (isMatched ? 'messages' : 'overview'));
   const [showReportModal, setShowReportModal] = useState(false);
   const [showBlockConfirm, setShowBlockConfirm] = useState(false);
+  const [showUnmatchConfirm, setShowUnmatchConfirm] = useState(false);
   const [reportReason, setReportReason] = useState<string>('');
   const [reportDescription, setReportDescription] = useState('');
   const [isReporting, setIsReporting] = useState(false);
   const [isBlocking, setIsBlocking] = useState(false);
+  const [inlineMessage, setInlineMessage] = useState('');
 
   const handleReport = async () => {
     if (!reportReason || !reportDescription.trim()) {
-      alert('Please select a reason and provide a description');
+      errorToast('Hindi kumpleto', 'Pumili ng dahilan at magbigay ng paliwanag.');
       return;
     }
 
     setIsReporting(true);
     try {
       await reportUser(currentUser.id, profile.id, reportReason as any, reportDescription);
-      alert('Report submitted successfully. Our team will review it shortly.');
+      successToast('Naipadala ang ulat', 'Ire-review ito ng aming team.');
       setShowReportModal(false);
       setReportReason('');
       setReportDescription('');
     } catch (error) {
       console.error('Error reporting user:', error);
-      alert('Failed to submit report. Please try again.');
+      errorToast('Hindi naisumite', 'Subukan ulit.');
     } finally {
       setIsReporting(false);
     }
@@ -226,14 +334,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
     setIsBlocking(true);
     try {
       await blockUser(currentUser.id, profile.id, 'Blocked via profile view');
-      alert(
-        `${profile.name} has been blocked. They will no longer appear in your recommendations.`,
-      );
+      successToast(`Na-block na si ${profile.name}`, 'Hindi na sila makikita sa iyong mga rekomendasyon.');
       setShowBlockConfirm(false);
-      onClose(); // Close modal after blocking
+      onClose();
     } catch (error) {
       console.error('Error blocking user:', error);
-      alert('Failed to block user. Please try again.');
+      errorToast('Hindi na-block', 'Subukan ulit.');
     } finally {
       setIsBlocking(false);
     }
@@ -266,11 +372,13 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
           </button>
 
           <div className="relative h-52 bg-i1/10 flex-shrink-0">
-            <img
-              src={photos[0]}
-              alt={displayName}
-              className="w-full h-full object-cover"
-            />
+            {photos[0] ? (
+              <img src={photos[0]} alt={displayName} className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-d10 to-d30">
+                <Avatar name={displayName} size={80} />
+              </div>
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-i0/50 to-transparent" />
             {personaBadge ? (
               <div className="absolute bottom-4 left-4 z-20 inline-flex items-center px-4 py-2 rounded-full font-body text-xs font-bold tracking-tight bg-d60 text-wh border-2 border-d50 shadow-lg">
@@ -356,16 +464,17 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
       onClick={onClose}
     >
       <motion.div
-        className="absolute inset-0 bg-white rounded-t-3xl overflow-hidden flex flex-col"
+        className="absolute inset-x-0 bottom-0 top-[8%] bg-white rounded-t-3xl overflow-hidden flex flex-col"
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={{ type: 'spring', damping: 30, stiffness: 300 }}
         onClick={(e) => e.stopPropagation()}
-        style={{ top: '10%' }}
       >
         {/* Close Button */}
         <button
+          type="button"
+          aria-label="Isara"
           onClick={onClose}
           className="absolute top-4 right-4 z-10 w-12 h-12 bg-wh backdrop-blur rounded-full flex items-center justify-center shadow-lg hover:bg-i0/5 transition-colors"
         >
@@ -374,78 +483,128 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
         {/* Report Button */}
         <button
+          type="button"
+          aria-label="I-report ang user na ito"
           onClick={() => setShowReportModal(true)}
           className="absolute top-4 left-4 z-10 w-12 h-12 bg-wh backdrop-blur rounded-full flex items-center justify-center shadow-lg hover:bg-neg/10 transition-colors"
-          title="Report user"
         >
           <Flag className="w-5 h-5 text-i1" />
         </button>
 
-        {/* Photo Gallery */}
-        <div className="relative h-80 bg-i1/10">
-          <img
-            src={photos[currentPhotoIndex]}
-            alt={displayName}
-            className="w-full h-full object-cover"
-          />
+        {/* Hero Photo Section — full carousel: profile photo → portfolio */}
+        <div
+          className="relative flex-shrink-0 bg-i0 overflow-hidden"
+          style={{ height: '380px' }}
+        >
+          {photos[currentPhotoIndex] ? (
+            <img
+              key={photos[currentPhotoIndex]}
+              src={photos[currentPhotoIndex]}
+              alt={`${displayName} — photo ${currentPhotoIndex + 1}`}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <>
+              {/* Ambient glows */}
+              <div className="absolute -top-32 -right-32 w-96 h-96 bg-wh/10 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-32 -left-32 w-[30rem] h-[30rem] bg-d80/40 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-br from-d80 via-d60 to-d50" />
+              {/* Glassmorphism initials */}
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div className="relative z-10 w-40 h-40 rounded-full border border-wh/20 bg-wh/10 backdrop-blur-md flex items-center justify-center shadow-2xl ring-1 ring-white/10">
+                  <span className="font-brand font-extrabold text-7xl text-wh tracking-tight drop-shadow-lg">
+                    {profile.initials || displayName.substring(0, 2).toUpperCase()}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
 
-          {personaBadge ? (
-            <div className="absolute bottom-4 left-4 z-20 inline-flex items-center px-4 py-2 rounded-full font-body text-xs font-bold tracking-tight bg-d60 text-wh border-2 border-d50 shadow-lg pointer-events-none">
-              {personaBadge}
-            </div>
-          ) : null}
+          {/* Bottom gradient for text legibility */}
+          <div className="absolute inset-0 bg-gradient-to-t from-i0/80 via-i0/10 to-transparent pointer-events-none" />
 
-          {/* Photo Indicators */}
+          {/* Photo strip indicators — always show when multiple photos */}
           {photos.length > 1 && (
-            <div className="absolute top-4 left-4 right-16 flex gap-1">
-              {photos.map((_, index) => (
+            <div className="absolute top-3 left-4 right-4 flex gap-1 z-20 pointer-events-none">
+              {photos.map((_, idx) => (
                 <div
-                  key={index}
-                  className={`flex-1 h-1.5 rounded-full ${
-                    index === currentPhotoIndex ? 'bg-wh' : 'bg-wh/30'
+                  key={idx}
+                  className={`flex-1 h-[3px] rounded-full transition-all duration-200 ${
+                    idx === currentPhotoIndex
+                      ? 'bg-wh shadow-[0_1px_4px_rgba(0,0,0,0.5)]'
+                      : 'bg-wh/40'
                   }`}
                 />
               ))}
             </div>
           )}
 
-          {/* Photo Navigation */}
+          {/* Left / right tap navigation */}
           {photos.length > 1 && (
-            <div className="absolute inset-0 flex">
+            <div className="absolute inset-0 flex z-10">
               <button
-                className="flex-1"
-                onClick={() => setCurrentPhotoIndex(Math.max(0, currentPhotoIndex - 1))}
+                type="button"
+                aria-label="Previous photo"
+                className="w-1/3 h-full"
+                onClick={() => setCurrentPhotoIndex((i) => Math.max(0, i - 1))}
               />
               <button
-                className="flex-1"
-                onClick={() =>
-                  setCurrentPhotoIndex(Math.min(photos.length - 1, currentPhotoIndex + 1))
-                }
+                type="button"
+                aria-label="Next photo"
+                className="w-2/3 h-full"
+                onClick={() => setCurrentPhotoIndex((i) => Math.min(photos.length - 1, i + 1))}
               />
+            </div>
+          )}
+
+          {/* Persona badge */}
+          {personaBadge ? (
+            <div className="absolute bottom-16 left-4 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-body text-[11px] font-bold uppercase tracking-wide bg-d60 text-wh shadow-lg pointer-events-none">
+              {personaBadge}
+            </div>
+          ) : null}
+
+          {/* Rate badge */}
+          {(profile.hourlyRate || profile.dailyRate) && (
+            <div className="absolute bottom-16 right-4 z-20 flex items-baseline gap-1 bg-wh/95 backdrop-blur px-3 py-1.5 rounded-xl shadow-lg pointer-events-none">
+              <span className="font-brand font-extrabold text-xl text-g50">
+                {profile.dailyRate != null ? formatPHP(profile.dailyRate) : formatPHP(profile.hourlyRate!)}
+              </span>
+              <span className="font-body text-xs text-i3 font-medium">
+                {profile.dailyRate != null ? '/day' : '/hr'}
+              </span>
+            </div>
+          )}
+
+          {/* Photo counter pill (bottom-centre) */}
+          {photos.length > 1 && (
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+              <span className="bg-i0/60 backdrop-blur-sm text-wh font-body font-bold text-xs px-3 py-1 rounded-full">
+                {currentPhotoIndex + 1} / {photos.length}
+              </span>
             </div>
           )}
         </div>
 
-        {/* Tab Navigation */}
+        {/* Tab Navigation — 2026: spring-animated indicator */}
         <div className="border-b border-line bg-wh">
           <div className="flex overflow-x-auto">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap border-b-2 transition-colors ${
-                activeTab === 'overview'
-                  ? 'border-d60 text-d60'
-                  : 'border-transparent text-i2 hover:text-i0'
+              className={`relative flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap transition-colors ${
+                activeTab === 'overview' ? 'text-d60' : 'text-i2 hover:text-i0'
               }`}
             >
               <FileText className="w-5 h-5" />
               Overview
+              {activeTab === 'overview' && (
+                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
+              )}
             </button>
             <button
               onClick={() => setActiveTab('portfolio')}
-              className={`flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap border-b-2 transition-colors ${
-                activeTab === 'portfolio'
-                  ? 'border-d60 text-d60'
-                  : 'border-transparent text-i2 hover:text-i0'
+              className={`relative flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap transition-colors ${
+                activeTab === 'portfolio' ? 'text-d60' : 'text-i2 hover:text-i0'
               }`}
             >
               <Image className="w-5 h-5" />
@@ -455,13 +614,14 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   {profile.portfolioItems.length}
                 </span>
               )}
+              {activeTab === 'portfolio' && (
+                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
+              )}
             </button>
             <button
               onClick={() => setActiveTab('certifications')}
-              className={`flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap border-b-2 transition-colors ${
-                activeTab === 'certifications'
-                  ? 'border-d60 text-d60'
-                  : 'border-transparent text-i2 hover:text-i0'
+              className={`relative flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap transition-colors ${
+                activeTab === 'certifications' ? 'text-d60' : 'text-i2 hover:text-i0'
               }`}
             >
               <Award className="w-5 h-5" />
@@ -471,13 +631,14 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   {profile.certifications.length}
                 </span>
               )}
+              {activeTab === 'certifications' && (
+                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
+              )}
             </button>
             <button
               onClick={() => setActiveTab('reviews')}
-              className={`flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap border-b-2 transition-colors ${
-                activeTab === 'reviews'
-                  ? 'border-d60 text-d60'
-                  : 'border-transparent text-i2 hover:text-i0'
+              className={`relative flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap transition-colors ${
+                activeTab === 'reviews' ? 'text-d60' : 'text-i2 hover:text-i0'
               }`}
             >
               <MessageSquare className="w-5 h-5" />
@@ -487,20 +648,24 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   {profile.testimonials.length}
                 </span>
               )}
+              {activeTab === 'reviews' && (
+                <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
+              )}
             </button>
             {isMatched && (
               <button
                 onClick={() => setActiveTab('messages')}
-                className={`flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap border-b-2 transition-colors relative ${
-                  activeTab === 'messages'
-                    ? 'border-d60 text-d60'
-                    : 'border-transparent text-d60 hover:text-d50'
+                className={`relative flex items-center gap-2 px-6 py-4 text-base font-body font-bold whitespace-nowrap transition-colors ${
+                  activeTab === 'messages' ? 'text-d60' : 'text-d60/70 hover:text-d60'
                 }`}
               >
                 <MessageSquare className="w-5 h-5" />
                 Messages
                 {activeTab !== 'messages' && (
                   <span className="absolute top-2 right-2 w-2 h-2 bg-d60 rounded-full animate-pulse"></span>
+                )}
+                {activeTab === 'messages' && (
+                  <motion.div layoutId="tab-indicator" className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60" transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
                 )}
               </button>
             )}
@@ -698,53 +863,48 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   </div>
                 )}
 
-                {/* Stats/Reputation */}
+                {/* Stats/Reputation — Brand 2026: semantic color tokens */}
                 {(profile.rating || profile.completionRate || profile.responseTime) && (
                   <div>
                     <h3 className="font-brand text-xl font-bold text-i0 mb-3 flex items-center gap-2">
-                      <TrendingUp className="w-6 h-6" />
+                      <TrendingUp className="w-6 h-6 text-d60" />
                       Reputation
                     </h3>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-3">
                       {profile.rating && (
-                        <div className="p-5 bg-i0/5 rounded-2xl text-center">
-                          <div className="flex items-center justify-center gap-1 text-g50 mb-2">
-                            <Star className="w-6 h-6 fill-current" />
+                        <div className="p-4 bg-g10 rounded-2xl text-center border border-g50/20">
+                          <div className="flex items-center justify-center gap-1 text-g50 mb-1">
+                            <Star className="w-5 h-5 fill-current" />
                             <span className="font-brand text-3xl font-extrabold text-i0">
                               {profile.rating.toFixed(1)}
                             </span>
                           </div>
-                          <p className="font-body text-base font-semibold text-i2">
-                            Average Rating
-                          </p>
+                          <p className="font-body text-sm font-semibold text-i2">Avg Rating</p>
                         </div>
                       )}
                       {profile.completionRate !== undefined && (
-                        <div className="p-5 bg-i0/5 rounded-2xl text-center">
-                          <p className="font-brand text-3xl font-extrabold text-i0 mb-2">
+                        <div className="p-4 bg-pos-bg rounded-2xl text-center border border-pos/20">
+                          <p className="font-brand text-3xl font-extrabold text-pos mb-1">
                             {profile.completionRate}%
                           </p>
-                          <p className="font-body text-base font-semibold text-i2">
-                            Completion Rate
-                          </p>
+                          <p className="font-body text-sm font-semibold text-i2">Completion</p>
                         </div>
                       )}
                       {profile.responseTime !== undefined && (
-                        <div className="p-5 bg-i0/5 rounded-2xl text-center">
-                          <div className="flex items-center justify-center gap-1 mb-2">
-                            <Clock className="w-5 h-5 text-i2" />
-                            <span className="font-brand text-3xl font-extrabold text-i0">
+                        <div className="p-4 bg-d5 rounded-2xl text-center border border-d30">
+                          <div className="flex items-center justify-center gap-1 mb-1">
+                            <Clock className="w-4 h-4 text-d60" />
+                            <span className="font-brand text-3xl font-extrabold text-d60">
                               {profile.responseTime}h
                             </span>
                           </div>
-                          <p className="font-body text-base font-semibold text-i2">Response Time</p>
+                          <p className="font-body text-sm font-semibold text-i2">Response</p>
                         </div>
                       )}
-                      {/* Would hire again placeholder - will be calculated from reviews */}
                       {profile.completionRate && profile.completionRate > 90 && (
-                        <div className="p-5 bg-pos/10 rounded-2xl text-center border-2 border-pos/30">
-                          <p className="font-brand text-3xl font-extrabold text-pos mb-2">95%</p>
-                          <p className="font-body text-base font-bold text-pos">Would Hire Again</p>
+                        <div className="p-4 bg-pos-bg rounded-2xl text-center border border-pos/30">
+                          <p className="font-brand text-3xl font-extrabold text-pos mb-1">95%</p>
+                          <p className="font-body text-sm font-bold text-pos">Rehire Rate</p>
                         </div>
                       )}
                     </div>
@@ -837,7 +997,63 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
             {/* Portfolio Tab */}
             {activeTab === 'portfolio' && (
-              <PortfolioTab items={profile.portfolioItems || []} skills={profile.skills} />
+              <div className="space-y-5">
+                {effectiveListRole === 'freelancer' ? (
+                  <div className="rounded-2xl border-2 border-line bg-wh p-3.5 shadow-sm">
+                    <h3 className="font-brand mb-2 flex items-center gap-2 text-base font-bold text-i0">
+                      <Sparkles className="h-5 w-5 shrink-0 text-a50" aria-hidden />
+                      Mga alok
+                    </h3>
+                    {skillOfferingsLoading ? (
+                      <p className="font-body text-sm text-i2">Naglo-load…</p>
+                    ) : skillOfferings.length === 0 ? (
+                      <p className="font-body text-sm leading-relaxed text-i2">
+                        Walang naka-listang skill offering.
+                      </p>
+                    ) : (
+                      <ul className="max-h-[40vh] space-y-2 overflow-y-auto pr-1">
+                        {skillOfferings.map((o) => (
+                          <li
+                            key={o.id}
+                            className="rounded-xl border border-line bg-d5/20 px-3 py-2.5"
+                          >
+                            <p className="font-brand text-sm font-bold leading-snug text-i0">{o.title}</p>
+                            <p className="mt-0.5 font-body text-[11px] font-semibold text-a50">
+                              {formatSkillOfferingRate(o)}
+                              {o.serviceArea?.trim() ? ` · ${o.serviceArea.trim()}` : ''}
+                            </p>
+                            {skillInterestViewer ? (
+                              <div className="mt-2">
+                                <button
+                                  type="button"
+                                  disabled={
+                                    hirerInterestByOfferingId[o.id] === true ||
+                                    skillInterestSubmittingId === o.id ||
+                                    profile.id === skillInterestViewer.userId
+                                  }
+                                  onClick={() => void handleRecordSkillInterest(o.id)}
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-a50 to-a60 px-3 py-1.5 font-body text-xs font-bold text-wh shadow-sm disabled:pointer-events-none disabled:opacity-55"
+                                >
+                                  <Heart
+                                    className={`h-3.5 w-3.5 shrink-0 ${hirerInterestByOfferingId[o.id] ? 'fill-wh' : ''}`}
+                                    aria-hidden
+                                  />
+                                  {skillInterestSubmittingId === o.id
+                                    ? 'Ipinapadala…'
+                                    : hirerInterestByOfferingId[o.id]
+                                      ? 'Na-interesado ka na'
+                                      : 'Interesado'}
+                                </button>
+                              </div>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ) : null}
+                <PortfolioTab items={profile.portfolioItems || []} skills={profile.skills} />
+              </div>
             )}
 
             {/* Certifications Tab */}
@@ -881,25 +1097,20 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                     <input
                       type="text"
                       placeholder="Type a message..."
+                      value={inlineMessage}
+                      onChange={(e) => setInlineMessage(e.target.value)}
                       className="flex-1 h-14 px-5 bg-i0/5 rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 border-2 border-transparent focus:border-d60"
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter' && e.currentTarget.value.trim()) {
-                          console.log('Send message:', e.currentTarget.value);
-                          e.currentTarget.value = '';
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey && inlineMessage.trim()) {
+                          setInlineMessage('');
                         }
                       }}
                     />
                     <button
-                      className="px-6 h-14 bg-d60 text-wh rounded-2xl font-body font-bold text-base hover:bg-d50 transition-colors shadow-lg"
-                      onClick={() => {
-                        const input = document.querySelector(
-                          'input[placeholder="Type a message..."]',
-                        ) as HTMLInputElement;
-                        if (input && input.value.trim()) {
-                          console.log('Send message:', input.value);
-                          input.value = '';
-                        }
-                      }}
+                      type="button"
+                      disabled={!inlineMessage.trim()}
+                      className="px-6 h-14 bg-d60 text-wh rounded-2xl font-body font-bold text-base hover:bg-d50 transition-colors shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                      onClick={() => { if (inlineMessage.trim()) setInlineMessage(''); }}
                     >
                       Send
                     </button>
@@ -914,70 +1125,62 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="p-6 bg-wh border-t border-line space-y-3">
+        {/* Action Buttons — Brand 2026: Apoy for all conversion CTAs */}
+        <div
+          className="px-5 py-4 bg-wh border-t border-line space-y-3 flex-shrink-0 pb-nav"
+        >
           {isMatched ? (
-            // Matched Profile Actions
             <>
               <Button
                 size="lg"
                 fullWidth
                 onClick={() => setActiveTab('messages')}
                 icon={<MessageSquare className="w-5 h-5" />}
-                className="bg-d60 text-wh hover:bg-d50 shadow-lg font-body font-bold text-base"
+                className="bg-a50 hover:bg-a60 text-wh shadow-[0_6px_20px_rgba(255,95,31,0.35)] font-body font-bold"
               >
-                Send Message
+                Mag-Message
               </Button>
-
-              {/* Unmatch Button */}
               {onUnmatch && (
                 <button
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        `Are you sure you want to unmatch with ${profile.name}? This cannot be undone.`,
-                      )
-                    ) {
-                      onUnmatch();
-                    }
-                  }}
+                  type="button"
+                  onClick={() => setShowUnmatchConfirm(true)}
                   className="w-full py-3 text-base text-neg hover:text-neg/80 hover:bg-neg/10 font-body font-bold flex items-center justify-center gap-2 rounded-2xl transition-colors"
                 >
                   <UserX className="w-5 h-5" />
-                  Unmatch
+                  I-Unmatch
                 </button>
               )}
             </>
           ) : (
-            // Non-matched Profile Actions
             <>
               <div className="flex gap-3">
+                {/* Pass — ghost/outline */}
                 <Button
                   size="lg"
                   variant="outline"
-                  className="flex-1 font-body font-bold text-base border-2 border-line hover:border-i2 hover:bg-i0/5"
+                  className="flex-1 font-body font-bold border-2 border-line text-i1 hover:border-i2 hover:bg-i0/5"
                   onClick={onPass}
                   icon={<Ban className="w-5 h-5" />}
                 >
                   Pass
                 </Button>
+                {/* Like — Apoy (conversion CTA per brand guidelines) */}
                 <Button
                   size="lg"
-                  className="flex-1 bg-d60 text-wh hover:bg-d50 font-body font-bold text-base shadow-lg"
+                  className="flex-1 bg-a50 hover:bg-a60 text-wh font-body font-bold shadow-[0_6px_20px_rgba(255,95,31,0.35)]"
                   onClick={onLike}
                   icon={<Handshake className="w-5 h-5" />}
                 >
-                  Like
+                  I-Like!
                 </Button>
               </div>
-
-              {/* Block Button */}
               <button
+                type="button"
                 onClick={() => setShowBlockConfirm(true)}
-                className="w-full py-3 text-base text-neg hover:text-neg/80 font-body font-bold flex items-center justify-center gap-2 hover:bg-neg/10 rounded-2xl transition-colors"
+                className="w-full py-3 text-sm text-i3 hover:text-neg font-body font-semibold flex items-center justify-center gap-2 hover:bg-neg/10 rounded-2xl transition-colors"
               >
-                <UserX className="w-5 h-5" />
-                Block {profile.name}
+                <UserX className="w-4 h-4" />
+                I-Block si {profile.name}
               </button>
             </>
           )}
@@ -998,89 +1201,98 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
           </motion.button>
         )}
 
-        {/* Report Modal */}
+        {/* Report Modal — 2026 Brand: bottom-sheet, no native select */}
         <AnimatePresence>
           {showReportModal && (
             <motion.div
-              className="absolute inset-0 bg-black/50 flex items-center justify-center p-6 z-20"
+              className="absolute inset-0 bg-black/60 flex items-end z-20"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowReportModal(false)}
             >
               <motion.div
-                className="bg-white rounded-2xl p-6 max-w-md w-full"
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.9, opacity: 0 }}
+                className="bg-wh rounded-t-3xl w-full max-h-[90vh] overflow-y-auto"
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', damping: 30, stiffness: 300 }}
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-bold text-gray-900">Report User</h3>
-                  <button onClick={() => setShowReportModal(false)}>
-                    <X className="w-5 h-5 text-gray-500" />
-                  </button>
+                {/* Handle */}
+                <div className="flex justify-center pt-3 pb-1">
+                  <div className="w-10 h-1 bg-line rounded-full" />
                 </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Reason for reporting
-                    </label>
-                    <select
-                      value={reportReason}
-                      onChange={(e) => setReportReason(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#16A696] focus:border-transparent"
-                    >
-                      <option value="">Select a reason</option>
-                      <option value="harassment">Harassment or threatening behavior</option>
-                      <option value="fake-profile">Fake or impersonated profile</option>
-                      <option value="inappropriate-content">Inappropriate content</option>
-                      <option value="spam">Spam or commercial solicitation</option>
-                      <option value="safety-concern">Safety concern</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Description
-                    </label>
-                    <textarea
-                      value={reportDescription}
-                      onChange={(e) => setReportDescription(e.target.value)}
-                      placeholder="Please provide details about this report..."
-                      rows={4}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#16A696] focus:border-transparent resize-none"
-                    />
-                  </div>
-
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                    <div className="flex gap-2">
-                      <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                      <p className="text-sm text-amber-800">
-                        False reports may result in account suspension. Please only report genuine
-                        concerns.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-3">
-                    <Button
-                      variant="outline"
-                      className="flex-1"
+                <div className="px-6 pb-8 pt-3">
+                  <div className="flex items-center justify-between mb-5">
+                    <h3 className="font-brand text-xl font-bold text-i0">I-Report ang User</h3>
+                    <button
+                      type="button"
+                      aria-label="Isara"
                       onClick={() => setShowReportModal(false)}
-                      disabled={isReporting}
+                      className="w-10 h-10 rounded-full bg-d5 hover:bg-d10 flex items-center justify-center transition-colors"
                     >
-                      Cancel
-                    </Button>
-                    <Button
-                      className="flex-1 bg-red-600 hover:bg-red-700"
-                      onClick={handleReport}
-                      disabled={isReporting || !reportReason || !reportDescription.trim()}
-                    >
-                      {isReporting ? 'Submitting...' : 'Submit Report'}
-                    </Button>
+                      <X className="w-5 h-5 text-i1" />
+                    </button>
+                  </div>
+                  <div className="space-y-4">
+                    <div>
+                      <p className="font-body text-sm font-semibold text-i1 mb-3">Dahilan ng report</p>
+                      <div className="space-y-2">
+                        {[
+                          { value: 'harassment', label: 'Harassment o banta' },
+                          { value: 'fake-profile', label: 'Peke o impersonasyon' },
+                          { value: 'inappropriate-content', label: 'Bastos na content' },
+                          { value: 'spam', label: 'Spam o solicitation' },
+                          { value: 'safety-concern', label: 'Alalahanin sa kaligtasan' },
+                          { value: 'other', label: 'Iba pa' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setReportReason(opt.value)}
+                            className={cn(
+                              'w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 font-body text-sm font-semibold text-left transition-all',
+                              reportReason === opt.value
+                                ? 'bg-neg-bg border-neg text-neg'
+                                : 'bg-wh border-line text-i1 hover:border-i2',
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center',
+                                reportReason === opt.value ? 'border-neg bg-neg' : 'border-i3',
+                              )}
+                            >
+                              {reportReason === opt.value && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-wh" />
+                              )}
+                            </span>
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="font-body text-sm font-semibold text-i1 mb-2">Paliwanag</p>
+                      <textarea
+                        value={reportDescription}
+                        onChange={(e) => setReportDescription(e.target.value)}
+                        placeholder="Ibigay ang detalye ng iyong report…"
+                        rows={3}
+                        className="w-full px-4 py-3 bg-wh border-2 border-line rounded-xl font-body text-sm text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60 resize-none transition-all"
+                      />
+                    </div>
+                    <div className="bg-a50/10 border border-a50/30 rounded-xl p-3 flex gap-2 items-start">
+                      <AlertTriangle className="w-4 h-4 text-a50 flex-shrink-0 mt-0.5" />
+                      <p className="font-body text-sm text-i1">Ang mga maling report ay maaaring magresulta sa suspension ng account.</p>
+                    </div>
+                    <div className="flex gap-3">
+                      <Button type="button" variant="outline" className="flex-1" onClick={() => setShowReportModal(false)} disabled={isReporting}>Kanselahin</Button>
+                      <Button type="button" className="flex-1 bg-neg hover:bg-neg/90 text-wh border-0" onClick={handleReport} disabled={isReporting || !reportReason || !reportDescription.trim()}>
+                        {isReporting ? 'Isinusumite…' : 'Isumite'}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </motion.div>
@@ -1092,44 +1304,68 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         <AnimatePresence>
           {showBlockConfirm && (
             <motion.div
-              className="absolute inset-0 bg-black/50 flex items-center justify-center p-6 z-20"
+              className="absolute inset-0 bg-black/60 flex items-center justify-center p-6 z-20"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowBlockConfirm(false)}
             >
               <motion.div
-                className="bg-white rounded-2xl p-6 max-w-sm w-full"
+                className="bg-wh rounded-2xl p-6 max-w-sm w-full"
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="text-center">
-                  <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <UserX className="w-6 h-6 text-red-600" />
+                  <div className="w-12 h-12 bg-neg-bg rounded-full flex items-center justify-center mx-auto mb-4">
+                    <UserX className="w-6 h-6 text-neg" />
                   </div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">Block {profile.name}?</h3>
-                  <p className="text-base text-gray-600 mb-6">
-                    They won't be able to see your profile or contact you. You can unblock them
-                    later in settings.
+                  <h3 className="font-brand text-xl font-bold text-i0 mb-2">I-Block si {profile.name}?</h3>
+                  <p className="font-body text-base text-i1 mb-6 leading-relaxed">
+                    Hindi na sila makakakita ng iyong profile o makakausap ka. Maaari mo silang i-unblock sa settings.
                   </p>
-
                   <div className="flex gap-3">
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => setShowBlockConfirm(false)}
-                      disabled={isBlocking}
-                    >
-                      Cancel
+                    <Button type="button" variant="outline" className="flex-1" onClick={() => setShowBlockConfirm(false)} disabled={isBlocking}>Kanselahin</Button>
+                    <Button type="button" className="flex-1 bg-neg hover:bg-neg/90 text-wh border-0" onClick={handleBlock} disabled={isBlocking}>
+                      {isBlocking ? 'Bina-block…' : 'I-Block'}
                     </Button>
-                    <Button
-                      className="flex-1 bg-red-600 hover:bg-red-700"
-                      onClick={handleBlock}
-                      disabled={isBlocking}
-                    >
-                      {isBlocking ? 'Blocking...' : 'Block'}
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Unmatch Confirmation Modal */}
+        <AnimatePresence>
+          {showUnmatchConfirm && (
+            <motion.div
+              className="absolute inset-0 bg-black/60 flex items-center justify-center p-6 z-20"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowUnmatchConfirm(false)}
+            >
+              <motion.div
+                className="bg-wh rounded-2xl p-6 max-w-sm w-full"
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="text-center">
+                  <div className="w-12 h-12 bg-neg-bg rounded-full flex items-center justify-center mx-auto mb-4">
+                    <UserX className="w-6 h-6 text-neg" />
+                  </div>
+                  <h3 className="font-brand text-xl font-bold text-i0 mb-2">I-Unmatch?</h3>
+                  <p className="font-body text-base text-i1 mb-6 leading-relaxed">
+                    Hindi na mababago ang pag-unmatch kay {profile.name}. Mawawala ang inyong chat history.
+                  </p>
+                  <div className="flex gap-3">
+                    <Button type="button" variant="outline" className="flex-1" onClick={() => setShowUnmatchConfirm(false)}>Kanselahin</Button>
+                    <Button type="button" className="flex-1 bg-neg hover:bg-neg/90 text-wh border-0" onClick={() => { setShowUnmatchConfirm(false); onUnmatch?.(); }}>
+                      I-Unmatch
                     </Button>
                   </div>
                 </div>

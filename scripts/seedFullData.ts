@@ -221,7 +221,7 @@ async function seedUsers(count: number = 50): Promise<string[]> {
       skills,
       accountType,
       bio: generateBio(accountType, skills),
-      verified: Math.random() > 0.3, // 70% verified
+      verificationTier: Math.random() > 0.3 ? 2 : 1,
       rating: parseFloat((3.5 + Math.random() * 1.5).toFixed(1)),
       reviewCount: getRandomInt(0, 50),
       createdAt: new Date(),
@@ -231,10 +231,11 @@ async function seedUsers(count: number = 50): Promise<string[]> {
 
     // Freelancer-specific fields
     if (isFreelancer) {
+      const completedJobs = getRandomInt(0, 100);
       user.hourlyRate = getRandomInt(15, 50) * 10; // ₱150-₱500
-      user.completedJobs = getRandomInt(0, 100);
-      user.responseTime = '< 1 hour';
-      user.totalEarnings = user.completedJobs * getRandomInt(200, 1000);
+      user.completedJobs = completedJobs;
+      user.responseTime = 1; // hours (UI may show as “fast”)
+      user.totalEarnings = completedJobs * getRandomInt(200, 1000);
       user.pendingInvitations = getRandomInt(0, 5);
       user.availabilityCalendar = {
         availableNow: Math.random() > 0.4,
@@ -317,7 +318,7 @@ async function seedJobs(userIds: string[], count: number = 20): Promise<string[]
     const budgetMin = getRandomInt(20, 40) * 10;
     const budgetMax = budgetMin + getRandomInt(10, 30) * 10;
 
-    const statuses: JobPosting['status'][] = ['active', 'active', 'active', 'filled', 'completed'];
+    const statuses: JobPosting['status'][] = ['active', 'active', 'active', 'filled', 'filled'];
     const status = getRandomItem(statuses);
 
     const job: Omit<JobPosting, 'id'> = {
@@ -342,7 +343,7 @@ async function seedJobs(userIds: string[], count: number = 20): Promise<string[]
       viewsCount: getRandomInt(10, 100),
     };
 
-    if (status === 'completed' || status === 'filled') {
+    if (status === 'filled') {
       const freelancerIds = userIds.filter((_, i) => i < userIds.length * 0.7);
       job.hiredFreelancerId = getRandomItem(freelancerIds);
       job.completedAt = new Date(2026, 4, getRandomInt(1, 12));
@@ -503,6 +504,7 @@ async function seedAppMetadata(): Promise<void> {
   console.log('✅ appMetadata/skillTags');
 }
 
+async function seedAll() {
   console.log('🚀 Starting comprehensive data seeding...\n');
 
   try {

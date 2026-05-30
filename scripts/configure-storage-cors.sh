@@ -36,7 +36,7 @@ if [ $? -eq 0 ]; then
     echo ""
     echo "✅ CORS configuration applied successfully!"
     echo ""
-    echo "You can now upload profile photos from localhost:3005"
+    echo "You can now upload from your allowed origins (see storage.cors.json — e.g. localhost:3003)."
 else
     echo ""
     echo "❌ Failed to apply CORS configuration."

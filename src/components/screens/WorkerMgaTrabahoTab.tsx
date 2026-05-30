@@ -14,12 +14,16 @@ import {
   MapPin,
   MessageSquare,
   Phone,
+  Sparkles,
   Star,
+  Trash2,
+  Users,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import type { BookingRecord } from '../../lib/bookingAPI';
+import { formatSkillOfferingRate } from '../../lib/skillOfferingFormat';
 import { formatPHP } from '../../lib/utils';
-import type { JobApplication } from '../../types/matching';
+import type { JobApplication, SkillOffering } from '../../types/matching';
 import { Chip } from '../ui/GrabUI';
 
 type WorkFilter = 'active' | 'pending' | 'completed' | 'archived';
@@ -82,7 +86,11 @@ function formatAppliedShort(app: JobApplication): string {
 }
 
 function applicationTitle(app: JobApplication): string {
-  return app.jobTitle?.trim() || (app.jobId ? `Post · ${app.jobId.slice(0, 8)}…` : 'Aplikasyon');
+  if (app.jobTitle?.trim()) return app.jobTitle.trim();
+  // Prefer skill category over raw IDs for readability
+  const skill = (app as { skillCategory?: string }).skillCategory?.trim();
+  if (skill) return `Trabaho: ${skill}`;
+  return 'Aplikasyon sa Trabaho';
 }
 
 function applicationStatusPresentation(app: JobApplication): { pill: string; label: string } {
@@ -131,6 +139,13 @@ export interface WorkerMgaTrabahoTabProps {
   onViewJob: (jobId: string) => void;
   /** Natapos na booking → buksan Total Earnings at i-highlight ang hilera */
   onViewBookingInEarnings?: (bookingId: string) => void;
+  /** Own worker: skill / service offerings */
+  skillOfferings?: SkillOffering[];
+  skillOfferingsLoading?: boolean;
+  skillOfferingInterest?: Record<string, number>;
+  onCreateSkillOffering?: () => void;
+  onEditSkillOffering?: (offering: SkillOffering) => void;
+  onDeleteSkillOffering?: (offering: SkillOffering) => Promise<void>;
 }
 
 function previewDateLine(b: BookingRecord): string {
@@ -317,6 +332,111 @@ function BookingDetailPanel({
   );
 }
 
+function SkillOfferingDetailPanel({
+  offering,
+  interestCount,
+  onBack,
+  onEdit,
+  onDelete,
+}: {
+  offering: SkillOffering;
+  interestCount: number;
+  onBack: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const [deleting, setDeleting] = useState(false);
+  return (
+    <div className="flex min-h-[60vh] flex-col">
+      <div className="sticky top-0 z-[1] flex items-center gap-2 border-b border-line bg-wh py-2.5 pl-2 pr-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl border-2 border-d60 bg-wh text-d60 transition-colors hover:bg-d5 active:scale-[0.98]"
+          aria-label="Balik sa listahan"
+        >
+          <ArrowLeft className="size-5" aria-hidden />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-brand text-base font-bold text-i0 leading-tight">Alok (skill offering)</h3>
+          <p className="truncate font-body text-[11px] font-semibold text-d60">{offering.title}</p>
+        </div>
+      </div>
+
+      <div className="flex-1 space-y-4 px-1 py-4">
+        <div className="rounded-2xl border-2 border-line bg-wh px-4 py-4 shadow-sm">
+          <p className="font-body text-[10px] font-bold uppercase tracking-wide text-i3">Presyo at saklaw</p>
+          <p className="mt-1 font-brand text-lg font-extrabold text-a50 leading-snug">{formatSkillOfferingRate(offering)}</p>
+          {offering.serviceArea?.trim() ? (
+            <p className="mt-2 flex items-start gap-2 font-body text-sm text-i1">
+              <MapPin className="mt-0.5 size-4 shrink-0 text-d60" aria-hidden />
+              <span>{offering.serviceArea.trim()}</span>
+            </p>
+          ) : null}
+          <p className="mt-3 flex items-center gap-1.5 font-body text-xs font-bold text-d60">
+            <Users className="size-3.5 shrink-0" aria-hidden />
+            {interestCount} interesado
+          </p>
+        </div>
+
+        {offering.skills.length > 0 ? (
+          <div className="rounded-2xl border-2 border-line bg-wh px-4 py-4 shadow-sm">
+            <p className="font-body text-[10px] font-bold uppercase tracking-wide text-i3">Skills</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {offering.skills.map((s) => (
+                <span
+                  key={s}
+                  className="rounded-full border border-d30 bg-d5/40 px-2.5 py-1 font-body text-xs font-semibold text-i0"
+                >
+                  {s}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="rounded-2xl border-2 border-line bg-wh px-4 py-4 shadow-sm">
+          <p className="font-body text-[10px] font-bold uppercase tracking-wide text-i3">Deskripsyon</p>
+          <p className="mt-2 whitespace-pre-wrap font-body text-sm leading-relaxed text-i1">{offering.description}</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onEdit}
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-d60 bg-wh font-body text-sm font-semibold text-d60 transition-colors hover:bg-d5"
+        >
+          I-edit ang alok
+        </button>
+        <button
+          type="button"
+          disabled={deleting}
+          onClick={() => {
+            if (
+              !window.confirm(
+                'Tanggalin ang alok na ito? Mawawala rin ang mga naitalang interes ng mga kliyente.',
+              )
+            ) {
+              return;
+            }
+            setDeleting(true);
+            void (async () => {
+              try {
+                await onDelete();
+              } finally {
+                setDeleting(false);
+              }
+            })();
+          }}
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border-2 border-neg/40 bg-neg-bg font-body text-sm font-semibold text-neg transition-colors hover:opacity-90 disabled:opacity-50"
+        >
+          <Trash2 className="size-4 shrink-0" aria-hidden />
+          {deleting ? 'Tinatanggal…' : 'Tanggalin ang alok'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 type ListRow =
   | { kind: 'booking'; b: BookingRecord; index: number; sortMs: number }
   | { kind: 'application'; app: JobApplication; sortMs: number };
@@ -330,9 +450,16 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
   onMessage,
   onViewJob,
   onViewBookingInEarnings,
+  skillOfferings = [],
+  skillOfferingsLoading = false,
+  skillOfferingInterest = {},
+  onCreateSkillOffering,
+  onEditSkillOffering,
+  onDeleteSkillOffering,
 }) => {
   const [mainFilter, setMainFilter] = useState<WorkFilter>('pending');
   const [detailKey, setDetailKey] = useState<string | null>(null);
+  const [offeringDetailId, setOfferingDetailId] = useState<string | null>(null);
 
   const sortedBookings = useMemo(() => {
     return [...bookings].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
@@ -377,6 +504,9 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
   const detailBooking =
     detailKey !== null ? sortedBookings.find((b, i) => bookingRowKey(b, i) === detailKey) ?? null : null;
 
+  const offeringDetail =
+    offeringDetailId !== null ? skillOfferings.find((o) => o.id === offeringDetailId) ?? null : null;
+
   const filterChips: { id: WorkFilter; label: string; count: number }[] = [
     { id: 'pending', label: 'Pending', count: counts.pending },
     { id: 'active', label: 'Active', count: counts.active },
@@ -410,7 +540,77 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
         card para buksan ang detalye.
       </p>
 
-      {bookingsLoading ? (
+      {!detailBooking && !offeringDetail ? (
+        <section className="mb-6 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="font-brand text-base font-bold text-i0 flex items-center gap-2 min-w-0">
+              <Sparkles className="size-5 shrink-0 text-a50" aria-hidden />
+              <span>Mga alok (skill offering)</span>
+            </h2>
+            {onCreateSkillOffering ? (
+              <button
+                type="button"
+                onClick={onCreateSkillOffering}
+                className="shrink-0 font-body text-sm font-bold text-a50 hover:underline"
+              >
+                + Alok
+              </button>
+            ) : null}
+          </div>
+          {skillOfferingsLoading ? (
+            <div className="flex justify-center py-6">
+              <Loader2 className="size-8 animate-spin text-d60" aria-hidden />
+            </div>
+          ) : skillOfferings.length === 0 ? (
+            <p className="rounded-xl border border-line bg-bg px-3 py-3 font-body text-sm text-i2">
+              Walang naka-post na alok. Magdagdag para makita ka ng mga kliyente sa profile mo.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {skillOfferings.map((o) => (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDetailKey(null);
+                      setOfferingDetailId(o.id);
+                    }}
+                    className="flex w-full min-h-[72px] items-stretch gap-3 rounded-[14px] border border-[#E2DDD8] bg-wh p-3.5 text-left shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-transform active:scale-[0.99] hover:border-d60/35 focus-visible:outline focus-visible:ring-2 focus-visible:ring-d60"
+                  >
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-a10 text-a50">
+                      <Sparkles className="size-4" aria-hidden />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-brand text-[15px] font-bold text-i0 leading-snug line-clamp-2">{o.title}</p>
+                      <p className="mt-0.5 font-body text-xs font-semibold text-a50">{formatSkillOfferingRate(o)}</p>
+                      <p className="mt-1 font-body text-[11px] font-bold text-d60">
+                        <Users className="inline size-3 align-text-bottom mr-0.5" aria-hidden />
+                        {skillOfferingInterest[o.id] ?? 0} interesado
+                      </p>
+                    </div>
+                    <ChevronRight className="mt-5 size-4 shrink-0 text-i3" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+
+      {offeringDetail && onEditSkillOffering && onDeleteSkillOffering ? (
+        <SkillOfferingDetailPanel
+          offering={offeringDetail}
+          interestCount={skillOfferingInterest[offeringDetail.id] ?? 0}
+          onBack={() => setOfferingDetailId(null)}
+          onEdit={() => {
+            onEditSkillOffering(offeringDetail);
+          }}
+          onDelete={async () => {
+            await onDeleteSkillOffering(offeringDetail);
+            setOfferingDetailId(null);
+          }}
+        />
+      ) : bookingsLoading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="size-10 animate-spin text-d60" aria-hidden />
         </div>
@@ -438,6 +638,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                 onClick={() => {
                   setMainFilter(c.id);
                   setDetailKey(null);
+                  setOfferingDetailId(null);
                 }}
               />
             ))}
@@ -454,7 +655,10 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                   <li key={`bk-${k}`}>
                     <button
                       type="button"
-                      onClick={() => setDetailKey(k)}
+                      onClick={() => {
+                        setOfferingDetailId(null);
+                        setDetailKey(k);
+                      }}
                       className="flex w-full min-h-[88px] items-stretch gap-3 rounded-[14px] border border-[#E2DDD8] bg-wh p-4 text-left shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-transform active:scale-[0.99] hover:border-d60/35 focus-visible:outline focus-visible:ring-2 focus-visible:ring-d60"
                     >
                       <div className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-d60/12 text-d70">
@@ -474,8 +678,8 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                             </span>
                           ) : null}
                         </div>
-                        <p className="mt-1.5 truncate font-brand text-[15px] font-bold text-i0">{emp}</p>
-                        <p className="mt-0.5 line-clamp-2 font-body text-[13px] text-i2">{b.description || 'Booking'}</p>
+                        <p className="mt-1.5 font-brand text-[15px] font-bold text-i0 leading-snug">{emp}</p>
+                        <p className="mt-0.5 font-body text-[13px] text-i2 leading-relaxed">{b.description || 'Booking'}</p>
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                           <span className="inline-flex items-center gap-1 font-body text-[11px] font-medium text-i3">
                             <CalendarDays className="size-3.5 shrink-0" aria-hidden />
@@ -530,7 +734,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                         <p className="mt-1.5 font-brand text-[15px] font-bold leading-tight text-i0">
                           {applicationTitle(app)}
                         </p>
-                        <p className="mt-0.5 truncate font-body text-[13px] text-i2">
+                        <p className="mt-0.5 font-body text-[13px] text-i2 leading-relaxed">
                           {app.employerName?.trim() || 'Employer'}
                         </p>
                         {typeof app.budget?.min === 'number' && typeof app.budget?.max === 'number' ? (

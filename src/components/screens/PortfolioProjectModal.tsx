@@ -1,12 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Camera, Link2, MapPin, Trash2, X } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { STORAGE_IMAGE_MAX_BYTES } from '../../lib/imageCompress';
 import { uploadPortfolioImage } from '../../lib/userAPI';
 import type { PortfolioItem } from '../../types/matching';
 
-/** Min images required to save */
-const MIN_PHOTOS_REQUIRED = 1;
 /** Max images per project */
 const MAX_PHOTO_SLOTS = 3;
 
@@ -34,14 +32,6 @@ function revokePreviews(list: PortfolioPhotoSlot[]) {
   for (const s of list) {
     if (s.kind === 'local') URL.revokeObjectURL(s.preview);
   }
-}
-
-function countFilled(list: PortfolioPhotoSlot[]): number {
-  return list.filter((s) => {
-    if (s.kind === 'remote') return !!s.url;
-    if (s.kind === 'local') return true;
-    return s.text.trim().length > 0;
-  }).length;
 }
 
 export interface PortfolioProjectModalProps {
@@ -80,18 +70,18 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
       setSlots(slotsFromInitial(initial));
     } else {
       setTitle('');
-      setSkillCategory(skills[0] || '');
+      // Use the first skill from the current skills array if available, otherwise empty
+      setSkillCategory((prev) => prev || skills[0] || '');
       setDescription('');
       setProjectLocation('');
       setSlots(emptySlots());
     }
-  }, [isOpen, initial, skills]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initial?.id]);
 
   useEffect(() => {
     return () => revokePreviews(slots);
   }, [slots]);
-
-  const filledCount = useMemo(() => countFilled(slots), [slots]);
 
   const replaceSlot = (index: number, next: PortfolioPhotoSlot) => {
     setSlots((prev) => {
@@ -149,7 +139,6 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
     title.trim().length > 0 &&
     skillCategory.trim().length > 0 &&
     description.trim().length > 8 &&
-    filledCount >= MIN_PHOTOS_REQUIRED &&
     !!userId;
 
   const handleSave = async () => {
@@ -158,7 +147,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
       if (s.kind === 'local') return true;
       return s.text.trim().length > 0;
     });
-    if (!canSave || activeSlots.length < MIN_PHOTOS_REQUIRED) return;
+    if (!canSave) return;
 
     setSaving(true);
     try {
@@ -271,12 +260,11 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
 
             <div>
               <label className="block font-body text-base font-semibold text-i0 mb-2">
-                Mga larawan * (hanggang {MAX_PHOTO_SLOTS})
+                Mga larawan (opsyonal, hanggang {MAX_PHOTO_SLOTS})
               </label>
               <p className="text-sm text-i2 mb-3 font-body leading-relaxed">
-                <strong className="text-i0">Kailangan:</strong> hindi bababa sa {MIN_PHOTOS_REQUIRED}. Magdagdag ng
-                hanggang {MAX_PHOTO_SLOTS}. Awtomatik na icocompress sa ~{kbHint} KB kada file bago i-upload. Puwede
-                ring <strong className="text-i0">https URL</strong>.
+                Puwedeng walang larawan — deskripsyon lang. Kung may file, awtomatik na icocompress sa ~{kbHint} KB
+                bago i-upload. Puwede ring <strong className="text-i0">https URL</strong>.
               </p>
 
               <div className="space-y-3">

@@ -3,12 +3,12 @@
  * Uses separate 'reviews' collection for scalability (Option B from decisions)
  */
 
+import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   addDoc,
   collection,
   doc,
   getDocs,
-  orderBy,
   query,
   serverTimestamp,
   Timestamp,
@@ -19,6 +19,28 @@ import type { AccountType, Testimonial } from '../types/matching';
 import { db } from './firebase';
 import { getJobPosting } from './jobAPI';
 import { getUserProfile } from './userAPI';
+
+function mapReviewDocSnap(d: QueryDocumentSnapshot): Testimonial {
+  const data = d.data();
+  return {
+    id: d.id,
+    clientId: data.reviewerId,
+    clientName: data.clientName,
+    rating: data.rating,
+    comment: data.comment,
+    workType: data.workType,
+    completedDate:
+      data.completedDate instanceof Timestamp
+        ? data.completedDate.toDate()
+        : new Date(data.completedDate),
+    wouldHireAgain: data.wouldHireAgain,
+    photos: data.photos,
+  } as Testimonial;
+}
+
+function sortTestimonialsByCompletedDesc(reviews: Testimonial[]): Testimonial[] {
+  return [...reviews].sort((a, b) => b.completedDate.getTime() - a.completedDate.getTime());
+}
 
 /**
  * Submit a review after job completion
@@ -89,37 +111,12 @@ export async function submitReview(
 /**
  * Get all reviews for a user (as reviewee)
  */
-export async function getReviews(userId: string, accountType: AccountType): Promise<Testimonial[]> {
+export async function getReviews(userId: string, _accountType: AccountType): Promise<Testimonial[]> {
+  const reviewsRef = collection(db, 'reviews');
   try {
-    const reviewsRef = collection(db, 'reviews');
-    const q = query(
-      reviewsRef,
-      where('revieweeId', '==', userId),
-      orderBy('completedDate', 'desc'),
-    );
-
-    const querySnapshot = await getDocs(q);
-    const reviews: Testimonial[] = [];
-
-    querySnapshot.forEach((doc) => {
-      const data = doc.data();
-      reviews.push({
-        id: doc.id,
-        clientId: data.reviewerId,
-        clientName: data.clientName,
-        rating: data.rating,
-        comment: data.comment,
-        workType: data.workType,
-        completedDate:
-          data.completedDate instanceof Timestamp
-            ? data.completedDate.toDate()
-            : new Date(data.completedDate),
-        wouldHireAgain: data.wouldHireAgain,
-        photos: data.photos,
-      } as Testimonial);
-    });
-
-    return reviews;
+    const qSimple = query(reviewsRef, where('revieweeId', '==', userId));
+    const snapshot = await getDocs(qSimple);
+    return sortTestimonialsByCompletedDesc(snapshot.docs.map(mapReviewDocSnap));
   } catch (error) {
     console.error('Error fetching reviews:', error);
     throw error;
@@ -130,36 +127,11 @@ export async function getReviews(userId: string, accountType: AccountType): Prom
  * Get reviews given by a user (as reviewer)
  */
 export async function getReviewsGiven(userId: string): Promise<Testimonial[]> {
+  const reviewsRef = collection(db, 'reviews');
   try {
-    const reviewsRef = collection(db, 'reviews');
-    const q = query(
-      reviewsRef,
-      where('reviewerId', '==', userId),
-      orderBy('completedDate', 'desc'),
-    );
-
-    const querySnapshot = await getDocs(q);
-    const reviews: Testimonial[] = [];
-
-    querySnapshot.forEach((doc) => {
-      const data = doc.data();
-      reviews.push({
-        id: doc.id,
-        clientId: data.reviewerId,
-        clientName: data.clientName,
-        rating: data.rating,
-        comment: data.comment,
-        workType: data.workType,
-        completedDate:
-          data.completedDate instanceof Timestamp
-            ? data.completedDate.toDate()
-            : new Date(data.completedDate),
-        wouldHireAgain: data.wouldHireAgain,
-        photos: data.photos,
-      } as Testimonial);
-    });
-
-    return reviews;
+    const qSimple = query(reviewsRef, where('reviewerId', '==', userId));
+    const snapshot = await getDocs(qSimple);
+    return sortTestimonialsByCompletedDesc(snapshot.docs.map(mapReviewDocSnap));
   } catch (error) {
     console.error('Error fetching reviews given:', error);
     throw error;
