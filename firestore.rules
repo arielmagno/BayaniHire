@@ -13,6 +13,20 @@ service cloud.firestore {
     function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
+    
+    // Helper for unmatch validation
+    function isValidUnmatchUpdate() {
+      let changedKeys = incoming().diff(resource.data).affectedKeys();
+      let allowedKeys = ['unmatchedBy', 'blockedMessaging', 'updatedAt'].toSet();
+      let onlyAllowedKeys = changedKeys.hasOnly(allowedKeys);
+      let unmatchedByValid = !changedKeys.hasAny(['unmatchedBy']) || 
+        (incoming().unmatchedBy is list && 
+         request.auth.uid in incoming().unmatchedBy &&
+         !(request.auth.uid in resource.data.get('unmatchedBy', [])));
+      let blockedMessagingValid = !changedKeys.hasAny(['blockedMessaging']) || incoming().blockedMessaging == true;
+      
+      return onlyAllowedKeys && unmatchedByValid && blockedMessagingValid;
+    }
 
     // --- User Profiles (Public) ---
     function isValidProfile(data) {
@@ -582,6 +596,13 @@ service cloud.firestore {
         && data.budget.type in ['hourly', 'fixed', 'daily'];
     }
 
+    function isValidJobApplication(data) {
+      return data.freelancerId is string && data.freelancerId == request.auth.uid
+        && data.jobId is string && data.jobId.size() > 0
+        && data.status == 'pending'
+        && (!data.keys().hasAny(['negotiationMessage']) || data.negotiationMessage is string || data.negotiationMessage == null);
+    }
+
     function jobApplicantsCountBefore(job) {
       return job.keys().hasAll(['applicantsCount']) && job.applicantsCount is int
         ? job.applicantsCount
@@ -629,17 +650,18 @@ service cloud.firestore {
 
     // --- Job Applications ---
     match /jobApplications/{applicationId} {
-      // Job owner and applicant can read
-      allow read: if isSignedIn() && (
+      // Applicant can list their own applications
+      allow list: if isSignedIn();
+      
+      // Job owner and applicant can read single doc
+      allow get: if isSignedIn() && (
         resource.data.freelancerId == request.auth.uid ||
         get(/databases/$(database)/documents/jobs/$(resource.data.jobId)).data.hirerId == request.auth.uid ||
         isAdmin()
       );
       
       // Freelancers can apply to jobs (no email gate — consistent with likes / dev testing)
-      allow create: if isSignedIn()
-        && incoming().freelancerId == request.auth.uid
-        && incoming().status == 'pending';
+      allow create: if isSignedIn() && isValidJobApplication(incoming());
       
       // Job owner can update application status
       allow update: if isSignedIn() && (
@@ -726,8 +748,15 @@ service cloud.firestore {
       // Users can create conversations where they are a participant
       allow create: if isSignedIn() && isValidConversation(incoming());
       
-      // Users can update conversations they're part of (for unread counts, last message)
-      allow update: if isSignedIn() && request.auth.uid in resource.data.participants;
+      // Users can update conversations they're part of
+      allow update: if isSignedIn() && 
+        request.auth.uid in resource.data.participants &&
+        (
+          // Standard updates (unread counts, last message, etc.) - not touching unmatch fields
+          !incoming().diff(resource.data).affectedKeys().hasAny(['unmatchedBy', 'blockedMessaging']) ||
+          // Unmatch updates: user can add themselves to unmatchedBy and set blockedMessaging
+          isValidUnmatchUpdate()
+        );
       
       // No deletes (soft delete via deletedBy field)
       allow delete: if false;
@@ -741,7 +770,7 @@ service cloud.firestore {
         && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
         && data.timestamp is timestamp
         && data.read is bool
-        && data.type in ['text', 'system', 'location', 'rate-offer'];
+        && data.type in ['text', 'system', 'location', 'rate-offer', 'image', 'job-invitation', 'job-application'];
     }
 
     match /messages/{messageId} {
@@ -760,6 +789,143 @@ service cloud.firestore {
       // Users can update messages to mark as read
       allow update: if isSignedIn() && (
         request.auth.uid == resource.data.receiverId &&  // Only receiver can mark as read
+        incoming().diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+      );
+      
+      // No deletes
+      allow delete: if false;
+    }
+
+    // --- Job Invitations (Client invites worker to job posts) ---
+    function isValidJobInvitation(data) {
+      return data.clientId == request.auth.uid
+        && data.workerId is string
+        && data.jobPostIds is list
+        && data.jobPostIds.size() > 0
+        && data.jobPostIds.size() <= 3
+        && data.conversationId is string
+        && data.status in ['pending', 'applied', 'accepted', 'rejected', 'expired']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /jobInvitations/{invitationId} {
+      // Allow query for invitations
+      allow list: if isSignedIn();
+      
+      // Client and worker can read invitation
+      allow get: if isSignedIn() && (
+        resource == null ||
+        request.auth.uid == resource.data.clientId ||
+        request.auth.uid == resource.data.workerId
+      );
+      
+      // Only client can create invitation
+      allow create: if isSignedIn() && isValidJobInvitation(incoming());
+      
+      // Client and worker can update (e.g., worker marks as viewed/applied)
+      allow update: if isSignedIn() && (
+        request.auth.uid == resource.data.clientId ||
+        request.auth.uid == resource.data.workerId
+      );
+      
+      // No deletes
+      allow delete: if false;
+    }
+
+    // --- Work Threads (Operational work tied to bookings) ---
+    function isValidWorkThread(data) {
+      return data.bookingId is string
+        && data.clientId is string
+        && data.workerId is string
+        && (request.auth.uid == data.clientId || request.auth.uid == data.workerId)
+        && data.status in ['active', 'completed', 'cancelled', 'disputed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /workThreads/{workThreadId} {
+      // Allow query for work threads (filtered by clientId or workerId)
+      allow list: if isSignedIn();
+      
+      // Users can read work threads they're part of (client or worker)
+      allow get: if isSignedIn() && (
+        resource == null ||
+        request.auth.uid == resource.data.clientId ||
+        request.auth.uid == resource.data.workerId
+      );
+      
+      // Only backend can create work threads (via booking confirmation)
+      allow create: if false;
+      
+      // Users can update work threads they're part of
+      allow update: if isSignedIn() && (
+        request.auth.uid == resource.data.clientId ||
+        request.auth.uid == resource.data.workerId
+      );
+      
+      // No deletes
+      allow delete: if false;
+    }
+
+    // --- Work Thread Events ---
+    function isValidWorkThreadEvent(data) {
+      return data.workThreadId is string
+        && data.type in [
+          'thread_created', 'check_in_pending', 'check_in_verified', 
+          'check_in_failed', 'work_started', 'progress_update', 
+          'issue_reported', 'work_paused', 'work_resumed', 
+          'work_completed', 'completion_acknowledged'
+        ]
+        && data.userId is string
+        && data.timestamp is timestamp;
+    }
+
+    match /workThreadEvents/{eventId} {
+      // Allow query for events (filtered by workThreadId)
+      allow list: if isSignedIn();
+      
+      // Users can read events for work threads they're part of
+      allow get: if isSignedIn() && exists(/databases/$(database)/documents/workThreads/$(resource.data.workThreadId))
+        && (
+          get(/databases/$(database)/documents/workThreads/$(resource.data.workThreadId)).data.clientId == request.auth.uid ||
+          get(/databases/$(database)/documents/workThreads/$(resource.data.workThreadId)).data.workerId == request.auth.uid
+        );
+      
+      // Only backend creates events (logged automatically)
+      allow create: if false;
+      
+      // No updates or deletes
+      allow update, delete: if false;
+    }
+
+    // --- Work Thread Messages ---
+    function isValidWorkThreadMessage(data) {
+      return data.workThreadId is string
+        && data.senderId == request.auth.uid
+        && data.receiverId is string
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
+        && data.timestamp is timestamp
+        && data.read is bool
+        && data.type in ['text', 'system', 'image', 'location'];
+    }
+
+    match /workThreadMessages/{messageId} {
+      // Allow query for messages (filtered by workThreadId)
+      allow list: if isSignedIn();
+      
+      // Users can read messages in work threads they're part of
+      allow get: if isSignedIn() && (
+        request.auth.uid == resource.data.senderId || 
+        request.auth.uid == resource.data.receiverId
+      );
+      
+      // Users can create messages in work threads they're part of
+      allow create: if isSignedIn() && isValidWorkThreadMessage(incoming());
+      
+      // Users can update to mark as read
+      allow update: if isSignedIn() && (
+        request.auth.uid == resource.data.receiverId &&
         incoming().diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
       );
       
@@ -802,18 +968,61 @@ service cloud.firestore {
     }
 
     // --- Notifications ---
+    function isValidNotificationMetadata(data) {
+      return data is map
+        && data.keys().hasOnly([
+          'conversationId',
+          'applicationId',
+          'jobId',
+          'senderId',
+          'senderName',
+          'offeringId',
+          'invitationId',
+          'invitationStatus',
+          'targetScreen'
+        ])
+        && (!('conversationId' in data) || (data.conversationId is string && data.conversationId.size() > 0 && data.conversationId.size() <= 128))
+        && (!('applicationId' in data) || (data.applicationId is string && data.applicationId.size() > 0 && data.applicationId.size() <= 128))
+        && (!('jobId' in data) || (data.jobId is string && data.jobId.size() > 0 && data.jobId.size() <= 128))
+        && (!('senderId' in data) || (data.senderId is string && data.senderId == request.auth.uid))
+        && (!('senderName' in data) || (data.senderName is string && data.senderName.size() > 0 && data.senderName.size() <= 120))
+        && (!('offeringId' in data) || (data.offeringId is string && data.offeringId.size() > 0 && data.offeringId.size() <= 128))
+        && (!('invitationId' in data) || (data.invitationId is string && data.invitationId.size() > 0 && data.invitationId.size() <= 128))
+        && (!('invitationStatus' in data) || data.invitationStatus in ['pending', 'accepted', 'declined', 'expired'])
+        && (!('targetScreen' in data) || data.targetScreen in [
+          'chat',
+          'job-detail',
+          'worker-job-detail',
+          'skill-interest-inbox',
+          'job-invitations',
+          'sent-invitations'
+        ]);
+    }
+
     function isValidNotification(data) {
-      return data.userId is string && data.userId.size() > 0
-        && data.type in ['message', 'application_update', 'worker_interest']
+      return data.keys().hasOnly(['userId', 'type', 'title', 'body', 'isRead', 'createdAt', 'metadata'])
+        && data.userId is string && data.userId.size() > 0
+        && data.type in [
+          'message',
+          'job_application',
+          'application_status',
+          'skill_interest',
+          'job_invitation',
+          'invitation_response',
+          // Legacy compatibility for older notification documents
+          'application_update',
+          'worker_interest'
+        ]
         && data.title is string && data.title.size() <= 200
         && data.body is string && data.body.size() <= 1000
         && data.isRead is bool
-        && data.createdAt is timestamp;
+        && data.createdAt is timestamp
+        && isValidNotificationMetadata(data.metadata);
     }
 
     match /notifications/{notificationId} {
       allow read, update: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
-      allow create: if isSignedIn();
+      allow create: if isSignedIn() && isValidNotification(incoming());
       allow delete: if false;
     }
 

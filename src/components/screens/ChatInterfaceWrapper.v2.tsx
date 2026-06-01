@@ -21,7 +21,14 @@ import { effectiveOpenForWorkToday } from '../../lib/availabilityTodaySync';
 import { subscribeUserProfile } from '../../lib/userAPI';
 import type { PortfolioItem, UserProfile } from '../../types/matching';
 import type { Message, UserPresence } from '../../types/messaging';
+import type { ActiveWorkSummary } from '../../types/workThread';
+import { getActiveWorkSummary } from '../../lib/workThreadAPI';
+import { getActiveJobPostsForClient, inviteWorkerToJobPosts, applyToJobFromChat } from '../../lib/jobInvitationAPI';
+import { unmatchUser, isConversationUnmatched } from '../../lib/unmatchAPI';
+import type { JobPosting } from '../../types/matching';
 import { ChatInterfaceV2 } from './ChatInterface.v2';
+import { ActiveWorkBanner } from '../ui/ActiveWorkBanner';
+import { useSuccessToast, useErrorToast } from '../ui';
 
 interface ChatInterfaceWrapperV2Props {
   conversationId: string;
@@ -32,14 +39,14 @@ interface ChatInterfaceWrapperV2Props {
   onCall?: () => void;
   onSchedule?: () => void;
   onShareLocation?: () => void;
-  onStartJob?: () => void;
-  onCompleteJob?: () => void;
-  /** When false, hides QR/demo job shortcuts (workers). Booking cards still control real jobs when present. */
-  allowLegacyJobShortcuts?: boolean;
+  onOpenVerifiedStartFromBooking?: (bookingId: string) => Promise<void> | void;
+  onOpenWorkThread?: (workThreadId: string) => void;
+  onOpenBooking?: () => void; // Navigate to booking screen
+  onOpenJobPostSelection?: (jobPosts: JobPosting[]) => void; // For client to invite worker
   /**
    * Whether the current user and otherUser have BOTH swiped right on each other.
    * When false, only 1 message is allowed (ice-breaker), and the input is then
-   * locked with a "Match muna para makipag-usap" prompt.
+   * locked with a "match first" prompt.
    */
   isMutualMatch?: boolean;
 }
@@ -64,9 +71,9 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   onCall,
   onSchedule,
   onShareLocation,
-  onStartJob,
-  onCompleteJob,
-  allowLegacyJobShortcuts = true,
+  onOpenVerifiedStartFromBooking,
+  onOpenWorkThread,
+  onOpenBooking,
   isMutualMatch = true,
 }) => {
   const { user } = useAuth();
@@ -74,11 +81,13 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   const [otherUserPresence, setOtherUserPresence] = useState<UserPresence | null>(null);
   const [otherUserProfile, setOtherUserProfile] = useState<UserProfile | null>(null);
   const [myProfile, setMyProfile] = useState<UserProfile | null>(null);
+  const [activeWorkSummary, setActiveWorkSummary] = useState<ActiveWorkSummary | null>(null);
+  const [clientJobPosts, setClientJobPosts] = useState<JobPosting[]>([]);
+  const [workerJobPosts, setWorkerJobPosts] = useState<JobPosting[]>([]);
+  const [isUnmatched, setIsUnmatched] = useState(false);
+  const [unmatchedByMe, setUnmatchedByMe] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [jobStatus, setJobStatus] = useState<'not-started' | 'in-progress' | 'completed'>(
-    'not-started',
-  );
   const [otherUserTyping, setOtherUserTyping] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
@@ -140,6 +149,31 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     return unsubscribe;
   }, [conversationId, otherUserId]);
 
+  // Check for active work between users
+  useEffect(() => {
+    if (!user?.uid || !otherUserId || !myProfile || !otherUserProfile) return;
+
+    // Determine client and worker roles
+    const isClientToWorker = 
+      (myProfile.accountType === 'hiring-manager' || myProfile.type === 'client' || myProfile.type === 'both') &&
+      (otherUserProfile.accountType === 'freelancer' || otherUserProfile.type === 'worker' || otherUserProfile.type === 'both');
+
+    if (!isClientToWorker) {
+      setActiveWorkSummary(null);
+      return;
+    }
+
+    // Fetch active work summary
+    getActiveWorkSummary(user.uid, otherUserId)
+      .then((summary) => {
+        setActiveWorkSummary(summary);
+      })
+      .catch((error) => {
+        console.error('Failed to fetch active work summary:', error);
+        setActiveWorkSummary(null);
+      });
+  }, [user?.uid, otherUserId, myProfile, otherUserProfile]);
+
   const updateTypingLocal = useCallback(
     async (isTyping: boolean) => {
       if (!user?.uid || !conversationId) return;
@@ -180,13 +214,6 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
       }
     };
   }, [conversationId, user?.uid]);
-
-  useEffect(() => {
-    const stored = localStorage.getItem(`jobStatus_${conversationId}`);
-    if (stored && ['not-started', 'in-progress', 'completed'].includes(stored)) {
-      setJobStatus(stored as typeof jobStatus);
-    }
-  }, [conversationId]);
 
   // Pinned/Archived state management
   const [isPinned, setIsPinned] = useState(false);
@@ -340,31 +367,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     [user?.uid, conversationId, handleSendMessage]
   );
 
-  const handleStartJob = () => {
-    setJobStatus('in-progress');
-    localStorage.setItem(`jobStatus_${conversationId}`, 'in-progress');
-    handleSendMessage('Job started! Looking forward to working together.', 'text');
-  };
-
-  const handleCompleteJob = () => {
-    setJobStatus('completed');
-    localStorage.setItem(`jobStatus_${conversationId}`, 'completed');
-    handleSendMessage('Job completed! Thank you for the great work!', 'text');
-  };
-
   const transformedMessages = messages.map((msg) => messageToUI(msg, user?.uid || ''));
-
-  const hasBookingWorkflowMessage = messages.some((m) => {
-    const meta = m.metadata;
-    return (
-      m.type === 'system' &&
-      meta?.bookingEvent === 'booking_created' &&
-      typeof meta.bookingId === 'string' &&
-      meta.bookingId.trim().length > 0
-    );
-  });
-
-  const suppressLegacyJobControls = !allowLegacyJobShortcuts || hasBookingWorkflowMessage;
 
   const workAvailable = isOpenForWork(otherUserProfile);
   const presenceOnline = otherUserPresence?.online === true;
@@ -389,6 +392,108 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     [handleSendMessage],
   );
 
+  // Check unmatch status
+  useEffect(() => {
+    if (!conversationId || !user?.uid) return;
+
+    isConversationUnmatched(conversationId, user.uid)
+      .then((result) => {
+        setIsUnmatched(result.isUnmatched);
+        setUnmatchedByMe(result.unmatchedByMe);
+      })
+      .catch((error) => {
+        console.error('Failed to check unmatch status:', error);
+      });
+  }, [conversationId, user?.uid]);
+
+  // Fetch job posts for action bars
+  useEffect(() => {
+    if (!myProfile || !otherUserProfile || !user?.uid) return;
+
+    // If I'm a client and other is worker, fetch my job posts for invitation
+    const iAmClient =
+      myProfile.accountType === 'hiring-manager' ||
+      myProfile.type === 'client' ||
+      myProfile.type === 'both';
+    const theyAreWorker =
+      otherUserProfile.accountType === 'freelancer' ||
+      otherUserProfile.type === 'worker' ||
+      otherUserProfile.type === 'both';
+
+    if (iAmClient && theyAreWorker) {
+      getActiveJobPostsForClient(user.uid)
+        .then((posts) => setClientJobPosts(posts))
+        .catch((error) => console.error('Failed to fetch client job posts:', error));
+    }
+
+    // If I'm a worker and other is client, fetch their job posts for application
+    const iAmWorker =
+      myProfile.accountType === 'freelancer' ||
+      myProfile.type === 'worker' ||
+      myProfile.type === 'both';
+    const theyAreClient =
+      otherUserProfile.accountType === 'hiring-manager' ||
+      otherUserProfile.type === 'client' ||
+      otherUserProfile.type === 'both';
+
+    if (iAmWorker && theyAreClient) {
+      getActiveJobPostsForClient(otherUserId)
+        .then((posts) => setWorkerJobPosts(posts))
+        .catch((error) => console.error('Failed to fetch worker job posts:', error));
+    }
+  }, [myProfile, otherUserProfile, user?.uid, otherUserId]);
+
+  // Handle job invitation
+  const handleInviteWorkerToJobs = useCallback(
+    async (jobPostIds: string[]) => {
+      if (!user?.uid || !conversationId) return;
+
+      try {
+        await inviteWorkerToJobPosts(user.uid, otherUserId, jobPostIds, conversationId);
+        console.log('✅ Worker invited to job posts');
+      } catch (error) {
+        console.error('Failed to invite worker:', error);
+        alert(error instanceof Error ? error.message : 'Failed to send invitation');
+      }
+    },
+    [user?.uid, otherUserId, conversationId],
+  );
+
+  // Handle job application
+  const handleApplyToJob = useCallback(
+    async (jobId: string, negotiationMessage?: string) => {
+      if (!user?.uid || !conversationId) return;
+
+      try {
+        await applyToJobFromChat(user.uid, jobId, conversationId, undefined, negotiationMessage);
+        console.log('✅ Applied to job from chat');
+      } catch (error) {
+        console.error('Failed to apply to job:', error);
+        alert(error instanceof Error ? error.message : 'Failed to submit application');
+      }
+    },
+    [user?.uid, conversationId],
+  );
+
+  // Handle unmatch
+  const successToast = useSuccessToast();
+  const errorToast = useErrorToast();
+
+  const handleUnmatch = useCallback(async () => {
+    if (!user?.uid || !conversationId) return;
+
+    try {
+      await unmatchUser(user.uid, otherUserId, conversationId);
+      console.log('✅ Unmatched user');
+      successToast('Unmatched', 'You have unmatched from this conversation');
+      // Optionally navigate back
+      setTimeout(() => onBack(), 1000); // Delay to show toast
+    } catch (error) {
+      console.error('Failed to unmatch:', error);
+      errorToast('Unmatch Failed', error instanceof Error ? error.message : 'Failed to unmatch');
+    }
+  }, [user?.uid, otherUserId, conversationId, onBack, successToast, errorToast]);
+
   // Count how many messages the current user has sent (for pre-match gate)
   const mySentCount = useMemo(
     () => messages.filter((m) => m.senderId === user?.uid && m.type !== 'system').length,
@@ -409,57 +514,57 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   }
 
   return (
-    <ChatInterfaceV2
-      matchName={otherUserProfile?.name?.trim() || 'User'}
-      matchPhoto={otherUserProfile?.photoURL || ''}
-      matchSkill={otherUserProfile?.skills?.[0] || 'Worker'}
-      matchRating={otherUserProfile?.rating}
-      matchYearsExp={otherUserProfile?.yearsOfExperience}
-      matchHourlyRate={otherUserProfile?.hourlyRate}
-      matchPortfolioCount={otherUserProfile?.portfolioItems?.length || 0}
-      messages={transformedMessages}
-      currentUserId={user?.uid ?? ''}
-      workAvailable={workAvailable}
-      presenceOnline={presenceOnline}
-      verified={otherUserProfile?.verificationTier ?? 0}
-      jobStatus={jobStatus}
-      suppressLegacyJobControls={suppressLegacyJobControls}
-      showNegotiate={negotiateEnabled}
-      myPortfolioItems={myProfile?.portfolioItems ?? []}
-      onSharePortfolioItem={handleSharePortfolioItem}
-      onSendMessage={handleSendMessage}
-      onBack={onBack}
-      onViewProfile={onViewProfile}
-      onViewPortfolio={onViewPortfolio}
-      onSchedule={onSchedule}
-      onShareLocation={onShareLocation}
-      isPreMatch={isPreMatch}
-      preMatchLocked={preMatchLocked}
-      otherUserTyping={otherUserTyping}
-      onUploadImage={handleUploadImage}
-      isUploadingImage={isUploadingImage}
-      onInputChange={handleInputChange}
-      isPinned={isPinned}
-      isArchived={isArchived}
-      onPinToggle={handlePinToggle}
-      onArchiveToggle={handleArchiveToggle}
-      onDeleteConversation={handleDeleteConversation}
-      onStartJob={
-        suppressLegacyJobControls
-          ? undefined
-          : () => {
-              handleStartJob();
-              onStartJob?.();
-            }
-      }
-      onCompleteJob={
-        suppressLegacyJobControls
-          ? undefined
-          : () => {
-              handleCompleteJob();
-              onCompleteJob?.();
-            }
-      }
-    />
+    <>
+      {activeWorkSummary && onOpenWorkThread && (
+        <ActiveWorkBanner
+          summary={activeWorkSummary}
+          onClick={() => onOpenWorkThread(activeWorkSummary.workThreadId)}
+        />
+      )}
+      <ChatInterfaceV2
+        matchName={otherUserProfile?.name?.trim() || 'User'}
+        matchPhoto={otherUserProfile?.photoURL || ''}
+        matchSkill={otherUserProfile?.skills?.[0] || 'Worker'}
+        matchRating={otherUserProfile?.rating}
+        matchYearsExp={otherUserProfile?.yearsOfExperience}
+        matchHourlyRate={otherUserProfile?.hourlyRate}
+        matchPortfolioCount={otherUserProfile?.portfolioItems?.length || 0}
+        messages={transformedMessages}
+        currentUserId={user?.uid ?? ''}
+        currentUserAccountType={myProfile?.accountType || myProfile?.type}
+        workAvailable={workAvailable}
+        presenceOnline={presenceOnline}
+        verified={otherUserProfile?.verificationTier ?? 0}
+        showNegotiate={negotiateEnabled}
+        myPortfolioItems={myProfile?.portfolioItems ?? []}
+        onSharePortfolioItem={handleSharePortfolioItem}
+        onOpenVerifiedStartFromBooking={onOpenVerifiedStartFromBooking}
+        onSendMessage={handleSendMessage}
+        onBack={onBack}
+        onViewProfile={onViewProfile}
+        onViewPortfolio={onViewPortfolio}
+        onSchedule={onSchedule}
+        onShareLocation={onShareLocation}
+        isPreMatch={isPreMatch}
+        preMatchLocked={preMatchLocked}
+        otherUserTyping={otherUserTyping}
+        onUploadImage={handleUploadImage}
+        isUploadingImage={isUploadingImage}
+        onInputChange={handleInputChange}
+        isPinned={isPinned}
+        isArchived={isArchived}
+        onPinToggle={handlePinToggle}
+        onArchiveToggle={handleArchiveToggle}
+        onDeleteConversation={handleDeleteConversation}
+        clientJobPosts={clientJobPosts}
+        workerJobPosts={workerJobPosts}
+        onInviteWorkerToJobs={handleInviteWorkerToJobs}
+        onApplyToJob={handleApplyToJob}
+        onBookNow={onOpenBooking}
+        onUnmatch={handleUnmatch}
+        isUnmatched={isUnmatched}
+        unmatchedByMe={unmatchedByMe}
+      />
+    </>
   );
 };

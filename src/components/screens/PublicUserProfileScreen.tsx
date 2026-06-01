@@ -16,6 +16,7 @@ interface PublicUserProfileScreenProps {
   /** True when viewer and profile owner have an active mutual match from Swipe. */
   viewerHasMutualMatch?: boolean;
   onBack: () => void;
+  onInviteToJob?: () => void;
   onMessage: () => void;
   onBook: () => void;
   onOpenChatWithUser?: (userId: string) => void | Promise<void>;
@@ -33,6 +34,7 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
   currentUser,
   viewerHasMutualMatch = false,
   onBack,
+  onInviteToJob,
   onMessage,
   onBook,
   onOpenChatWithUser,
@@ -104,6 +106,7 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
           viewerCanBook={viewerCanBook}
           visitorPrivacyLimited={!viewerHasMutualMatch}
           visitorCanMessage={true}
+          onInviteToJob={onInviteToJob}
           onMessage={onMessage}
           onBook={onBook}
           onOpenChatWithUser={onOpenChatWithUser}

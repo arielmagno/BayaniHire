@@ -15,6 +15,8 @@ export interface SkillInterestInboxScreenProps {
   workerId: string;
   onBack: () => void;
   onMessageHirer: (hirerId: string) => void | Promise<void>;
+  initialOfferingId?: string;
+  initialHirerId?: string;
 }
 
 function formatWhen(d: Date): string {
@@ -32,6 +34,8 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
   workerId,
   onBack,
   onMessageHirer,
+  initialOfferingId,
+  initialHirerId,
 }) => {
   const [items, setItems] = useState<SkillOfferingInterestInboxItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,6 +69,12 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
     }
   };
 
+  const visibleItems = items.filter((row) => {
+    if (initialOfferingId && row.offeringId !== initialOfferingId) return false;
+    if (initialHirerId && row.hirerId !== initialHirerId) return false;
+    return true;
+  });
+
   return (
     <div className="flex min-h-screen flex-col bg-bg">
       <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-wh/95 px-4 py-3 backdrop-blur-md">
@@ -84,7 +94,7 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
 
       <div className="flex-1 overflow-y-auto px-4 py-4 pb-8">
         {loading ? (
-          <p className="text-center font-body text-sm text-i2 py-8">Loading...</p>
+          <p className="py-8 text-center font-body text-sm text-i2">Loading...</p>
         ) : error ? (
           <div className="rounded-2xl border border-neg/30 bg-wh px-4 py-6 text-center shadow-sm">
             <p className="font-body text-sm text-neg">{error}</p>
@@ -92,25 +102,38 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
               Try again
             </Button>
           </div>
-        ) : items.length === 0 ? (
+        ) : visibleItems.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-line bg-wh px-6 py-12 text-center shadow-sm"
           >
             <Heart className="mb-3 size-12 text-a50/30" strokeWidth={1.5} />
-            <p className="font-brand text-base font-bold text-i0">No interest yet</p>
+            <p className="font-brand text-base font-bold text-i0">
+              {items.length === 0 ? 'No interest yet' : 'This interest could not be found'}
+            </p>
             <p className="mt-2 max-w-xs font-body text-sm leading-relaxed text-i2">
-              When clients tap "Interested" on your service offerings, they will appear here.
+              {items.length === 0
+                ? 'When clients tap "Interested" on your service offerings, they will appear here.'
+                : 'It may have been removed or already cleared from your interest inbox.'}
             </p>
           </motion.div>
         ) : (
           <ul className="space-y-3">
-            {items.map((row) => (
+            {visibleItems.map((row) => {
+              const isHighlighted =
+                (!!initialOfferingId && row.offeringId === initialOfferingId) ||
+                (!!initialHirerId && row.hirerId === initialHirerId);
+
+              return (
               <motion.li
                 key={`${row.offeringId}-${row.hirerId}`}
                 layout
-                className="bg-wh border border-line rounded-[24px] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-md transition-all flex flex-col gap-3.5"
+                className={`rounded-[24px] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-md transition-all flex flex-col gap-3.5 ${
+                  isHighlighted
+                    ? 'bg-a10/40 border-2 border-a50/35'
+                    : 'bg-wh border border-line'
+                }`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3.5 min-w-0">
@@ -141,7 +164,8 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
                   </span>
                 </div>
               </motion.li>
-            ))}
+            );
+            })}
           </ul>
         )}
       </div>

@@ -40,7 +40,7 @@ function previewDateLine(b: BookingRecord): string {
 function bucketOf(b: BookingRecord): 'incoming' | 'active' | 'wip' | 'done' | 'archive' {
   const s = b.status;
   if (s === 'pending_worker' || s === 'pending') return 'incoming';
-  if (s === 'confirmed') return 'active';
+  if (s === 'confirmed' || s === 'check_in_pending') return 'active';
   if (s === 'in_progress') return 'wip';
   if (s === 'completed') return 'done';
   return 'archive';
@@ -144,7 +144,11 @@ export const WorkerJobDetailScreen: React.FC<WorkerJobDetailScreenProps> = ({
   }
 
   const titleText = isBooking ? 'Booking Details' : 'Application Details';
-  const subtitleText = isBooking ? 'Manage your schedule and work' : 'Track your applied job';
+  const subtitleText = isBooking
+    ? 'Confirmed or in-progress work request'
+    : application?.status === 'accepted'
+      ? 'Accepted application ready for coordination'
+      : 'Track where this job application stands';
 
   const sp = isBooking ? statusPresentation(booking!) : null;
   const asp = isApp ? applicationStatusPresentation(application!) : null;
@@ -224,7 +228,7 @@ export const WorkerJobDetailScreen: React.FC<WorkerJobDetailScreenProps> = ({
 
           <div className="space-y-1">
             <p className="font-body text-xs text-i3 font-bold uppercase tracking-wider">
-              {isBooking ? 'Client / Employer' : 'Employer'}
+              {isBooking ? 'Booking with' : 'Application for'}
             </p>
             <h4 className="font-brand font-black text-xl text-i0 leading-none">
               {clientDisplayName}

@@ -31,8 +31,7 @@ import { ClientPinVerifyModal } from './ClientPinVerifyModal';
 
 interface QRCheckinProps {
   profile: UserProfile;
-  jobId: string;
-  appointmentId: string;
+  bookingId: string;
   type: 'start' | 'complete';
   expectedLocation?: { lat: number; lng: number };
   onSuccess: (checkInData: CheckInData) => void;
@@ -66,16 +65,14 @@ function generatePIN(): string {
  * Build QR code payload with expiration
  */
 function buildQRPayload(
-  jobId: string,
-  appointmentId: string,
+  bookingId: string,
   userId: string,
   type: string,
   pin: string,
   expiresAt: number,
 ): string {
   return JSON.stringify({
-    jobId,
-    appointmentId,
+    bookingId,
     userId,
     type,
     pin,
@@ -104,8 +101,7 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
 
 export const QRCheckin: FC<QRCheckinProps> = ({
   profile,
-  jobId,
-  appointmentId,
+  bookingId,
   type,
   expectedLocation,
   onSuccess,
@@ -126,7 +122,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   const [proximityDistance, setProximityDistance] = useState<number | null>(null);
   const [proximityVerified, setProximityVerified] = useState(false);
 
-  const qrValue = buildQRPayload(jobId, appointmentId, profile.id, type, pin, expiresAt);
+  const qrValue = buildQRPayload(bookingId, profile.id, type, pin, expiresAt);
   const intervalRef = useRef<NodeJS.Timeout>();
 
   // Request GPS location on mount

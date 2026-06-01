@@ -12,21 +12,45 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 
+export type NotificationType =
+  | 'message'
+  | 'job_application'
+  | 'application_status'
+  | 'skill_interest'
+  | 'job_invitation'
+  | 'invitation_response'
+  | 'application_update'
+  | 'worker_interest';
+
+export type NotificationTargetScreen =
+  | 'chat'
+  | 'job-detail'
+  | 'worker-job-detail'
+  | 'skill-interest-inbox'
+  | 'job-invitations'
+  | 'sent-invitations';
+
+export interface NotificationMetadata {
+  conversationId?: string;
+  applicationId?: string;
+  jobId?: string;
+  senderId?: string;
+  senderName?: string;
+  offeringId?: string;
+  invitationId?: string;
+  invitationStatus?: 'pending' | 'accepted' | 'declined' | 'expired';
+  targetScreen?: NotificationTargetScreen;
+}
+
 export interface InAppNotification {
   id: string;
   userId: string;
-  type: 'message' | 'application_update' | 'worker_interest';
+  type: NotificationType;
   title: string;
   body: string;
   isRead: boolean;
   createdAt: any;
-  metadata: {
-    conversationId?: string;
-    applicationId?: string;
-    jobId?: string;
-    senderId?: string;
-    senderName?: string;
-  };
+  metadata: NotificationMetadata;
 }
 
 /**
@@ -97,10 +121,10 @@ export async function markAllNotificationsAsRead(
  */
 export async function createNotification(
   userId: string,
-  type: InAppNotification['type'],
+  type: NotificationType,
   title: string,
   body: string,
-  metadata: InAppNotification['metadata'],
+  metadata: NotificationMetadata,
 ): Promise<string> {
   const notificationsRef = collection(db, 'notifications');
   const docRef = await addDoc(notificationsRef, {

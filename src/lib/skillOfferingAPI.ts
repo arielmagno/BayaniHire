@@ -21,6 +21,7 @@ import {
 } from 'firebase/firestore';
 import type { SkillOffering } from '../types/matching';
 import { db } from './firebase';
+import { createNotification } from './notificationAPI';
 
 export type SkillOfferingDraft = {
   title: string;
@@ -256,11 +257,37 @@ export async function recordSkillOfferingInterest(
   hirerName: string,
 ): Promise<void> {
   const interestRef = doc(db, 'skillOfferings', offeringId, 'interests', hirerId);
+  const existingInterest = await getDoc(interestRef);
   await setDoc(interestRef, {
     hirerId,
     hirerName: hirerName.trim() || 'Client',
     createdAt: serverTimestamp(),
   });
+
+  // Only create a bell notification the first time the hirer expresses interest.
+  if (existingInterest.exists()) {
+    return;
+  }
+
+  try {
+    const offering = await getSkillOffering(offeringId);
+    if (!offering) return;
+
+    await createNotification(
+      offering.workerId,
+      'skill_interest',
+      'New Client Interest',
+      `${hirerName.trim() || 'A client'} is interested in your service offering "${offering.title}"`,
+      {
+        offeringId,
+        senderId: hirerId,
+        senderName: hirerName.trim() || 'Client',
+        targetScreen: 'skill-interest-inbox',
+      },
+    );
+  } catch (error) {
+    console.error('Failed to create skill interest notification:', error);
+  }
 }
 
 export async function getAllActiveSkillOfferings(): Promise<SkillOffering[]> {
@@ -313,4 +340,3 @@ export async function getSkillOffering(offeringId: string): Promise<SkillOfferin
     return null;
   }
 }
-

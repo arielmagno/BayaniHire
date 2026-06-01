@@ -393,20 +393,21 @@ export async function applyToJob(
       applicantsCount: currentCount + 1,
     });
 
-    // Real-time Notification Trigger: worker_interest
+    // Real-time notification for the hirer: a worker applied to their job.
     try {
       const applicantProfile = await getUserProfile(freelancerId);
       const applicantName = applicantProfile?.name || 'A skilled worker';
       await createNotification(
         jd.hirerId,
-        'worker_interest',
-        'New Worker Interest',
-        `${applicantName} is interested in your job post "${jd.title}"`,
+        'job_application',
+        'New Job Application',
+        `${applicantName} applied to your job post "${jd.title}"`,
         {
           applicationId: docRef.id,
           jobId,
           senderId: freelancerId,
           senderName: applicantName,
+          targetScreen: 'job-detail',
         }
       );
     } catch (err) {
@@ -596,13 +597,14 @@ export async function hireApplicantForJob(
   try {
     await createNotification(
       hiredFreelancerId,
-      'application_update',
+      'application_status',
       'Application Accepted',
       `Congratulations! You have been hired for the job: "${title}"`,
       {
         applicationId,
         jobId,
         senderId: hirerId,
+        targetScreen: 'worker-job-detail',
       }
     );
   } catch (err) {
@@ -621,13 +623,14 @@ export async function hireApplicantForJob(
     try {
       await createNotification(
         app.freelancerId,
-        'application_update',
+        'application_status',
         'Application Update',
         `Thank you for applying. Another worker was selected for: "${title}"`,
         {
           applicationId: app.applicationId,
           jobId,
           senderId: hirerId,
+          targetScreen: 'worker-job-detail',
         }
       );
     } catch (err) {
@@ -688,13 +691,14 @@ export async function rejectJobApplication(
   try {
     await createNotification(
       app.freelancerId as string,
-      'application_update',
+      'application_status',
       'Application Update',
       `Your application for "${title}" was not selected.`,
       {
         applicationId,
         jobId,
         senderId: hirerId,
+        targetScreen: 'worker-job-detail',
       }
     );
   } catch (err) {
@@ -807,4 +811,3 @@ export async function getJobApplication(applicationId: string): Promise<JobAppli
     throw error;
   }
 }
-

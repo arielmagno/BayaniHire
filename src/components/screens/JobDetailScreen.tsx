@@ -46,9 +46,9 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
   onCancel,
 }) => {
   const [showActions, setShowActions] = useState(false);
-  const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'accepted' | 'rejected'>(
-    'all',
-  );
+  const [filterStatus, setFilterStatus] = useState<
+    'all' | 'pending' | 'viewed' | 'shortlisted' | 'accepted' | 'rejected'
+  >('all');
 
   const filteredApplications = applications.filter((app) => {
     if (filterStatus === 'all') return true;
@@ -56,6 +56,8 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
   });
 
   const pendingCount = applications.filter((app) => app.status === 'pending').length;
+  const viewedCount = applications.filter((app) => app.status === 'viewed').length;
+  const shortlistedCount = applications.filter((app) => app.status === 'shortlisted').length;
   const acceptedCount = applications.filter((app) => app.status === 'accepted').length;
 
   const getStatusBadge = (status: JobPosting['status']) => {
@@ -76,7 +78,19 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
       case 'pending':
         return (
           <Badge variant="secondary" size="sm">
-            Pending
+            Applied
+          </Badge>
+        );
+      case 'viewed':
+        return (
+          <Badge variant="secondary" size="sm" className="bg-d5 text-d70">
+            Viewed
+          </Badge>
+        );
+      case 'shortlisted':
+        return (
+          <Badge variant="secondary" size="sm" className="bg-d5 text-d70">
+            Shortlisted
           </Badge>
         );
       case 'accepted':
@@ -86,7 +100,7 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
           </Badge>
         );
       case 'rejected':
-        return <Badge size="sm">Rejected</Badge>;
+        return <Badge size="sm">Declined</Badge>;
       case 'withdrawn':
         return <Badge size="sm">Withdrawn</Badge>;
     }
@@ -99,6 +113,19 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
       year: 'numeric',
     });
   };
+
+  const filterEmptyLabel =
+    filterStatus === 'pending'
+      ? 'applied'
+      : filterStatus === 'viewed'
+        ? 'viewed'
+        : filterStatus === 'shortlisted'
+          ? 'shortlisted'
+          : filterStatus === 'accepted'
+            ? 'accepted'
+            : filterStatus === 'rejected'
+              ? 'declined'
+              : 'all';
 
   return (
     <div className="min-h-screen bg-bg pb-32">
@@ -321,7 +348,7 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
               label: 'Applicants',
               value: applications.length,
               icon: <Users className="w-5 h-5 text-a50" />,
-              bg: 'bg-a5/40 border border-a20/35',
+              bg: 'bg-d5 border border-d20/35',
             },
             {
               label: 'Accepted',
@@ -366,7 +393,7 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
                 Applicants 👥
               </h3>
               <p className="font-body text-xs text-i2 font-semibold">
-                {applications.length} applied • {pendingCount} pending
+                {applications.length} total • {pendingCount} new to review
               </p>
             </div>
           </div>
@@ -375,9 +402,15 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
           <div className="flex gap-1.5 mb-5 overflow-x-auto pb-1.5 scrollbar-hide border-b border-line/35">
             {[
               { label: 'All', value: 'all' as const, count: applications.length },
-              { label: 'Pending', value: 'pending' as const, count: pendingCount },
+              { label: 'Applied', value: 'pending' as const, count: pendingCount },
+              { label: 'Viewed', value: 'viewed' as const, count: viewedCount },
+              { label: 'Shortlisted', value: 'shortlisted' as const, count: shortlistedCount },
               { label: 'Accepted', value: 'accepted' as const, count: acceptedCount },
-              { label: 'Rejected', value: 'rejected' as const },
+              {
+                label: 'Declined',
+                value: 'rejected' as const,
+                count: applications.filter((app) => app.status === 'rejected').length,
+              },
             ].map((filter) => (
               <button
                 key={filter.value}
@@ -407,7 +440,7 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
             <div className="text-center py-10">
               <Users className="w-10 h-10 text-i3/60 mx-auto mb-3" />
               <p className="text-xs font-semibold text-i3">
-                {filterStatus === 'all' ? 'No applicants yet' : `No ${filterStatus} applicants`}
+                {filterStatus === 'all' ? 'No applicants yet' : `No ${filterEmptyLabel} applicants`}
               </p>
             </div>
           ) : (
@@ -447,6 +480,9 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
                       </div>
                       <p className="text-[10px] font-semibold text-i3">
                         Applied {formatDate(application.appliedAt)}
+                        {application.viewedAt && application.status !== 'pending'
+                          ? ` • Reviewed ${formatDate(application.viewedAt)}`
+                          : ''}
                       </p>
                     </div>
                   </div>
@@ -472,7 +508,7 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
                     </div>
 
                     <div className="flex gap-1.5 w-full sm:w-auto shrink-0 justify-end">
-                      {application.status === 'pending' &&
+                      {['pending', 'viewed', 'shortlisted'].includes(application.status) &&
                         job.status === 'active' &&
                         !job.hiredFreelancerId && (
                         <>
@@ -483,7 +519,7 @@ export const JobDetailScreen: React.FC<JobDetailScreenProps> = ({
                             onClick={() => onRejectApplicant(application.id)}
                           >
                             <X className="w-3.5 h-3.5 mr-1 text-i3" />
-                            Reject
+                            Decline
                           </Button>
                           <Button
                             variant="outline"

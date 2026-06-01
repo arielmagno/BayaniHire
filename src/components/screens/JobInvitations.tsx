@@ -20,6 +20,7 @@ interface JobInvitationsProps {
   onAccept: (invitationId: string) => void;
   onDecline: (invitationId: string) => void;
   onViewDetails: (invitationId: string) => void;
+  highlightInvitationId?: string | null;
 }
 
 export const JobInvitations: React.FC<JobInvitationsProps> = ({
@@ -28,6 +29,7 @@ export const JobInvitations: React.FC<JobInvitationsProps> = ({
   onAccept,
   onDecline,
   onViewDetails,
+  highlightInvitationId,
 }) => {
   const [filter, setFilter] = useState<'all' | 'pending' | 'accepted' | 'declined'>('all');
 
@@ -117,7 +119,11 @@ export const JobInvitations: React.FC<JobInvitationsProps> = ({
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: -20 }}
-                  className="bg-wh rounded-2xl p-5 shadow-md hover:shadow-lg transition-shadow border border-transparent"
+                  className={`rounded-2xl p-5 shadow-md hover:shadow-lg transition-shadow border ${
+                    highlightInvitationId === invitation.id
+                      ? 'bg-a10/40 border-a50/35'
+                      : 'bg-wh border-transparent'
+                  }`}
                 >
                   {/* Header */}
                   <div className="flex items-start gap-3 mb-4">

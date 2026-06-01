@@ -25,7 +25,6 @@ import {
 } from '../../lib/bookingCalendarIcs';
 import {
   clientCompleteBookingLifecycle,
-  clientStartBookingLifecycle,
   completeWorkerBookingResponse,
 } from '../../lib/bookingChatNotifications';
 import { formatPHP } from '../../lib/utils';
@@ -38,20 +37,22 @@ function isPendingWorkerReview(b: BookingRecord): boolean {
 const MAX_COMPLETION_PHOTOS = 4;
 const FEEDBACK_MIN = 10;
 
-function statusLabelFil(status: BookingRecord['status']): { label: string; className: string } {
+function statusLabel(status: BookingRecord['status']): { label: string; className: string } {
   switch (status) {
     case 'confirmed':
-      return { label: 'Tinanggap', className: 'bg-pos/15 text-pos border-pos/30' };
+      return { label: 'Confirmed', className: 'bg-pos/15 text-pos border-pos/30' };
+    case 'check_in_pending':
+      return { label: 'Check-In Pending', className: 'bg-a50/15 text-a50 border-a50/35' };
     case 'in_progress':
-      return { label: 'Isinasagawa', className: 'bg-d10 text-d70 border-d30' };
+      return { label: 'In Progress', className: 'bg-d10 text-d70 border-d30' };
     case 'declined':
-      return { label: 'Tinanggihan', className: 'bg-neg/10 text-neg border-neg/25' };
+      return { label: 'Declined', className: 'bg-neg/10 text-neg border-neg/25' };
     case 'changes_requested':
-      return { label: 'Humiling ng binago', className: 'bg-a50/15 text-a50 border-a50/35' };
+      return { label: 'Changes Requested', className: 'bg-a50/15 text-a50 border-a50/35' };
     case 'cancelled':
-      return { label: 'Kinansela', className: 'bg-i0/10 text-i2 border-line' };
+      return { label: 'Cancelled', className: 'bg-i0/10 text-i2 border-line' };
     case 'completed':
-      return { label: 'Tapos na', className: 'bg-d10 text-d80 border-d30' };
+      return { label: 'Completed', className: 'bg-d10 text-d80 border-d30' };
     default:
       return { label: status, className: 'bg-i0/10 text-i2 border-line' };
   }
@@ -62,12 +63,14 @@ export interface BookingChatRequestCardProps {
   currentUserId: string;
   /** System line from the message (fallback if booking missing). */
   summaryLine?: string;
+  onOpenVerifiedStart?: (booking: BookingRecord) => Promise<void> | void;
 }
 
 export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
   bookingId,
   currentUserId,
   summaryLine,
+  onOpenVerifiedStart,
 }) => {
   const { refreshProfile } = useAuth();
   const [booking, setBooking] = useState<BookingRecord | null | undefined>(undefined);
@@ -129,7 +132,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
     return (
       <div className="flex w-full max-w-md items-center justify-center gap-2 rounded-2xl border border-d60/35 bg-wh px-4 py-6 shadow-sm">
         <Loader2 className="size-5 animate-spin text-d60" />
-        <span className="font-body text-sm text-i2">Nilo-load ang booking…</span>
+        <span className="font-body text-sm text-i2">Loading booking...</span>
       </div>
     );
   }
@@ -140,7 +143,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
         <div className="flex items-start gap-2">
           <Briefcase className="mt-0.5 size-4 shrink-0 text-d70" aria-hidden />
           <p className="text-left font-body text-sm leading-relaxed text-i0">
-            {summaryLine ?? 'Hindi mahanap ang booking.'}
+            {summaryLine ?? 'Booking not found.'}
           </p>
         </div>
       </div>
@@ -150,10 +153,10 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
   const viewerIsWorker = currentUserId === booking.workerId;
   const viewerIsClient = currentUserId === booking.clientId;
   const pending = isPendingWorkerReview(booking);
-  const st = statusLabelFil(booking.status);
+  const st = statusLabel(booking.status);
 
-  const calTitle = `BayaniHire · ${viewerIsWorker ? clientName || 'Booking' : 'Trabaho'}`;
-  const calDetails = `${booking.description}\n\nBayad: ${formatPHP(booking.totalSnapshot)}`;
+  const calTitle = `BayaniHire · ${viewerIsWorker ? clientName || 'Booking' : 'Work'}`;
+  const calDetails = `${booking.description}\n\nPayment: ${formatPHP(booking.totalSnapshot)}`;
 
   return (
     <div className="w-full max-w-md overflow-hidden rounded-2xl border-2 border-d60/35 bg-wh shadow-md">
@@ -168,8 +171,8 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
               {viewerIsWorker
                 ? `${clientName || 'Employer'}`
                 : viewerIsClient
-                  ? 'Ipinadala mo kay manggagawa'
-                  : 'Detalye'}
+                  ? 'Sent to worker'
+                  : 'Details'}
             </p>
           </div>
         </div>
@@ -181,7 +184,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
           </span>
         ) : (
           <span className="shrink-0 rounded-full border border-a50/40 bg-a50/10 px-2.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-a50">
-            Nakabinbin
+            Pending
           </span>
         )}
       </div>
@@ -205,14 +208,14 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
         ) : null}
 
         <div className="rounded-2xl border-2 border-d60/40 bg-d5/30 px-3 py-3">
-          <p className="font-brand text-xs font-bold uppercase tracking-wide text-d70">Iskedyul</p>
+          <p className="font-brand text-xs font-bold uppercase tracking-wide text-d70">Schedule</p>
           <p className="mt-1 font-brand text-base font-extrabold text-i0">
             {booking.bookingDateKeys.length > 0
               ? booking.bookingDateKeys.join(' · ')
-              : `${booking.bookingDays} araw`}
+              : `${booking.bookingDays} day${booking.bookingDays === 1 ? '' : 's'}`}
           </p>
           <p className="mt-1 text-sm font-semibold text-d70">
-            Oras: {booking.timeSlotLabel || '—'}
+            Time: {booking.timeSlotLabel || '—'}
             {schedule
               ? ` · ${schedule.start.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
               : null}
@@ -252,7 +255,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                   className="inline-flex flex-1 min-w-[8rem] items-center justify-center gap-2 rounded-xl bg-d60 px-3 py-2.5 font-body text-xs font-bold text-wh hover:bg-d70"
                 >
                   <CalendarDays className="size-4 shrink-0 text-wh" />
-                  I-download (.ics)
+                  Download (.ics)
                 </button>
               </>
             ) : null}
@@ -260,7 +263,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
         </div>
 
         <div className="flex items-baseline justify-between gap-3 rounded-xl border border-g30/50 bg-g10/40 px-3 py-2.5">
-          <span className="text-xs font-bold uppercase tracking-wide text-i2">Kasunduang bayad</span>
+          <span className="text-xs font-bold uppercase tracking-wide text-i2">Agreed Payment</span>
           <span className="font-brand text-xl font-extrabold text-a50">{formatPHP(booking.totalSnapshot)}</span>
         </div>
 
@@ -275,33 +278,36 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
       {/* Read-only lifecycle (worker sees employer-driven progress only) */}
       {!pending && viewerIsWorker && booking.status !== 'declined' && booking.status !== 'changes_requested' ? (
         <div className="mx-4 mb-3 rounded-xl border border-line bg-bg px-3 py-2.5 font-body text-xs text-i2">
-          <p className="font-bold text-i0 text-sm">Progreso ng trabaho</p>
+          <p className="font-bold text-i0 text-sm">Work Progress</p>
           <ul className="mt-2 list-disc space-y-1.5 pl-4 text-i1">
             {booking.status === 'confirmed' && !booking.jobStartedAt ? (
-              <li>Tinanggap na ang booking. Maghihintay sa employer na simulan ang trabaho.</li>
+              <li>The booking is confirmed. Waiting for the client to start the work.</li>
+            ) : null}
+            {booking.status === 'check_in_pending' ? (
+              <li>Verified start has been opened. Complete QR check-in to move this work into progress.</li>
             ) : null}
             {booking.jobStartedAt ? (
-              <li>Nagsimula ang employer: {booking.jobStartedAt.toDate().toLocaleString()}</li>
+              <li>Started by client: {booking.jobStartedAt.toDate().toLocaleString()}</li>
             ) : booking.status === 'in_progress' ? (
-              <li>Isinasagawa ang trabaho…</li>
+              <li>Work is currently in progress.</li>
             ) : null}
             {booking.jobCompletedAt ? (
-              <li>Itinapos ng employer: {booking.jobCompletedAt.toDate().toLocaleString()}</li>
+              <li>Completed by client: {booking.jobCompletedAt.toDate().toLocaleString()}</li>
             ) : null}
             {booking.status === 'completed' ? (
               <li className="font-semibold text-pos">
-                ✓ Tapos na — real-time na lumalabas dito ang feedback ng employer.
+                Completed — the client's feedback appears here in real time.
               </li>
             ) : null}
           </ul>
           {booking.status === 'completed' ? (
             <div className="mt-4 space-y-3 rounded-2xl border-2 border-pos/35 bg-wh px-3 py-3 text-i0">
               <p className="font-brand text-xs font-bold uppercase tracking-wide text-d70">
-                Feedback ng employer (live)
+                Client Feedback
               </p>
               {booking.completionRating != null ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-0.5" aria-label={`Rating ${booking.completionRating} sa 5`}>
+                  <div className="flex items-center gap-0.5" aria-label={`Rating ${booking.completionRating} out of 5`}>
                     {Array.from({ length: 5 }, (_, i) => (
                       <Star
                         key={i}
@@ -316,26 +322,26 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                   <span className="font-brand text-lg font-extrabold text-i0">{booking.completionRating}/5</span>
                 </div>
               ) : (
-                <p className="text-sm text-i2">Walang naitalang rating (lumang booking).</p>
+                <p className="text-sm text-i2">No rating was recorded for this older booking.</p>
               )}
               {booking.wouldRehireWorker != null ? (
                 <p className="rounded-xl bg-d5 px-3 py-2 font-body text-sm font-semibold text-i0">
-                  {booking.wouldRehireWorker ? '✓ Gusto ka nilang i-rehire sa susunod.' : '· Hindi muna ire-rehire sa ngayon.'}
+                  {booking.wouldRehireWorker ? 'Client would hire you again.' : 'Client would not rehire at this time.'}
                 </p>
               ) : null}
               {booking.completionFeedback?.trim() ? (
                 <div>
-                  <p className="text-[10px] font-bold uppercase text-i2">Komento</p>
+                  <p className="text-[10px] font-bold uppercase text-i2">Comment</p>
                   <p className="mt-1 whitespace-pre-wrap font-body text-sm leading-relaxed text-i1">
                     {booking.completionFeedback}
                   </p>
                 </div>
               ) : booking.completionRating != null ? null : (
-                <p className="text-sm text-i2">Walang komento na naitala.</p>
+                <p className="text-sm text-i2">No comment was recorded.</p>
               )}
               {booking.completionPhotoURLs && booking.completionPhotoURLs.length > 0 ? (
                 <div>
-                  <p className="mb-2 text-[10px] font-bold uppercase text-i2">Larawan pagkatapos</p>
+                  <p className="mb-2 text-[10px] font-bold uppercase text-i2">Completion Photos</p>
                   <div className="grid grid-cols-2 gap-2">
                     {booking.completionPhotoURLs.map((url) => (
                       <div key={url} className="overflow-hidden rounded-xl border border-line bg-bg">
@@ -348,15 +354,14 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
             </div>
           ) : null}
           <p className="mt-3 text-[11px] leading-relaxed text-i3">
-            Ikaw bilang manggagawa: read-only ang progress dito. Ang employer lamang ang makakapagsimula at magpo-proseso ng
-            trabaho.
+            As the worker, this progress view is read-only. Only the client can start and complete the work lifecycle.
           </p>
         </div>
       ) : null}
 
       {!pending && viewerIsClient && booking.status === 'completed' ? (
         <div className="mx-4 mb-3 rounded-2xl border-2 border-d60/30 bg-d5/40 px-3 py-3 font-body">
-          <p className="font-brand text-xs font-bold uppercase tracking-wide text-d70">Iyong submission</p>
+          <p className="font-brand text-xs font-bold uppercase tracking-wide text-d70">Your Submission</p>
           {booking.completionRating != null ? (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-0.5">
@@ -374,7 +379,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
           ) : null}
           {booking.wouldRehireWorker != null ? (
             <p className="mt-2 text-sm font-semibold text-i0">
-              Rehire: {booking.wouldRehireWorker ? 'Oo' : 'Hindi'}
+              Rehire: {booking.wouldRehireWorker ? 'Yes' : 'No'}
             </p>
           ) : null}
           {booking.completionFeedback?.trim() ? (
@@ -393,7 +398,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
       {!pending && booking.workerMessage?.trim() ? (
         <div className="mx-4 mb-3 rounded-xl border border-line bg-bg px-3 py-2">
           <p className="font-body text-[10px] font-bold uppercase tracking-wide text-i2">
-            Mensahe mula sa manggagawa
+            Message from Worker
           </p>
           <p className="mt-1 whitespace-pre-wrap font-body text-sm text-i0">{booking.workerMessage}</p>
         </div>
@@ -401,12 +406,12 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
 
       {pending && viewerIsClient ? (
         <div className="mx-4 mb-3 rounded-xl border border-d30 bg-d10 px-3 py-2 font-body text-sm text-i1">
-          Iniintay ang sagot ng manggagawa. Puwede rin nila itong sagutan mula sa <strong>Mga booking papasok</strong>.
+          Waiting for the worker's response. They can also reply from <strong>Incoming Bookings</strong>.
         </div>
       ) : null}
 
       {/* Employer: start + complete (only after worker accepted) */}
-      {!pending && viewerIsClient && booking.status === 'confirmed' ? (
+      {!pending && viewerIsClient && (booking.status === 'confirmed' || booking.status === 'check_in_pending') ? (
         <div className="border-t border-line bg-bg px-4 py-4">
           {error ? <p className="mb-2 text-sm font-medium text-neg">{error}</p> : null}
           <button
@@ -415,14 +420,16 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
             onClick={() => {
               setError(null);
               setBusy(true);
-              void clientStartBookingLifecycle(booking.id ?? bookingId, currentUserId)
-                .catch((e) => setError(e instanceof Error ? e.message : 'Hindi na-save.'))
+              void Promise.resolve(onOpenVerifiedStart?.(booking))
+                .catch((e) => setError(e instanceof Error ? e.message : 'Could not save changes.'))
                 .finally(() => setBusy(false));
             }}
             className="flex w-full items-center justify-center gap-2 rounded-2xl bg-a50 py-3 font-body text-sm font-bold text-wh disabled:opacity-50 hover:bg-a60"
           >
             {busy ? <Loader2 className="size-5 animate-spin" /> : <Briefcase className="size-5" />}
-            Simulan ang trabaho
+            {booking.status === 'check_in_pending'
+              ? 'Open Verified Check-In'
+              : 'Start Work with Verified Check-In'}
           </button>
         </div>
       ) : null}
@@ -442,15 +449,15 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
               className="flex w-full min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-pos py-3.5 font-body text-base font-bold text-wh disabled:opacity-50 shadow-md"
             >
               <CheckCircle2 className="size-6" aria-hidden />
-              Markahan bilang tapos na
+              Mark as Complete
             </button>
           ) : (
             <>
               <p className="font-brand text-base font-bold text-i0 leading-snug">
-                Bago tuluyang markahan na tapos: magbigay ng feedback sa manggagawa
+                Before completing the work, leave feedback for the worker
               </p>
               <div>
-                <label className="font-body text-sm font-bold text-i0">Bituin (1–5) *</label>
+                <label className="font-body text-sm font-bold text-i0">Rating (1–5) *</label>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button
@@ -462,7 +469,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                           ? 'border-g50 bg-g10 text-g60'
                           : 'border-line bg-wh text-i2 hover:border-d60'
                       }`}
-                      aria-label={`${n} bituin`}
+                      aria-label={`${n} stars`}
                     >
                       {n}
                     </button>
@@ -470,20 +477,20 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                 </div>
               </div>
               <div>
-                <label className="font-body text-sm font-bold text-i0">Feedback / komento *</label>
+                <label className="font-body text-sm font-bold text-i0">Feedback *</label>
                 <textarea
                   value={completionFeedback}
                   onChange={(e) => setCompletionFeedback(e.target.value)}
                   rows={4}
                   maxLength={2000}
                   disabled={busy}
-                  placeholder={`Hal. Maayos ang trabaho, nasa oras, malinis. (Hindi bababa sa ${FEEDBACK_MIN} letra)`}
+                  placeholder={`Example: Great work, on time, and very professional. (Minimum ${FEEDBACK_MIN} characters)`}
                   className="mt-2 w-full resize-none rounded-2xl border-2 border-line bg-wh px-3 py-3 font-body text-base outline-none focus:border-d60 disabled:opacity-60"
                 />
                 <p className="mt-1 text-xs text-i3">{completionFeedback.trim().length} / 2000</p>
               </div>
               <div>
-                <p className="font-body text-sm font-bold text-i0">Gusto mo bang i-rehire sila sa susunod? *</p>
+                <p className="font-body text-sm font-bold text-i0">Would you hire this worker again? *</p>
                 <div className="mt-2 grid grid-cols-2 gap-3">
                   <button
                     type="button"
@@ -495,7 +502,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                         : 'border-line bg-wh text-i1 hover:border-pos/50'
                     }`}
                   >
-                    Oo
+                    Yes
                   </button>
                   <button
                     type="button"
@@ -507,14 +514,14 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                         : 'border-line bg-wh text-i1 hover:border-i2/40'
                     }`}
                   >
-                    Hindi
+                    No
                   </button>
                 </div>
               </div>
               <div>
                 <p className="flex items-center gap-2 font-body text-sm font-bold text-i0">
                   <Camera className="size-5 text-d60" aria-hidden />
-                  Larawan pagkatapos (opsyonal, hanggang {MAX_COMPLETION_PHOTOS})
+                  Completion Photos (optional, up to {MAX_COMPLETION_PHOTOS})
                 </p>
                 <input
                   type="file"
@@ -539,7 +546,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                           disabled={busy}
                           onClick={() => setCompletionFiles((prev) => prev.filter((_, j) => j !== i))}
                         >
-                          Alisin
+                          Remove
                         </button>
                       </li>
                     ))}
@@ -556,7 +563,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                   }}
                   className="min-h-[48px] rounded-2xl border-2 border-line bg-wh font-body text-base font-semibold text-i0"
                 >
-                  Kanselahin
+                  Cancel
                 </button>
                 <button
                   type="button"
@@ -565,15 +572,15 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                     setError(null);
                     const fb = completionFeedback.trim();
                     if (fb.length < FEEDBACK_MIN) {
-                      setError(`Kailangan ng feedback (${FEEDBACK_MIN}+ na letra).`);
+                      setError(`Feedback must be at least ${FEEDBACK_MIN} characters.`);
                       return;
                     }
                     if (completionRating < 1 || completionRating > 5) {
-                      setError('Pumili ng rating 1–5.');
+                      setError('Choose a rating from 1 to 5.');
                       return;
                     }
                     if (wouldRehire === null) {
-                      setError('Piliin kung oo o hindi ang rehire.');
+                      setError('Select whether you would rehire this worker.');
                       return;
                     }
                     setBusy(true);
@@ -593,7 +600,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                         await refreshProfile();
                         setShowCompleteForm(false);
                       } catch (e) {
-                        setError(e instanceof Error ? e.message : 'Hindi na-save.');
+                        setError(e instanceof Error ? e.message : 'Could not save changes.');
                       } finally {
                         setBusy(false);
                       }
@@ -602,7 +609,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                   className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-pos py-3.5 font-body text-base font-bold text-wh shadow-md disabled:opacity-50"
                 >
                   {busy ? <Loader2 className="size-6 animate-spin" /> : <CheckCircle2 className="size-6" />}
-                  Kumpirmahin — tapos na ang trabaho
+                  Confirm Completion
                 </button>
               </div>
             </>
@@ -613,7 +620,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
       {pending && viewerIsWorker ? (
         <div className="border-t border-line bg-bg px-4 py-4">
           <label className="font-body text-[10px] font-bold uppercase text-i2">
-            Tala para sa employer (opsyonal)
+            Note for Client (optional)
           </label>
           <textarea
             value={note}
@@ -621,7 +628,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
             maxLength={500}
             rows={3}
             disabled={busy}
-            placeholder="Halimbawa: puwede bang ibang oras? O baguhin ang petsa…"
+            placeholder="Example: Can we adjust the time or update the schedule?"
             className="mt-2 w-full resize-none rounded-xl border-2 border-line bg-wh px-3 py-2 font-body text-sm outline-none focus:border-d60 disabled:opacity-60"
           />
           {error ? <p className="mt-2 text-sm font-medium text-neg">{error}</p> : null}
@@ -643,13 +650,13 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                     setNote('');
                     void refreshProfile();
                   })
-                  .catch((e) => setError(e instanceof Error ? e.message : 'Hindi na-save.'))
+                  .catch((e) => setError(e instanceof Error ? e.message : 'Could not save changes.'))
                   .finally(() => setBusy(false));
               }}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-pos py-3 font-body text-sm font-bold text-wh disabled:opacity-50"
             >
               {busy ? <Loader2 className="size-5 animate-spin" /> : <CheckCircle2 className="size-5" />}
-              Tanggapin ang booking
+              Accept Booking
             </button>
             <button
               type="button"
@@ -665,13 +672,13 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                   workerMessage: note,
                 })
                   .then(() => setNote(''))
-                  .catch((e) => setError(e instanceof Error ? e.message : 'Hindi na-save.'))
+                  .catch((e) => setError(e instanceof Error ? e.message : 'Could not save changes.'))
                   .finally(() => setBusy(false));
               }}
               className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-a50 py-3 font-body text-sm font-bold text-a50 disabled:opacity-50"
             >
               <MessageSquareWarning className="size-5" />
-              Humiling ng binago · bagong booking
+              Request Changes
             </button>
             <button
               type="button"
@@ -687,13 +694,13 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                   workerMessage: note,
                 })
                   .then(() => setNote(''))
-                  .catch((e) => setError(e instanceof Error ? e.message : 'Hindi na-save.'))
+                  .catch((e) => setError(e instanceof Error ? e.message : 'Could not save changes.'))
                   .finally(() => setBusy(false));
               }}
               className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-neg/40 py-3 font-body text-sm font-bold text-neg disabled:opacity-50"
             >
               <XCircle className="size-5" />
-              Tanggihan
+              Decline
             </button>
           </div>
         </div>

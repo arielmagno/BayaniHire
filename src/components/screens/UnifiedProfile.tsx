@@ -28,6 +28,7 @@ import {
   MapPin,
   MessageSquare,
   Plus,
+  Send,
   Settings,
   Shield,
   Sparkles,
@@ -40,6 +41,7 @@ import {
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useNotifications } from '../../context/NotificationsContext';
 import { calculateProfileCompletion } from '../../lib/authGuards';
 import {
   applyToggleToCalendar,
@@ -63,6 +65,7 @@ import {
   getClientInterestedOfferingIds,
   getSkillOffering,
 } from '../../lib/skillOfferingAPI';
+import { getSentInvitations } from '../../lib/invitationAPI';
 import { formatSkillOfferingRate } from '../../lib/skillOfferingFormat';
 import {
   addPortfolioItem,
@@ -74,6 +77,7 @@ import {
 import { cn, formatPHP } from '../../lib/utils';
 import {
   Certification,
+  JobInvitation,
   JobApplication,
   JobPosting,
   Match,
@@ -83,7 +87,6 @@ import {
   UserProfile,
 } from '../../types/matching';
 import { subscribeToMatches } from '../../lib/matchingAPI';
-import { subscribeToNotifications } from '../../lib/notificationAPI';
 import { Avatar, Badge, useErrorToast, useSuccessToast } from '../ui';
 import { StatsCard } from '../ui/GrabUI';
 import { CertificationFormModal } from './CertificationFormModal';
@@ -573,6 +576,8 @@ interface UnifiedProfileProps {
   onOpenSkillInterestInbox?: () => void;
   onViewJob?: (jobId: string) => void;
   onViewAllJobs?: () => void;
+  onViewSentInvitations?: () => void;
+  onInviteToJob?: () => void;
   onMessage?: () => void;
   onBook?: () => void;
   onViewEarnings?: (bookingId?: string) => void;
@@ -617,6 +622,8 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   onOpenSkillInterestInbox,
   onViewJob,
   onViewAllJobs,
+  onViewSentInvitations,
+  onInviteToJob,
   onMessage,
   onBook,
   onViewEarnings,
@@ -656,8 +663,9 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     Array<{ offering: SkillOffering; worker: UserProfile | null }>
   >([]);
   const [interestedOfferingsLoading, setInterestedOfferingsLoading] = useState(false);
+  const [sentInvitations, setSentInvitations] = useState<JobInvitation[]>([]);
   const [myMatches, setMyMatches] = useState<Match[]>([]);
-  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+  const { unreadCount: unreadNotificationsCount, openDrawer } = useNotifications();
 
   const [activeTab, setActiveTab] = useState<
     | 'overview'    // own-profile worker: merges dashboard + jobs
@@ -804,6 +812,14 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   >({});
   const [skillInterestSubmittingId, setSkillInterestSubmittingId] = useState<string | null>(null);
   const [skillInboxCount, setSkillInboxCount] = useState(0);
+  const sentInvitationSummary = useMemo(
+    () => ({
+      total: sentInvitations.length,
+      pending: sentInvitations.filter((invitation) => invitation.status === 'pending').length,
+      accepted: sentInvitations.filter((invitation) => invitation.status === 'accepted').length,
+    }),
+    [sentInvitations],
+  );
 
   const visitorPublicWorkSnapshots = useMemo(() => {
     return visitorPublicSnapshots.filter(
@@ -834,6 +850,27 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
       cancelled = true;
     };
   }, [isOwnProfile, isFreelancer, profile.id, onOpenSkillInterestInbox, activeTab]);
+
+  useEffect(() => {
+    if (!hirerOwnProfile || !profile.id) {
+      setSentInvitations([]);
+      return;
+    }
+
+    let cancelled = false;
+    void getSentInvitations(profile.id)
+      .then((rows) => {
+        if (!cancelled) setSentInvitations(rows);
+      })
+      .catch((error) => {
+        console.error('Failed to load sent invitations:', error);
+        if (!cancelled) setSentInvitations([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hirerOwnProfile, profile.id]);
 
   useEffect(() => {
     if (isOwnProfile && currentRole === 'freelancer' && activeTab === 'about') {
@@ -893,13 +930,13 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     }
 
     const wip = [...workerBookings]
-      .filter((b) => b.status === 'in_progress')
+      .filter((b) => b.status === 'check_in_pending' || b.status === 'in_progress')
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0))[0];
 
     if (wip) {
       const name = bookingEmployerNames[wip.clientId] ?? 'Employer';
       return {
-        title: 'Booking in progress',
+        title: wip.status === 'check_in_pending' ? 'Verified start in progress' : 'Booking in progress',
         subtitle: `${name} — tap to view details.`,
         kind: 'wip' as const,
         onOpen: () => onViewBookingDetail?.(wip, name),
@@ -1317,20 +1354,6 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     };
   }, [profile.id, isOwnProfile]);
 
-  // Load user's unread notifications count
-  useEffect(() => {
-    if (!profile.id || !isOwnProfile) return;
-
-    const unsubscribe = subscribeToNotifications(profile.id, (notifications) => {
-      const count = notifications.filter(n => !n.isRead).length;
-      setUnreadNotificationsCount(count);
-    });
-
-    return () => {
-      unsubscribe();
-    };
-  }, [profile.id, isOwnProfile]);
-
   // Load client's interested skill offerings (Feed interests)
   useEffect(() => {
     if (!profile.id || isFreelancer || !isOwnProfile) return;
@@ -1641,9 +1664,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
             >
               {isOwnProfile && profile.id && (
                 <button
-                  onClick={() => {
-                    window.dispatchEvent(new CustomEvent('open-notifications'));
-                  }}
+                  onClick={openDrawer}
                   type="button"
                   className="relative w-11 h-11 rounded-xl bg-white/20 hover:bg-white/35 shadow-[0_4px_14px_rgba(0,0,0,0.25)] border border-white/30 backdrop-blur-sm flex items-center justify-center transition-all cursor-pointer text-white"
                   aria-label="Notifications"
@@ -2421,6 +2442,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                     freelancerNextBooking={freelancerBookingNextReminder ?? undefined}
                     onOpenWorkerJobs={() => setActiveTab('overview')}
                     onViewAllJobs={onViewAllJobs}
+                    onViewSentInvitations={onViewSentInvitations}
                     onPostJob={onPostJob}
                     onViewEarnings={() => {
                       void onViewEarnings?.();
@@ -2431,6 +2453,14 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                     skillInterestInbox={
                       isFreelancer && onOpenSkillInterestInbox
                         ? { count: skillInboxCount, onOpen: onOpenSkillInterestInbox }
+                        : undefined
+                    }
+                    sentInvitationsSummary={
+                      hirerOwnProfile && onViewSentInvitations
+                        ? {
+                            ...sentInvitationSummary,
+                            onOpen: onViewSentInvitations,
+                          }
                         : undefined
                     }
                     myJobsSection={
@@ -2531,7 +2561,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                             workerBookings.forEach((b) => {
                               const s = b.status;
                               if (s === 'pending_worker' || s === 'pending') counts.pending++;
-                              else if (s === 'confirmed' || s === 'in_progress') counts.active++;
+                              else if (s === 'confirmed' || s === 'check_in_pending' || s === 'in_progress') counts.active++;
                               else if (s === 'completed') counts.completed++;
                             });
                             applications.forEach((app) => {
@@ -2577,7 +2607,10 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                         const b = item.data;
                                         const empName = bookingEmployerNames[b.clientId] ?? 'Employer';
                                         const isPending = b.status === 'pending_worker' || b.status === 'pending';
-                                        const isActive = b.status === 'confirmed' || b.status === 'in_progress';
+                                        const isActive =
+                                          b.status === 'confirmed' ||
+                                          b.status === 'check_in_pending' ||
+                                          b.status === 'in_progress';
                                         const isDone = b.status === 'completed';
                                         
                                         let statusBg = 'bg-bg text-i2 border-line/60';
@@ -2587,7 +2620,12 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                           statusLabel = 'Incoming';
                                         } else if (isActive) {
                                           statusBg = 'bg-pos-bg text-pos border-pos/40';
-                                          statusLabel = b.status === 'in_progress' ? 'WIP' : 'Scheduled';
+                                          statusLabel =
+                                            b.status === 'in_progress'
+                                              ? 'WIP'
+                                              : b.status === 'check_in_pending'
+                                                ? 'Check-In Pending'
+                                                : 'Scheduled';
                                         } else if (isDone) {
                                           statusBg = 'bg-pos-bg text-pos border-pos/40';
                                           statusLabel = 'Done';
@@ -4042,7 +4080,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                   type="button"
                   whileTap={{ scale: 0.97 }}
                   onClick={onSwipeToMatch || onBack}
-                  className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-a50 to-a60 text-wh font-body font-bold text-base shadow-lg hover:from-a60 hover:to-a70 transition-all animate-shimmer"
+                  className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl bg-gradient-to-r from-a50 to-a60 text-wh font-body font-bold text-base shadow-lg hover:from-a60 hover:to-a70 transition-all"
                   style={{ boxShadow: '0 8px 24px -4px rgba(255,95,31,0.45)' }}
                 >
                   <Sparkles className="w-5 h-5 flex-shrink-0 animate-pulse text-wh" />
@@ -4059,31 +4097,43 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                 )}
               </div>
             ) : (
-              <div className="flex gap-3">
-                {viewerCanBook ? (
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.97 }}
-                    onClick={onBook}
-                    className="flex-1 flex items-center justify-center gap-2 py-4 rounded-2xl bg-a50 text-wh font-body font-bold text-base shadow-lg hover:bg-a60 active:bg-a60 transition-colors"
-                    style={{ boxShadow: '0 8px 24px -4px rgba(255,95,31,0.45)' }}
-                  >
-                    <Briefcase className="w-5 h-5 flex-shrink-0" />
-                    Book Now
-                  </motion.button>
-                ) : null}
+              <div className="space-y-2">
+                <div className="flex gap-3">
+                  {onInviteToJob ? (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => void onInviteToJob?.()}
+                      className="flex-1 flex items-center justify-center gap-2 py-4 rounded-2xl bg-a50 text-wh font-body font-bold text-base shadow-lg hover:bg-a60 active:bg-a60 transition-colors"
+                      style={{ boxShadow: '0 8px 24px -4px rgba(255,95,31,0.45)' }}
+                    >
+                      <Send className="w-5 h-5 flex-shrink-0" />
+                      Invite to Job
+                    </motion.button>
+                  ) : null}
+                  {viewerCanBook ? (
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      onClick={onBook}
+                      className={cn(
+                        'flex items-center justify-center gap-2 py-4 rounded-2xl border-2 border-d60 text-d60 font-body font-bold text-base hover:bg-d5 transition-colors',
+                        onInviteToJob ? 'flex-1' : 'w-full',
+                      )}
+                    >
+                      <Briefcase className="w-5 h-5 flex-shrink-0" />
+                      Book Now
+                    </motion.button>
+                  ) : null}
+                </div>
                 {onMessage && (
-                  <motion.button
+                  <button
                     type="button"
-                    whileTap={{ scale: 0.97 }}
                     onClick={() => void onMessage?.()}
-                    className={`flex items-center justify-center gap-2 py-4 rounded-2xl border-2 border-d60 text-d60 font-body font-bold text-base hover:bg-d5 transition-colors ${
-                      viewerCanBook ? 'flex-1' : 'w-full'
-                    }`}
+                    className="w-full text-center font-body text-sm font-bold text-d60 hover:text-d70 active:underline py-1"
                   >
-                    <MessageSquare className="w-5 h-5 flex-shrink-0" />
-                    Message
-                  </motion.button>
+                    Message first instead
+                  </button>
                 )}
               </div>
             )}

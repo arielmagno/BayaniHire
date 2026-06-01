@@ -8,8 +8,15 @@ export type BookingMessageEvent =
   | 'booking_confirmed'
   | 'booking_declined'
   | 'booking_changes_requested'
+  | 'booking_check_in_pending'
   | 'booking_started'
   | 'booking_completed';
+
+export type JobInvitationEvent =
+  | 'job_invitation_sent'
+  | 'job_application_received'
+  | 'job_application_accepted'
+  | 'job_application_rejected';
 
 export interface Message {
   id: string;
@@ -20,13 +27,16 @@ export interface Message {
   timestamp: Date;
   read: boolean;
   readAt?: Date;
-  type: 'text' | 'system' | 'location' | 'rate-offer' | 'image';
+  type: 'text' | 'system' | 'location' | 'rate-offer' | 'image' | 'job-invitation' | 'job-application';
   metadata?: {
     imageUrl?: string;
     jobId?: string;
     invitationId?: string;
     bookingId?: string;
     bookingEvent?: BookingMessageEvent;
+    jobInvitationEvent?: JobInvitationEvent;
+    jobPostIds?: string[]; // For job invitations (up to 3)
+    applicationId?: string;
     location?: { lat: number; lng: number; address: string };
     amount?: number;
     status?: 'pending' | 'accepted' | 'declined';
@@ -59,6 +69,8 @@ export interface Conversation {
   };
   createdAt: Date;
   updatedAt: Date;
+  unmatchedBy?: string[]; // User IDs who have unmatched (one-sided)
+  blockedMessaging?: boolean; // True if unmatched by either party
 }
 
 export interface UserPresence {
@@ -82,7 +94,7 @@ export interface MessageUI {
   sender: 'me' | 'them' | 'system';
   timestamp: string;
   read?: boolean;
-  type?: 'text' | 'system' | 'rate-offer' | 'location' | 'project-brief' | 'photo';
+  type?: 'text' | 'system' | 'rate-offer' | 'location' | 'project-brief' | 'photo' | 'job-invitation' | 'job-application';
   metadata?: {
     imageUrl?: string;
     amount?: number;
@@ -92,6 +104,9 @@ export interface MessageUI {
     invitationId?: string;
     bookingId?: string;
     bookingEvent?: BookingMessageEvent;
+    jobInvitationEvent?: JobInvitationEvent;
+    jobPostIds?: string[];
+    applicationId?: string;
     location?: {
       lat: number;
       lng: number;

@@ -11,6 +11,15 @@ import {
   Flame,
   Monitor,
   Laptop,
+  TrendingUp,
+  DollarSign,
+  Zap,
+  Award,
+  AlertCircle,
+  Building2,
+  Filter,
+  Users,
+  ArrowUpDown,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
@@ -37,11 +46,16 @@ interface FeedViewProps {
   browseOnlyMode?: boolean;
 }
 
-const CIRCLE_CATEGORIES = [
-  { id: 'featured', label: 'Featured', icon: Star, bg: 'bg-[#EBF9F7]', text: 'text-d60', activeBorder: 'border-d60' },
-  { id: 'limited-time', label: 'Limited-Time', icon: Clock, bg: 'bg-[#E8F0FE]', text: 'text-blue-500', activeBorder: 'border-blue-500' },
-  { id: 'popular', label: 'Popular', icon: Flame, bg: 'bg-[#FFEBEB]', text: 'text-[#FF5F1F]', activeBorder: 'border-[#FF5F1F]' },
-  { id: 'remote', label: 'Remote', icon: Monitor, bg: 'bg-[#F3E8FF]', text: 'text-[#9333EA]', activeBorder: 'border-[#9333EA]' },
+const QUICK_FILTERS = [
+  { id: 'posted-recently', label: 'Recent', icon: Clock, bg: 'bg-[#E8F0FE]', text: 'text-blue-600', activeBorder: 'border-blue-600' },
+  { id: 'popular', label: 'Popular', icon: Flame, bg: 'bg-[#FFEBEB]', text: 'text-a50', activeBorder: 'border-a50' },
+  { id: 'near-me', label: 'Near Me', icon: MapPin, bg: 'bg-[#EBF9F7]', text: 'text-d60', activeBorder: 'border-d60' },
+  { id: 'budget-friendly', label: 'Budget', icon: DollarSign, bg: 'bg-[#FFF4E6]', text: 'text-g50', activeBorder: 'border-g50' },
+  { id: 'quick-gigs', label: 'Quick', icon: Zap, bg: 'bg-[#FFF0F5]', text: 'text-[#FF6B9D]', activeBorder: 'border-[#FF6B9D]' },
+  { id: 'top-rated', label: 'Top Rated', icon: Award, bg: 'bg-[#FFFAEB]', text: 'text-[#F59E0B]', activeBorder: 'border-[#F59E0B]' },
+  { id: 'urgent', label: 'Urgent', icon: AlertCircle, bg: 'bg-[#FEE2E2]', text: 'text-neg', activeBorder: 'border-neg' },
+  { id: 'remote-only', label: 'Remote', icon: Monitor, bg: 'bg-[#F3E8FF]', text: 'text-[#9333EA]', activeBorder: 'border-[#9333EA]' },
+  { id: 'full-time', label: 'Full-Time', icon: Building2, bg: 'bg-[#E0F2FE]', text: 'text-[#0284C7]', activeBorder: 'border-[#0284C7]' },
 ];
 
 export const FeedView: React.FC<FeedViewProps> = ({
@@ -60,8 +74,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
   // States for search and interactive filters
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearchFocus, setActiveSearchFocus] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'for-you' | 'all'>('for-you');
+  const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'for-you' | 'all'>('all');
+  const [sortBy, setSortBy] = useState<'recent' | 'price-low' | 'price-high' | 'distance' | 'rating'>('recent');
 
   // Track client's interested offering IDs or worker's applied job IDs locally
   const [myInterestedOfferingIds, setMyInterestedOfferingIds] = useState<Set<string>>(new Set());
@@ -121,11 +136,11 @@ export const FeedView: React.FC<FeedViewProps> = ({
     loadFeedData();
   }, [isClient, currentUser?.id, isGuest]);
 
-  const handleCategoryClick = (categoryId: string) => {
-    if (selectedCategory === categoryId) {
-      setSelectedCategory(null);
+  const handleFilterClick = (filterId: string) => {
+    if (selectedFilter === filterId) {
+      setSelectedFilter(null);
     } else {
-      setSelectedCategory(categoryId);
+      setSelectedFilter(filterId);
     }
   };
 
@@ -241,7 +256,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
     }
   }, [isClient, offerings, jobs, profileModels, userLocation, passedUserIds]);
 
-  // Interactive filtering logic based on Search, Circular Categories, and Tabs
+  // Interactive filtering and sorting logic
   const feedItems = useMemo(() => {
     let list = [...rawFeedItems];
 
@@ -257,18 +272,61 @@ export const FeedView: React.FC<FeedViewProps> = ({
       );
     }
 
-    // 2. Filter by Circular Categories
-    if (selectedCategory) {
-      if (selectedCategory === 'featured') {
-        list = list.filter((item) => item.posterRating >= 4.0 || item.posterVerified);
-      } else if (selectedCategory === 'limited-time') {
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - 30);
-        list = list.filter((item) => item.postedAtDate >= cutoff);
-      } else if (selectedCategory === 'popular') {
-        list = list.filter((item) => item.posterRating >= 4.5);
-      } else if (selectedCategory === 'remote') {
-        list = list.filter((item) => item.isRemote);
+    // 2. Filter by Quick Filters
+    if (selectedFilter) {
+      const now = new Date();
+      const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
+      const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+      switch (selectedFilter) {
+        case 'posted-recently':
+          list = list.filter((item) => item.postedAtDate >= threeDaysAgo);
+          break;
+        case 'popular':
+          list = list.filter((item) => item.posterRating >= 4.5);
+          break;
+        case 'near-me':
+          list = list.filter((item) => item.distance <= 10); // Within 10km
+          break;
+        case 'budget-friendly':
+          list = list.filter((item) => {
+            if (item.type === 'offering') {
+              return item.rate && item.rate <= 300; // ₱300/hr or less
+            } else {
+              return item.budgetMax && item.budgetMax <= 5000; // ₱5000 or less
+            }
+          });
+          break;
+        case 'quick-gigs':
+          list = list.filter((item) => {
+            const titleLower = item.title.toLowerCase();
+            return (
+              titleLower.includes('quick') ||
+              titleLower.includes('urgent') ||
+              titleLower.includes('same day') ||
+              titleLower.includes('asap')
+            );
+          });
+          break;
+        case 'top-rated':
+          list = list.filter((item) => item.posterRating >= 4.8 || item.posterVerified);
+          break;
+        case 'urgent':
+          list = list.filter((item) => item.postedAtDate >= sevenDaysAgo);
+          break;
+        case 'remote-only':
+          list = list.filter((item) => item.isRemote);
+          break;
+        case 'full-time':
+          list = list.filter((item) => {
+            const descLower = item.description.toLowerCase();
+            return (
+              descLower.includes('full-time') ||
+              descLower.includes('full time') ||
+              descLower.includes('permanent')
+            );
+          });
+          break;
       }
     }
 
@@ -286,9 +344,35 @@ export const FeedView: React.FC<FeedViewProps> = ({
       }
     }
 
-    // Sort by distance as default
-    return list.sort((a, b) => a.distance - b.distance);
-  }, [rawFeedItems, searchQuery, selectedCategory, activeTab, currentUser]);
+    // 4. Apply Sorting
+    switch (sortBy) {
+      case 'recent':
+        list.sort((a, b) => b.postedAtDate.getTime() - a.postedAtDate.getTime());
+        break;
+      case 'price-low':
+        list.sort((a, b) => {
+          const aPrice = a.type === 'offering' ? (a.rate || 0) : (a.budgetMin || 0);
+          const bPrice = b.type === 'offering' ? (b.rate || 0) : (b.budgetMin || 0);
+          return aPrice - bPrice;
+        });
+        break;
+      case 'price-high':
+        list.sort((a, b) => {
+          const aPrice = a.type === 'offering' ? (a.rate || 0) : (a.budgetMax || a.budgetMin || 0);
+          const bPrice = b.type === 'offering' ? (b.rate || 0) : (b.budgetMax || b.budgetMin || 0);
+          return bPrice - aPrice;
+        });
+        break;
+      case 'distance':
+        list.sort((a, b) => a.distance - b.distance);
+        break;
+      case 'rating':
+        list.sort((a, b) => (b.posterRating || 0) - (a.posterRating || 0));
+        break;
+    }
+
+    return list;
+  }, [rawFeedItems, searchQuery, selectedFilter, activeTab, currentUser, sortBy]);
 
   // Handle Swipe matching + Firestore action
   const handleExpressInterest = async (item: FeedItemData) => {
@@ -408,27 +492,27 @@ export const FeedView: React.FC<FeedViewProps> = ({
           )}
         </div>
 
-        {/* Circular Categories List */}
-        <div className="flex gap-4 overflow-x-auto scrollbar-hide py-3 mt-2 px-1">
-          {CIRCLE_CATEGORIES.map((cat) => {
-            const isActive = selectedCategory === cat.id;
-            const Icon = cat.icon;
+        {/* Quick Filter Buttons */}
+        <div className="flex gap-3 overflow-x-auto scrollbar-hide py-3 mt-2 px-1">
+          {QUICK_FILTERS.map((filter) => {
+            const isActive = selectedFilter === filter.id;
+            const Icon = filter.icon;
             return (
               <button
-                key={cat.id}
+                key={filter.id}
                 type="button"
-                onClick={() => handleCategoryClick(cat.id)}
+                onClick={() => handleFilterClick(filter.id)}
                 className="flex-shrink-0 flex flex-col items-center gap-1.5 active:scale-95 transition-transform group cursor-pointer"
               >
                 <div
                   className={cn(
                     'w-12 h-12 rounded-full flex items-center justify-center shadow-xs transition-all border-2 border-transparent',
-                    cat.bg,
-                    cat.text,
-                    isActive ? cat.activeBorder + ' scale-105 shadow-md border-current' : 'group-hover:scale-102'
+                    filter.bg,
+                    filter.text,
+                    isActive ? filter.activeBorder + ' scale-105 shadow-md border-current' : 'group-hover:scale-102'
                   )}
                 >
-                  <Icon size={20} strokeWidth={2.2} />
+                  <Icon size={18} strokeWidth={2.5} />
                 </div>
                 <span
                   className={cn(
@@ -436,11 +520,42 @@ export const FeedView: React.FC<FeedViewProps> = ({
                     isActive ? 'font-bold text-i0' : 'font-medium text-i2'
                   )}
                 >
-                  {cat.label}
+                  {filter.label}
                 </span>
               </button>
             );
           })}
+        </div>
+
+        {/* Sort Options */}
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-2 mt-1 border-t border-line/30">
+          <div className="flex items-center gap-1.5 mr-1 flex-shrink-0">
+            <ArrowUpDown className="w-3.5 h-3.5 text-i3" />
+            <span className="font-body text-[10px] font-bold text-i2 uppercase tracking-wide">
+              Sort:
+            </span>
+          </div>
+          {[
+            { label: '🕐 Recent', value: 'recent' as const },
+            { label: '💰 Price: Low', value: 'price-low' as const },
+            { label: '💎 Price: High', value: 'price-high' as const },
+            { label: '📍 Near Me', value: 'distance' as const },
+            { label: '⭐ Top Rated', value: 'rating' as const },
+          ].map((option) => (
+            <motion.button
+              key={option.value}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setSortBy(option.value)}
+              className={cn(
+                'px-3 py-1.5 rounded-full font-body text-[11px] font-bold whitespace-nowrap transition-all flex-shrink-0',
+                sortBy === option.value
+                  ? 'bg-gradient-to-r from-d60 to-d50 text-white shadow-sm'
+                  : 'bg-wh border border-line text-i2 hover:bg-d5 hover:border-d60/30'
+              )}
+            >
+              {option.label}
+            </motion.button>
+          ))}
         </div>
 
         {/* Sub-Navigation Tabs */}

@@ -10,19 +10,7 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import {
-  AlertCircle,
-  CheckCircle,
-  Clock,
-  DollarSign,
-  MapPin,
-  MessageSquare,
-  Phone,
-  TrendingUp,
-  Users,
-  X,
-  Zap,
-} from 'lucide-react';
+import { AlertCircle, CheckCircle, Clock, DollarSign, MapPin, MessageSquare, Phone, TrendingUp, Users, X, Zap } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { formatPHP } from '../../lib/utils';
 import { JobApplication } from '../../types/matching';
@@ -34,7 +22,7 @@ interface ApplicationsTabProps {
   onViewJob?: (jobId: string) => void;
 }
 
-type FilterStatus = 'all' | 'active' | 'waiting' | 'accepted' | 'rejected';
+type FilterStatus = 'all' | 'pending' | 'viewed' | 'shortlisted' | 'accepted' | 'rejected';
 
 export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   applications,
@@ -46,31 +34,16 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
 
   // Filter applications based on selected status
   const filteredApplications = useMemo(() => {
-    switch (filter) {
-      case 'active':
-        return applications.filter(
-          (app) =>
-            app.status === 'pending' || app.status === 'viewed' || app.status === 'shortlisted',
-        );
-      case 'waiting':
-        return applications.filter((app) => app.status === 'pending');
-      case 'accepted':
-        return applications.filter((app) => app.status === 'accepted');
-      case 'rejected':
-        return applications.filter((app) => app.status === 'rejected');
-      default:
-        return applications;
-    }
+    if (filter === 'all') return applications;
+    return applications.filter((app) => app.status === filter);
   }, [applications, filter]);
 
   // Count for badges
   const counts = useMemo(() => {
     return {
-      active: applications.filter(
-        (app) =>
-          app.status === 'pending' || app.status === 'viewed' || app.status === 'shortlisted',
-      ).length,
-      waiting: applications.filter((app) => app.status === 'pending').length,
+      pending: applications.filter((app) => app.status === 'pending').length,
+      viewed: applications.filter((app) => app.status === 'viewed').length,
+      shortlisted: applications.filter((app) => app.status === 'shortlisted').length,
       accepted: applications.filter((app) => app.status === 'accepted').length,
       rejected: applications.filter((app) => app.status === 'rejected').length,
     };
@@ -105,9 +78,9 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         };
       default:
         return {
-          bg: 'bg-i5',
+          bg: 'bg-bg',
           text: 'text-i2',
-          border: 'border-i4',
+          border: 'border-line',
         };
     }
   };
@@ -131,17 +104,17 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   const getStatusText = (status: string) => {
     switch (status) {
       case 'accepted':
-        return 'HIRED ✅';
+        return 'Accepted';
       case 'viewed':
-        return 'EMPLOYER VIEWED 👁️';
+        return 'Viewed';
       case 'shortlisted':
-        return 'SHORTLISTED ⭐';
+        return 'Shortlisted';
       case 'pending':
-        return 'WAITING ⏳';
+        return 'Applied';
       case 'rejected':
-        return 'PASSED ❌';
+        return 'Declined';
       default:
-        return status.toUpperCase();
+        return status;
     }
   };
 
@@ -157,12 +130,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
     return 'Just now';
   };
 
-  const calculateDistance = (location: any) => {
-    // TODO: Use actual user location from context
-    // For now, return mock distance
-    return '2.3 km';
-  };
-
   return (
     <div className="space-y-5 pb-6">
       {/* Filter Pills - Elder-Friendly with Large Tap Targets */}
@@ -176,31 +143,43 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               : 'bg-white text-i2 border-2 border-line hover:border-d60'
           }`}
         >
-          🗂️ All ({applications.length})
+          All ({applications.length})
         </motion.button>
 
         <motion.button
           whileTap={{ scale: 0.95 }}
-          onClick={() => setFilter('active')}
+          onClick={() => setFilter('pending')}
           className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
-            filter === 'active'
+            filter === 'pending'
               ? 'bg-gradient-to-r from-d60 to-d50 text-white'
               : 'bg-white text-i2 border-2 border-line hover:border-d60'
           }`}
         >
-          🟢 Active {counts.active > 0 && `(${counts.active})`}
+          Applied {counts.pending > 0 && `(${counts.pending})`}
         </motion.button>
 
         <motion.button
           whileTap={{ scale: 0.95 }}
-          onClick={() => setFilter('waiting')}
+          onClick={() => setFilter('viewed')}
           className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
-            filter === 'waiting'
-              ? 'bg-gradient-to-r from-g50 to-g60 text-white'
-              : 'bg-white text-i2 border-2 border-line hover:border-g50'
+            filter === 'viewed'
+              ? 'bg-gradient-to-r from-d60 to-d50 text-white'
+              : 'bg-white text-i2 border-2 border-line hover:border-d60'
           }`}
         >
-          ⏳ Waiting {counts.waiting > 0 && `(${counts.waiting})`}
+          Viewed {counts.viewed > 0 && `(${counts.viewed})`}
+        </motion.button>
+
+        <motion.button
+          whileTap={{ scale: 0.95 }}
+          onClick={() => setFilter('shortlisted')}
+          className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
+            filter === 'shortlisted'
+              ? 'bg-gradient-to-r from-d60 to-d50 text-white'
+              : 'bg-white text-i2 border-2 border-line hover:border-d60'
+          }`}
+        >
+          Shortlisted {counts.shortlisted > 0 && `(${counts.shortlisted})`}
         </motion.button>
 
         <motion.button
@@ -212,7 +191,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               : 'bg-white text-i2 border-2 border-line hover:border-pos'
           }`}
         >
-          ✅ Hired {counts.accepted > 0 && `(${counts.accepted})`}
+          Accepted {counts.accepted > 0 && `(${counts.accepted})`}
         </motion.button>
 
         <motion.button
@@ -224,7 +203,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               : 'bg-white text-i2 border-2 border-line hover:border-neg'
           }`}
         >
-          ❌ Passed {counts.rejected > 0 && `(${counts.rejected})`}
+          Declined {counts.rejected > 0 && `(${counts.rejected})`}
         </motion.button>
       </div>
 
@@ -237,12 +216,12 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         >
           <Users className="w-16 h-16 text-i3 mx-auto mb-4" />
           <h3 className="text-xl font-brand font-bold text-i0 mb-2">
-            {filter === 'all' ? 'Wala pang applications' : `No ${filter} applications`}
+            {filter === 'all' ? 'No applications yet' : `No ${getStatusText(filter)} applications`}
           </h3>
           <p className="text-base text-i2">
             {filter === 'all'
-              ? 'Start swiping to find jobs!'
-              : 'Try changing the filter to see other applications'}
+              ? 'Review jobs and apply to start building your pipeline.'
+              : 'Try a different filter to review other application updates.'}
           </p>
         </motion.div>
       ) : (
@@ -315,9 +294,9 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                     <div className="flex items-center gap-3 bg-d10 p-4 rounded-xl">
                       <MapPin className="w-6 h-6 text-d60 flex-shrink-0" />
                       <div>
-                        <p className="text-sm text-i2 font-semibold">Distance</p>
+                        <p className="text-sm text-i2 font-semibold">Location</p>
                         <p className="text-base font-extrabold text-i0">
-                          {calculateDistance(app.location)}
+                          {app.location?.city || app.location?.address || 'To be confirmed'}
                         </p>
                       </div>
                     </div>
@@ -331,31 +310,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                       </div>
                     </div>
                   </div>
-
-                  {/* Applicant Position + Response Time - HIGHLIGHTED */}
-                  {(app.applicantPosition || app.estimatedResponseTime) && (
-                    <div className="bg-gradient-to-r from-a10 to-g10 rounded-xl p-4 mb-5 border-2 border-a50/20">
-                      <div className="flex items-center justify-between flex-wrap gap-3">
-                        {app.applicantPosition && app.totalApplicants && (
-                          <div className="flex items-center gap-2">
-                            <Users className="w-6 h-6 text-a50" />
-                            <span className="text-base font-extrabold text-i0">
-                              You're #{app.applicantPosition} out of {app.totalApplicants}{' '}
-                              applicants
-                            </span>
-                          </div>
-                        )}
-                        {app.estimatedResponseTime && (
-                          <div className="flex items-center gap-2">
-                            <Clock className="w-6 h-6 text-d60" />
-                            <span className="text-base font-bold text-i0">
-                              ~{app.estimatedResponseTime}h response
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
 
                   {/* Time Since Applied */}
                   <div className="flex items-center gap-2 mb-5 text-i3">
@@ -376,6 +330,17 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   {/* Action Buttons - EXTRA LARGE (56px height) */}
                   {app.status !== 'rejected' && (
                     <div className="grid grid-cols-2 gap-3">
+                      {app.status !== 'accepted' && onViewJob && (
+                        <motion.button
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => onViewJob(app.jobId)}
+                          className="col-span-2 py-4 bg-white border-2 border-line text-i1 rounded-xl font-extrabold text-base flex items-center justify-center gap-2"
+                        >
+                          <MapPin className="w-5 h-5" />
+                          Review Job Details
+                        </motion.button>
+                      )}
+
                       {/* Show Call button ONLY if accepted and phone available */}
                       {app.status === 'accepted' && app.employerPhone ? (
                         <>
@@ -405,7 +370,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                         <motion.button
                           whileTap={{ scale: 0.95 }}
                           onClick={() => onMessage && onMessage(app.employerId)}
-                          className="col-span-2 py-5 bg-gradient-to-r from-d60 to-d50 text-white rounded-xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-lg relative"
+                          className={`${app.status === 'accepted' ? 'col-span-1' : 'col-span-2'} py-5 bg-gradient-to-r from-d60 to-d50 text-white rounded-xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-lg relative`}
                         >
                           <MessageSquare className="w-6 h-6" />
                           Message Employer
@@ -432,10 +397,10 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                     <div className="mt-4 bg-gradient-to-r from-pos/10 to-g10 rounded-xl p-4 border-2 border-pos/20">
                       <div className="flex items-center gap-2 mb-2">
                         <TrendingUp className="w-5 h-5 text-pos" />
-                        <span className="text-sm font-extrabold text-pos">YOU GOT THE JOB!</span>
+                        <span className="text-sm font-extrabold text-pos">Ready for coordination</span>
                       </div>
                       <p className="text-sm text-i1">
-                        📞 Call the employer to discuss next steps. Good luck!
+                        Reach out to the employer to confirm schedule, location, and next steps.
                       </p>
                     </div>
                   )}

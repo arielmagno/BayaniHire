@@ -3,11 +3,11 @@
  */
 
 import { ArrowLeft, Bell } from 'lucide-react';
-import { ReactNode, useState, useEffect } from 'react';
+import { ReactNode } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { useNotifications } from '../../context/NotificationsContext';
 import { cn } from '../../lib/utils';
 import { Logo } from './Logo';
-import { useAuth } from '../../context/AuthContext';
-import { subscribeToNotifications } from '../../lib/notificationAPI';
 
 interface BrandScreenHeaderProps {
   subtitle?: string;
@@ -25,19 +25,7 @@ export function BrandScreenHeader({
   className,
 }: BrandScreenHeaderProps) {
   const { profile } = useAuth();
-  const [unreadCount, setUnreadCount] = useState(0);
-
-  useEffect(() => {
-    if (!profile?.id) {
-      setUnreadCount(0);
-      return;
-    }
-    const unsubscribe = subscribeToNotifications(profile.id, (notifications) => {
-      const unread = notifications.filter((n) => !n.isRead).length;
-      setUnreadCount(unread);
-    });
-    return unsubscribe;
-  }, [profile?.id]);
+  const { unreadCount, openDrawer } = useNotifications();
 
   return (
     <div
@@ -86,9 +74,7 @@ export function BrandScreenHeader({
         {profile?.id && (
           <button
             type="button"
-            onClick={() => {
-              window.dispatchEvent(new CustomEvent('open-notifications'));
-            }}
+            onClick={openDrawer}
             aria-label="Open notifications"
             className={cn(
               'relative w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 border cursor-pointer',

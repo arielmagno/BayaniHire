@@ -19,6 +19,7 @@ import {
 import type { JobInvitation } from '../types/matching';
 import { db } from './firebase';
 import { getJobPosting } from './jobAPI';
+import { createNotification } from './notificationAPI';
 import { getUserProfile } from './userAPI';
 
 /**
@@ -76,6 +77,24 @@ export async function createJobInvitation(
       await updateDoc(freelancerRef, {
         pendingInvitations: currentCount + 1,
       });
+    }
+
+    try {
+      await createNotification(
+        freelancerId,
+        'job_invitation',
+        'New Job Invitation',
+        `${hirer.name} invited you to "${job.title}"`,
+        {
+          invitationId: docRef.id,
+          jobId,
+          senderId: job.hirerId,
+          senderName: hirer.name,
+          targetScreen: 'job-invitations',
+        },
+      );
+    } catch (notificationError) {
+      console.error('Failed to create job invitation notification:', notificationError);
     }
 
     console.log('✅ Job invitation created:', docRef.id);
@@ -173,6 +192,28 @@ export async function respondToInvitation(
       await updateDoc(freelancerRef, {
         pendingInvitations: Math.max(0, currentCount - 1),
       });
+    }
+
+    try {
+      const freelancer = await getUserProfile(invitationData.freelancerId);
+      await createNotification(
+        invitationData.hirerId,
+        'invitation_response',
+        action === 'accepted' ? 'Invitation Accepted' : 'Invitation Declined',
+        `${
+          freelancer?.name || 'A worker'
+        } ${action === 'accepted' ? 'accepted' : 'declined'} your invitation for "${invitationData.jobTitle}"`,
+        {
+          invitationId,
+          invitationStatus: action,
+          jobId: invitationData.jobId,
+          senderId: invitationData.freelancerId,
+          senderName: freelancer?.name || 'Worker',
+          targetScreen: 'sent-invitations',
+        },
+      );
+    } catch (notificationError) {
+      console.error('Failed to create invitation response notification:', notificationError);
     }
 
     console.log(`✅ Invitation ${action}:`, invitationId);

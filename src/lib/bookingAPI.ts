@@ -25,11 +25,13 @@ import { db, storage } from './firebase';
 import { compressImageFileToMaxBytes, STORAGE_IMAGE_MAX_BYTES } from './imageCompress';
 import { logger } from '../utils/logger';
 import { reconcilePublicBookingSnapshot } from './bookingPublicSnapshot';
+import { createWorkThread } from './workThreadAPI';
 
 export type BookingStatus =
   | 'pending_worker'
   | 'pending'
   | 'confirmed'
+  | 'check_in_pending'
   | 'in_progress'
   | 'cancelled'
   | 'completed'
@@ -56,6 +58,8 @@ export interface BookingRecord {
   totalSnapshot: number;
   status: BookingStatus;
   workerMessage?: string;
+  workThreadId?: string;
+  checkInStartedAt?: Timestamp;
   jobStartedAt?: Timestamp;
   jobCompletedAt?: Timestamp;
   /** Employer-written when marking complete (optional on legacy rows). */
@@ -130,6 +134,8 @@ function parseBookingRecord(id: string, raw: Record<string, unknown>): BookingRe
       typeof raw.totalSnapshot === 'number' && Number.isFinite(raw.totalSnapshot) ? raw.totalSnapshot : 0,
     status,
     workerMessage: typeof raw.workerMessage === 'string' ? raw.workerMessage : '',
+    workThreadId: typeof raw.workThreadId === 'string' ? raw.workThreadId : undefined,
+    checkInStartedAt: raw.checkInStartedAt instanceof Timestamp ? raw.checkInStartedAt : undefined,
     jobStartedAt: raw.jobStartedAt instanceof Timestamp ? raw.jobStartedAt : undefined,
     jobCompletedAt: raw.jobCompletedAt instanceof Timestamp ? raw.jobCompletedAt : undefined,
     completionFeedback:
@@ -172,13 +178,13 @@ export function isBookableWorkerProfile(worker: UserProfile): boolean {
 
 export function assertBookingPartiesAllowed(client: UserProfile, worker: UserProfile): void {
   if (!canUserActAsClientForBooking(client)) {
-    throw new Error('Only employers / clients can book a worker. Kumpletuhin ang profile kung kailangan.');
+    throw new Error('Only clients can book a worker. Complete your profile first if needed.');
   }
   if (!isBookableWorkerProfile(worker)) {
-    throw new Error('Ang user na ito ay hindi available for booking.');
+    throw new Error('This user is not available for booking.');
   }
   if (client.id === worker.id) {
-    throw new Error('Hindi mo puwedeng i-book ang sarili mo.');
+    throw new Error('You cannot book yourself.');
   }
 }
 
@@ -227,11 +233,11 @@ export async function createBooking(args: {
 
   const uniqKeys = [...new Set(args.bookingDateKeys.map((k) => k.trim()))].sort();
   if (uniqKeys.length < 1 || uniqKeys.length > 14) {
-    throw new Error('Piliin ang 1–14 petsa.');
+    throw new Error('Select between 1 and 14 dates.');
   }
   for (const k of uniqKeys) {
     if (!BOOKING_DATE_KEY.test(k)) {
-      throw new Error('May di-wastong format ng petsa.');
+      throw new Error('One or more dates use an invalid format.');
     }
   }
 
@@ -429,12 +435,12 @@ export async function workerRespondToBooking(args: {
 }): Promise<void> {
   const ref = doc(db, COLLECTIONS.BOOKINGS, args.bookingId);
   const snap: DocumentSnapshot = await getDoc(ref);
-  if (!snap.exists()) throw new Error('Walang booking.');
+  if (!snap.exists()) throw new Error('Booking not found.');
   const data = snap.data() as Record<string, unknown>;
-  if (data.workerId !== args.workerId) throw new Error('Hindi mo booking ito.');
+  if (data.workerId !== args.workerId) throw new Error('This booking does not belong to you.');
   const st = data.status;
   if (st !== 'pending_worker' && st !== 'pending') {
-    throw new Error('Na-respond na ang booking na ito.');
+    throw new Error('This booking has already been responded to.');
   }
   const nextStatus: BookingStatus =
     args.decision === 'confirmed'
@@ -448,6 +454,36 @@ export async function workerRespondToBooking(args: {
     workerMessage: msg,
     updatedAt: serverTimestamp(),
   });
+  
+  // Create work thread when booking is confirmed
+  if (nextStatus === 'confirmed') {
+    try {
+      const workThreadId = await createWorkThread(
+        args.bookingId,
+        data.clientId as string,
+        args.workerId,
+        data.description as string | undefined,
+        data.location as string | undefined,
+      );
+      
+      // Update booking with work thread reference
+      await updateDoc(ref, {
+        workThreadId,
+      });
+      
+      logger.info('[Booking] Work thread created on confirmation', { 
+        bookingId: args.bookingId, 
+        workThreadId 
+      });
+    } catch (error) {
+      logger.error('[Booking] Failed to create work thread', { 
+        bookingId: args.bookingId, 
+        error 
+      });
+      // Don't fail the booking confirmation if work thread creation fails
+    }
+  }
+  
   const refreshed = await fetchBooking(args.bookingId);
   await reconcilePublicBookingSnapshot(args.bookingId, refreshed);
 }
@@ -456,10 +492,12 @@ export async function workerRespondToBooking(args: {
 export async function clientStartBookingJob(bookingId: string, clientId: string): Promise<void> {
   const ref = doc(db, COLLECTIONS.BOOKINGS, bookingId);
   const snap: DocumentSnapshot = await getDoc(ref);
-  if (!snap.exists()) throw new Error('Walang booking.');
+  if (!snap.exists()) throw new Error('Booking not found.');
   const data = snap.data() as Record<string, unknown>;
-  if (data.clientId !== clientId) throw new Error('Ikaw ay hindi ang employer nitong booking.');
-  if (data.status !== 'confirmed') throw new Error('Puwede lamang simulan kapag tinanggap na ng manggagawa.');
+  if (data.clientId !== clientId) throw new Error('Only the client for this booking can start the work.');
+  if (data.status !== 'check_in_pending') {
+    throw new Error('Work can only move into progress after verified check-in has started.');
+  }
   await updateDoc(ref, {
     status: 'in_progress' as BookingStatus,
     jobStartedAt: serverTimestamp(),
@@ -469,6 +507,34 @@ export async function clientStartBookingJob(bookingId: string, clientId: string)
   await reconcilePublicBookingSnapshot(bookingId, refreshed);
 }
 
+/** Employer only: initiate verified-start flow before work can move into progress. */
+export async function clientBeginBookingCheckIn(
+  bookingId: string,
+  clientId: string,
+): Promise<BookingRecord | null> {
+  const ref = doc(db, COLLECTIONS.BOOKINGS, bookingId);
+  const snap: DocumentSnapshot = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Booking not found.');
+  const data = snap.data() as Record<string, unknown>;
+  if (data.clientId !== clientId) {
+    throw new Error('Only the client for this booking can begin verified start.');
+  }
+  if (data.status === 'check_in_pending') {
+    return fetchBooking(bookingId);
+  }
+  if (data.status !== 'confirmed') {
+    throw new Error('Verified start is only available for confirmed bookings.');
+  }
+  await updateDoc(ref, {
+    status: 'check_in_pending' as BookingStatus,
+    checkInStartedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  const refreshed = await fetchBooking(bookingId);
+  await reconcilePublicBookingSnapshot(bookingId, refreshed);
+  return refreshed;
+}
+
 /** Employer only: finish job + feedback (required). Chat ping handled by caller. */
 export async function clientCompleteBookingJob(
   bookingId: string,
@@ -476,11 +542,11 @@ export async function clientCompleteBookingJob(
   completion: BookingCompletionPayload,
 ): Promise<void> {
   const fb = completion.feedback.trim();
-  if (fb.length < 10) throw new Error('Maglagay ng feedback (hindi bababa sa 10 karakter).');
-  if (fb.length > 2000) throw new Error('Masyadong mahaba ang feedback.');
+  if (fb.length < 10) throw new Error('Feedback must be at least 10 characters.');
+  if (fb.length > 2000) throw new Error('Feedback is too long.');
   const rating = Math.round(completion.rating);
   if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
-    throw new Error('Pumili ng rating 1 hanggang 5 bituin.');
+    throw new Error('Choose a rating from 1 to 5 stars.');
   }
 
   const urls = (completion.completionPhotoURLs ?? [])
@@ -490,11 +556,11 @@ export async function clientCompleteBookingJob(
 
   const ref = doc(db, COLLECTIONS.BOOKINGS, bookingId);
   const snap: DocumentSnapshot = await getDoc(ref);
-  if (!snap.exists()) throw new Error('Walang booking.');
+  if (!snap.exists()) throw new Error('Booking not found.');
   const data = snap.data() as Record<string, unknown>;
-  if (data.clientId !== clientId) throw new Error('Ikaw ay hindi ang employer nitong booking.');
+  if (data.clientId !== clientId) throw new Error('Only the client for this booking can complete the work.');
   if (data.status !== 'in_progress') {
-    throw new Error('Simulan muna ang trabaho bago ito makumpleto.');
+    throw new Error('Work must be in progress before it can be completed.');
   }
   await updateDoc(ref, {
     status: 'completed' as BookingStatus,

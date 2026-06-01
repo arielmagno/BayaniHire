@@ -167,6 +167,7 @@ export async function sendMessage(
         conversationId,
         senderId,
         senderName,
+        targetScreen: 'chat',
       }
     );
   } catch (err) {

@@ -37,6 +37,7 @@ interface DashboardTabProps {
   /** Freelancer: opens Mga Trabaho tab (bookings + applications) */
   onOpenWorkerJobs?: () => void;
   onViewAllJobs?: () => void;
+  onViewSentInvitations?: () => void;
   onPostJob?: () => void;
   onViewEarnings?: () => void;
   onViewMessages?: () => void;
@@ -56,6 +57,12 @@ interface DashboardTabProps {
     count: number;
     onOpen: () => void;
   };
+  sentInvitationsSummary?: {
+    total: number;
+    pending: number;
+    accepted: number;
+    onOpen: () => void;
+  };
 }
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
@@ -65,6 +72,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   monthlyStats = {},
   onOpenWorkerJobs,
   onViewAllJobs,
+  onViewSentInvitations,
   onPostJob,
   onViewEarnings,
   onViewMessages,
@@ -72,6 +80,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   profileCompletion,
   verificationBannerNode,
   skillInterestInbox,
+  sentInvitationsSummary,
   myJobsSection,
 }) => {
   const isFreelancer = mode === 'freelancer';
@@ -243,6 +252,32 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
       {!isFreelancer ? (
         <>
+          {sentInvitationsSummary ? (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              onClick={sentInvitationsSummary.onOpen}
+              className="flex w-full min-h-[72px] items-center justify-between gap-3 rounded-2xl border-2 border-a50/30 bg-gradient-to-r from-a10 to-wh px-4 py-3 text-left shadow-md"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-a50/20 text-a50">
+                  <Heart className="size-6" aria-hidden />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-brand text-base font-extrabold text-i0">Sent Invitations</p>
+                  <p className="font-body text-sm text-i2">
+                    {sentInvitationsSummary.pending > 0
+                      ? `${sentInvitationsSummary.pending} waiting, ${sentInvitationsSummary.accepted} accepted`
+                      : sentInvitationsSummary.total > 0
+                        ? `${sentInvitationsSummary.total} invite${sentInvitationsSummary.total === 1 ? '' : 's'} sent`
+                        : 'Track workers you invited to your jobs'}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="size-5 shrink-0 text-a50" />
+            </motion.button>
+          ) : null}
+
           {hasPosted && (
             <div className="rounded-2xl border-2 border-line bg-wh p-5 shadow-md">
               <h3 className="mb-4 flex items-center gap-2 font-brand text-lg font-extrabold text-i0">

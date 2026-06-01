@@ -24,7 +24,12 @@ import { logger } from '../utils/logger';
 const HEADLINE_MAX = 160;
 
 /** Only these booking rows appear on worker public profiles. */
-const PUBLIC_SNAPSHOT_STATUSES: readonly BookingStatus[] = ['confirmed', 'in_progress', 'completed'];
+const PUBLIC_SNAPSHOT_STATUSES: readonly BookingStatus[] = [
+  'confirmed',
+  'check_in_pending',
+  'in_progress',
+  'completed',
+];
 
 export interface BookingPublicSnapshot {
   bookingId: string;

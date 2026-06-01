@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, X, MessageSquare, Briefcase, Clock, CheckCircle } from 'lucide-react';
+import { Bell, X, MessageSquare, Briefcase, Clock3, CheckCircle, Send, Heart, ArrowRight } from 'lucide-react';
 import { InstallPWA } from './components/InstallPWA';
 import { LocationPreviewModal } from './components/LocationPreviewModal';
 import { PortfolioListModal } from './components/PortfolioListModal';
@@ -25,8 +25,9 @@ const DailyLimitReached = React.lazy(() => import('./components/screens/DailyLim
 const EarningsScreenWrapper = React.lazy(() => import('./components/screens/EarningsScreenWrapper').then(m => ({ default: m.EarningsScreenWrapper })));
 const EditJobScreenWrapper = React.lazy(() => import('./components/screens/EditJobScreenWrapper').then(m => ({ default: m.EditJobScreenWrapper })));
 const GuestModePrompt = React.lazy(() => import('./components/screens/GuestModePrompt'));
+const InviteWorkerToJobModal = React.lazy(() => import('./components/screens/InviteWorkerToJobModal').then(m => ({ default: m.InviteWorkerToJobModal })));
 const JobDetailScreenWrapper = React.lazy(() => import('./components/screens/JobDetailScreenWrapper').then(m => ({ default: m.JobDetailScreenWrapper })));
-const JobInvitations = React.lazy(() => import('./components/screens/JobInvitations').then(m => ({ default: m.JobInvitations })));
+const JobInvitationsInboxScreen = React.lazy(() => import('./components/screens/JobInvitationsInboxScreen').then(m => ({ default: m.JobInvitationsInboxScreen })));
 const JobSelectionModal = React.lazy(() => import('./components/screens/JobSelectionModal').then(m => ({ default: m.JobSelectionModal })));
 const ManageAvailabilityScreen = React.lazy(() => import('./components/screens/ManageAvailabilityScreen').then(m => ({ default: m.ManageAvailabilityScreen })));
 const MatchesListWrapperV2 = React.lazy(() => import('./components/screens/MatchesListWrapper.v2').then(m => ({ default: m.MatchesListWrapperV2 })));
@@ -53,6 +54,7 @@ const ReviewPromptModal = React.lazy(() => import('./components/screens/ReviewPr
 const RoleSelectionScreen = React.lazy(() => import('./components/screens/RoleSelectionScreen'));
 const SeeWhoLikedYou = React.lazy(() => import('./components/screens/SeeWhoLikedYou').then(m => ({ default: m.SeeWhoLikedYou })));
 const SettingsScreen = React.lazy(() => import('./components/screens/SettingsScreen').then(m => ({ default: m.SettingsScreen })));
+const SentInvitationsScreen = React.lazy(() => import('./components/screens/SentInvitationsScreen').then(m => ({ default: m.SentInvitationsScreen })));
 const TrabahoTracker = React.lazy(() => import('./components/screens/TrabahoTracker').then(m => ({ default: m.TrabahoTracker })));
 const TutorialOverlay = React.lazy(() => import('./components/screens/TutorialOverlay').then(m => ({ default: m.TutorialOverlay })));
 const UnifiedProfile = React.lazy(() => import('./components/screens/UnifiedProfile').then(m => ({ default: m.UnifiedProfile })));
@@ -65,25 +67,35 @@ import type { UserMode } from './components/screens/ModeToggle';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { MatchProvider, useMatch } from './context/MatchContext';
+import { NotificationsProvider, useNotifications, type GroupedNotification } from './context/NotificationsContext';
 import { isProfileComplete, needsRoleSelection, isProfileActuallyComplete } from './lib/authGuards';
 import { FEATURE_FLAGS } from './lib/featureFlags';
 import { isBookingSyntheticLedgerId } from './lib/bookingEarnings';
 import { effectiveOpenForWorkToday } from './lib/availabilityTodaySync';
-import { pingWorkerChatForNewBooking } from './lib/bookingChatNotifications';
+import {
+  clientInitiateBookingCheckInLifecycle,
+  clientStartBookingLifecycle,
+  clientVerifiedStartWorkflow,
+  pingWorkerChatForNewBooking,
+} from './lib/bookingChatNotifications';
 import {
   canUserActAsClientForBooking,
   createBooking,
+  fetchBooking,
   isBookableWorkerProfile,
+  subscribeBookingById,
   type BookingRecord,
 } from './lib/bookingAPI';
+import { buildAppPath, parseAppPath, type AppRouteState } from './lib/appRoutes';
 import {
   clearGuestState,
   getRemainingSwipes,
   incrementProfileView,
   recordPromptShown,
 } from './lib/guestMode';
-import { applyToJob, createJobPosting, getJobApplication, getJobPosting } from './lib/jobAPI';
-import { subscribeToNotifications, markNotificationAsRead, markAllNotificationsAsRead, InAppNotification } from './lib/notificationAPI';
+import { createJobInvitation } from './lib/invitationAPI';
+import { createJobPosting, getJobApplication, getJobPosting } from './lib/jobAPI';
+import { markNotificationAsRead, markAllNotificationsAsRead, InAppNotification } from './lib/notificationAPI';
 import { cn } from './lib/utils';
 import { createSkillOffering, updateSkillOffering, deleteSkillOffering, getSkillOfferingsForWorker, recordSkillOfferingInterest } from './lib/skillOfferingAPI';
 import { formatSkillOfferingRate } from './lib/skillOfferingFormat';
@@ -144,6 +156,7 @@ type Screen =
   | 'edit-job'
   | 'job-detail'
   | 'all-jobs'
+  | 'sent-invitations'
   | 'service-offering-detail'
   | 'worker-job-detail';
 
@@ -167,6 +180,142 @@ const screenToTabMap: Record<string, Tab> = {
   'user-profile': 'profile',
   'accessibility-settings': 'profile',
 };
+
+const ROUTE_MANAGED_SCREENS: Screen[] = [
+  'grid-map',
+  'card-stack',
+  'matches-list',
+  'chat',
+  'user-profile',
+  'worker-detail',
+  'all-jobs',
+  'post-job',
+  'job-detail',
+  'edit-job',
+  'booking',
+  'settings',
+  'accessibility-settings',
+  'manage-availability',
+  'verification',
+  'worker-job-detail',
+  'sent-invitations',
+  'pricing',
+];
+
+const ROUTE_MANAGED_SCREEN_SET = new Set<Screen>(ROUTE_MANAGED_SCREENS);
+const FALLBACK_ROUTE_SCREEN: Screen = 'grid-map';
+
+interface BrowserHistoryState {
+  bhRoute?: AppRouteState;
+}
+
+function coerceRouteScreen(screen?: string): Screen {
+  return screen ? (screen as Screen) : FALLBACK_ROUTE_SCREEN;
+}
+
+interface SwipeDismissNotificationRowProps {
+  group: GroupedNotification;
+  showDivider: boolean;
+  renderGlyph: (group: GroupedNotification) => React.ReactNode;
+  formatTime: (value: Date) => string;
+  onOpen: () => void;
+  onDismiss: () => void;
+}
+
+function SwipeDismissNotificationRow({
+  group,
+  showDivider,
+  renderGlyph,
+  formatTime,
+  onOpen,
+  onDismiss,
+}: SwipeDismissNotificationRowProps) {
+  const x = useMotionValue(0);
+  const reveal = useTransform(x, [0, 96], [0, 1]);
+  const [dragging, setDragging] = useState(false);
+
+  return (
+    <div className={cn('relative overflow-hidden', showDivider && 'border-b border-line/70')}>
+      <motion.div
+        aria-hidden="true"
+        style={{ opacity: reveal }}
+        className="pointer-events-none absolute inset-y-0 right-0 flex w-[108px] items-center justify-center bg-d60/12"
+      >
+        <div className="rounded-full bg-wh px-3 py-1 font-body text-xs font-bold text-d60 shadow-sm">
+          Mark read
+        </div>
+      </motion.div>
+
+      <motion.button
+        type="button"
+        drag="x"
+        dragDirectionLock
+        dragConstraints={{ left: 0, right: 108 }}
+        dragElastic={0.08}
+        style={{ x }}
+        onDragStart={() => setDragging(true)}
+        onDragEnd={(_, info) => {
+          const shouldDismiss = info.offset.x > 92;
+          if (shouldDismiss) {
+            onDismiss();
+          } else {
+            animate(x, 0, { type: 'spring', stiffness: 340, damping: 28 });
+          }
+          window.setTimeout(() => setDragging(false), 0);
+        }}
+        onTap={() => {
+          if (dragging) return;
+          onOpen();
+        }}
+        className={cn(
+          'relative flex w-full items-start gap-3 bg-wh px-4 py-4 text-left transition-colors',
+          group.isRead ? 'hover:bg-bg/70' : 'bg-d5/18 hover:bg-d5/28',
+        )}
+      >
+        <div className="relative shrink-0">
+          {group.actorPhotoURL ? (
+            <img
+              src={group.actorPhotoURL}
+              alt={group.actorName}
+              className="h-12 w-12 rounded-full border border-line object-cover"
+            />
+          ) : (
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-d20 to-d10 font-brand text-base font-extrabold text-d70">
+              {group.actorName.charAt(0).toUpperCase()}
+            </div>
+          )}
+          {renderGlyph(group)}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 font-body text-[15px] leading-5 text-i1">
+                <span className="font-brand font-extrabold text-i0">{group.actorName}</span>{' '}
+                <span className={group.isRead ? 'text-i2' : 'text-i1'}>{group.actionText}</span>
+              </p>
+              <p className="mt-1 line-clamp-2 font-body text-sm leading-5 text-i2">
+                {group.previewText}
+              </p>
+              <div className="mt-2 flex items-center gap-2">
+                <span className="flex items-center gap-1 font-body text-xs font-semibold text-i3">
+                  <Clock3 className="h-3.5 w-3.5" />
+                  {formatTime(group.createdAt)}
+                </span>
+                {group.totalCount > 1 && (
+                  <span className="rounded-full bg-d5 px-2 py-0.5 font-body text-[11px] font-bold text-d70">
+                    {group.unreadCount > 1 ? `${group.unreadCount} new` : `${group.totalCount} total`}
+                  </span>
+                )}
+              </div>
+            </div>
+            {!group.isRead && <div className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-d60" />}
+          </div>
+        </div>
+      </motion.button>
+    </div>
+  );
+}
 
 interface AppProps {
   currentUser: UserProfile | null; // null for guest users
@@ -324,6 +473,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
   const { showToast } = useToast();
+  const { notifications, groupedNotifications, unreadCount, drawerOpen, setDrawerOpen } = useNotifications();
   const {
     user,
     profile: authProfile,
@@ -429,8 +579,12 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     ')',
   );
 
+  const initialRouteRef = useRef<AppRouteState>(
+    typeof window === 'undefined' ? { screen: FALLBACK_ROUTE_SCREEN } : parseAppPath(window.location.pathname),
+  );
+  const [routeContext, setRouteContext] = useState<AppRouteState>(initialRouteRef.current);
   const [currentScreen, setCurrentScreen] = useState<Screen>(
-    isGuest ? 'grid-map' : 'grid-map',
+    coerceRouteScreen(initialRouteRef.current.screen),
   );
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [skillOfferingEdit, setSkillOfferingEdit] = useState<SkillOffering | null>(null);
@@ -440,32 +594,163 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const [selectedBooking, setSelectedBooking] = useState<BookingRecord | null>(null);
   const [selectedBookingEmployerName, setSelectedBookingEmployerName] = useState<string>('Employer');
   const [selectedApplication, setSelectedApplication] = useState<JobApplication | null>(null);
+  const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
+  const [selectedProfileTab, setSelectedProfileTab] = useState<string>('overview');
+  const [profileDetailBrowseRole, setProfileDetailBrowseRole] = useState<
+    'freelancer' | 'hiring-manager' | undefined
+  >(undefined);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [selectedOtherUserId, setSelectedOtherUserId] = useState<string | null>(null);
+  const [showMatchNotification, setShowMatchNotification] = useState(false);
+  const [userMode, setUserMode] = useState<UserMode>('client');
+  const [viewedProfiles, setViewedProfiles] = useState(0);
+  const [isViewingMatchedProfile, setIsViewingMatchedProfile] = useState(false);
   const screenHistoryRef = useRef<Screen[]>([]);
 
   const clearScreenHistory = useCallback(() => {
     screenHistoryRef.current = [];
   }, []);
 
-  const navigateTo = useCallback((next: Screen, options?: { replace?: boolean }) => {
-    setCurrentScreen((prev) => {
-      if (!options?.replace) {
-        screenHistoryRef.current.push(prev);
+  const [activeTab, setActiveTab] = useState<Tab>(
+    screenToTabMap[coerceRouteScreen(initialRouteRef.current.screen)] ?? 'home',
+  );
+
+  const createRouteState = useCallback(
+    (screen: Screen, overrides: Partial<AppRouteState> = {}): AppRouteState => ({
+      screen,
+      jobId:
+        overrides.jobId ??
+        (screen === 'job-detail' || screen === 'edit-job' ? selectedJobId ?? undefined : undefined),
+      profileId:
+        overrides.profileId ?? (screen === 'worker-detail' ? selectedProfile?.id ?? undefined : undefined),
+      conversationId:
+        overrides.conversationId ?? (screen === 'chat' ? selectedConversationId ?? undefined : undefined),
+      otherUserId:
+        overrides.otherUserId ?? (screen === 'chat' ? selectedOtherUserId ?? undefined : undefined),
+      workerId:
+        overrides.workerId ?? (screen === 'booking' ? selectedProfile?.id ?? undefined : undefined),
+      bookingId:
+        overrides.bookingId ??
+        (screen === 'worker-job-detail' ? selectedBooking?.id ?? undefined : undefined),
+      applicationId:
+        overrides.applicationId ??
+        (screen === 'worker-job-detail' ? selectedApplication?.id ?? undefined : undefined),
+    }),
+    [
+      selectedApplication?.id,
+      selectedBooking?.id,
+      selectedConversationId,
+      selectedJobId,
+      selectedOtherUserId,
+      selectedProfile?.id,
+    ],
+  );
+
+  const applyRouteContext = useCallback(
+    (
+      nextRoute: AppRouteState,
+      options?: { replace?: boolean; fromPopState?: boolean },
+    ) => {
+      const normalizedScreen = coerceRouteScreen(nextRoute.screen);
+      const normalizedRoute = { ...nextRoute, screen: normalizedScreen };
+
+      setRouteContext(normalizedRoute);
+      setCurrentScreen(normalizedScreen);
+
+      const mappedTab = screenToTabMap[normalizedScreen];
+      if (mappedTab) {
+        setActiveTab(mappedTab);
       }
-      return next;
-    });
-  }, []);
+
+      if (normalizedScreen === 'job-detail' || normalizedScreen === 'edit-job') {
+        setSelectedJobId(normalizedRoute.jobId ?? null);
+      }
+
+      if (normalizedScreen === 'chat') {
+        setSelectedConversationId(normalizedRoute.conversationId ?? null);
+        if (normalizedRoute.otherUserId) {
+          setSelectedOtherUserId(normalizedRoute.otherUserId);
+        }
+      }
+
+      if (
+        !options?.fromPopState &&
+        typeof window !== 'undefined'
+      ) {
+        const nextPath = ROUTE_MANAGED_SCREEN_SET.has(normalizedScreen)
+          ? buildAppPath(normalizedRoute)
+          : window.location.pathname;
+        const state: BrowserHistoryState = { bhRoute: normalizedRoute };
+        if (options?.replace) {
+          window.history.replaceState(state, '', nextPath);
+        } else {
+          window.history.pushState(state, '', nextPath);
+        }
+      }
+    },
+    [],
+  );
+
+  const navigateTo = useCallback(
+    (
+      next: Screen,
+      options?: Partial<AppRouteState> & { replace?: boolean; clearHistory?: boolean },
+    ) => {
+      if (options?.clearHistory) {
+        clearScreenHistory();
+      }
+      if (!options?.replace) {
+        screenHistoryRef.current.push(currentScreen);
+      }
+      applyRouteContext(createRouteState(next, options), {
+        replace: options?.replace,
+      });
+    },
+    [applyRouteContext, clearScreenHistory, createRouteState, currentScreen],
+  );
 
   const goBack = useCallback(() => {
     const prev = screenHistoryRef.current.pop();
-    if (prev !== undefined) {
-      setCurrentScreen(prev);
-    } else {
-      setCurrentScreen('grid-map');
+    if (typeof window !== 'undefined' && prev !== undefined) {
+      window.history.back();
+      return;
     }
-  }, []);
+    applyRouteContext(createRouteState(FALLBACK_ROUTE_SCREEN), { replace: true });
+  }, [applyRouteContext, createRouteState]);
 
   const goBackRef = useRef(goBack);
   goBackRef.current = goBack;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const initialScreen = coerceRouteScreen(initialRouteRef.current.screen);
+    const initialRoute = { ...initialRouteRef.current, screen: initialScreen };
+
+    window.history.replaceState(
+      { bhRoute: initialRoute } satisfies BrowserHistoryState,
+      '',
+      buildAppPath(initialRoute),
+    );
+
+    const handlePopState = (event: PopStateEvent) => {
+      if (screenHistoryRef.current.length > 0) {
+        screenHistoryRef.current.pop();
+      }
+      const state = event.state as BrowserHistoryState | null;
+      const nextRoute = state?.bhRoute ?? parseAppPath(window.location.pathname);
+      applyRouteContext(nextRoute, { replace: true, fromPopState: true });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [applyRouteContext]);
+
+  useEffect(() => {
+    if (!ROUTE_MANAGED_SCREEN_SET.has(currentScreen)) return;
+    if (routeContext.screen === currentScreen) return;
+    applyRouteContext(createRouteState(currentScreen), { replace: true });
+  }, [applyRouteContext, createRouteState, currentScreen, routeContext.screen]);
 
   useEffect(() => {
     let listener: { remove: () => Promise<void> } | undefined;
@@ -482,8 +767,6 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     };
   }, []);
 
-  const [activeTab, setActiveTab] = useState<Tab>('home');
-
   // Watcher effect: Auto-redirect on Profile Setup Completion from EditProfileModal
   useEffect(() => {
     if (!currentUser || isGuest) return;
@@ -494,8 +777,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           console.log('🔄 Profile actually complete! Updating profileSetupDeferred to false...');
           await updateUserProfile(currentUser.id, { profileSetupDeferred: false });
           await refreshProfile?.();
-          setCurrentScreen('grid-map');
-          setActiveTab('home');
+          navigateTo('grid-map', { replace: true, clearHistory: true });
           successToast(
             'Kumpleto na ang Profile!',
             'Maligayang pagdating! Pwede mo nang magamit ang lahat ng features ng BayaniHire.',
@@ -507,7 +789,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       };
       void completeProfile();
     }
-  }, [currentUser, isGuest, refreshProfile, successToast, errorToast]);
+  }, [currentUser, errorToast, isGuest, navigateTo, refreshProfile, successToast]);
 
   // ========== GUEST MODE HANDLERS ==========
 
@@ -575,11 +857,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const handleNavNavigate = useCallback((tab: Tab) => {
     setActiveTab(tab);
     if (tab === 'home') {
-      clearScreenHistory();
-      setCurrentScreen('grid-map');
+      navigateTo('grid-map', { replace: true, clearHistory: true });
     } else if (tab === 'mapa') {
-      clearScreenHistory();
-      setCurrentScreen('card-stack');
+      navigateTo('card-stack', { replace: true, clearHistory: true });
     } else if (tab === 'mag-post') {
       handleBottomCenterMagPost();
     } else if (tab === 'mensahe') {
@@ -591,8 +871,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         setShowCompleteProfilePrompt(true);
         return;
       }
-      clearScreenHistory();
-      setCurrentScreen('matches-list');
+      navigateTo('matches-list', { replace: true, clearHistory: true });
     } else if (tab === 'profile') {
       if (isGuest) {
         setGuestPromptTrigger('view-profile');
@@ -600,90 +879,136 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         recordPromptShown();
         return;
       }
-      clearScreenHistory();
-      setCurrentScreen('user-profile');
+      navigateTo('user-profile', { replace: true, clearHistory: true });
     }
-  }, [isGuest, isBrowseOnly, clearScreenHistory, handleBottomCenterMagPost, handleGuestMessage, handleGuestViewProfile]);
+  }, [handleBottomCenterMagPost, handleGuestMessage, isBrowseOnly, isGuest, navigateTo]);
 
   const [showProfileDetail, setShowProfileDetail] = useState(false);
-  const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
-  const [selectedProfileTab, setSelectedProfileTab] = useState<string>('overview');
-  const [profileDetailBrowseRole, setProfileDetailBrowseRole] = useState<
-    'freelancer' | 'hiring-manager' | undefined
-  >(undefined);
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
-  const [selectedOtherUserId, setSelectedOtherUserId] = useState<string | null>(null);
-  const [showMatchNotification, setShowMatchNotification] = useState(false);
-  const [userMode, setUserMode] = useState<UserMode>('client');
-  const [viewedProfiles, setViewedProfiles] = useState(0);
-  const [isViewingMatchedProfile, setIsViewingMatchedProfile] = useState(false);
 
-  // Real-time Notifications state and listeners
-  const [notifications, setNotifications] = useState<InAppNotification[]>([]);
-  const [showNotificationsDrawer, setShowNotificationsDrawer] = useState(false);
+  const [pendingNotificationRead, setPendingNotificationRead] = useState<{
+    notificationIds: string[];
+    targetScreen: Screen;
+  } | null>(null);
+  const [optimisticallyHiddenNotificationIds, setOptimisticallyHiddenNotificationIds] = useState<
+    Set<string>
+  >(new Set());
+  const [showSwipeHint, setShowSwipeHint] = useState(false);
   const notificationsLoadedRef = useRef(false);
   const prevNotificationsRef = useRef<InAppNotification[]>([]);
 
   useEffect(() => {
     if (!currentUser?.id) {
-      setNotifications([]);
       notificationsLoadedRef.current = false;
       prevNotificationsRef.current = [];
       return;
     }
 
-    const unsubscribe = subscribeToNotifications(currentUser.id, (list) => {
-      if (notificationsLoadedRef.current) {
-        // Find any new unread notifications that were not present in previous list
-        const prevIds = new Set(prevNotificationsRef.current.map((n) => n.id));
-        const newUnread = list.filter((n) => !n.isRead && !prevIds.has(n.id));
+    if (notificationsLoadedRef.current) {
+      const prevIds = new Set(prevNotificationsRef.current.map((n) => n.id));
+        const newUnread = notifications.filter((n) => !n.isRead && !prevIds.has(n.id));
+        const nonMessageUnread = newUnread.filter((n) => n.type !== 'message');
 
-        if (newUnread.length > 0) {
-          // Trigger toast for the first new notification
-          const newest = newUnread[0];
-          showToast({
-            type: 'info',
-            title: newest.title,
-            message: newest.body,
-            duration: 6000,
-          });
-        }
-      } else {
-        notificationsLoadedRef.current = true;
+      if (nonMessageUnread.length > 0) {
+        const newest = nonMessageUnread[0];
+        showToast({
+          type: 'info',
+          title: newest.title,
+          message: newest.body,
+          duration: 6000,
+        });
       }
-      prevNotificationsRef.current = list;
-      setNotifications(list);
-    });
+    } else {
+      notificationsLoadedRef.current = true;
+    }
+
+    prevNotificationsRef.current = notifications;
+  }, [currentUser?.id, notifications, showToast]);
+
+  useEffect(() => {
+    if (!pendingNotificationRead) return;
+    if (currentScreen !== pendingNotificationRead.targetScreen) return;
+
+    let cancelled = false;
+
+    const completeRead = async () => {
+      try {
+        await Promise.all(
+          pendingNotificationRead.notificationIds.map((notificationId) =>
+            markNotificationAsRead(notificationId),
+          ),
+        );
+      } catch (err) {
+        console.error('Failed to mark notification as read:', err);
+      } finally {
+        if (!cancelled) {
+          setPendingNotificationRead((current) =>
+            current?.notificationIds.join('|') === pendingNotificationRead.notificationIds.join('|')
+              ? null
+              : current,
+          );
+        }
+      }
+    };
+
+    void completeRead();
 
     return () => {
-      unsubscribe();
+      cancelled = true;
     };
-  }, [currentUser?.id]);
+  }, [currentScreen, pendingNotificationRead]);
 
-  // Listen to CustomEvent for opening notifications drawer
   useEffect(() => {
-    const handleOpen = () => setShowNotificationsDrawer(true);
-    window.addEventListener('open-notifications', handleOpen);
-    return () => window.removeEventListener('open-notifications', handleOpen);
-  }, []);
+    if (!drawerOpen || !currentUser?.id) return;
 
-  const handleNotificationClick = async (notification: InAppNotification) => {
-    setShowNotificationsDrawer(false);
-
+    const storageKey = `bayani_seen_notification_swipe_hint_${currentUser.id}`;
+    let alreadySeen = false;
     try {
-      await markNotificationAsRead(notification.id);
-    } catch (err) {
-      console.error('Failed to mark notification as read:', err);
+      alreadySeen = localStorage.getItem(storageKey) === '1';
+    } catch {
+      alreadySeen = false;
     }
+    if (alreadySeen) return;
+
+    setShowSwipeHint(true);
+    try {
+      localStorage.setItem(storageKey, '1');
+    } catch {
+      /* ignore */
+    }
+
+    const timeout = window.setTimeout(() => {
+      setShowSwipeHint(false);
+    }, 5000);
+
+    return () => window.clearTimeout(timeout);
+  }, [drawerOpen, currentUser?.id]);
+
+  const handleNotificationClick = async (
+    notification: InAppNotification,
+    notificationIds: string[] = [notification.id],
+    groupIdToHide?: string,
+  ) => {
+    setDrawerOpen(false);
+    if (groupIdToHide) {
+      hideNotificationGroup(groupIdToHide);
+    }
+
+    let navigated = false;
+    let targetScreen: Screen | null = null;
 
     if (notification.type === 'message') {
       const { conversationId, senderId } = notification.metadata;
       if (conversationId && senderId) {
         setSelectedConversationId(conversationId);
         setSelectedOtherUserId(senderId);
-        navigateTo('chat');
+        navigateTo('chat', { conversationId, otherUserId: senderId });
+        navigated = true;
+        targetScreen = 'chat';
       }
-    } else if (notification.type === 'application_update') {
+    } else if (
+      notification.type === 'application_status' ||
+      notification.type === 'application_update'
+    ) {
       const { applicationId } = notification.metadata;
       if (applicationId) {
         try {
@@ -691,7 +1016,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           if (app) {
             setSelectedApplication(app);
             setSelectedBooking(null);
-            navigateTo('worker-job-detail');
+            navigateTo('worker-job-detail', { applicationId: app.id });
+            navigated = true;
+            targetScreen = 'worker-job-detail';
           } else {
             showToast({
               type: 'error',
@@ -704,10 +1031,207 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           console.error('Error fetching job application for notification:', err);
         }
       }
+    } else if (
+      notification.type === 'job_application' ||
+      (notification.type === 'worker_interest' && !!notification.metadata.jobId)
+    ) {
+      const { jobId } = notification.metadata;
+      if (jobId) {
+        setSelectedJobId(jobId);
+        navigateTo('job-detail', { jobId });
+        navigated = true;
+        targetScreen = 'job-detail';
+      }
+    } else if (notification.type === 'skill_interest') {
+      setSkillInterestInboxFocus({
+        offeringId: notification.metadata.offeringId,
+        hirerId: notification.metadata.senderId,
+      });
+      navigateTo('skill-interest-inbox');
+      navigated = true;
+      targetScreen = 'skill-interest-inbox';
+    } else if (notification.type === 'job_invitation') {
+      setJobInvitationsFocusId(notification.metadata.invitationId ?? null);
+      navigateTo('job-invitations');
+      navigated = true;
+      targetScreen = 'job-invitations';
+    } else if (notification.type === 'invitation_response') {
+      setSentInvitationsFocusId(notification.metadata.invitationId ?? null);
+      navigateTo('sent-invitations');
+      navigated = true;
+      targetScreen = 'sent-invitations';
     } else if (notification.type === 'worker_interest') {
       navigateTo('skill-interest-inbox');
+      navigated = true;
+      targetScreen = 'skill-interest-inbox';
+    }
+
+    if (navigated && targetScreen) {
+      setPendingNotificationRead({
+        notificationIds,
+        targetScreen,
+      });
+    } else if (groupIdToHide) {
+      setOptimisticallyHiddenNotificationIds((current) => {
+        const next = new Set(current);
+        next.delete(groupIdToHide);
+        return next;
+      });
     }
   };
+
+  const formatNotificationTime = useCallback((value: Date) => {
+    const diffMs = Date.now() - value.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHrs = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHrs / 24);
+
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins}m`;
+    if (diffHrs < 24) return `${diffHrs}h`;
+    if (diffDays === 1) return 'Yesterday';
+    if (diffDays < 7) return `${diffDays}d`;
+    return value.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }, []);
+
+  const groupedNotificationSections = useMemo(() => {
+    const sections = new Map<string, GroupedNotification[]>();
+
+    groupedNotifications
+      .filter((group) => !group.isRead && !optimisticallyHiddenNotificationIds.has(group.id))
+      .forEach((group) => {
+        const createdAt = new Date(group.createdAt);
+        const now = new Date();
+        const isToday = createdAt.toDateString() === now.toDateString();
+        const yesterday = new Date(now);
+        yesterday.setDate(now.getDate() - 1);
+        const isYesterday = createdAt.toDateString() === yesterday.toDateString();
+        const label = isToday ? 'Today' : isYesterday ? 'Yesterday' : 'Earlier';
+
+        const current = sections.get(label) ?? [];
+        current.push(group);
+        sections.set(label, current);
+      });
+
+    return Array.from(sections.entries()).map(([label, items]) => ({ label, items }));
+  }, [groupedNotifications, optimisticallyHiddenNotificationIds]);
+
+  useEffect(() => {
+    const activeIds = new Set(groupedNotifications.filter((group) => !group.isRead).map((group) => group.id));
+    setOptimisticallyHiddenNotificationIds((current) => {
+      const next = new Set<string>();
+      current.forEach((id) => {
+        if (activeIds.has(id)) next.add(id);
+      });
+      if (next.size === current.size) {
+        let identical = true;
+        current.forEach((id) => {
+          if (!next.has(id)) identical = false;
+        });
+        if (identical) return current;
+      }
+      return next;
+    });
+  }, [groupedNotifications]);
+
+  const renderNotificationGlyph = useCallback((group: GroupedNotification) => {
+    const badgeClass =
+      'absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-wh shadow-sm';
+
+    switch (group.type) {
+      case 'message':
+        return (
+          <span className={`${badgeClass} bg-d60 text-wh`}>
+            <MessageSquare className="h-2.5 w-2.5" />
+          </span>
+        );
+      case 'job_application':
+        return (
+          <span className={`${badgeClass} bg-a50 text-wh`}>
+            <Briefcase className="h-2.5 w-2.5" />
+          </span>
+        );
+      case 'skill_interest':
+        return (
+          <span className={`${badgeClass} bg-neg text-wh`}>
+            <Heart className="h-2.5 w-2.5 fill-current" />
+          </span>
+        );
+      case 'job_invitation':
+        return (
+          <span className={`${badgeClass} bg-d60 text-wh`}>
+            <Send className="h-2.5 w-2.5" />
+          </span>
+        );
+      case 'invitation_response':
+        return (
+          <span
+            className={`${badgeClass} ${
+              group.latestNotification.metadata.invitationStatus === 'accepted'
+                ? 'bg-pos text-wh'
+                : 'bg-neg text-wh'
+            }`}
+          >
+            {group.latestNotification.metadata.invitationStatus === 'accepted' ? (
+              <CheckCircle className="h-2.5 w-2.5" />
+            ) : (
+              <X className="h-2.5 w-2.5" />
+            )}
+          </span>
+        );
+      case 'application_status':
+      case 'application_update':
+        return (
+          <span className={`${badgeClass} bg-pos text-wh`}>
+            <CheckCircle className="h-2.5 w-2.5" />
+          </span>
+        );
+      default:
+        return (
+          <span className={`${badgeClass} bg-bg text-i2`}>
+            <Bell className="h-2.5 w-2.5" />
+          </span>
+        );
+    }
+  }, []);
+
+  const hideNotificationGroup = useCallback((groupId: string) => {
+    setOptimisticallyHiddenNotificationIds((current) => {
+      const next = new Set(current);
+      next.add(groupId);
+      return next;
+    });
+  }, []);
+
+  const markNotificationGroupAsRead = useCallback(
+    async (group: GroupedNotification) => {
+      hideNotificationGroup(group.id);
+      try {
+        await Promise.all(group.notifications.map((item) => markNotificationAsRead(item.id)));
+      } catch (err) {
+        console.error('Failed to mark notification group as read:', err);
+        setOptimisticallyHiddenNotificationIds((current) => {
+          const next = new Set(current);
+          next.delete(group.id);
+          return next;
+        });
+      }
+    },
+    [hideNotificationGroup],
+  );
+
+  const handleMarkAllNotificationsRead = useCallback(async () => {
+    if (!currentUser?.id) return;
+    setOptimisticallyHiddenNotificationIds(
+      new Set(groupedNotifications.filter((group) => !group.isRead).map((group) => group.id)),
+    );
+    try {
+      await markAllNotificationsAsRead(currentUser.id, notifications);
+    } catch (err) {
+      console.error('Failed to mark all notifications as read:', err);
+      setOptimisticallyHiddenNotificationIds(new Set());
+    }
+  }, [currentUser?.id, groupedNotifications, notifications]);
 
   useEffect(() => {
     if (!isBrowseOnly) return;
@@ -722,19 +1246,19 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       'pasabog-broadcast',
     ];
     if (blocked.includes(currentScreen)) {
-      setCurrentScreen('grid-map');
+      navigateTo('grid-map', { replace: true, clearHistory: true });
       setShowCompleteProfilePrompt(true);
     }
-  }, [isBrowseOnly, currentScreen]);
+  }, [currentScreen, isBrowseOnly, navigateTo]);
 
   useEffect(() => {
     if (
       (currentScreen === 'job-detail' || currentScreen === 'edit-job') &&
       !selectedJobId
     ) {
-      goBack();
+      navigateTo('all-jobs', { replace: true });
     }
-  }, [currentScreen, selectedJobId, goBack]);
+  }, [currentScreen, navigateTo, selectedJobId]);
 
   // ✅ REVAMP 2026 Phase 2.3: Review prompt state
   const [showReviewPrompt, setShowReviewPrompt] = useState(false);
@@ -749,6 +1273,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   // ✅ REVAMP 2026: Job selection modal for worker-likes-employer swipe
   const [showJobSelectionModal, setShowJobSelectionModal] = useState(false);
   const [selectedEmployer, setSelectedEmployer] = useState<UserProfile | null>(null);
+  const [showInviteWorkerModal, setShowInviteWorkerModal] = useState(false);
+  const [skillInterestInboxFocus, setSkillInterestInboxFocus] = useState<{
+    offeringId?: string;
+    hirerId?: string;
+  } | null>(null);
+  const [jobInvitationsFocusId, setJobInvitationsFocusId] = useState<string | null>(null);
+  const [sentInvitationsFocusId, setSentInvitationsFocusId] = useState<string | null>(null);
 
   // Location sharing modal state
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
@@ -759,11 +1290,97 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   // Schedule picker modal state
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
 
+  useEffect(() => {
+    if (currentScreen === 'worker-detail' && routeContext.profileId) {
+      const cachedProfile =
+        profiles.find((profile) => profile.id === routeContext.profileId) ?? null;
+      if (cachedProfile) {
+        setSelectedProfile(cachedProfile);
+      }
+      void (async () => {
+        const liveProfile = await getUserProfile(routeContext.profileId!);
+        if (liveProfile) {
+          setSelectedProfile(liveProfile);
+        }
+      })();
+    }
+
+    if (currentScreen === 'booking' && routeContext.workerId) {
+      const cachedWorker =
+        profiles.find((profile) => profile.id === routeContext.workerId) ?? null;
+      if (cachedWorker) {
+        setSelectedProfile(cachedWorker);
+      }
+      void (async () => {
+        const liveWorker = await getUserProfile(routeContext.workerId!);
+        if (liveWorker) {
+          setSelectedProfile(liveWorker);
+        }
+      })();
+    }
+
+    if (currentScreen === 'chat' && routeContext.conversationId && !routeContext.otherUserId && currentUser) {
+      void (async () => {
+        const conversation = await getConversation(routeContext.conversationId!);
+        if (!conversation) return;
+        const otherUserId = conversation.participants.find((id) => id !== currentUser.id) ?? null;
+        if (otherUserId) {
+          setSelectedOtherUserId(otherUserId);
+        }
+      })();
+    }
+
+    if (currentScreen === 'worker-job-detail' && routeContext.applicationId) {
+      setSelectedBooking(null);
+      void (async () => {
+        const application = await getJobApplication(routeContext.applicationId!);
+        setSelectedApplication(application ?? null);
+      })();
+    }
+
+    if (currentScreen === 'worker-job-detail' && routeContext.bookingId) {
+      setSelectedApplication(null);
+      return subscribeBookingById(routeContext.bookingId, (booking) => {
+        setSelectedBooking(booking);
+        if (booking?.clientId) {
+          void (async () => {
+            const employerProfile = await getUserProfile(booking.clientId);
+            setSelectedBookingEmployerName(employerProfile?.name || 'Employer');
+          })();
+        }
+      });
+    }
+
+    return undefined;
+  }, [
+    currentScreen,
+    currentUser,
+    profiles,
+    routeContext.applicationId,
+    routeContext.bookingId,
+    routeContext.conversationId,
+    routeContext.otherUserId,
+    routeContext.profileId,
+    routeContext.workerId,
+  ]);
+
   /** Mga Trabaho → open earnings scrolled to completed booking ledger row */
   const [earningsHighlightBookingId, setEarningsHighlightBookingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (currentScreen !== 'earnings') setEarningsHighlightBookingId(null);
+  }, [currentScreen]);
+
+  useEffect(() => {
+    if (currentScreen !== 'skill-interest-inbox') {
+      setSkillInterestInboxFocus(null);
+    }
+    if (currentScreen !== 'job-invitations') {
+      setJobInvitationsFocusId(null);
+    }
+    if (currentScreen !== 'sent-invitations') {
+      setSentInvitationsFocusId(null);
+    }
   }, [currentScreen]);
 
   // Handler for sharing location in chat
@@ -919,7 +1536,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   const profile = profiles.find((p) => p.id === id);
                   if (profile) {
                     setSelectedProfile(profile);
-                    navigateTo('worker-detail');
+                    navigateTo('worker-detail', { profileId: profile.id });
                   }
                 }}
                 onNavigateToMatches={() => {
@@ -927,8 +1544,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     setShowCompleteProfilePrompt(true);
                     return;
                   }
-                  clearScreenHistory();
-                  setCurrentScreen('matches-list');
+                  navigateTo('matches-list', { replace: true, clearHistory: true });
                 }}
                 onOpenChat={async (otherUserId, firstMessage) => {
                   if (isGuest) {
@@ -967,13 +1583,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     }
                     setSelectedConversationId(conversationId);
                     setSelectedOtherUserId(otherUserId);
-                    navigateTo('chat');
+                    navigateTo('chat', { conversationId, otherUserId });
                   } catch (error) {
                     console.error('Error opening chat:', error);
                     errorToast('Hindi mabuksan ang chat', 'Subukan muli.');
                   }
                 }}
-                onUpgrade={() => setCurrentScreen('pricing')}
+                onUpgrade={() => navigateTo('pricing')}
                 onMatchFound={(matchedProfile) => {
                   // Guest mode check: guests can swipe but can't create matches
                   if (isGuest) {
@@ -1013,28 +1629,17 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 setShowJobSelectionModal(false);
                 setSelectedEmployer(null);
               }}
-              onApply={async (jobId) => {
+              onReviewJob={(jobId) => {
                 if (isBrowseOnly) {
                   setShowCompleteProfilePrompt(true);
                   setShowJobSelectionModal(false);
                   setSelectedEmployer(null);
                   return;
                 }
-                if (!currentUser?.id) return;
-                try {
-                  await applyToJob(jobId, currentUser.id, 'Applied via BayaniHire swipe match.');
-                  successToast('Application sent', 'The employer will see your application.');
-                } catch (e) {
-                  console.error(e);
-                  const detail =
-                    e instanceof Error && e.message
-                      ? e.message
-                      : 'Please try again in a moment.';
-                  errorToast('Application failed', detail);
-                } finally {
-                  setShowJobSelectionModal(false);
-                  setSelectedEmployer(null);
-                }
+                setSelectedJobId(jobId);
+                setShowJobSelectionModal(false);
+                setSelectedEmployer(null);
+                navigateTo('job-detail', { jobId });
               }}
               onKeepSwiping={() => {
                 setShowJobSelectionModal(false);
@@ -1063,7 +1668,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     if (otherUserId) {
                       setSelectedConversationId(conversationId);
                       setSelectedOtherUserId(otherUserId);
-                      navigateTo('chat');
+                      navigateTo('chat', { conversationId, otherUserId });
                     }
                   }
                 } catch (error) {
@@ -1084,7 +1689,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   if (otherUserProfile) {
                     setSelectedProfile(otherUserProfile);
                     setSelectedOtherUserId(userId);
-                    navigateTo('worker-detail');
+                    navigateTo('worker-detail', { profileId: otherUserProfile.id });
                   } else {
                     console.warn('Profile not found for user:', userId);
                   }
@@ -1101,7 +1706,6 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           <ChatInterfaceWrapperV2
             conversationId={selectedConversationId}
             otherUserId={selectedOtherUserId}
-            allowLegacyJobShortcuts={accountType === 'hiring-manager'}
             isMutualMatch={mutualMatchIds.has(selectedOtherUserId)}
             onBack={goBack}
             onViewProfile={async () => {
@@ -1112,7 +1716,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               }
               if (profile) {
                 setSelectedProfile(profile);
-                navigateTo('worker-detail');
+                navigateTo('worker-detail', { profileId: profile.id });
               }
             }}
             onViewPortfolio={() => {
@@ -1123,8 +1727,35 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             onShareLocation={() => {
               setIsLocationModalOpen(true);
             }}
-            onCall={() => errorToast('Paparating na!', 'Ang tawag feature ay darating sa susunod na update.')}
-            onStartJob={() => navigateTo('qr-checkin')}
+            onCall={() => errorToast('Coming soon', 'Calling will arrive in a future update.')}
+            onOpenVerifiedStartFromBooking={async (bookingId) => {
+              if (!currentUser || !bookingId) return;
+              const booking = await fetchBooking(bookingId);
+              if (!booking) {
+                throw new Error('Booking not found.');
+              }
+
+              let workerProfile =
+                availableProfiles.find((p) => p.id === booking.workerId) ??
+                (selectedProfile?.id === booking.workerId ? selectedProfile : null);
+
+              if (!workerProfile) {
+                workerProfile = await getUserProfile(booking.workerId);
+              }
+
+              if (!workerProfile) {
+                throw new Error('Worker profile could not be loaded for verified start.');
+              }
+
+              setSelectedBooking(booking);
+              setSelectedProfile(workerProfile);
+              await clientInitiateBookingCheckInLifecycle(bookingId, currentUser.id);
+              const refreshedBooking = await fetchBooking(bookingId);
+              if (refreshedBooking) {
+                setSelectedBooking(refreshedBooking);
+              }
+              navigateTo('qr-checkin');
+            }}
           />
         ) : (
           <div className="absolute inset-0 bg-green flex items-center justify-center">
@@ -1143,6 +1774,18 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             allowSkillInterestActions={!isGuest && !isBrowseOnly}
             onLiveProfileSync={(p) => setSelectedProfile(p)}
             onBack={goBack}
+            onInviteToJob={
+              currentUser && canUserActAsClientForBooking(currentUser)
+                ? () => {
+                    if (isBrowseOnly) {
+                      setShowCompleteProfilePrompt(true);
+                      return;
+                    }
+                    if (!selectedProfile) return;
+                    setShowInviteWorkerModal(true);
+                  }
+                : undefined
+            }
             onMessage={async () => {
               if (isGuest) {
                 handleGuestMessage();
@@ -1189,7 +1832,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 );
                 setSelectedConversationId(conversationId);
                 setSelectedOtherUserId(otherId);
-                navigateTo('chat');
+                navigateTo('chat', { conversationId, otherUserId: otherId });
               } catch (err) {
                 console.error('Auto-swipe & open chat failed:', err);
               }
@@ -1233,14 +1876,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   console.warn('Failed to record automatic skill interest:', interestErr);
                 }
 
-                navigateTo('booking');
+                navigateTo('booking', { workerId: otherId });
               } catch (err) {
                 console.error('Auto-swipe & booking redirect failed:', err);
               }
             }}
             onViewJob={(jobId) => {
               setSelectedJobId(jobId);
-              navigateTo('job-detail');
+              navigateTo('job-detail', { jobId });
             }}
             onOpenChatWithUser={async (otherUserId) => {
               if (isBrowseOnly) {
@@ -1266,7 +1909,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 );
                 setSelectedConversationId(conversationId);
                 setSelectedOtherUserId(otherUserId);
-                navigateTo('chat');
+                navigateTo('chat', { conversationId, otherUserId });
               } catch (err) {
                 console.error('Open chat failed:', err);
               }
@@ -1314,7 +1957,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 );
                 setSelectedConversationId(conversationId);
                 setSelectedOtherUserId(otherId);
-                navigateTo('chat');
+                navigateTo('chat', { conversationId, otherUserId: otherId });
               } catch (err) {
                 console.error('Inquire skill offering failed:', err);
               }
@@ -1390,18 +2033,66 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         return <ManageAvailabilityScreen onBack={goBack} />;
 
       case 'job-invitations':
+        if (!currentUser?.id) return null;
         return (
-          <JobInvitations
-            invitations={[]} // Mock empty for now
+          <JobInvitationsInboxScreen
+            freelancerId={currentUser.id}
+            highlightInvitationId={jobInvitationsFocusId}
             onBack={goBack}
-            onAccept={(id) => {
-              console.log('Accepted invitation:', id);
+            onViewJob={(jobId) => {
+              setSelectedJobId(jobId);
+              navigateTo('job-detail', { jobId });
             }}
-            onDecline={(id) => {
-              console.log('Declined invitation:', id);
+          />
+        );
+
+      case 'sent-invitations':
+        if (!currentUser) return null;
+        return (
+          <SentInvitationsScreen
+            hirerId={currentUser.id}
+            highlightInvitationId={sentInvitationsFocusId}
+            onBack={goBack}
+            onPostJob={() => navigateTo('post-job')}
+            onViewJob={(jobId) => {
+              setSelectedJobId(jobId);
+              navigateTo('job-detail', { jobId });
             }}
-            onViewDetails={(id) => {
-              console.log('View invitation details:', id);
+            onViewFreelancerProfile={async (freelancerId) => {
+              try {
+                const profile = await getUserProfile(freelancerId);
+                if (profile) {
+                  setSelectedProfile(profile);
+                  navigateTo('worker-detail', { profileId: profile.id });
+                }
+              } catch (error) {
+                console.error('Error loading freelancer profile:', error);
+              }
+            }}
+            onMessageFreelancer={async (freelancerId) => {
+              try {
+                const other = await getUserProfile(freelancerId);
+                const conversationId = await getOrCreateConversation(
+                  currentUser.id,
+                  freelancerId,
+                  {
+                    name: currentUser.name,
+                    photoURL: currentUser.photoURL || '',
+                    skills: currentUser.skills || [],
+                  },
+                  {
+                    name: other?.name || 'Worker',
+                    photoURL: other?.photoURL || '',
+                    skills: other?.skills || [],
+                  },
+                );
+                setSelectedConversationId(conversationId);
+                setSelectedOtherUserId(freelancerId);
+                navigateTo('chat', { conversationId, otherUserId: freelancerId });
+              } catch (error) {
+                console.error('Error opening worker chat from sent invitations:', error);
+                errorToast('Hindi mabuksan ang chat', 'Subukan muli.');
+              }
             }}
           />
         );
@@ -1481,8 +2172,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
                 void refreshProfile?.();
                 successToast('Nai-post na ang trabaho', 'Nasa My Jobs mo na — active hanggang mag-expire.');
-                clearScreenHistory();
-                setCurrentScreen('user-profile');
+                navigateTo('job-detail', { jobId, replace: true, clearHistory: true });
               } catch (error) {
                 console.error('❌ Failed to post job:', error);
                 errorToast(
@@ -1520,6 +2210,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         return (
           <SkillInterestInboxScreen
             workerId={currentUser.id}
+            initialOfferingId={skillInterestInboxFocus?.offeringId}
+            initialHirerId={skillInterestInboxFocus?.hirerId}
             onBack={goBack}
             onMessageHirer={async (hirerId) => {
               if (isBrowseOnly) {
@@ -1544,7 +2236,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 );
                 setSelectedConversationId(conversationId);
                 setSelectedOtherUserId(hirerId);
-                navigateTo('chat');
+                navigateTo('chat', { conversationId, otherUserId: hirerId });
               } catch (err) {
                 console.error('Open chat failed:', err);
               }
@@ -1562,14 +2254,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             onBack={goBack}
             onEdit={(jobId) => {
               setSelectedJobId(jobId);
-              navigateTo('edit-job');
+              navigateTo('edit-job', { jobId });
             }}
             onViewApplicantProfile={async (freelancerId) => {
               try {
                 const p = await getUserProfile(freelancerId);
                 if (p) {
                   setSelectedProfile(p);
-                  navigateTo('worker-detail');
+                  navigateTo('worker-detail', { profileId: p.id });
                 }
               } catch (e) {
                 console.error(e);
@@ -1595,7 +2287,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 );
                 setSelectedConversationId(conversationId);
                 setSelectedOtherUserId(freelancerId);
-                navigateTo('chat');
+                navigateTo('chat', { conversationId, otherUserId: freelancerId });
               } catch (e) {
                 console.error(e);
               }
@@ -1620,7 +2312,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 );
                 setSelectedConversationId(conversationId);
                 setSelectedOtherUserId(hirerId);
-                navigateTo('chat');
+                navigateTo('chat', { conversationId, otherUserId: hirerId });
               } catch (e) {
                 console.error(e);
               }
@@ -1646,7 +2338,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             onPostJob={() => navigateTo('post-job')}
             onViewJob={(jobId) => {
               setSelectedJobId(jobId);
-              navigateTo('job-detail');
+              navigateTo('job-detail', { jobId });
             }}
           />
         );
@@ -1728,7 +2420,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 const profile = profiles.find((p) => p.id === id);
                 if (profile) {
                   setSelectedProfile(profile);
-                  navigateTo('worker-detail');
+                  navigateTo('worker-detail', { profileId: profile.id });
                 }
               }}
               onSOSClick={() => {
@@ -1836,18 +2528,19 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   setSelectedBooking(booking);
                   setSelectedBookingEmployerName(employerName);
                   setSelectedApplication(null);
-                  navigateTo('worker-job-detail');
+                  navigateTo('worker-job-detail', { bookingId: booking.id });
                 }}
                 onViewApplicationDetail={(app) => {
                   setSelectedApplication(app);
                   setSelectedBooking(null);
-                  navigateTo('worker-job-detail');
+                  navigateTo('worker-job-detail', { applicationId: app.id });
                 }}
                 onViewJob={(jobId) => {
                   setSelectedJobId(jobId);
-                  navigateTo('job-detail');
+                  navigateTo('job-detail', { jobId });
                 }}
                 onViewAllJobs={() => navigateTo('all-jobs')}
+                onViewSentInvitations={() => navigateTo('sent-invitations')}
                 onMessage={() => {
                   if (isBrowseOnly) {
                     setShowCompleteProfilePrompt(true);
@@ -1901,7 +2594,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     );
                     setSelectedConversationId(conversationId);
                     setSelectedOtherUserId(otherUserId);
-                    navigateTo('chat');
+                    navigateTo('chat', { conversationId, otherUserId });
                   } catch (err) {
                     console.error('Open chat failed:', err);
                   }
@@ -1909,7 +2602,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 onOpenExistingChat={(conversationId, otherUserId) => {
                   setSelectedConversationId(conversationId);
                   setSelectedOtherUserId(otherUserId);
-                  navigateTo('chat');
+                  navigateTo('chat', { conversationId, otherUserId });
                 }}
               />
             </div>
@@ -1996,6 +2689,11 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         return (
           <SettingsScreen
             onClose={goBack}
+            onOpenProfile={() => navigateTo('user-profile')}
+            onOpenAccessibility={() => navigateTo('accessibility-settings')}
+            onOpenManageAvailability={() => navigateTo('manage-availability')}
+            onOpenVerification={() => navigateTo('verification')}
+            onOpenNotifications={() => setDrawerOpen(true)}
           />
         );
 
@@ -2006,8 +2704,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             onClose={goBack}
             onBroadcastComplete={(broadcastId) => {
               console.log('Broadcast complete:', broadcastId);
-              clearScreenHistory();
-              setCurrentScreen('matches-list');
+              navigateTo('matches-list', { replace: true, clearHistory: true });
             }}
           />
         );
@@ -2047,21 +2744,34 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         );
 
       case 'qr-checkin':
-        return selectedProfile ? (
+        return selectedProfile && selectedBooking && currentUser ? (
           <QRCheckin
             profile={selectedProfile}
-            jobId={`demo-job-${Date.now()}`}
-            appointmentId={`demo-appointment-${Date.now()}`}
+            bookingId={selectedBooking.id ?? ''}
             type="start"
-            expectedLocation={selectedProfile.location}
-            onSuccess={(checkInData) => {
+            expectedLocation={
+              selectedBooking.locationLat != null && selectedBooking.locationLng != null
+                ? { lat: selectedBooking.locationLat, lng: selectedBooking.locationLng }
+                : selectedProfile.location
+            }
+            onSuccess={async (checkInData) => {
               console.log('QR check-in successful:', checkInData);
-              navigateTo('trabaho-tracker');
+              // Use new verified start workflow with work-thread integration
+              await clientVerifiedStartWorkflow({
+                bookingId: selectedBooking.id ?? '',
+                clientId: currentUser.id,
+                checkInData,
+              });
+              const refreshedBooking = await fetchBooking(selectedBooking.id ?? '');
+              if (refreshedBooking) {
+                setSelectedBooking(refreshedBooking);
+              }
+              goBack();
             }}
             onBack={goBack}
           />
         ) : (
-          <div>No profile selected</div>
+          <div>No booking selected</div>
         );
 
       case 'service-offering-detail':
@@ -2137,14 +2847,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 );
                 setSelectedConversationId(conversationId);
                 setSelectedOtherUserId(otherUserId);
-                navigateTo('chat');
+                navigateTo('chat', { conversationId, otherUserId });
               } catch (e) {
                 console.error(e);
               }
             }}
             onViewJob={(jobId) => {
               setSelectedJobId(jobId);
-              navigateTo('job-detail');
+              navigateTo('job-detail', { jobId });
             }}
             onViewInEarnings={() => {
               const bId = selectedBooking?.id;
@@ -2196,14 +2906,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
       {/* Real-time Notifications Sliding Drawer */}
       <AnimatePresence>
-        {showNotificationsDrawer && currentUser && (
+        {drawerOpen && currentUser && (
           <>
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 0.4 }}
               exit={{ opacity: 0 }}
-              onClick={() => setShowNotificationsDrawer(false)}
+              onClick={() => setDrawerOpen(false)}
               className="fixed inset-0 bg-black z-[100] cursor-pointer"
             />
             {/* Drawer */}
@@ -2212,121 +2922,121 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-              className="fixed inset-y-0 right-0 w-full max-w-[400px] bg-wh shadow-2xl border-l border-line z-[101] flex flex-col h-screen"
+              className="fixed inset-y-0 right-0 z-[101] flex h-screen w-full max-w-[420px] flex-col border-l border-line bg-wh shadow-2xl"
             >
-              {/* Header */}
-              <div className="px-5 pt-[52px] pb-4 border-b border-line flex items-center justify-between shrink-0 bg-bg">
-                <div>
-                  <h2 className="font-brand font-black text-xl text-i0 flex items-center gap-2">
-                    <Bell className="w-5 h-5 text-d60" />
+              <div className="shrink-0 border-b border-line bg-wh/95 px-5 pb-4 pt-[52px] backdrop-blur-md">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-body text-[11px] font-bold uppercase tracking-[0.24em] text-d60/70">
+                      Activity
+                    </p>
+                    <h2 className="mt-1 flex items-center gap-2 font-brand text-[26px] font-black text-i0">
+                      <Bell className="h-5 w-5 text-d60" />
                     Notifications
-                  </h2>
-                  <p className="font-body text-xs text-i2 mt-0.5">
-                    {notifications.filter(n => !n.isRead).length} unread notifications
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {notifications.some(n => !n.isRead) && (
+                    </h2>
+                    <p className="mt-1 font-body text-sm text-i2">
+                      {unreadCount === 0
+                        ? 'You are all caught up.'
+                        : `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {groupedNotificationSections.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkAllNotificationsRead()}
+                        className="rounded-full bg-d5 px-3 py-1.5 font-body text-xs font-bold text-d60 transition-colors hover:bg-d10"
+                      >
+                        Mark all read
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => markAllNotificationsAsRead(currentUser.id, notifications)}
-                      className="font-body text-xs font-semibold text-d60 hover:text-d70 bg-d5 border border-d20 px-3 py-1.5 rounded-full transition-all active:scale-95 cursor-pointer"
+                      onClick={() => setDrawerOpen(false)}
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-bg"
                     >
-                      Mark all as read
+                      <X size={18} />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setShowNotificationsDrawer(false)}
-                    className="w-9 h-9 rounded-full border border-line flex items-center justify-center bg-wh hover:bg-d5 transition-colors cursor-pointer text-i1"
-                  >
-                    <X size={18} />
-                  </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Notification List */}
-              <div className="flex-1 overflow-y-auto divide-y divide-line/60 bg-wh">
-                {notifications.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-full px-6 text-center py-20">
-                    <div className="w-16 h-16 bg-bg border border-line rounded-full flex items-center justify-center mb-4 text-i3">
-                      <Bell className="w-8 h-8" />
+              <div className="flex-1 overflow-y-auto bg-[#FCFBF8]">
+                {groupedNotificationSections.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center px-8 py-20 text-center">
+                    <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-line bg-wh text-i3 shadow-sm">
+                      <Bell className="h-8 w-8" />
                     </div>
-                    <h3 className="font-brand font-bold text-base text-i0 mb-1">
+                    <h3 className="mb-1 font-brand text-lg font-bold text-i0">
                       No notifications yet
                     </h3>
-                    <p className="font-body text-sm text-i2 leading-relaxed max-w-[260px]">
-                      We will notify you here when you receive new messages or updates on jobs.
+                    <p className="max-w-[280px] font-body text-sm leading-relaxed text-i2">
+                      We will keep important updates here, without flooding you for every single message.
                     </p>
                   </div>
                 ) : (
-                  notifications.map((notification) => {
-                    let iconNode = <Bell className="w-5 h-5 text-i2" />;
-                    let iconBg = 'bg-bg border border-line';
-                    
-                    if (notification.type === 'message') {
-                      iconNode = <MessageSquare className="w-5 h-5 text-d60" />;
-                      iconBg = 'bg-d5 border border-d20';
-                    } else if (notification.type === 'application_update') {
-                      const isAccepted = notification.title.toLowerCase().includes('accept');
-                      iconNode = isAccepted ? (
-                        <CheckCircle className="w-5 h-5 text-pos" />
-                      ) : (
-                        <Briefcase className="w-5 h-5 text-a50" />
-                      );
-                      iconBg = isAccepted ? 'bg-pos/10 border border-pos/20' : 'bg-a5/80 border border-a50/20';
-                    } else if (notification.type === 'worker_interest') {
-                      iconNode = <Briefcase className="w-5 h-5 text-d60" />;
-                      iconBg = 'bg-d5 border border-d20';
-                    }
-
-                    const timeAgo = () => {
-                      const diffMs = Date.now() - new Date(notification.createdAt).getTime();
-                      const diffMins = Math.floor(diffMs / 60000);
-                      const diffHrs = Math.floor(diffMins / 60);
-                      const diffDays = Math.floor(diffHrs / 24);
-
-                      if (diffMins < 1) return 'Just now';
-                      if (diffMins < 60) return `${diffMins}m ago`;
-                      if (diffHrs < 24) return `${diffHrs}h ago`;
-                      return `${diffDays}d ago`;
-                    };
-
-                    return (
-                      <button
-                        key={notification.id}
-                        type="button"
-                        onClick={() => handleNotificationClick(notification)}
-                        className={cn(
-                          'w-full flex items-start gap-4 px-5 py-4 text-left transition-colors relative cursor-pointer',
-                          notification.isRead ? 'bg-white hover:bg-bg/40' : 'bg-d5/20 hover:bg-d5/45'
-                        )}
-                      >
-                        {!notification.isRead && (
-                          <div className="absolute left-0 top-0 bottom-0 w-1 bg-d60" />
-                        )}
-
-                        <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm', iconBg)}>
-                          {iconNode}
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <h4 className={cn('font-brand text-sm leading-tight truncate', !notification.isRead ? 'font-bold text-i0' : 'font-semibold text-i1')}>
-                              {notification.title}
-                            </h4>
-                            <span className="font-body text-[10px] text-i3 shrink-0 mt-0.5 tabular-nums flex items-center gap-1">
-                              <Clock className="w-3 h-3" />
-                              {timeAgo()}
-                            </span>
+                  <div className="space-y-6 px-3 py-4">
+                    <AnimatePresence>
+                      {showSwipeHint && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          className="rounded-2xl border border-d20 bg-wh px-4 py-3 shadow-[0_10px_28px_rgba(14,24,28,0.06)]"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-d5 text-d60">
+                              <ArrowRight className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-body text-sm font-bold text-i0">
+                                Swipe right to clear
+                              </p>
+                              <p className="font-body text-xs leading-5 text-i2">
+                                Dismiss updates you already handled. Tapping still opens the related screen.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setShowSwipeHint(false)}
+                              className="rounded-full px-2 py-1 font-body text-[11px] font-bold text-d60"
+                            >
+                              Got it
+                            </button>
                           </div>
-                          <p className="font-body text-xs text-i2 mt-1 leading-normal">
-                            {notification.body}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {groupedNotificationSections.map((section) => (
+                      <section key={section.label}>
+                        <div className="mb-2 px-2">
+                          <p className="font-body text-[11px] font-bold uppercase tracking-[0.22em] text-i3">
+                            {section.label}
                           </p>
                         </div>
-                      </button>
-                    );
-                  })
+                        <div className="overflow-hidden rounded-[28px] border border-line bg-wh shadow-[0_12px_40px_rgba(14,24,28,0.06)]">
+                          {section.items.map((group, index) => (
+                            <SwipeDismissNotificationRow
+                              key={group.key}
+                              group={group}
+                              showDivider={index !== section.items.length - 1}
+                              renderGlyph={renderNotificationGlyph}
+                              formatTime={formatNotificationTime}
+                              onOpen={() =>
+                                handleNotificationClick(
+                                  group.latestNotification,
+                                  group.notifications.map((item) => item.id),
+                                  group.id,
+                                )
+                              }
+                              onDismiss={() => void markNotificationGroupAsRead(group)}
+                            />
+                          ))}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
                 )}
               </div>
             </motion.div>
@@ -2411,7 +3121,6 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           <MatchNotificationModal
             key="match-notification"
             yourPhoto={currentUser.photoURL || ''}
-            yourName={currentUser.name || 'Ikaw'}
             matchedUserPhoto={selectedProfile.photoURL || ''}
             matchedUserName={selectedProfile.name}
             matchedProfile={selectedProfile}
@@ -2445,11 +3154,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
                 setSelectedConversationId(conversationId);
                 setSelectedOtherUserId(otherId);
-                navigateTo('chat');
+                navigateTo('chat', { conversationId, otherUserId: otherId });
               } catch (err) {
                 console.error('Match modal: open chat failed:', err);
                 // Fallback — navigate to chat screen without pre-send
-                navigateTo('chat');
+                navigateTo('chat', {
+                  conversationId: selectedConversationId ?? undefined,
+                  otherUserId: selectedProfile.id,
+                });
               }
             }}
             onViewProfile={() => {
@@ -2497,6 +3209,39 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               console.log('Review skipped - will remind later');
               setShowReviewPrompt(false);
               // In production, reschedule the prompt
+            }}
+          />
+        )}
+
+        {showInviteWorkerModal && currentUser && selectedProfile && (
+          <InviteWorkerToJobModal
+            key="invite-worker-job"
+            isOpen={showInviteWorkerModal}
+            hirerId={currentUser.id}
+            workerName={selectedProfile.name}
+            workerPhoto={selectedProfile.photoURL}
+            onClose={() => setShowInviteWorkerModal(false)}
+            onKeepBrowsing={() => setShowInviteWorkerModal(false)}
+            onPostJob={() => {
+              setShowInviteWorkerModal(false);
+              navigateTo('post-job');
+            }}
+            onInvite={async (jobId, message) => {
+              try {
+                await createJobInvitation(jobId, selectedProfile.id, message);
+                setShowInviteWorkerModal(false);
+                successToast(
+                  'Job invite sent',
+                  `${selectedProfile.name} can now review your invitation. You can track it in Sent Invitations.`,
+                );
+                navigateTo('sent-invitations');
+              } catch (error) {
+                console.error('Failed to send job invitation:', error);
+                errorToast(
+                  'Invite failed',
+                  error instanceof Error ? error.message : 'Please try again.',
+                );
+              }
             }}
           />
         )}
@@ -2826,7 +3571,11 @@ function AppContent() {
   }
 
   if (user && profile && profile.profileSetupDeferred !== undefined) {
-    return <App currentUser={profile} />;
+    return (
+      <NotificationsProvider userId={profile.id}>
+        <App currentUser={profile} />
+      </NotificationsProvider>
+    );
   }
 
   if (!user) {
@@ -2854,7 +3603,11 @@ function AppContent() {
       );
     }
 
-    return <App currentUser={null} />;
+    return (
+      <NotificationsProvider userId={null}>
+        <App currentUser={null} />
+      </NotificationsProvider>
+    );
   }
 
   return (

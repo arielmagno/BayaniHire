@@ -34,7 +34,7 @@ function incomingStatuses(b: BookingRecord): boolean {
 
 function bucketOf(b: BookingRecord): 'incoming' | 'active' | 'wip' | 'done' | 'archive' {
   if (incomingStatuses(b)) return 'incoming';
-  if (b.status === 'confirmed') return 'active';
+  if (b.status === 'confirmed' || b.status === 'check_in_pending') return 'active';
   if (b.status === 'in_progress') return 'wip';
   if (b.status === 'completed') return 'done';
   return 'archive';

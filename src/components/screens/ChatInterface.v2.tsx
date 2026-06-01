@@ -7,7 +7,6 @@
  * - Rate negotiation widget
  * - Project brief sharing
  * - Photo gallery
- * - Job status tracker
  * - Payment CTA
  * - Safety reminders
  * - Quick reply templates
@@ -30,7 +29,6 @@ import {
   Send,
   Shield,
   Star,
-  Zap,
   Check,
   CheckCheck,
   Pin,
@@ -41,9 +39,18 @@ import {
 import { Map, Marker } from 'pigeon-maps';
 import React, { useEffect, useRef, useState } from 'react';
 import type { BookingMessageEvent, Message as CoreMessage, MessageUI } from '../../types/messaging';
+import type { JobPosting } from '../../types/matching';
+import type { JobPost } from '../../types/userProfile';
 import { cn, formatPHP } from '../../lib/utils';
 import { Avatar } from '../ui/Avatar';
 import { BookingChatRequestCard } from './BookingChatRequestCard';
+import { PostMatchActionBar } from '../ui/PostMatchActionBar';
+import { JobPostCarousel } from '../ui/JobPostCarousel';
+import { JobInvitationCard } from '../ui/JobInvitationCard';
+import { JobApplicationCard } from '../ui/JobApplicationCard';
+import { JobPostSelectionModal } from '../modals/JobPostSelectionModal';
+import { JobApplicationModal } from '../modals/JobApplicationModal';
+import { UnmatchConfirmationModal } from '../modals/UnmatchConfirmationModal';
 
 function chatAvatarInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -66,11 +73,11 @@ interface ChatInterfaceV2Props {
   /** App session presence (separate from work availability) */
   presenceOnline?: boolean;
   verified?: number;
-  jobStatus?: 'not-started' | 'in-progress' | 'completed';
-  /** Hide localStorage/demo job bar when Firestore booking lifecycle is active or viewer is worker. */
-  suppressLegacyJobControls?: boolean;
   /** Enables interactive booking requests in-thread (Firestore booking card). */
   currentUserId?: string;
+  /** Current user's account type for message presets */
+  currentUserAccountType?: 'worker' | 'client' | 'hiring-manager' | 'freelancer';
+  onOpenVerifiedStartFromBooking?: (bookingId: string) => Promise<void> | void;
   onSendMessage: (
     text: string,
     type?: CoreMessage['type'],
@@ -81,8 +88,6 @@ interface ChatInterfaceV2Props {
   onViewPortfolio?: () => void;
   onSchedule?: () => void;
   onShareLocation?: () => void;
-  onStartJob?: () => void;
-  onCompleteJob?: () => void;
   onCall?: () => void;
   /** When false, hides rate negotiation (e.g. worker-to-worker chat). */
   showNegotiate?: boolean;
@@ -120,6 +125,15 @@ interface ChatInterfaceV2Props {
   onPinToggle?: () => void;
   onArchiveToggle?: () => void;
   onDeleteConversation?: () => void;
+  /** Post-match action bar props */
+  clientJobPosts?: JobPosting[];
+  workerJobPosts?: JobPosting[];
+  onInviteWorkerToJobs?: (jobPostIds: string[]) => Promise<void> | void;
+  onApplyToJob?: (jobId: string, negotiationMessage?: string) => Promise<void> | void;
+  onBookNow?: () => void;
+  onUnmatch?: () => Promise<void> | void;
+  isUnmatched?: boolean;
+  unmatchedByMe?: boolean;
 }
 
 export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
@@ -134,17 +148,15 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   workAvailable = false,
   presenceOnline = false,
   verified = 0,
-  jobStatus = 'not-started',
-  suppressLegacyJobControls = false,
   currentUserId = '',
+  currentUserAccountType,
+  onOpenVerifiedStartFromBooking,
   onSendMessage,
   onBack,
   onViewProfile,
   onViewPortfolio,
   onSchedule,
   onShareLocation,
-  onStartJob,
-  onCompleteJob,
   showNegotiate = true,
   myPortfolioItems = [],
   onSharePortfolioItem,
@@ -159,12 +171,23 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   onPinToggle,
   onArchiveToggle,
   onDeleteConversation,
+  clientJobPosts = [],
+  workerJobPosts = [],
+  onInviteWorkerToJobs,
+  onApplyToJob,
+  onBookNow,
+  onUnmatch,
+  isUnmatched = false,
+  unmatchedByMe = false,
 }) => {
   const [inputText, setInputText] = useState('');
   const [showMenu, setShowMenu] = useState(false);
   const [showRateNegotiation, setShowRateNegotiation] = useState(false);
   const [rateAmount, setRateAmount] = useState('');
   const [rateUnit, setRateUnit] = useState<'hour' | 'day' | 'milestone'>('hour');
+  const [showJobInviteModal, setShowJobInviteModal] = useState(false);
+  const [selectedJobForApplication, setSelectedJobForApplication] = useState<JobPosting | null>(null);
+  const [showUnmatchModal, setShowUnmatchModal] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showSafetyReminder, setShowSafetyReminder] = useState(messages.length === 0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -187,15 +210,32 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
     }
   };
 
-  // Quick replies in English
-  const quickReplies = [
+  // Quick replies customized by user type
+  // For workers: Ask about client needs, availability, rates
+  // For clients: Ask about worker availability, rates, portfolio
+  const isWorker = currentUserId ? true : false; // TODO: Get actual user type from context/props
+  
+  const workerQuickReplies = [
+    'Can you tell me more about your project?',
+    'When do you need the work done?',
+    'Where is the location?',
+    'Do you have any specific requirements?',
+    'I can start as early as tomorrow!',
+    'Let me know your budget and timeline',
+  ];
+
+  const clientQuickReplies = [
     'What is your rate?',
     'When are you available?',
     'Do you have a portfolio?',
-    'Can we meet up?',
+    'Can we meet up to discuss?',
     'Can you help me with my project?',
     'Where are you based?',
   ];
+
+  // Determine which quick replies to show based on account type
+  const isWorkerType = currentUserAccountType === 'worker' || currentUserAccountType === 'freelancer';
+  const quickReplies = isWorkerType ? workerQuickReplies : clientQuickReplies;
 
   return (
     <div className="absolute inset-0 bg-bg flex flex-col">
@@ -313,6 +353,26 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                         </button>
                       )}
 
+                      {onUnmatch && !isUnmatched && (
+                        <div className="border-t border-line my-1.5" />
+                      )}
+
+                      {onUnmatch && !isUnmatched && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowUnmatchModal(true);
+                            setShowMenu(false);
+                          }}
+                          className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-a50/5 text-a50 transition-colors font-body text-sm font-bold"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6" />
+                          </svg>
+                          Unmatch
+                        </button>
+                      )}
+
                       {onDeleteConversation && (
                         <div className="border-t border-line my-1.5" />
                       )}
@@ -420,49 +480,6 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           </div>
         </div>
 
-        {/* Job Status Tracker (offline demo — hidden when booking card / worker session owns lifecycle) */}
-        {!suppressLegacyJobControls && jobStatus !== 'not-started' && (
-          <div className="px-5 py-3 bg-wh border-b border-line">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {jobStatus === 'in-progress' && (
-                  <>
-                    <div className="w-10 h-10 bg-a50/10 rounded-full flex items-center justify-center">
-                      <Clock className="w-5 h-5 text-a50 animate-pulse" />
-                    </div>
-                    <div>
-                      <div className="font-brand font-bold text-base text-i0">Job in Progress</div>
-                      <div className="font-body text-sm text-i2">
-                        Stay safe and communicate openly
-                      </div>
-                    </div>
-                  </>
-                )}
-                {jobStatus === 'completed' && (
-                  <>
-                    <div className="w-10 h-10 bg-pos/10 rounded-full flex items-center justify-center">
-                      <CheckCircle2 className="w-5 h-5 text-pos" />
-                    </div>
-                    <div>
-                      <div className="font-brand font-bold text-base text-i0">Job Completed</div>
-                      <div className="font-body text-sm text-i2">
-                        Leave a review for {matchName}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-              {jobStatus === 'in-progress' && onCompleteJob && (
-                <button
-                  onClick={onCompleteJob}
-                  className="bg-pos hover:bg-pos/90 text-wh rounded-xl px-4 py-2 font-body font-bold text-sm transition-colors"
-                >
-                  Mark Complete
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Messages */}
@@ -514,6 +531,46 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                   bookingId={msg.metadata.bookingId}
                   currentUserId={currentUserId}
                   summaryLine={msg.text}
+                  onOpenVerifiedStart={
+                    onOpenVerifiedStartFromBooking
+                      ? async (booking) => onOpenVerifiedStartFromBooking(booking.id ?? msg.metadata?.bookingId ?? '')
+                      : undefined
+                  }
+                />
+              </div>
+            );
+          }
+
+          // Job invitation system message
+          if (msg.type === 'job-invitation' && msg.metadata?.jobInvitation) {
+            return (
+              <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
+                <JobInvitationCard
+                  invitation={msg.metadata.jobInvitation}
+                  jobPosts={msg.sender === 'me' ? clientJobPosts : workerJobPosts}
+                  onViewJobPost={(jobPostId) => {
+                    // TODO: Implement job post detail view
+                    console.log('View job post:', jobPostId);
+                  }}
+                  isSender={msg.sender === 'me'}
+                />
+              </div>
+            );
+          }
+
+          // Job application system message
+          if (msg.type === 'job-application' && msg.metadata?.jobPostId) {
+            return (
+              <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
+                <JobApplicationCard
+                  jobPostId={msg.metadata.jobPostId}
+                  negotiationMessage={msg.metadata.negotiationMessage}
+                  jobPost={msg.sender === 'me' ? workerJobPosts?.find((jp) => jp.id === msg.metadata?.jobPostId) : clientJobPosts?.find((jp) => jp.id === msg.metadata?.jobPostId)}
+                  onViewJobPost={(jobPostId) => {
+                    // TODO: Implement job post detail view
+                    console.log('View job post:', jobPostId);
+                  }}
+                  isSender={msg.sender === 'me'}
                 />
               </div>
             );
@@ -528,6 +585,8 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                   ? 'border-neg/35 bg-neg/5'
                   : ev === 'booking_changes_requested'
                     ? 'border-a50/40 bg-a50/10'
+                    : ev === 'booking_check_in_pending'
+                      ? 'border-a50/45 bg-a50/10'
                     : ev === 'booking_started'
                       ? 'border-d60/45 bg-d10/80'
                       : ev === 'booking_completed'
@@ -876,6 +935,36 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
         )}
       </AnimatePresence>
 
+      {/* ── Post-Match Action Bars (Client/Worker) ──────────────────────── */}
+      {!isUnmatched && !isPreMatch && (
+        <>
+          {/* Client side: Book Now or Invite Job Post */}
+          {clientJobPosts && clientJobPosts.length >= 0 && onBookNow && (
+            <PostMatchActionBar
+              hasActiveJobPosts={clientJobPosts.length > 0}
+              jobPostCount={clientJobPosts.length}
+              onBookNow={() => onBookNow?.()}
+              onInviteJobPost={() => setShowJobInviteModal(true)}
+              isPreMatch={isPreMatch}
+            />
+          )}
+
+          {/* Worker side: Apply to job posts carousel */}
+          {workerJobPosts && workerJobPosts.length > 0 && onApplyToJob && (
+            <JobPostCarousel
+              jobPosts={workerJobPosts}
+              onApply={(job) => {
+                setSelectedJobForApplication(job);
+              }}
+              onViewDetails={(job) => {
+                setSelectedJobForApplication(job);
+              }}
+              isPreMatch={isPreMatch}
+            />
+          )}
+        </>
+      )}
+
       {/* ── Input bar ─────────────────────────────────────────────────────── */}
       <div
         className="px-4 py-3 bg-wh/95 backdrop-blur-md border-t border-line/60 flex-shrink-0"
@@ -897,16 +986,6 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               </button>
             ))}
           </div>
-        )}
-
-        {!suppressLegacyJobControls && jobStatus === 'not-started' && onStartJob && (
-          <button
-            onClick={onStartJob}
-            className="w-full bg-pos hover:bg-pos/90 text-wh rounded-2xl py-3.5 font-body font-bold text-base mb-3 transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-md"
-          >
-            <Zap className="w-5 h-5" />
-            Start work with {matchName}
-          </button>
         )}
 
         {/* ── Pre-match ice-breaker notice (sent 0 messages) ── */}
@@ -991,6 +1070,41 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           </div>
         )}
       </div>
+
+      {/* ── Modals ──────────────────────────────────────────────────────── */}
+      <JobPostSelectionModal
+        isOpen={showJobInviteModal}
+        jobPosts={clientJobPosts || []}
+        workerName={matchName}
+        onConfirm={(jobPostIds) => {
+          onInviteWorkerToJobs?.(jobPostIds);
+          setShowJobInviteModal(false);
+        }}
+        onClose={() => setShowJobInviteModal(false)}
+      />
+
+      <JobApplicationModal
+        isOpen={!!selectedJobForApplication}
+        job={selectedJobForApplication}
+        clientName={matchName}
+        onConfirm={(jobId, negotiationMessage) => {
+          onApplyToJob?.(jobId, negotiationMessage);
+          setSelectedJobForApplication(null);
+        }}
+        onClose={() => setSelectedJobForApplication(null)}
+      />
+
+      <UnmatchConfirmationModal
+        isOpen={showUnmatchModal}
+        otherUserName={matchName}
+        currentUserId={currentUserId}
+        otherUserId="" // Will be passed from wrapper
+        onConfirm={() => {
+          onUnmatch?.();
+          setShowUnmatchModal(false);
+        }}
+        onClose={() => setShowUnmatchModal(false)}
+      />
     </div>
   );
 };

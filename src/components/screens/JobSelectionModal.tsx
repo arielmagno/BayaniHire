@@ -18,7 +18,7 @@ interface JobSelectionModalProps {
   employerName: string;
   employerPhoto?: string;
   onClose: () => void;
-  onApply: (jobId: string) => void;
+  onReviewJob: (jobId: string) => void;
   onKeepSwiping: () => void;
 }
 
@@ -28,7 +28,7 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
   employerName,
   employerPhoto,
   onClose,
-  onApply,
+  onReviewJob,
   onKeepSwiping,
 }) => {
   const [jobs, setJobs] = useState<JobPosting[]>([]);
@@ -55,9 +55,9 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
     }
   }, [isOpen, employerId]);
 
-  const handleApply = () => {
+  const handleReviewJob = () => {
     if (selectedJobId) {
-      onApply(selectedJobId);
+      onReviewJob(selectedJobId);
     }
   };
 
@@ -108,9 +108,10 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                 </div>
               )}
 
-              <h2 className="font-brand text-2xl font-extrabold text-wh mb-2">🎉 Interest Sent!</h2>
+              <h2 className="font-brand text-2xl font-extrabold text-wh mb-2">Review Open Jobs</h2>
               <p className="font-body text-base text-wh/90">
-                Apply to <span className="font-bold">{employerName}'s</span> active jobs
+                You showed interest in <span className="font-bold">{employerName}</span>. Pick a job
+                to review before you apply.
               </p>
             </div>
 
@@ -126,7 +127,7 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                   <Briefcase className="w-16 h-16 text-i3 mx-auto mb-4" />
                   <h3 className="font-brand text-lg font-bold text-i0 mb-2">No Active Jobs</h3>
                   <p className="font-body text-sm text-i2 mb-4">
-                    {employerName} doesn't have any active job postings right now.
+                    {employerName} does not have any active jobs open right now.
                   </p>
                   <button
                     onClick={onKeepSwiping}
@@ -138,8 +139,8 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
               ) : (
                 <>
                   <p className="font-body text-sm text-i2 mb-4 text-center">
-                    Select a job to apply ({jobs.length} {jobs.length === 1 ? 'job' : 'jobs'}{' '}
-                    available)
+                    Select a job to review ({jobs.length} {jobs.length === 1 ? 'job' : 'jobs'}{' '}
+                    open)
                   </p>
 
                   <div className="space-y-3">
@@ -189,11 +190,11 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                           )}
 
                           {/* Posted Date */}
-                          {job.createdAt && (
+                          {job.postedAt && (
                             <div className="flex items-center gap-1 text-i3">
                               <Clock className="w-3.5 h-3.5" />
                               <span>
-                                {new Date(job.createdAt).toLocaleDateString('en-US', {
+                                {new Date(job.postedAt).toLocaleDateString('en-US', {
                                   month: 'short',
                                   day: 'numeric',
                                 })}
@@ -239,7 +240,7 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                   Keep Swiping
                 </button>
                 <button
-                  onClick={handleApply}
+                  onClick={handleReviewJob}
                   disabled={!selectedJobId}
                   className={cn(
                     'flex-1 py-3 px-4 font-body font-bold rounded-xl transition-all shadow-md active:scale-[0.98]',
@@ -248,7 +249,7 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                       : 'bg-i3 text-wh cursor-not-allowed opacity-50',
                   )}
                 >
-                  Apply Now
+                  Review Job
                 </button>
               </div>
             )}
