@@ -1,17 +1,22 @@
 /**
- * SwipeFilterBar Component
+ * SwipeFilterBar Component (Radix UI Edition)
  *
  * Filter bar for Para Sa Iyo (Swipe Mode) tab
  * Shows quick filters as pills/chips at the top of the screen
+ *
+ * \u2728 RADIX UI INTEGRATION 2026:
+ * - Radix Popover for filter info tooltips
+ * - Improved accessibility and keyboard navigation
  */
 
-import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Clock, MapPin, Settings, Star, UserCheck } from 'lucide-react';
+import * as Popover from '@radix-ui/react-popover';
+import { motion } from 'framer-motion';
+import { Clock, Info, MapPin, Settings, Star, UserCheck } from 'lucide-react';
 import React, { useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
 import { cn } from '../../lib/utils';
-import { BrandScreenHeader } from '../ui/BrandScreenHeader';
 import { SwipeFilters } from '../../types/matching';
+import { BrandScreenHeader } from '../ui/BrandScreenHeader';
 
 interface SwipeFilterBarProps {
   onOpenAdvancedFilters?: () => void;
@@ -117,6 +122,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
               active={filters.verifiedOnly}
               onClick={() => toggleFilter('verifiedOnly')}
               overlay
+              info="Show only ID-verified workers"
             />
             <FilterPill
               icon={<Clock className="w-3.5 h-3.5" />}
@@ -124,6 +130,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
               active={filters.availableNow}
               onClick={() => toggleFilter('availableNow')}
               overlay
+              info="Workers who can start immediately"
             />
             <FilterPill
               icon={<Star className="w-3.5 h-3.5" />}
@@ -135,6 +142,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
                 else updateFilters({ minRating: undefined });
               }}
               overlay
+              info="Filter by minimum rating"
             />
             <FilterPill
               icon={<MapPin className="w-3.5 h-3.5" />}
@@ -143,6 +151,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
               variant="info"
               onClick={handleDistanceChange}
               overlay
+              info="Maximum distance from your location"
             />
           </div>
         </div>
@@ -203,19 +212,21 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
           </button>
         </div>
 
-        {/* Quick Filters */}
+        {/* Quick Filters with Popover Info */}
         <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-hide pb-1">
           <FilterPill
             icon={<UserCheck className="w-4 h-4" />}
             label="Verified"
             active={filters.verifiedOnly}
             onClick={() => toggleFilter('verifiedOnly')}
+            info="Show only ID-verified workers"
           />
           <FilterPill
             icon={<Clock className="w-4 h-4" />}
             label="Available"
             active={filters.availableNow}
             onClick={() => toggleFilter('availableNow')}
+            info="Workers who can start immediately"
           />
           <FilterPill
             icon={<Star className="w-4 h-4" />}
@@ -226,6 +237,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
               else if (filters.minRating === 4.0) updateFilters({ minRating: 4.5 });
               else updateFilters({ minRating: undefined });
             }}
+            info="Filter by minimum rating"
           />
           <FilterPill
             icon={<MapPin className="w-4 h-4" />}
@@ -233,6 +245,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
             active={true}
             variant="info"
             onClick={handleDistanceChange}
+            info="Maximum distance from your location"
           />
         </div>
 
@@ -253,7 +266,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
   );
 };
 
-// Filter Pill Component
+// Filter Pill Component (with Radix Popover)
 interface FilterPillProps {
   icon: React.ReactNode;
   label: string;
@@ -261,6 +274,7 @@ interface FilterPillProps {
   variant?: 'default' | 'info';
   overlay?: boolean;
   onClick: () => void;
+  info?: string;
 }
 
 const FilterPill: React.FC<FilterPillProps> = ({
@@ -270,40 +284,67 @@ const FilterPill: React.FC<FilterPillProps> = ({
   variant = 'default',
   overlay = false,
   onClick,
+  info,
 }) => {
-  if (overlay) {
-    return (
-      <motion.button
-        whileTap={{ scale: 0.95 }}
-        onClick={onClick}
-        className={cn(
-          'flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap transition-all font-body backdrop-blur-md border',
-          active
-            ? 'bg-d60/95 text-wh border-d60/60 shadow-[0_2px_8px_rgba(18,168,152,0.4)]'
-            : 'bg-wh/25 text-wh border-wh/30 hover:bg-wh/35 shadow-sm',
-        )}
-      >
-        {icon}
-        <span>{label}</span>
-      </motion.button>
-    );
-  }
+  const [open, setOpen] = useState(false);
 
-  return (
+  const button = (
     <motion.button
       whileTap={{ scale: 0.95 }}
-      onClick={onClick}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
       className={cn(
         'flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-bold whitespace-nowrap transition-all font-body shadow-sm',
-        variant === 'info' && 'bg-wh border-2 border-line text-i1 hover:bg-bg',
-        variant === 'default' &&
-          !active &&
-          'bg-bg text-i1 hover:bg-d10 border-2 border-line bg-white',
-        variant === 'default' && active && 'bg-d60 text-wh shadow-md border-2 border-d60',
+        overlay
+          ? cn(
+              'backdrop-blur-md border',
+              active
+                ? 'bg-d60/95 text-wh border-d60/60 shadow-[0_2px_8px_rgba(18,168,152,0.4)]'
+                : 'bg-wh/25 text-wh border-wh/30 hover:bg-wh/35 shadow-sm',
+            )
+          : cn(
+              variant === 'info' && 'bg-wh border-2 border-line text-i1 hover:bg-bg',
+              variant === 'default' &&
+                !active &&
+                'bg-bg text-i1 hover:bg-d10 border-2 border-line bg-white',
+              variant === 'default' && active && 'bg-d60 text-wh shadow-md border-2 border-d60',
+            ),
       )}
     >
       {icon}
       <span>{label}</span>
+      {info && (
+        <Info
+          className={cn(
+            'w-3.5 h-3.5 opacity-60 hover:opacity-100 transition-opacity',
+            overlay ? 'text-wh' : active ? 'text-wh' : 'text-i2',
+          )}
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen(!open);
+          }}
+        />
+      )}
     </motion.button>
+  );
+
+  if (!info) return button;
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>{button}</Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          className="bg-i0 text-wh font-body text-xs leading-relaxed px-4 py-3 rounded-xl shadow-2xl z-[100] max-w-[240px] border border-wh/10"
+          sideOffset={8}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {info}
+          <Popover.Arrow className="fill-i0" />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 };

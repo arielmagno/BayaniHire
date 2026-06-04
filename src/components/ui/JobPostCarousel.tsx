@@ -4,15 +4,16 @@
  * Grab app style interaction
  */
 
-import { AnimatePresence, motion } from 'framer-motion';
-import { Briefcase, Calendar, DollarSign, MapPin, X } from 'lucide-react';
-import { type FC, useState } from 'react';
-import type { JobPosting } from '../../types/matching';
-import { cn, formatPHP } from '../../lib/utils';
 import { formatDistance } from 'date-fns';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Briefcase, Calendar, Check, DollarSign, MapPin, X } from 'lucide-react';
+import { type FC, useState } from 'react';
+import { cn, formatPHP } from '../../lib/utils';
+import type { JobPosting } from '../../types/matching';
 
 interface JobPostCarouselProps {
   jobPosts: JobPosting[];
+  appliedJobIds?: string[]; // Jobs the user has already applied to
   onApply: (jobPost: JobPosting) => void;
   onViewDetails: (jobPost: JobPosting) => void;
   isPreMatch?: boolean; // Hide during ice-breaker phase
@@ -20,6 +21,7 @@ interface JobPostCarouselProps {
 
 export const JobPostCarousel: FC<JobPostCarouselProps> = ({
   jobPosts,
+  appliedJobIds = [],
   onApply,
   onViewDetails,
   isPreMatch = false,
@@ -27,7 +29,14 @@ export const JobPostCarousel: FC<JobPostCarouselProps> = ({
   const [isDismissed, setIsDismissed] = useState(false);
 
   // Don't show during pre-match ice-breaker phase or if no jobs
+  const unappliedJobs = jobPosts.filter((j) => !appliedJobIds.includes(j.id));
+  
   if (isPreMatch || isDismissed || jobPosts.length === 0) {
+    return null;
+  }
+  
+  // Hide immediately if all jobs are applied
+  if (unappliedJobs.length === 0) {
     return null;
   }
 
@@ -60,7 +69,8 @@ export const JobPostCarousel: FC<JobPostCarouselProps> = ({
               Available Jobs
             </p>
             <p className="font-body text-gray-500 text-[12px]">
-              {jobPosts.length} active job{jobPosts.length > 1 ? 's' : ''} from this client
+              {jobPosts.length} open position{jobPosts.length > 1 ? 's' : ''}
+              {appliedJobIds.length > 0 && ` • ${appliedJobIds.length} applied`}
             </p>
           </div>
         </div>
@@ -71,6 +81,7 @@ export const JobPostCarousel: FC<JobPostCarouselProps> = ({
             <JobPostCard
               key={job.id}
               job={job}
+              isApplied={appliedJobIds.includes(job.id)}
               onApply={onApply}
               onViewDetails={onViewDetails}
             />
@@ -83,11 +94,12 @@ export const JobPostCarousel: FC<JobPostCarouselProps> = ({
 
 interface JobPostCardProps {
   job: JobPosting;
+  isApplied?: boolean;
   onApply: (job: JobPosting) => void;
   onViewDetails: (job: JobPosting) => void;
 }
 
-const JobPostCard: FC<JobPostCardProps> = ({ job, onApply, onViewDetails }) => {
+const JobPostCard: FC<JobPostCardProps> = ({ job, isApplied = false, onApply, onViewDetails }) => {
   const postedAgo = formatDistance(job.postedAt, new Date(), { addSuffix: true });
   const budgetDisplay = job.budget.max
     ? `${formatPHP(job.budget.min)} - ${formatPHP(job.budget.max)}`
@@ -115,13 +127,13 @@ const JobPostCard: FC<JobPostCardProps> = ({ job, onApply, onViewDetails }) => {
           {job.skillsRequired.slice(0, 2).map((skill, index) => (
             <span
               key={index}
-              className="bg-d60/10 text-d60 font-body text-[10px] font-bold px-2 py-1 rounded-full"
+              className="bg-d60/10 text-d60 font-body text-xs font-bold px-2 py-1 rounded-full"
             >
               {skill}
             </span>
           ))}
           {job.skillsRequired.length > 2 && (
-            <span className="bg-gray-100 text-gray-600 font-body text-[10px] font-bold px-2 py-1 rounded-full">
+            <span className="bg-gray-100 text-gray-600 font-body text-xs font-bold px-2 py-1 rounded-full">
               +{job.skillsRequired.length - 2}
             </span>
           )}
@@ -154,20 +166,33 @@ const JobPostCard: FC<JobPostCardProps> = ({ job, onApply, onViewDetails }) => {
       </div>
 
       {/* Apply Button */}
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onApply(job);
-        }}
-        className={cn(
-          'w-full bg-a50 text-white font-brand font-bold text-[13px]',
-          'py-2 rounded-xl hover:bg-a50/90 transition-colors',
-          'flex items-center justify-center gap-2',
-        )}
-      >
-        <Briefcase size={14} />
-        Apply Now
-      </button>
+      {isApplied ? (
+        <div
+          className={cn(
+            'w-full bg-pos/10 text-pos font-brand font-bold text-[13px]',
+            'py-2 rounded-xl',
+            'flex items-center justify-center gap-2',
+          )}
+        >
+          <Check size={14} />
+          Applied
+        </div>
+      ) : (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onApply(job);
+          }}
+          className={cn(
+            'w-full bg-a50 text-white font-brand font-bold text-[13px]',
+            'py-2 rounded-xl hover:bg-a50/90 transition-colors',
+            'flex items-center justify-center gap-2',
+          )}
+        >
+          <Briefcase size={14} />
+          Apply Now
+        </button>
+      )}
     </motion.div>
   );
 };

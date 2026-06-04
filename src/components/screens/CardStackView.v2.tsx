@@ -67,21 +67,21 @@ function enrichProfileForV2(profile: UserProfile, currentUser: UserProfile): Use
 
 function getMatchReason(profile: UserProfile, currentUser: UserProfile | null): string {
   if (!currentUser) return '';
-  
+
   // 1. Common skills
-  const commonSkills = profile.skills.filter(s =>
-    currentUser.skills?.some(cs => cs.toLowerCase() === s.toLowerCase())
+  const commonSkills = profile.skills.filter((s) =>
+    currentUser.skills?.some((cs) => cs.toLowerCase() === s.toLowerCase()),
   );
   if (commonSkills.length > 0) {
     return `Pareho kayong may skill sa ${commonSkills[0]}`;
   }
-  
+
   // 2. Proximity
   const dist = profile.distance;
   if (dist !== undefined && dist > 0 && dist < 5) {
     return `${dist.toFixed(1)}km ang layo sa iyo`;
   }
-  
+
   // 3. Same City
   if (
     profile.location?.city &&
@@ -90,7 +90,7 @@ function getMatchReason(profile: UserProfile, currentUser: UserProfile | null): 
   ) {
     return `Nasa parehong lungsod (${profile.location.city})`;
   }
-  
+
   return '';
 }
 
@@ -152,9 +152,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   }, [filteredTailIds, profiles, currentUser]);
 
   const noCardsMatchFilters =
-    !isLoadingStack &&
-    tailIdsWithProfiles.length > 0 &&
-    filteredTailIds.length === 0;
+    !isLoadingStack && tailIdsWithProfiles.length > 0 && filteredTailIds.length === 0;
 
   const currentProfile = visibleProfiles[0];
 
@@ -163,31 +161,40 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
       setShowDailyLimit(true);
       return;
     }
-    
+
     // Set flash color for micro-interaction feedback
     setFlashColor(direction === 'like' ? 'green' : 'red');
     const timer = setTimeout(() => setFlashColor(null), 250);
 
-    try {
-      const result = await swipe(profileId, direction);
-      if (result.isMatch) {
-        const matchedProf = profiles[profileId];
-        if (matchedProf) {
-          clearTimeout(timer);
-          setFlashColor(null); // Clear flash early on match notification
-          setMatchedProfile(matchedProf);
-          onMatchFound?.(matchedProf);
+    // ✨ FIX: Don't await swipe result — let it run in background for instant UI response
+    // The card has already animated off screen, so user can swipe next card immediately
+    swipe(profileId, direction)
+      .then((result) => {
+        if (result.isMatch) {
+          const matchedProf = profiles[profileId];
+          if (matchedProf) {
+            clearTimeout(timer);
+            setFlashColor(null); // Clear flash early on match notification
+            setMatchedProfile(matchedProf);
+            onMatchFound?.(matchedProf);
+          }
         }
-      }
-    } catch (error: any) {
-      if (error.message === 'DAILY_LIMIT_REACHED') setShowDailyLimit(true);
-      console.error('Swipe error:', error);
-    }
+      })
+      .catch((error: any) => {
+        if (error.message === 'DAILY_LIMIT_REACHED') setShowDailyLimit(true);
+        console.error('Swipe error:', error);
+      });
   };
 
-  const handleLike = () => { if (currentProfile) handleSwipe(currentProfile.id, 'like'); };
-  const handlePass = () => { if (currentProfile) handleSwipe(currentProfile.id, 'pass'); };
-  const handleRewind = () => { undoLastPass(); };
+  const handleLike = () => {
+    if (currentProfile) handleSwipe(currentProfile.id, 'like');
+  };
+  const handlePass = () => {
+    if (currentProfile) handleSwipe(currentProfile.id, 'pass');
+  };
+  const handleRewind = () => {
+    undoLastPass();
+  };
   const handleSuperLike = () => {
     if (browseOnlyMode) {
       onRequireCompleteProfile?.();
@@ -206,14 +213,23 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   };
 
   const handleLikeFromModal = () => {
-    if (selectedProfile) { handleSwipe(selectedProfile.id, 'like'); handleCloseProfile(); }
+    if (selectedProfile) {
+      handleSwipe(selectedProfile.id, 'like');
+      handleCloseProfile();
+    }
   };
 
   const handlePassFromModal = () => {
-    if (selectedProfile) { handleSwipe(selectedProfile.id, 'pass'); handleCloseProfile(); }
+    if (selectedProfile) {
+      handleSwipe(selectedProfile.id, 'pass');
+      handleCloseProfile();
+    }
   };
 
-  const handleMatchDismiss = () => { dismissMatch(); setMatchedProfile(null); };
+  const handleMatchDismiss = () => {
+    dismissMatch();
+    setMatchedProfile(null);
+  };
 
   const handleSendMessage = (messageText: string) => {
     dismissMatch();
@@ -237,7 +253,10 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   if (showDailyLimit) {
     return (
       <DailyLimitReached
-        onUpgrade={() => { setShowDailyLimit(false); onUpgrade?.(); }}
+        onUpgrade={() => {
+          setShowDailyLimit(false);
+          onUpgrade?.();
+        }}
         onKeepSwiping={() => setShowDailyLimit(false)}
       />
     );
@@ -285,12 +304,12 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
                 }}
                 className={cn(
                   'absolute inset-x-3 top-36 bottom-[140px] rounded-[28px] overflow-hidden bg-gradient-to-b from-i1/80 via-i0/95 to-i0 border border-wh/5 shadow-2xl flex flex-col justify-end pointer-events-none',
-                  stackIndex === 0 ? 'animate-pulse' : ''
+                  stackIndex === 0 ? 'animate-pulse' : '',
                 )}
               >
                 {/* Shimmer gradient overlay */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
-                
+
                 {/* Floating badges & photo indicators for top card */}
                 {stackIndex === 0 && (
                   <>
@@ -308,7 +327,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
                 <div className="relative z-10 px-4 pb-6 pt-20 space-y-3">
                   {/* Role label placeholder */}
                   <div className="w-24 h-5 rounded-full bg-wh/20 animate-shimmer" />
-                  
+
                   {/* Name placeholder */}
                   <div className="w-2/3 h-8 rounded-lg bg-wh/20 animate-shimmer" />
 
@@ -356,7 +375,8 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
             <p className="font-brand text-lg font-bold text-wh mb-2">Walang tumugma sa filter</p>
             <p className="font-body text-sm text-wh/70 leading-relaxed max-w-sm">
               Subukan i-off ang <strong className="text-wh font-extrabold">Verified</strong> o{' '}
-              <strong className="text-wh font-extrabold">Available</strong>, o luwagan ang layo (km).
+              <strong className="text-wh font-extrabold">Available</strong>, o luwagan ang layo
+              (km).
             </p>
           </div>
         </div>
@@ -455,7 +475,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
             transition={{ duration: 0.2 }}
             className={cn(
               'fixed inset-0 z-[999] pointer-events-none',
-              flashColor === 'green' ? 'bg-pos/15' : 'bg-neg/15'
+              flashColor === 'green' ? 'bg-pos/15' : 'bg-neg/15',
             )}
           />
         )}

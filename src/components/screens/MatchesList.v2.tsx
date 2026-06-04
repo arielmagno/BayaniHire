@@ -199,7 +199,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
               {match.jobStatus && (
                 <span
                   className={cn(
-                    'font-body text-[10px] font-bold px-1.5 py-0.5 rounded-full text-wh flex-shrink-0',
+                    'font-body text-xs font-bold px-1.5 py-0.5 rounded-full text-wh flex-shrink-0',
                     JOB_STATUS_RIBBON[match.jobStatus],
                   )}
                 >
@@ -226,7 +226,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             {/* Unread badge */}
             {match.unread > 0 && (
               <span className="flex-shrink-0 min-w-[20px] h-5 bg-d60 rounded-full flex items-center justify-center px-1.5">
-                <span className="font-body font-bold text-[10px] text-wh leading-none">
+                <span className="font-body font-bold text-xs text-wh leading-none">
                   {match.unread > 9 ? '9+' : match.unread}
                 </span>
               </span>
@@ -234,7 +234,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
 
             {/* Match quality dot — only shown on unread rows */}
             {match.unread === 0 && match.matchQuality && match.matchQuality >= 85 && (
-              <span className="flex-shrink-0 flex items-center gap-0.5 font-body text-[10px] font-bold text-g50">
+              <span className="flex-shrink-0 flex items-center gap-0.5 font-body text-xs font-bold text-g50">
                 <Star className="w-3 h-3 fill-g50 text-g50" />
                 {match.matchQuality}%
               </span>

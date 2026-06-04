@@ -9,8 +9,8 @@
  */
 
 import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
-import { Briefcase, Handshake, MapPin, Sparkles, Star, X } from 'lucide-react';
-import { memo, useCallback, useEffect, useRef, useState, type FC } from 'react';
+import { Briefcase, Handshake, MapPin, Star, X } from 'lucide-react';
+import { memo, useCallback, useRef, useState, type FC } from 'react';
 import { browseRoleLabel, resolveBrowseRole } from '../../lib/browseProfileRole';
 import { formatPublicDisplayName } from '../../lib/profileDisplayName';
 import { cn, formatPHP, getInitials } from '../../lib/utils';
@@ -141,7 +141,7 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
           dragDistanceRef.current = Math.max(
             dragDistanceRef.current,
             Math.abs(info.offset.x),
-            Math.abs(info.offset.y)
+            Math.abs(info.offset.y),
           );
         }}
         onDragEnd={handleDragEnd}
@@ -184,7 +184,7 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
                 alt={cardDisplayName}
                 className={cn(
                   'relative w-full h-full transition-all duration-300',
-                  photoIndex === 0 ? 'object-cover' : 'object-contain'
+                  photoIndex === 0 ? 'object-cover' : 'object-contain',
                 )}
                 draggable={false}
               />
@@ -219,7 +219,9 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
                       key={idx}
                       className={cn(
                         'flex-1 h-[3px] rounded-full transition-all duration-200',
-                        idx === photoIndex ? 'bg-wh shadow-[0_1px_4px_rgba(0,0,0,0.5)]' : 'bg-wh/45',
+                        idx === photoIndex
+                          ? 'bg-wh shadow-[0_1px_4px_rgba(0,0,0,0.5)]'
+                          : 'bg-wh/45',
                       )}
                     />
                   ))}
@@ -227,19 +229,19 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
               </>
             )}
 
-            {/* Invisible tap zones for carousel navigation */}
+            {/* Invisible tap zones for carousel navigation — smaller as requested */}
             {images.length > 1 && isTop && (
               <div className="absolute inset-0 z-20 flex pointer-events-auto">
                 <button
                   type="button"
                   aria-label="Previous photo"
-                  className="w-1/3 h-full"
+                  className="w-1/4 h-full"
                   onClick={goPrevPhoto}
                 />
                 <button
                   type="button"
                   aria-label="Next photo"
-                  className="w-2/3 h-full"
+                  className="w-3/4 h-full"
                   onClick={goNextPhoto}
                 />
               </div>
@@ -303,15 +305,15 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
                 <h2 className="font-brand font-extrabold text-3xl text-wh leading-tight tracking-tighter drop-shadow-md">
                   {cardDisplayName}
                   {profile.age ? (
-                    <span className="text-2xl font-bold text-wh/80">, {profile.age}</span>
+                    <span className="text-2xl font-bold text-wh/90">, {profile.age}</span>
                   ) : null}
                 </h2>
 
                 {/* Skill + experience */}
-                <p className="font-body font-semibold text-base text-wh/90 mt-0.5 drop-shadow-sm">
+                <p className="font-body font-semibold text-base text-wh drop-shadow-sm">
                   {profile.skill || profile.skills[0] || 'Skilled Worker'}
                   {profile.yearsOfExperience ? (
-                    <span className="text-wh/60"> · {profile.yearsOfExperience} yrs exp</span>
+                    <span className="text-wh/80"> · {profile.yearsOfExperience} yrs exp</span>
                   ) : null}
                 </p>
 
@@ -324,7 +326,7 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
                         {profile.rating.toFixed(1)}
                       </span>
                       {profile.reviewCount ? (
-                        <span className="font-body text-xs text-wh/60">
+                        <span className="font-body text-xs text-wh/80">
                           ({profile.reviewCount})
                         </span>
                       ) : null}
@@ -333,10 +335,10 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
 
                   {profile.distance !== undefined && (
                     <>
-                      {profile.rating ? <span className="text-wh/40 text-xs">·</span> : null}
+                      {profile.rating ? <span className="text-wh/50 text-xs">·</span> : null}
                       <div className="flex items-center gap-1">
-                        <MapPin size={13} className="text-wh/70" strokeWidth={2.5} />
-                        <span className="font-body text-sm text-wh/80 font-semibold">
+                        <MapPin size={13} className="text-wh/80" strokeWidth={2.5} />
+                        <span className="font-body text-sm text-wh font-semibold">
                           {profile.distance.toFixed(1)} km
                         </span>
                       </div>
@@ -345,10 +347,10 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
 
                   {profile.portfolioItems && profile.portfolioItems.length > 0 ? (
                     <>
-                      <span className="text-wh/40 text-xs">·</span>
+                      <span className="text-wh/50 text-xs">·</span>
                       <div className="flex items-center gap-1">
-                        <Briefcase size={13} className="text-wh/70" strokeWidth={2.5} />
-                        <span className="font-body text-sm text-wh/80 font-bold">
+                        <Briefcase size={13} className="text-wh/80" strokeWidth={2.5} />
+                        <span className="font-body text-sm text-wh font-bold">
                           {profile.portfolioItems.length} projects
                         </span>
                       </div>
@@ -361,13 +363,13 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
                   {profile.skills.slice(0, 3).map((skill) => (
                     <span
                       key={skill}
-                      className="bg-wh/15 backdrop-blur-sm text-wh font-body font-bold text-xs px-3 py-1 rounded-full border border-wh/20"
+                      className="bg-wh/20 backdrop-blur-sm text-wh font-body font-bold text-xs px-3 py-1 rounded-full border border-wh/30 shadow-sm"
                     >
                       {skill}
                     </span>
                   ))}
                   {profile.skills.length > 3 ? (
-                    <span className="bg-wh/10 text-wh/70 font-body font-bold text-xs px-3 py-1 rounded-full">
+                    <span className="bg-wh/15 text-wh/80 font-body font-bold text-xs px-3 py-1 rounded-full">
                       +{profile.skills.length - 3}
                     </span>
                   ) : null}
@@ -375,22 +377,23 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
 
                 {/* Rate + tap hint row */}
                 <div className="flex items-center justify-between mt-3">
-                  {(profile.dailyRate != null && profile.dailyRate > 0) ||
-                  profile.hourlyRate ? (
-                    <div className="flex items-baseline gap-1 bg-wh/15 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-wh/20">
+                  {(profile.dailyRate != null && profile.dailyRate > 0) || profile.hourlyRate ? (
+                    <div className="flex items-baseline gap-1 bg-wh/20 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-wh/30 shadow-sm">
                       <span className="font-brand font-extrabold text-lg text-wh">
                         {profile.dailyRate != null && profile.dailyRate > 0
                           ? formatPHP(profile.dailyRate)
                           : formatPHP(profile.hourlyRate!)}
                       </span>
-                      <span className="font-body text-xs text-wh/60 font-medium">
+                      <span className="font-body text-xs text-wh/80 font-medium">
                         {profile.dailyRate != null && profile.dailyRate > 0 ? '/day' : '/hr'}
                       </span>
                     </div>
                   ) : (
                     <span />
                   )}
-                  <span className="font-body text-xs text-wh/50">Tap for details →</span>
+                  <span className="font-body text-xs text-wh/75 drop-shadow">
+                    Tap for details →
+                  </span>
                 </div>
               </div>
             </div>
@@ -482,14 +485,18 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
                     <Star size={15} fill="#F0A500" color="#F0A500" />
                     <span className="text-neutral-700 font-bold">{profile.rating.toFixed(1)}</span>
                     {profile.reviewCount ? (
-                      <span className="text-xs text-neutral-400 font-normal">({profile.reviewCount})</span>
+                      <span className="text-xs text-neutral-400 font-normal">
+                        ({profile.reviewCount})
+                      </span>
                     ) : null}
                   </div>
                 ) : null}
 
                 {profile.distance !== undefined && (
                   <>
-                    {(profile.rating) ? <span className="text-neutral-300 font-normal">•</span> : null}
+                    {profile.rating ? (
+                      <span className="text-neutral-300 font-normal">•</span>
+                    ) : null}
                     <div className="flex items-center gap-1">
                       <MapPin size={14} className="text-neutral-400" />
                       <span className="text-neutral-600">{profile.distance.toFixed(1)} km</span>
@@ -502,7 +509,9 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
                     <span className="text-neutral-300 font-normal">•</span>
                     <div className="flex items-center gap-1">
                       <Briefcase size={14} className="text-neutral-400" />
-                      <span className="text-neutral-600">{profile.portfolioItems.length} projects</span>
+                      <span className="text-neutral-600">
+                        {profile.portfolioItems.length} projects
+                      </span>
                     </div>
                   </>
                 ) : null}

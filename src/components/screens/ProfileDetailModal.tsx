@@ -403,7 +403,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-i0/50 to-transparent" />
             {personaBadge ? (
-              <div className="absolute bottom-4 left-4 z-20 inline-flex items-center px-3 py-1 rounded-full font-body text-[10px] font-extrabold uppercase tracking-wide bg-d60 text-wh border border-d50 shadow-md">
+              <div className="absolute bottom-4 left-4 z-20 inline-flex items-center px-3 py-1.5 rounded-full font-body text-xs font-extrabold uppercase tracking-wide bg-d60 text-wh border border-d50 shadow-md">
                 {personaBadge}
               </div>
             ) : null}

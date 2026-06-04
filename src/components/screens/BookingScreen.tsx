@@ -30,7 +30,7 @@ import {
 } from '../../lib/bookingAvailability';
 import { uploadBookingPhoto } from '../../lib/bookingAPI';
 import type { BookingPricingMode } from '../../lib/bookingPricing';
-import { estimateBookingTotal, pricingModeLabelFil } from '../../lib/bookingPricing';
+import { estimateBookingTotal, pricingModeLabelEng } from '../../lib/bookingPricing';
 import type { PlaceSuggestion } from '../../lib/phLocationSearch';
 import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
 import { formatPHP } from '../../lib/utils';
@@ -193,11 +193,11 @@ export function BookingScreen(props: BookingScreenProps) {
 
   const estimateCaption = useMemo(() => {
     const n = Math.max(1, bookingDayCount);
-    if (bookingDayCount === 0) return 'Pumili ng petsa para sa estimate';
+    if (bookingDayCount === 0) return 'Select dates for an estimate';
     if (pricingMode === 'hourly') {
-      return `${n} araw × ${hoursPerSession} oras/araw × rate mula profile`;
+      return `${n} day${n === 1 ? '' : 's'} × ${hoursPerSession} hrs/day × rate from profile`;
     }
-    return `${n} napiling ${n === 1 ? 'araw' : 'araw'} (${pricingModeLabelFil(pricingMode)})`;
+    return `${n} selected day${n === 1 ? '' : 's'} (${pricingModeLabelEng(pricingMode)})`;
   }, [bookingDayCount, hoursPerSession, pricingMode]);
 
   const canContinueStep1 = Boolean(bookingDayCount > 0 && selectedSlot != null && slotsForSelection.length > 0);
@@ -268,141 +268,140 @@ export function BookingScreen(props: BookingScreenProps) {
 
   return (
     <div className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-bg animate-slide-in-right">
-      <div className="relative z-0 flex-shrink-0 bg-gradient-to-br from-d80 to-d60 px-4 pb-5 pt-3">
+      <div className="relative z-0 flex-shrink-0 bg-gradient-to-br from-d80 to-d60 px-5 pb-5 pt-4">
         <div className="flex items-start gap-3 pb-2">
           <button
             type="button"
             onClick={headerBack}
             className="mt-1 flex size-11 shrink-0 items-center justify-center rounded-2xl border border-wh/35 bg-wh/14 text-wh backdrop-blur-sm transition-colors hover:bg-wh/22"
-            aria-label="Balik"
+            aria-label="Back"
           >
             <ArrowLeft className="size-5 stroke-[2.25]" />
           </button>
           <div className="min-w-0 pt-1">
-            <div className="flex items-center gap-2 font-body text-xs font-semibold uppercase tracking-wider text-a30">
-              <Sparkles className="size-3.5 shrink-0" />
-              Hakbang {step}/3 · Book worker
+            <div className="flex items-center gap-2 font-body text-sm font-semibold uppercase tracking-wider text-a30">
+              <Sparkles className="size-4 shrink-0" />
+              Step {step}/3 · Book worker
             </div>
-            <h1 className="mt-0.5 font-brand text-xl font-bold leading-tight text-wh">
-              I-book si {workerShort}
+            <h1 className="mt-0.5 font-brand text-2xl font-bold leading-tight text-wh">
+              Book {workerShort}
             </h1>
-            <p className="mt-1 max-w-[18rem] font-body text-[13px] leading-snug text-white/82">
-              Naka-sync sa availability calendar ng manggagawa.
+            <p className="mt-1 max-w-[18rem] font-body text-base leading-snug text-white/82">
+              Synced with worker's availability calendar.
             </p>
           </div>
         </div>
       </div>
 
       <div className="relative z-[1] flex min-h-0 flex-1 flex-col overflow-hidden bg-bg">
-        <div className="flex-shrink-0 px-4 pt-3">
-          <div className="rounded-2xl border border-line bg-wh p-4 shadow-[0_14px_40px_-22px_rgba(26,18,9,0.28)] ring-2 ring-wh">
-            <div className="flex gap-4">
-              <Avatar
-                src={worker.photoURL}
-                initials={avatarInitials(worker.name)}
-                accentColor={worker.accentColor ?? '#12A898'}
-                size={52}
-                className="ring-4 ring-d5"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-brand text-lg font-bold text-i0">{worker.name}</p>
-                <p className="mt-0.5 truncate font-body text-sm font-semibold text-d60">
-                  {worker.tagline || worker.skill || worker.skills[0]}
-                </p>
-                {worker.skills && worker.skills.length > 0 ? (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {worker.skills.slice(0, 6).map((s) => (
-                      <span
-                        key={s}
-                        className="rounded-full border border-d60/35 bg-d5 px-2.5 py-0.5 font-body text-[11px] font-bold text-d80"
-                      >
-                        {s}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4">
+          <div className="mb-5">
+            <div className="rounded-2xl border border-line bg-wh p-5 shadow-[0_14px_40px_-22px_rgba(26,18,9,0.28)] ring-2 ring-wh">
+              <div className="flex gap-4">
+                <Avatar
+                  src={worker.photoURL}
+                  initials={avatarInitials(worker.name)}
+                  accentColor={worker.accentColor ?? '#12A898'}
+                  size={52}
+                  className="ring-4 ring-d5"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-brand text-xl font-bold text-i0">{worker.name}</p>
+                  <p className="mt-0.5 truncate font-body text-base font-semibold text-d60">
+                    {worker.tagline || worker.skill || worker.skills[0]}
+                  </p>
+                  {worker.skills && worker.skills.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {worker.skills.slice(0, 6).map((s) => (
+                        <span
+                          key={s}
+                          className="rounded-full border border-d60/35 bg-d5 px-3 py-1.5 font-body text-sm font-bold text-d80"
+                        >
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <div className="flex flex-shrink-0 flex-col items-end text-right">
+                  <span className="font-body text-sm font-bold uppercase tracking-wide text-i2">Price</span>
+                  {worker.dailyRate != null && worker.dailyRate > 0 ? (
+                    <>
+                      <span className="font-brand text-xl font-extrabold tracking-tight text-d80">
+                        {formatPHP(worker.dailyRate, 'day')}
                       </span>
-                    ))}
+                      {hourlyEquiv > 0 ? (
+                        <span className="font-body text-sm text-i3">{formatPHP(hourlyEquiv)}/hr</span>
+                      ) : null}
+                    </>
+                  ) : hourlyEquiv > 0 ? (
+                    <span className="font-brand text-xl font-extrabold text-d80">{formatPHP(hourlyEquiv)}/hr</span>
+                  ) : (
+                    <span className="font-body text-base font-semibold text-i3">Negotiable</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-3 rounded-xl border border-a50/25 bg-wh p-4 font-body text-sm font-semibold text-i2 sm:flex-row sm:flex-wrap sm:items-center">
+                <span className="text-i3">Pricing Mode:</span>
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ['full_day', 'Full Day'],
+                      ['half_day', 'Half Day'],
+                      ['hourly', 'Hourly'],
+                    ] as const
+                  ).map(([m, lab]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setPricingMode(m)}
+                      className={`rounded-full border px-4 py-2.5 text-base font-bold transition-colors min-h-[44px] ${
+                        pricingMode === m
+                          ? 'border-a50 bg-a50 text-wh'
+                          : 'border-line bg-bg text-i1 hover:border-d60/40'
+                      }`}
+                    >
+                      {lab}
+                    </button>
+                  ))}
+                </div>
+                {pricingMode === 'hourly' ? (
+                  <div className="flex flex-1 items-center justify-end gap-2 sm:justify-start">
+                    <span className="text-i3">Hours/day:</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label="Decrease hours"
+                        onClick={() => setHoursPerSession((x) => Math.max(1, x - 1))}
+                        className="flex w-11 h-11 min-w-[44px] min-h-[44px] items-center justify-center rounded-lg border border-line bg-bg p-0"
+                      >
+                        <Minus className="size-5" />
+                      </button>
+                      <span className="min-w-[2ch] text-center font-brand text-xl text-i0">{hoursPerSession}</span>
+                      <button
+                        type="button"
+                        aria-label="Increase hours"
+                        onClick={() => setHoursPerSession((x) => Math.min(10, x + 1))}
+                        className="flex w-11 h-11 min-w-[44px] min-h-[44px] items-center justify-center rounded-lg border border-line bg-bg p-0"
+                      >
+                        <Plus className="size-5" />
+                      </button>
+                    </div>
                   </div>
                 ) : null}
               </div>
-              <div className="flex flex-shrink-0 flex-col items-end text-right">
-                <span className="font-body text-[10px] font-bold uppercase tracking-wide text-i2">Presyo</span>
-                {worker.dailyRate != null && worker.dailyRate > 0 ? (
-                  <>
-                    <span className="font-brand text-lg font-extrabold tracking-tight text-d80">
-                      {formatPHP(worker.dailyRate, 'day')}
-                    </span>
-                    {hourlyEquiv > 0 ? (
-                      <span className="font-body text-[11px] text-i3">{formatPHP(hourlyEquiv)}/oras</span>
-                    ) : null}
-                  </>
-                ) : hourlyEquiv > 0 ? (
-                  <span className="font-brand text-lg font-extrabold text-d80">{formatPHP(hourlyEquiv)}/oras</span>
-                ) : (
-                  <span className="font-body text-sm font-semibold text-i3">Pang‑usapan</span>
-                )}
-              </div>
-            </div>
 
-            <div className="mt-4 flex flex-col gap-2 rounded-xl border border-a50/25 bg-wh px-3 py-2.5 font-body text-[11px] font-semibold text-i2 sm:flex-row sm:flex-wrap sm:items-center">
-              <span className="text-i3">Pamamaraan:</span>
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    ['full_day', 'Buong araw'],
-                    ['half_day', 'Half day'],
-                    ['hourly', 'Kada oras'],
-                  ] as const
-                ).map(([m, lab]) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setPricingMode(m)}
-                    className={`rounded-full border px-3 py-1 text-[11px] font-bold transition-colors ${
-                      pricingMode === m
-                        ? 'border-a50 bg-a50 text-wh'
-                        : 'border-line bg-bg text-i1 hover:border-d60/40'
-                    }`}
-                  >
-                    {lab}
-                  </button>
-                ))}
-              </div>
-              {pricingMode === 'hourly' ? (
-                <div className="flex flex-1 items-center justify-end gap-2 sm:justify-start">
-                  <span className="text-i3">Oras/araw:</span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      aria-label="Bawasan ang oras"
-                      onClick={() => setHoursPerSession((x) => Math.max(1, x - 1))}
-                      className="flex size-8 items-center justify-center rounded-lg border border-line bg-bg"
-                    >
-                      <Minus className="size-3.5" />
-                    </button>
-                    <span className="min-w-[2ch] text-center font-brand text-lg text-i0">{hoursPerSession}</span>
-                    <button
-                      type="button"
-                      aria-label="Dagdagan ang oras"
-                      onClick={() => setHoursPerSession((x) => Math.min(10, x + 1))}
-                      className="flex size-8 items-center justify-center rounded-lg border border-line bg-bg"
-                    >
-                      <Plus className="size-3.5" />
-                    </button>
-                  </div>
+              <div className="mt-4 flex items-center justify-between rounded-xl border border-a50/35 bg-gradient-to-r from-a10 via-wh to-g10 p-5 ring-2 ring-wh">
+                <div>
+                  <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">Estimated total</p>
+                  <p className="font-brand text-2xl font-extrabold tracking-tight text-a50">{formatPHP(estimatedTotal)}</p>
+                  <p className="font-body text-sm text-i2">{estimateCaption}</p>
                 </div>
-              ) : null}
-            </div>
-
-            <div className="mt-4 flex items-center justify-between rounded-xl border border-a50/35 bg-gradient-to-r from-a10 via-wh to-g10 px-3.5 py-3 ring-2 ring-wh">
-              <div>
-                <p className="font-body text-[10px] font-bold uppercase tracking-wide text-i2">Estimated total</p>
-                <p className="font-brand text-xl font-extrabold tracking-tight text-a50">{formatPHP(estimatedTotal)}</p>
-                <p className="font-body text-[11px] text-i2">{estimateCaption}</p>
+                <Briefcase className="size-11 shrink-0 text-a50 opacity-95" aria-hidden />
               </div>
-              <Briefcase className="size-9 shrink-0 text-a50 opacity-95" aria-hidden />
             </div>
           </div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4">
           <AnimatePresence mode="wait">
             {step === 3 ? (
               <motion.section
@@ -444,35 +443,33 @@ export function BookingScreen(props: BookingScreenProps) {
                   onToggleDate={toggleCalendarDate}
                 />
 
-                <div className="rounded-2xl border border-line bg-wh p-4">
-                  <p className="font-body text-xs font-bold uppercase tracking-wide text-i2">Magkakaibang araw</p>
+                <div className="rounded-2xl border border-line bg-wh p-5">
+                  <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">Number of Days</p>
                   <p className="mt-1 font-brand text-2xl font-extrabold text-i0">{bookingDayCount}</p>
-                  <p className="font-body text-xs text-i3">
-                    Awtomatiko batay sa mga piniling petsa (hanggang {MAX_BOOKING_DATES} na magkahiwalay o
-                    sunod‑sunod).
+                  <p className="font-body text-sm text-i3">
+                    Automatically calculated based on selected dates (up to {MAX_BOOKING_DATES} consecutive or non-consecutive days).
                   </p>
                 </div>
 
                 {bookingDayCount > 0 && slotsForSelection.length === 0 ? (
-                  <p className="rounded-xl border border-neg/25 bg-neg-bg px-3 py-2 font-body text-sm font-medium text-neg">
-                    Walang parehong takdang pasok-oras para sa lahat ng piniling petsa. Tanggal ang ilan o pilian ang
-                    ibang kombinasyon.
+                  <p className="rounded-xl border border-neg/25 bg-neg-bg px-4 py-3 font-body text-base font-medium text-neg animate-fade-in">
+                    No overlapping time slots available for all selected dates. Please remove some dates or select a different combination.
                   </p>
                 ) : null}
 
-                <div className="rounded-2xl border border-line bg-wh p-4">
-                  <div className="mb-3 flex items-center gap-2 font-body text-xs font-bold uppercase tracking-wide text-i2">
-                    <CalendarDays className="size-3.5 text-d60" />
-                    Takdang pasok ng oras
+                <div className="rounded-2xl border border-line bg-wh p-5">
+                  <div className="mb-3 flex items-center gap-2 font-body text-sm font-bold uppercase tracking-wide text-i2">
+                    <CalendarDays className="size-4 text-d60" />
+                    Select Time Slot
                   </div>
                   {bookingDayCount === 0 ? (
-                    <p className="py-8 text-center font-body text-sm text-i3">Pumili muna ng kahit isang petsa.</p>
+                    <p className="py-8 text-center font-body text-base text-i3">Please select at least one date first.</p>
                   ) : slotsForSelection.length === 0 ? (
-                    <p className="rounded-xl bg-bg px-3 py-4 text-center font-body text-sm text-i2">
-                      Walang overlapping slot para sa lahat ng piniling araw.
+                    <p className="rounded-xl bg-bg px-4 py-4 text-center font-body text-base text-i2">
+                      No overlapping slots for all selected days.
                     </p>
                   ) : (
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                       {slotsForSelection.map((slot, idx) => {
                         const active =
                           selectedSlot?.startTime === slot.startTime &&
@@ -482,7 +479,7 @@ export function BookingScreen(props: BookingScreenProps) {
                             key={`${slot.startTime}-${idx}`}
                             type="button"
                             onClick={() => setSelectedSlot(slot)}
-                            className={`rounded-xl border-2 px-3 py-3 text-center font-body text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-a50/50 focus-visible:ring-offset-2 ${
+                            className={`rounded-xl border-2 px-4 py-3 text-center font-body text-base font-bold transition-all min-h-[44px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-a50/50 focus-visible:ring-offset-2 ${
                               active
                                 ? 'border-a50 bg-a50 text-wh shadow-[0_6px_22px_-4px_rgba(255,95,31,0.65)]'
                                 : 'border-line bg-wh text-i0 hover:border-a50/55 hover:bg-a10'
@@ -512,28 +509,28 @@ export function BookingScreen(props: BookingScreenProps) {
                   hoursPerSession={hoursPerSession}
                   estimatedTotal={estimatedTotal}
                 />
-
-                <div className="rounded-2xl border border-line bg-wh p-4">
-                  <label className="mb-2 block font-body text-xs font-bold uppercase tracking-wide text-i2">
-                    Deskripsyon ng trabaho
+ 
+                <div className="rounded-2xl border border-line bg-wh p-5">
+                  <label className="mb-2 block font-body text-sm font-bold uppercase tracking-wide text-i2">
+                    Job Description
                   </label>
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Halimbawa: palitan ng fixture, pintura sa kwarto…"
-                    className="min-h-[116px] w-full resize-none rounded-xl border-2 border-line bg-bg px-3 py-3 font-body text-sm text-i0 outline-none placeholder:text-i3 focus:border-d60 focus:bg-wh"
+                    placeholder="Example: replace faucet, paint the bedroom..."
+                    className="min-h-[116px] w-full resize-none rounded-xl border-2 border-line bg-bg px-4 py-3 font-body text-base text-i0 outline-none placeholder:text-i3 focus:border-d60 focus:bg-wh"
                     maxLength={2000}
                   />
                 </div>
-
-                <div className="rounded-2xl border border-line bg-wh p-4">
-                  <div className="mb-3 flex flex-wrap justify-between gap-2">
-                    <span className="font-body text-xs font-bold uppercase tracking-wide text-i2">
-                      📷 Larawan (optional · 1 larawan)
+ 
+                <div className="rounded-2xl border border-line bg-wh p-5">
+                  <div className="mb-3 flex flex-wrap justify-between items-center gap-2">
+                    <span className="font-body text-sm font-bold uppercase tracking-wide text-i2">
+                      📷 Photo (optional · 1 photo)
                     </span>
                     {photoFile ? (
-                      <button type="button" className="text-xs font-semibold text-neg" onClick={() => setPhotoFile(null)}>
-                        Tanggalin
+                      <button type="button" className="text-sm font-semibold text-neg min-h-[44px] px-3 flex items-center justify-center" onClick={() => setPhotoFile(null)}>
+                        Remove
                       </button>
                     ) : null}
                   </div>
@@ -549,31 +546,31 @@ export function BookingScreen(props: BookingScreenProps) {
                   />
                   {photoPreview ? (
                     <div className="relative overflow-hidden rounded-xl border border-line">
-                      <img src={photoPreview} alt="Preview trabaho" className="h-40 w-full object-cover" />
+                      <img src={photoPreview} alt="Job Preview" className="h-40 w-full object-cover" />
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="absolute bottom-2 right-2 rounded-lg bg-wh/93 px-3 py-1.5 font-body text-xs font-bold shadow"
+                        className="absolute bottom-2 right-2 rounded-lg bg-wh/93 px-4 py-2.5 font-body text-sm font-bold shadow min-h-[44px]"
                       >
-                        Palitan
+                        Change Photo
                       </button>
                     </div>
                   ) : (
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex w-full flex-col items-center rounded-xl border-2 border-dashed border-d60/55 bg-d5 py-10 font-semibold text-d80 hover:bg-d10"
+                      className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-d60/55 bg-d5 py-10 min-h-[120px] font-semibold text-d80 hover:bg-d10"
                     >
-                      <Camera className="size-10 text-d60" />
-                      <span className="mt-3">Mag‑upload ng litrato</span>
+                      <Camera className="size-12 text-d60" />
+                      <span className="mt-3 text-base">Upload a photo</span>
                     </button>
                   )}
                 </div>
-
-                <div className="rounded-2xl border border-line bg-wh p-4">
-                  <label className="mb-2 flex items-center gap-2 font-body text-xs font-bold uppercase tracking-wide text-i2">
-                    <MapPin className="size-3.5 text-d60" />
-                    Lokasyon (hanap OSM tulad ng profile editor)
+ 
+                <div className="rounded-2xl border border-line bg-wh p-5">
+                  <label className="mb-2 flex items-center gap-2 font-body text-sm font-bold uppercase tracking-wide text-i2">
+                    <MapPin className="size-4 text-d60" />
+                    Location
                   </label>
                   <div className="relative">
                     <textarea
@@ -582,8 +579,8 @@ export function BookingScreen(props: BookingScreenProps) {
                       onBlur={() => window.setTimeout(() => setLocationFocused(false), 150)}
                       onChange={(e) => setLocationText(e.target.value)}
                       rows={2}
-                      placeholder="Hanap lugar o lagay ng address"
-                      className="w-full resize-none rounded-xl border-2 border-line bg-bg px-3 py-2.5 font-body text-sm outline-none focus:border-d60 focus:bg-wh"
+                      placeholder="Search for a place or enter address"
+                      className="w-full resize-none rounded-xl border-2 border-line bg-bg px-4 py-3 text-base outline-none focus:border-d60 focus:bg-wh"
                     />
                     {locationFocused && locationSuggestions.length > 0 ? (
                       <ul className="absolute left-0 right-0 top-full z-[30] mt-1 max-h-44 overflow-auto rounded-xl border border-line bg-wh shadow-xl">
@@ -591,7 +588,7 @@ export function BookingScreen(props: BookingScreenProps) {
                           <li key={`${p.label}-${p.lat}`}>
                             <button
                               type="button"
-                              className="w-full border-b border-line px-3 py-3 text-left text-sm text-i1 last:border-none hover:bg-d5"
+                              className="w-full border-b border-line px-4 py-3 text-left text-base text-i1 last:border-none hover:bg-d5 min-h-[44px]"
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => handlePickSuggestion(p)}
                             >
@@ -603,8 +600,8 @@ export function BookingScreen(props: BookingScreenProps) {
                     ) : null}
                   </div>
                   {geoBusy ? (
-                    <p className="mt-2 flex items-center gap-2 text-xs text-i2">
-                      <Loader2 className="size-4 animate-spin" /> Kumukuha ng address…
+                    <p className="mt-2 flex items-center gap-2 text-sm text-i2">
+                      <Loader2 className="size-4 animate-spin" /> Fetching address...
                     </p>
                   ) : null}
                 </div>
@@ -623,10 +620,9 @@ export function BookingScreen(props: BookingScreenProps) {
           </AnimatePresence>
         </div>
       </div>
-
-      {step === 3 ? null : (
+        {step === 3 ? null : (
         <footer
-          className="fixed bottom-0 left-0 right-0 z-20 border-t border-line bg-wh/95 px-4 py-4 backdrop-blur-md"
+          className="fixed bottom-0 left-0 right-0 z-20 border-t border-line bg-wh/95 px-5 py-4 backdrop-blur-md"
           style={{ paddingBottom: `calc(1rem + env(safe-area-inset-bottom))` }}
         >
           {step === 1 ? (
@@ -634,18 +630,18 @@ export function BookingScreen(props: BookingScreenProps) {
               type="button"
               disabled={!canContinueStep1}
               onClick={() => setStep(2)}
-              className="flex w-full justify-center rounded-2xl bg-a50 py-[15px] font-body text-base font-bold text-wh shadow-[0_10px_34px_-6px_rgba(255,95,31,0.55)] hover:bg-a60 disabled:bg-i3 disabled:opacity-50"
+              className="flex w-full justify-center items-center rounded-2xl bg-a50 py-3.5 font-body text-base font-bold text-wh shadow-[0_10px_34px_-6px_rgba(255,95,31,0.55)] hover:bg-a60 disabled:bg-i3 disabled:opacity-55 min-h-[52px]"
             >
-              Magpatuloy <ChevronRight className="ml-2 inline size-5" />
+              Continue <ChevronRight className="ml-2 inline size-5" />
             </button>
           ) : (
             <button
               type="button"
               disabled={!canContinueStep2}
               onClick={() => setStep(3)}
-              className="flex w-full justify-center rounded-2xl bg-a50 py-[15px] font-body text-base font-bold text-wh hover:bg-a60 disabled:bg-i3 disabled:opacity-50"
+              className="flex w-full justify-center items-center rounded-2xl bg-a50 py-3.5 font-body text-base font-bold text-wh hover:bg-a60 disabled:bg-i3 disabled:opacity-50 min-h-[52px]"
             >
-              Tignan ang huling tingin · {formatPHP(estimatedTotal)}
+              Review Final Summary · {formatPHP(estimatedTotal)}
               <ChevronRight className="ml-2 inline size-5" />
             </button>
           )}
@@ -666,20 +662,20 @@ function BookingPreviewBanner(props: {
   const { selectedKeys, selectedSlot, bookingDayCount, pricingMode, hoursPerSession, estimatedTotal } = props;
 
   const head =
-    bookingDayCount === 0 ? '—' : `${bookingDayCount} petsa (${selectedKeys.slice(0, 3).join(', ')}${selectedKeys.length > 3 ? '…' : ''})`;
+    bookingDayCount === 0 ? '—' : `${bookingDayCount} date${bookingDayCount === 1 ? '' : 's'} (${selectedKeys.slice(0, 3).join(', ')}${selectedKeys.length > 3 ? '…' : ''})`;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-d60/40 bg-gradient-to-br from-d5/90 via-wh to-wh px-3 py-3">
-      <CalendarDays className="size-10 text-d70" />
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-d60/40 bg-gradient-to-br from-d5/90 via-wh to-wh p-4">
+      <CalendarDays className="size-11 text-d70" />
       <div className="min-w-[140px] flex-1">
-        <p className="font-body text-[10px] font-bold uppercase text-i3">Buod ng iskedyul</p>
-        <p className="font-brand font-bold text-i0">
+        <p className="font-body text-sm font-bold uppercase text-i3">Schedule Summary</p>
+        <p className="font-brand font-bold text-base text-i0">
           {head}
           {selectedSlot ? ` · ${formatSlotRangeLabel(selectedSlot)}` : ''}
         </p>
-        <p className="font-body text-xs text-i2">
-          {pricingModeLabelFil(pricingMode)}
-          {pricingMode === 'hourly' ? ` · ${hoursPerSession}h/araw · ` : ' · '}
+        <p className="font-body text-sm text-i2">
+          {pricingModeLabelEng(pricingMode)}
+          {pricingMode === 'hourly' ? ` · ${hoursPerSession}h/day · ` : ' · '}
           {formatPHP(estimatedTotal)}
         </p>
       </div>

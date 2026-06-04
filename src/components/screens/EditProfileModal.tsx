@@ -5,6 +5,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ChevronDown,
+  Crosshair,
   Loader,
   MapPin,
   Save,
@@ -17,6 +18,9 @@ import {
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PlaceSuggestion } from '../../lib/phLocationSearch';
 import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
+import { getCurrentLocation, reverseGeocode } from '../../lib/jobPostingHelpers';
+import type { NominatimHit } from '../../lib/nominatimGeocode';
+import { searchPhilippinesPlaces as nominatimSearch } from '../../lib/nominatimGeocode';
 import { updateUserProfile } from '../../lib/userAPI';
 import { SkillRate, UserProfile } from '../../types/matching';
 import { cn } from '../../lib/utils';
@@ -64,7 +68,7 @@ function EditCollapsibleSection(props: {
   return (
     <div
       className={cn(
-        'rounded-[16px] border transition-all overflow-hidden duration-200',
+        'rounded-2xl border transition-all duration-200',
         open ? 'border-d30 bg-d5/20 shadow-xs' : 'border-line bg-bg/20'
       )}
     >
@@ -72,7 +76,7 @@ function EditCollapsibleSection(props: {
         type="button"
         id={`edit-section-${sectionKey}`}
         onClick={onToggle}
-        className="flex w-full items-start justify-between gap-3.5 px-4.5 py-4 text-left transition-colors hover:bg-d5/10 cursor-pointer"
+        className="flex w-full items-start justify-between gap-3.5 px-4.5 py-4 text-left transition-colors hover:bg-d5/10 cursor-pointer rounded-t-2xl"
         aria-expanded={open}
       >
         <div className="flex gap-3 min-w-0 flex-1">
@@ -87,7 +91,7 @@ function EditCollapsibleSection(props: {
               {title}
             </h3>
             {summary ? (
-              <p className="mt-1 font-body text-xs leading-relaxed text-i2">{summary}</p>
+              <p className="mt-1 font-body text-sm leading-relaxed text-i2">{summary}</p>
             ) : null}
           </div>
         </div>
@@ -105,7 +109,7 @@ function EditCollapsibleSection(props: {
           open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
         )}
       >
-        <div className="min-h-0 overflow-hidden">
+        <div className={cn('min-h-0', open ? 'overflow-visible' : 'overflow-hidden')}>
           <div className="space-y-4 border-t border-line/50 px-4.5 pb-5 pt-4 bg-wh/45">
             {children}
           </div>
@@ -197,6 +201,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
   const [areaInput, setAreaInput] = useState('');
   const [skillInput, setSkillInput] = useState('');
+  const [showSkillInput, setShowSkillInput] = useState(false);
   const [langInput, setLangInput] = useState('');
   const [skillLookup, setSkillLookup] = useState('');
   const [showSkillLookup, setShowSkillLookup] = useState(false);
@@ -215,6 +220,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const [areaSuggestions, setAreaSuggestions] = useState<PlaceSuggestion[]>([]);
   const [areaSuggestBusy, setAreaSuggestBusy] = useState(false);
   const [areaFieldFocused, setAreaFieldFocused] = useState(false);
+  const [meetupSuggestions, setMeetupSuggestions] = useState<NominatimHit[]>([]);
+  const [meetupSuggestBusy, setMeetupSuggestBusy] = useState(false);
+  const [meetupFieldFocused, setMeetupFieldFocused] = useState(false);
+  const [detectingMeetupLocation, setDetectingMeetupLocation] = useState(false);
 
   useEffect(() => {
     if (!isOpen) {
@@ -314,11 +323,64 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     setFormData((prev) => ({ ...prev, [field]: value }));
   }, []);
 
+  useEffect(() => {
+    const q = (formData.contactAddress || '').trim();
+    if (!meetupFieldFocused || q.length < 2) {
+      setMeetupSuggestions([]);
+      return;
+    }
+
+    const id = window.setTimeout(async () => {
+      setMeetupSuggestBusy(true);
+      try {
+        const results = await nominatimSearch(q);
+        setMeetupSuggestions(results);
+      } catch {
+        setMeetupSuggestions([]);
+      } finally {
+        setMeetupSuggestBusy(false);
+      }
+    }, 300);
+
+    return () => window.clearTimeout(id);
+  }, [formData.contactAddress, meetupFieldFocused]);
+
+  const detectMeetupLocation = async () => {
+    setDetectingMeetupLocation(true);
+    try {
+      const coords = await getCurrentLocation();
+      if (!coords) {
+        errorToast('Location denied', 'Please enable location access in your browser.');
+        return;
+      }
+      const result = await reverseGeocode(coords.lat, coords.lng);
+      if (!result) {
+        errorToast('Location failed', 'Unable to get address from coordinates. Please enter manually.');
+        return;
+      }
+      handleChange('contactAddress', result.address);
+      setMeetupFieldFocused(false);
+      setMeetupSuggestions([]);
+      successToast('Location detected', 'Your current location has been set as the meetup point.');
+    } catch (error) {
+      console.error('Location detection failed:', error);
+      errorToast('Location failed', 'Unable to detect your location. Please enter manually.');
+    } finally {
+      setDetectingMeetupLocation(false);
+    }
+  };
+
   const skillLookupOptions = useMemo(() => {
     const q = skillLookup.trim().toLowerCase();
     if (!q) return ALL_SKILLS.slice(0, 12);
     return ALL_SKILLS.filter((skill) => skill.toLowerCase().includes(q)).slice(0, 12);
   }, [skillLookup]);
+
+  const skillInputOptions = useMemo(() => {
+    const q = skillInput.trim().toLowerCase();
+    if (!q) return ALL_SKILLS.slice(0, 12);
+    return ALL_SKILLS.filter((skill) => skill.toLowerCase().includes(q)).slice(0, 12);
+  }, [skillInput]);
 
   const addSkillRate = (nameInput: string) => {
     const name = nameInput.trim();
@@ -758,7 +820,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           skills. Each one can have its own price, unit, and years of experience.
                         </p>
                       </div>
-                      <span className="rounded-full bg-d70 px-3 py-1 text-xs font-bold text-wh">
+                      <span className="rounded-full bg-d70 px-3 py-2 text-sm font-bold text-wh min-h-[36px]">
                         {formData.skillsWithRates.length}/{skillLimit}
                       </span>
                     </div>
@@ -779,9 +841,9 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       <button
                         type="button"
                         onClick={() => addSkillRate(skillLookup)}
-                        className="absolute right-2 top-1/2 inline-flex h-9 -translate-y-1/2 items-center gap-1 rounded-xl bg-d60 px-3 text-xs font-bold text-wh transition-colors hover:bg-d70"
+                        className="absolute right-2 top-1/2 inline-flex h-11 -translate-y-1/2 items-center gap-1.5 rounded-xl bg-d60 px-4 text-sm font-bold text-wh transition-colors hover:bg-d70 min-h-[44px]"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-4 h-4" />
                         Add
                       </button>
                       {showSkillLookup && (
@@ -795,7 +857,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                               className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm text-i0 hover:bg-d5"
                             >
                               <span>{skill}</span>
-                              <span className="text-xs text-i3">Catalog</span>
+                              <span className="text-sm text-i2">Catalog</span>
                             </button>
                           ))}
                           {skillLookup.trim().length > 1 &&
@@ -814,12 +876,12 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                         </div>
                       )}
                     </div>
-                    <p className="mt-2 text-[11px] leading-relaxed text-i2">
+                    <p className="mt-2 text-xs leading-relaxed text-i2">
                       Free accounts can add up to 3 skills. Pro accounts can add unlimited skills.
                       New custom skills are saved globally only when you save this profile.
                     </p>
                     {skillSaveError && (
-                      <p className="mt-2 text-xs font-body text-[#C0392B]">{skillSaveError}</p>
+                      <p className="mt-2 text-sm font-body text-neg">{skillSaveError}</p>
                     )}
                     <div className="mt-4 space-y-3 border-t border-line/60 pt-4">
                       {formData.skillsWithRates.map((entry, idx) => (
@@ -838,10 +900,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                                 {entry.name}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                <span className="rounded-full bg-d70 px-2 py-0.5 text-[11px] font-bold text-wh">
+                                <span className="rounded-full bg-d70 px-2.5 py-1 text-xs font-bold text-wh">
                                   PHP {entry.rate > 0 ? entry.rate.toLocaleString() : '0'}
                                 </span>
-                                <span className="rounded-full border border-line/70 bg-bg px-2 py-0.5 text-[11px] font-medium text-i3">
+                                <span className="rounded-full border border-line/70 bg-bg px-2.5 py-1 text-xs font-medium text-i2">
                                   per{' '}
                                   {entry.rateUnit === 'hr'
                                     ? 'hour'
@@ -849,7 +911,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                                       ? 'day'
                                       : 'project'}
                                 </span>
-                                <span className="rounded-full border border-line/70 bg-bg px-2 py-0.5 text-[11px] font-medium text-i3">
+                                <span className="rounded-full border border-line/70 bg-bg px-2.5 py-1 text-xs font-medium text-i2">
                                   {entry.yearsOfExperience || 0} years
                                 </span>
                               </div>
@@ -885,7 +947,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                             <div className="min-h-0 overflow-hidden">
                               <div className="grid grid-cols-1 gap-2.5 border-t border-line/60 px-3.5 pb-3.5 pt-2.5">
                                 <div>
-                                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-i3">
+                                  <label className="mb-1.5 block text-sm font-bold uppercase tracking-wide text-i2">
                                     Rate
                                   </label>
                                   <div className="relative">
@@ -907,7 +969,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                                   </div>
                                 </div>
                                 <div>
-                                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-i3">
+                                  <label className="mb-1.5 block text-sm font-bold uppercase tracking-wide text-i2">
                                     Unit
                                   </label>
                                   <div className="grid grid-cols-3 gap-2 rounded-2xl bg-bg/70 p-1">
@@ -925,7 +987,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                                           })
                                         }
                                         className={cn(
-                                          'rounded-xl px-2 py-2 text-sm font-semibold transition-colors',
+                                          'rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors min-h-[44px]',
                                           entry.rateUnit === unit
                                             ? 'bg-d60 text-wh shadow-sm'
                                             : 'bg-transparent text-i2 hover:bg-wh',
@@ -937,7 +999,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                                   </div>
                                 </div>
                                 <div>
-                                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-i3">
+                                  <label className="mb-1.5 block text-sm font-bold uppercase tracking-wide text-i2">
                                     Experience
                                   </label>
                                   <div className="relative">
@@ -977,24 +1039,29 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       {formData.skills.map((s) => (
                         <span
                           key={s}
-                          className="px-3 py-1 bg-d5 border border-d30/45 text-d70 rounded-full text-xs font-body font-bold flex items-center gap-1.5 shadow-xs transition-colors hover:bg-d10"
+                          className="px-4 py-2.5 bg-d5 border border-d30/45 text-d70 rounded-full text-sm font-body font-bold flex items-center gap-1.5 shadow-xs transition-colors hover:bg-d10 min-h-[44px]"
                         >
                           {s}
                           <button
                             type="button"
                             onClick={() => removeTag(formData.skills, s, 'skills')}
-                            className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-d60 hover:text-wh text-d70 transition-colors cursor-pointer text-sm font-semibold"
+                            className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-d60 hover:text-wh text-d70 transition-colors cursor-pointer text-sm font-semibold"
                           >
                             ×
                           </button>
                         </span>
                       ))}
                     </div>
-                    <div className="relative flex items-center">
+                    <div className="relative">
                       <input
                         type="text"
                         value={skillInput}
-                        onChange={(e) => setSkillInput(e.target.value)}
+                        onChange={(e) => {
+                          setSkillInput(e.target.value);
+                          setShowSkillInput(true);
+                        }}
+                        onFocus={() => setShowSkillInput(true)}
+                        onBlur={() => window.setTimeout(() => setShowSkillInput(false), 180)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
@@ -1003,7 +1070,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           }
                         }}
                         className="w-full pl-4.5 pr-20 h-12 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3"
-                        placeholder="Type skill name..."
+                        placeholder="Search the skills catalog or add your own"
                       />
                       <button
                         type="button"
@@ -1011,13 +1078,50 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           addTag(formData.skills, skillInput, 'skills');
                           setSkillInput('');
                         }}
-                        className="absolute right-2 px-3 py-1.5 bg-d5 hover:bg-d10 text-d70 font-body font-bold text-xs rounded-xl flex items-center gap-1 transition-colors cursor-pointer"
+                        className="absolute right-2 px-4 py-2.5 bg-d5 hover:bg-d10 text-d70 font-body font-bold text-sm rounded-xl flex items-center gap-1 transition-colors cursor-pointer min-h-[44px]"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-4 h-4" />
                         <span>Add</span>
                       </button>
+                      {showSkillInput && skillInputOptions.length > 0 && (
+                        <div className="absolute z-20 mt-1 w-full max-h-52 overflow-auto rounded-2xl border border-line bg-wh shadow-lg">
+                          {skillInputOptions.map((skill) => (
+                            <button
+                              key={skill}
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => {
+                                addTag(formData.skills, skill, 'skills');
+                                setSkillInput('');
+                                setShowSkillInput(false);
+                              }}
+                              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm text-i0 hover:bg-d5"
+                            >
+                              <span>{skill}</span>
+                              <span className="text-sm text-i2">Catalog</span>
+                            </button>
+                          ))}
+                          {skillInput.trim().length > 1 &&
+                            !skillInputOptions.some(
+                              (skill) => skill.toLowerCase() === skillInput.trim().toLowerCase(),
+                            ) && (
+                              <button
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                  addTag(formData.skills, skillInput, 'skills');
+                                  setSkillInput('');
+                                  setShowSkillInput(false);
+                                }}
+                                className="w-full border-t border-line px-4 py-3 text-left text-sm font-semibold text-d60 hover:bg-d5"
+                              >
+                                Add custom skill: {skillInput.trim()}
+                              </button>
+                            )}
+                        </div>
+                      )}
                     </div>
-                    <p className="mt-1 text-[11px] text-i2 font-body">
+                    <p className="mt-1 text-xs text-i2 font-body">
                       Type and press Enter (or click + Add) to add.
                     </p>
                   </div>
@@ -1031,11 +1135,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           <label className="block text-sm font-body font-semibold text-i0">
                             Serviceable Areas
                           </label>
-                          <p className="mt-1 text-xs leading-relaxed text-i2">
+                          <p className="mt-1 text-sm leading-relaxed text-i2">
                             Location-aware coverage, limited to up to 3 cities.
                           </p>
                         </div>
-                        <span className="rounded-full bg-bg px-3 py-1 text-xs font-semibold text-i2">
+                        <span className="rounded-full bg-bg px-3 py-2 text-sm font-semibold text-i2 min-h-[36px]">
                           {formData.serviceAreas.length}/3
                         </span>
                       </div>
@@ -1081,9 +1185,9 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           type="button"
                           onClick={() => addServiceableArea(areaInput)}
                           disabled={formData.serviceAreas.length >= 3}
-                          className="absolute right-2 top-1/2 inline-flex h-9 -translate-y-1/2 items-center gap-1 rounded-xl bg-d5 px-3 text-xs font-bold text-d70 transition-colors hover:bg-d10 disabled:opacity-50"
+                          className="absolute right-2 top-1/2 inline-flex h-11 -translate-y-1/2 items-center gap-1.5 rounded-xl bg-d5 px-4 text-sm font-bold text-d70 transition-colors hover:bg-d10 disabled:opacity-50 min-h-[44px]"
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-4 h-4" />
                           Add
                         </button>
                         {areaSuggestBusy ? (
@@ -1117,7 +1221,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           </div>
                         )}
                       </div>
-                      <p className="mt-1 text-[11px] text-i2 font-body">
+                      <p className="mt-1 text-xs text-i2 font-body">
                         Choose the cities you can actively serve.
                       </p>
                     </div>
@@ -1130,13 +1234,13 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                         {formData.languages.map((s) => (
                           <span
                             key={s}
-                            className="px-3 py-1 bg-d5 border border-d30/45 text-d70 rounded-full text-xs font-body font-bold flex items-center gap-1.5 shadow-xs transition-colors hover:bg-d10"
+                            className="px-4 py-2.5 bg-d5 border border-d30/45 text-d70 rounded-full text-sm font-body font-bold flex items-center gap-1.5 shadow-xs transition-colors hover:bg-d10 min-h-[44px]"
                           >
                             {s}
                             <button
                               type="button"
                               onClick={() => removeTag(formData.languages, s, 'languages')}
-                              className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-d60 hover:text-wh text-d70 transition-colors cursor-pointer text-sm font-semibold"
+                              className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-d60 hover:text-wh text-d70 transition-colors cursor-pointer text-sm font-semibold"
                             >
                               ×
                             </button>
@@ -1164,13 +1268,13 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                             addTag(formData.languages, langInput, 'languages');
                             setLangInput('');
                           }}
-                          className="absolute right-2 px-3 py-1.5 bg-d5 hover:bg-d10 text-d70 font-body font-bold text-xs rounded-xl flex items-center gap-1 transition-colors cursor-pointer"
+                          className="absolute right-2 px-4 py-2.5 bg-d5 hover:bg-d10 text-d70 font-body font-bold text-sm rounded-xl flex items-center gap-1 transition-colors cursor-pointer min-h-[44px]"
                         >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Plus className="w-4 h-4" />
                           <span>Add</span>
                         </button>
                       </div>
-                      <p className="mt-1 text-[11px] text-i2 font-body">Type and press Enter (or click + Add) to add.</p>
+                      <p className="mt-1 text-xs text-i2 font-body">Type and press Enter (or click + Add) to add.</p>
                     </div>
                   </>
                 )}
@@ -1230,17 +1334,67 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                         <option value="maya">Maya</option>
                       </select>
                     </div>
-                    <div>
+                    <div className="relative">
                       <label className="block text-sm font-body font-semibold text-i0 mb-2">
                         Meet-up location / address (optional)
                       </label>
-                      <input
-                        type="text"
-                        value={formData.contactAddress}
-                        onChange={(e) => handleChange('contactAddress', e.target.value)}
-                        className="w-full pl-4.5 pr-4 h-12 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3"
-                        placeholder="e.g., Barangay Lahug, Cebu City"
-                      />
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={formData.contactAddress || ''}
+                          onChange={(e) => handleChange('contactAddress', e.target.value)}
+                          onFocus={() => setMeetupFieldFocused(true)}
+                          onBlur={() => window.setTimeout(() => setMeetupFieldFocused(false), 180)}
+                          className="w-full pl-4.5 pr-24 h-12 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3"
+                          placeholder="e.g., Barangay Lahug, Cebu City"
+                        />
+                        <button
+                          type="button"
+                          onClick={detectMeetupLocation}
+                          disabled={detectingMeetupLocation}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-xl bg-d5 hover:bg-d10 text-d70 transition-colors disabled:opacity-50 min-h-[44px]"
+                          title="Detect current location"
+                        >
+                          {detectingMeetupLocation ? (
+                            <Loader className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Crosshair className="w-4 h-4" />
+                          )}
+                        </button>
+                        {meetupSuggestBusy && !detectingMeetupLocation ? (
+                          <div className="pointer-events-none absolute right-16 top-1/2 -translate-y-1/2">
+                            <Loader className="h-4 w-4 animate-spin text-d60" />
+                          </div>
+                        ) : null}
+                        {meetupFieldFocused && meetupSuggestions.length > 0 && (
+                          <div className="absolute z-20 mt-1 w-full max-h-52 overflow-auto rounded-2xl border border-line bg-wh shadow-lg">
+                            {meetupSuggestions.map((hit, idx) => (
+                              <button
+                                key={`${hit.place_id}-${idx}`}
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                  const displayName = hit.display_name || hit.name || 'Unknown';
+                                  handleChange('contactAddress', displayName);
+                                  setMeetupFieldFocused(false);
+                                  setMeetupSuggestions([]);
+                                }}
+                                className="flex w-full items-start gap-3 border-b border-line/30 px-4 py-3 text-left transition-colors hover:bg-d5/40 last:border-0"
+                              >
+                                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-d60" />
+                                <div className="min-w-0">
+                                  <p className="font-body text-sm font-semibold text-i0 leading-snug">
+                                    {hit.name || 'Unknown'}
+                                  </p>
+                                  <p className="mt-0.5 font-body text-xs text-i2 leading-snug">
+                                    {hit.display_name || 'No address'}
+                                  </p>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </>
                 )}

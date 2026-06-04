@@ -25,27 +25,33 @@
   --color-d5: #ebf9f7;
   --color-d10: #c4ede9;
   --color-d30: #6dd4c9;
+  --color-d40: #3bcab9;
   --color-d50: #22bfb0;
-  --color-d60: #12a898;
-  --color-d70: #0d8073;
+  --color-d60: #0d8073;
+  --color-d70: #0a6b5f;
   --color-d80: #08574d;
   --color-d90: #042e29;
 
   /* V2 Colors - Apoy (Fire) Urgency/Accent */
   --color-a10: #ffe8dc;
+  --color-a20: #ffd4c2;
   --color-a30: #ffaa82;
-  --color-a50: #ff5f1f;
-  --color-a60: #e54d0d;
+  --color-a40: #ff7a45;
+  --color-a50: #e54d0d;
+  --color-a60: #c43f0a;
 
   /* V2 Colors - Araw (Sun) Premium/Gold */
   --color-g10: #fef4e0;
-  --color-g50: #f0a500;
-  --color-g60: #c88600;
+  --color-g30: #f5d480;
+  --color-g50: #b87800;
+  --color-g60: #9a6500;
 
   /* V2 Colors - Status */
-  --color-pos: #16a057;
+  --color-pos: #128a4a;
+  --color-pos-light: #16a057;
   --color-pos-bg: #e3f6ed;
   --color-neg: #d93025;
+  --color-neg-light: #e63629;
   --color-neg-bg: #fcecea;
 
   /* V2 Colors - Neutral (warm-tinted) */

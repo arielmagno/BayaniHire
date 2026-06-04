@@ -1,13 +1,24 @@
 /**
- * AdvancedFiltersModal Component
+ * AdvancedFiltersModal Component (Radix UI Edition)
  *
  * Modal for advanced filter settings (Tier 2 filters)
  * Accessed via settings icon in SwipeFilterBar
+ *
+ * \u2728 RADIX UI INTEGRATION 2026:
+ * - Radix Dialog for accessible modal with smooth transitions
+ * - Radix Slider for distance range
+ * - Radix Switch for toggle filters
+ * - Radix Checkbox for multi-select skills
+ * - Improved keyboard navigation & screen reader support
  */
 
-import { AnimatePresence, motion } from 'framer-motion';
-import { Award, Briefcase, Clock, Sliders, Target, X } from 'lucide-react';
-import React, { useState } from 'react';
+import * as Checkbox from '@radix-ui/react-checkbox';
+import * as Dialog from '@radix-ui/react-dialog';
+import * as Slider from '@radix-ui/react-slider';
+import * as Switch from '@radix-ui/react-switch';
+import { motion } from 'framer-motion';
+import { Award, Briefcase, Check, Clock, Sliders, Target, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
 import { cn } from '../../lib/utils';
 import { SwipeFilters } from '../../types/matching';
@@ -40,7 +51,7 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
   const [localFilters, setLocalFilters] = useState<SwipeFilters>(filters);
 
   // Reset local state when modal opens
-  React.useEffect(() => {
+  useEffect(() => {
     if (isOpen) {
       setLocalFilters(filters);
     }
@@ -63,45 +74,49 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
     }));
   };
 
-  if (!isOpen) return null;
-
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          {/* Backdrop */}
+    <Dialog.Root open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay asChild>
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
             className="fixed inset-0 bg-black/50 z-40"
           />
+        </Dialog.Overlay>
 
-          {/* Modal */}
+        <Dialog.Content asChild>
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md bg-white rounded-2xl shadow-2xl z-50 max-h-[85vh] overflow-hidden flex flex-col"
           >
-            {/* ✅ REVAMP 2026: Header with Dagat brand color */}
+            {/* \u2728 REVAMP 2026: Header with Dagat brand color */}
             <div className="flex items-center justify-between px-6 py-5 bg-gradient-to-r from-d60 to-d50">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
                   <Sliders className="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <h2 className="font-brand text-xl font-bold text-white">Advanced Filters</h2>
-                  <p className="font-body text-xs text-white/80">Customize your search</p>
+                  <Dialog.Title className="font-brand text-xl font-bold text-white">
+                    Advanced Filters
+                  </Dialog.Title>
+                  <Dialog.Description className="font-body text-xs text-white/80">
+                    Customize your search
+                  </Dialog.Description>
                 </div>
               </div>
-              <button
-                onClick={onClose}
-                className="p-2 hover:bg-white/20 rounded-full transition-colors"
-              >
-                <X className="w-5 h-5 text-white" />
-              </button>
+              <Dialog.Close asChild>
+                <button
+                  className="p-2 hover:bg-white/20 rounded-full transition-colors"
+                  aria-label="Close filters"
+                >
+                  <X className="w-5 h-5 text-white" />
+                </button>
+              </Dialog.Close>
             </div>
 
             {/* Content */}
@@ -118,15 +133,24 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                   </div>
                 </div>
                 <div className="space-y-3">
-                  <input
-                    type="range"
-                    min="5"
-                    max="100"
-                    step="5"
-                    value={localFilters.maxDistance}
-                    onChange={(e) => updateLocalFilter('maxDistance', parseInt(e.target.value))}
-                    className="w-full h-2 bg-d10 rounded-lg appearance-none cursor-pointer accent-d60"
-                  />
+                  {/* \u2728 RADIX SLIDER */}
+                  <Slider.Root
+                    className="relative flex items-center select-none touch-none w-full h-5"
+                    value={[localFilters.maxDistance]}
+                    onValueChange={(values) => updateLocalFilter('maxDistance', values[0])}
+                    min={5}
+                    max={100}
+                    step={5}
+                    aria-label="Maximum distance"
+                  >
+                    <Slider.Track className="bg-d10 relative grow rounded-full h-2">
+                      <Slider.Range className="absolute bg-d60 rounded-full h-full" />
+                    </Slider.Track>
+                    <Slider.Thumb
+                      className="block w-5 h-5 bg-white border-2 border-d60 rounded-full shadow-md hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 transition-shadow cursor-grab active:cursor-grabbing"
+                      aria-label="Distance slider thumb"
+                    />
+                  </Slider.Root>
                   <div className="flex justify-between items-center">
                     <span className="font-body text-sm text-i2">5 km</span>
                     <div className="flex items-center gap-2 bg-d10 px-4 py-2 rounded-full">
@@ -179,9 +203,12 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                   </div>
                 </div>
 
-                {/* Verified Only Toggle */}
-                <div className="flex items-center justify-between p-3 bg-d5 rounded-lg">
-                  <div className="flex items-center gap-2">
+                {/* \u2728 RADIX SWITCH: Verified Only Toggle */}
+                <div className="flex items-center justify-between p-3 bg-d5 rounded-lg mb-3">
+                  <label
+                    htmlFor="verified-switch"
+                    className="flex items-center gap-2 flex-1 cursor-pointer"
+                  >
                     <div className="w-8 h-8 bg-d60 rounded-lg flex items-center justify-center">
                       <Award className="w-4 h-4 text-white" />
                     </div>
@@ -191,29 +218,32 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                       </span>
                       <span className="font-body text-xs text-i3">ID checks at verified badge</span>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={localFilters.verifiedOnly}
-                    onClick={() => updateLocalFilter('verifiedOnly', !localFilters.verifiedOnly)}
+                  </label>
+                  <Switch.Root
+                    id="verified-switch"
+                    checked={localFilters.verifiedOnly}
+                    onCheckedChange={(checked) => updateLocalFilter('verifiedOnly', checked)}
                     className={cn(
                       'relative w-11 h-6 rounded-full transition-colors flex-shrink-0',
+                      'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
                       localFilters.verifiedOnly ? 'bg-d60' : 'bg-line',
                     )}
                   >
-                    <span
+                    <Switch.Thumb
                       className={cn(
-                        'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200',
-                        localFilters.verifiedOnly ? 'translate-x-5' : 'translate-x-0',
+                        'block w-5 h-5 rounded-full bg-white shadow transition-transform duration-200',
+                        localFilters.verifiedOnly ? 'translate-x-5' : 'translate-x-0.5',
                       )}
                     />
-                  </button>
+                  </Switch.Root>
                 </div>
 
-                {/* Available now */}
+                {/* \u2728 RADIX SWITCH: Available now */}
                 <div className="flex items-center justify-between p-3 bg-d5 rounded-lg">
-                  <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="available-switch"
+                    className="flex items-center gap-2 flex-1 cursor-pointer"
+                  >
                     <div className="w-8 h-8 bg-pos rounded-lg flex items-center justify-center">
                       <Clock className="w-4 h-4 text-white" />
                     </div>
@@ -223,24 +253,24 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                       </span>
                       <span className="font-body text-xs text-i3">Puwedeng magsimula agad</span>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={localFilters.availableNow}
-                    onClick={() => updateLocalFilter('availableNow', !localFilters.availableNow)}
+                  </label>
+                  <Switch.Root
+                    id="available-switch"
+                    checked={localFilters.availableNow}
+                    onCheckedChange={(checked) => updateLocalFilter('availableNow', checked)}
                     className={cn(
                       'relative w-11 h-6 rounded-full transition-colors flex-shrink-0',
+                      'focus:outline-none focus:ring-2 focus:ring-pos focus:ring-offset-2',
                       localFilters.availableNow ? 'bg-pos' : 'bg-line',
                     )}
                   >
-                    <span
+                    <Switch.Thumb
                       className={cn(
-                        'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200',
-                        localFilters.availableNow ? 'translate-x-5' : 'translate-x-0',
+                        'block w-5 h-5 rounded-full bg-white shadow transition-transform duration-200',
+                        localFilters.availableNow ? 'translate-x-5' : 'translate-x-0.5',
                       )}
                     />
-                  </button>
+                  </Switch.Root>
                 </div>
               </div>
 
@@ -279,7 +309,7 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                 </div>
               </div>
 
-              {/* ===== SECTION 4: PRIORITY SKILLS ===== */}
+              {/* ===== SECTION 4: PRIORITY SKILLS (\u2728 RADIX CHECKBOX) ===== */}
               <div className="bg-white rounded-xl p-5 border border-line shadow-sm">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-10 h-10 bg-a10 rounded-xl flex items-center justify-center">
@@ -296,33 +326,43 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
                     const canSelect = !isSelected && (localFilters.prioritySkills?.length ?? 0) < 3;
 
                     return (
-                      <button
+                      <Checkbox.Root
                         key={skill}
-                        onClick={() => {
-                          if (isSelected) {
-                            updateLocalFilter(
-                              'prioritySkills',
-                              localFilters.prioritySkills?.filter((s) => s !== skill),
-                            );
-                          } else if (canSelect) {
+                        id={`skill-${skill}`}
+                        checked={isSelected}
+                        onCheckedChange={(checked) => {
+                          if (checked && canSelect) {
                             updateLocalFilter('prioritySkills', [
                               ...(localFilters.prioritySkills || []),
                               skill,
                             ]);
+                          } else if (!checked && isSelected) {
+                            updateLocalFilter(
+                              'prioritySkills',
+                              localFilters.prioritySkills?.filter((s) => s !== skill),
+                            );
                           }
                         }}
                         disabled={!isSelected && !canSelect}
                         className={cn(
-                          'py-2 px-4 rounded-full font-body text-sm font-semibold transition-all',
+                          'group relative py-2 px-4 rounded-full font-body text-sm font-semibold transition-all',
+                          'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
                           isSelected && 'bg-d60 text-white shadow-md',
                           !isSelected &&
                             canSelect &&
-                            'bg-d5 text-i1 hover:bg-d10 border border-line',
+                            'bg-d5 text-i1 hover:bg-d10 border border-line cursor-pointer',
                           !isSelected && !canSelect && 'bg-gray-50 text-i3 cursor-not-allowed',
                         )}
                       >
-                        {skill}
-                      </button>
+                        <div className="flex items-center gap-2">
+                          <Checkbox.Indicator className="flex items-center justify-center">
+                            <Check className="w-4 h-4" strokeWidth={3} />
+                          </Checkbox.Indicator>
+                          <label htmlFor={`skill-${skill}`} className="cursor-pointer select-none">
+                            {skill}
+                          </label>
+                        </div>
+                      </Checkbox.Root>
                     );
                   })}
                 </div>
@@ -350,8 +390,8 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
               </button>
             </div>
           </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };

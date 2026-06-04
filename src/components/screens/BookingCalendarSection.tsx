@@ -33,42 +33,42 @@ export function BookingCalendarSection(props: BookingCalendarSectionProps) {
   const viewMonthRef = viewMonth;
 
   return (
-    <div className="rounded-2xl border border-line bg-wh p-3 sm:p-4">
+    <div className="rounded-2xl border border-line bg-wh p-5">
       <div className="mb-3 flex items-center justify-between">
         <button
           type="button"
           onClick={onPrevMonth}
-          className="rounded-xl border border-line p-2.5 text-i0 transition-colors hover:bg-d5"
+          className="rounded-xl border border-line w-11 h-11 flex items-center justify-center p-0 text-i0 transition-colors hover:bg-d5 min-w-[44px] min-h-[44px]"
           aria-label="Previous month"
         >
           <ChevronLeft className="size-5" />
         </button>
-        <p className="font-brand text-base font-bold text-i0">
+        <p className="font-brand text-lg font-bold text-i0">
           {viewMonth.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
         </p>
         <button
           type="button"
           onClick={onNextMonth}
-          className="rounded-xl border border-line p-2.5 text-i0 transition-colors hover:bg-d5"
+          className="rounded-xl border border-line w-11 h-11 flex items-center justify-center p-0 text-i0 transition-colors hover:bg-d5 min-w-[44px] min-h-[44px]"
           aria-label="Next month"
         >
           <ChevronRight className="size-5" />
         </button>
       </div>
 
-      <div className="mb-3 flex gap-1">
-        <span className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-pos-bg px-2 py-1.5 font-body text-[10px] font-semibold text-pos">
-          <span className="inline-block size-2 rounded-full bg-pos" aria-hidden /> Puwede
+      <div className="mb-4 flex gap-2">
+        <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-pos-bg px-3 py-2 font-body text-sm font-semibold text-pos">
+          <span className="inline-block size-2.5 rounded-full bg-pos" aria-hidden /> Available
         </span>
-        <span className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-a50/15 px-2 py-1.5 font-body text-[10px] font-semibold text-a50">
-          <span className="inline-block size-2 rounded-full bg-a50" aria-hidden /> Napili na
+        <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-a50/15 px-3 py-2 font-body text-sm font-semibold text-a50">
+          <span className="inline-block size-2.5 rounded-full bg-a50" aria-hidden /> Selected
         </span>
-        <span className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-bg px-2 py-1.5 font-body text-[10px] font-semibold text-i3">
-          <span className="inline-block size-2 rounded-full bg-i3 opacity-65" aria-hidden /> Sarado
+        <span className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-bg px-3 py-2 font-body text-sm font-semibold text-i3">
+          <span className="inline-block size-2.5 rounded-full bg-i3 opacity-65" aria-hidden /> Unavailable
         </span>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center font-body text-[11px] font-semibold uppercase text-i3">
+      <div className="grid grid-cols-7 gap-1 text-center font-body text-sm font-semibold uppercase text-i3">
         {DAY_LABELS.map((d) => (
           <div key={d} className="py-1">
             {d}
@@ -76,7 +76,7 @@ export function BookingCalendarSection(props: BookingCalendarSectionProps) {
         ))}
       </div>
 
-      <div className="mt-1 grid grid-cols-7 gap-1">
+      <div className="mt-2 grid grid-cols-7 gap-1">
         {calendarCells.map((d) => {
           const sameMonth =
             d.getMonth() === viewMonthRef.getMonth() && d.getFullYear() === viewMonthRef.getFullYear();
@@ -94,7 +94,7 @@ export function BookingCalendarSection(props: BookingCalendarSectionProps) {
               onClick={() => onToggleDate(d)}
               aria-pressed={picked}
               className={[
-                'relative flex aspect-square max-h-[48px] min-h-[40px] w-full flex-col items-center justify-center rounded-xl border-2 font-brand text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-a50/45 focus-visible:ring-offset-1',
+                'relative flex aspect-square min-h-[44px] w-full flex-col items-center justify-center rounded-xl border-2 font-brand text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-a50/45 focus-visible:ring-offset-1',
                 !sameMonth ? 'pointer-events-none border-transparent opacity-25' : '',
                 sameMonth && !selectable ? 'cursor-not-allowed border-line bg-bg text-i3 opacity-90' : '',
                 selectable && !picked
@@ -124,10 +124,9 @@ export function BookingCalendarSection(props: BookingCalendarSectionProps) {
         })}
       </div>
 
-      <p className="mt-3 flex items-start gap-2 font-body text-[11px] font-medium leading-relaxed text-i2">
-        <CalendarDays className="size-3.5 shrink-0 text-d60" />
-        Pumili ng isa o mahigit pang bukas na araw — puwedeng hindi magkadikit. Parehong window ng oras dapat
-        umiiral sa lahat ng piniling petsa.
+      <p className="mt-4 flex items-start gap-2 font-body text-sm font-medium leading-relaxed text-i2">
+        <CalendarDays className="size-4 shrink-0 text-d60" />
+        Select one or more available dates (they do not need to be consecutive). The same time window must exist for all selected dates.
       </p>
     </div>
   );

@@ -48,15 +48,15 @@ export { VoiceInputUI } from './VoiceInputUI';
 
 // V2 Components (Redesigned UI)
 export { AdvancedFiltersModal } from './AdvancedFiltersModal';
-export { BookingScreen } from './BookingScreen';
 export { BookingFinalizeStep } from './BookingFinalizeStep';
-export { WorkerBookingRequestsScreen } from './WorkerBookingRequestsScreen';
+export { BookingScreen } from './BookingScreen';
 export { BottomNavV2 } from './BottomNavigation.v2';
-export { CompleteProfilePrompt } from './CompleteProfilePrompt';
 export { CardStackViewV2 } from './CardStackView.v2';
 export { ChatInterfaceV2 } from './ChatInterface.v2';
 export { ChatInterfaceWrapperV2 } from './ChatInterfaceWrapper.v2';
+export { ClientPinVerifyModal } from './ClientPinVerifyModal';
 export { CommunityDashboardV2 } from './CommunityDashboard.v2';
+export { CompleteProfilePrompt } from './CompleteProfilePrompt';
 export { EditProfileModal } from './EditProfileModal';
 export { FilterBottomSheet } from './FilterBottomSheet';
 export { GridMapViewV2 } from './GridMapView.v2';
@@ -65,14 +65,14 @@ export { MatchesListV2 } from './MatchesList.v2';
 export { MatchesListWrapperV2 } from './MatchesListWrapper.v2';
 export { PasabogBroadcast } from './PasabogBroadcast';
 export { PhotoUploadModal } from './PhotoUploadModal';
+export { PublicUserProfileScreen } from './PublicUserProfileScreen';
 export { QRCheckin } from './QRCheckin';
-export { ClientPinVerifyModal } from './ClientPinVerifyModal';
 export { SwipeActions } from './SwipeActions.v2';
 export { SwipeCard } from './SwipeCard.v2';
 export { SwipeFilterBar } from './SwipeFilterBar';
 export { TrabahoTracker } from './TrabahoTracker';
 export { UnifiedProfile } from './UnifiedProfile';
-export { PublicUserProfileScreen } from './PublicUserProfileScreen';
+export { WorkerBookingRequestsScreen } from './WorkerBookingRequestsScreen';
 // ❌ V1 removed: export { UIVersionRouter, WithUIVersion } from './UIVersionRouter';
 // ❌ V1 removed: export { UIVersionToggle } from './UIVersionToggle';
 
@@ -90,21 +90,23 @@ export { PastJobsScreen } from './PastJobsScreen';
 // Hiring Manager Screens
 export { AllJobsScreen } from './AllJobsScreen';
 export { AllJobsScreenWrapper } from './AllJobsScreenWrapper';
+export { ApplicantJobPostingScreen } from './ApplicantJobPostingScreen';
 export { ApplicationsTab } from './ApplicationsTab';
 export { DashboardTab } from './DashboardTab';
-export { WorkerPublicBookingsTab } from './WorkerPublicBookingsTab';
 export { EditJobScreen } from './EditJobScreen';
 export { EditJobScreenWrapper } from './EditJobScreenWrapper';
 export { JobDetailScreen } from './JobDetailScreen';
+export { JobDetailScreenV2 } from './JobDetailScreen.v2';
 export { JobDetailScreenWrapper } from './JobDetailScreenWrapper';
-export { ApplicantJobPostingScreen } from './ApplicantJobPostingScreen';
-export { PostJobScreen } from './PostJobScreen';
-export { SkillOfferingWizardScreen } from './SkillOfferingWizardScreen';
-export { SkillInterestInboxScreen } from './SkillInterestInboxScreen';
+export { PostJobScreen } from './PostJobScreen.v2';
+export type { JobFormData } from './PostJobScreen.v2';
 export { ServiceOfferingDetailScreen } from './ServiceOfferingDetailScreen';
+export { SkillInterestInboxScreen } from './SkillInterestInboxScreen';
+export { SkillOfferingWizardScreenV2 as SkillOfferingWizardScreen } from './SkillOfferingWizardScreen.v2';
 export { WorkerJobDetailScreen } from './WorkerJobDetailScreen';
+export { WorkerPublicBookingsTab } from './WorkerPublicBookingsTab';
 
 // Feed View (Experimental)
-export { FeedView } from './FeedView.v2';
 export { FeedDetailModal } from './FeedDetailModal';
 export type { FeedItemData } from './FeedDetailModal';
+export { FeedView } from './FeedView.v2';

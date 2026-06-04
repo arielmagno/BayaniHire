@@ -1034,8 +1034,8 @@ const SkillsStep: React.FC<{
           className="w-full px-4 py-3 bg-wh border-2 border-line rounded-2xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm transition-colors resize-none"
         />
         <div className="flex justify-between mt-1 px-1">
-          <span className="text-[10px] text-i3">Min. 1 character</span>
-          <span className="text-[10px] text-i3">{projectDescription.length}/300</span>
+          <span className="text-xs text-i3">Min. 1 character</span>
+          <span className="text-xs text-i3">{projectDescription.length}/300</span>
         </div>
       </div>
     )}

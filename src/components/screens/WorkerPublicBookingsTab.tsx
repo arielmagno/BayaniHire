@@ -62,36 +62,36 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
           type="button"
           onClick={onBack}
           className="flex size-12 shrink-0 items-center justify-center rounded-2xl border-2 border-d60 bg-wh text-d60 transition-colors hover:bg-d5 active:scale-[0.98]"
-          aria-label="Balik sa listahan"
+          aria-label="Back to list"
         >
           <ArrowLeft className="size-6" aria-hidden />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="font-body text-[10px] font-bold uppercase tracking-wide text-i3">
+          <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
             Profile · Bookings · Details
           </p>
-          <h3 className="truncate font-brand text-lg font-bold text-i0 leading-tight">
+          <h3 className="truncate font-brand text-2xl font-bold text-i0 leading-tight">
             BayaniHire booking
           </h3>
         </div>
       </div>
 
       <div className="flex-1 space-y-5 px-1 py-6">
-        <div className="rounded-3xl border-2 border-line bg-wh px-5 py-5 shadow-sm">
+        <div className="rounded-3xl border-2 border-line bg-wh p-5 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`rounded-full border px-3 py-1 font-body text-[11px] font-bold uppercase tracking-wide ${sp.pill}`}
+              className={`rounded-full border px-3 py-1.5 font-body text-sm font-bold uppercase tracking-wide ${sp.pill}`}
             >
               {sp.shortLabel}
             </span>
-            <span className="rounded-full border border-line bg-bg px-3 py-1 font-body text-[11px] font-bold text-i2">
+            <span className="rounded-full border border-line bg-bg px-3 py-1.5 font-body text-sm font-bold text-i2">
               {pricingLabel(s.pricingMode)}
             </span>
           </div>
-          <p className="mt-4 font-brand text-xl font-extrabold text-g50 leading-none">
+          <p className="mt-4 font-brand text-2xl font-extrabold text-g50 leading-none">
             {formatPHP(s.totalSnapshot)}
           </p>
-          <p className="mt-3 font-body text-xs font-bold uppercase tracking-wide text-i3">
+          <p className="mt-3 font-body text-sm font-bold uppercase tracking-wide text-i3">
             Work details shared publicly by worker and employer — no individual client names shown.
           </p>
           <p className="mt-3 whitespace-pre-wrap font-body text-base leading-relaxed text-i1">
@@ -99,9 +99,9 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
           </p>
         </div>
 
-        <div className="rounded-3xl border-2 border-line bg-wh px-5 py-5 shadow-sm">
-          <h4 className="font-brand text-base font-bold text-i0">Schedule</h4>
-          <div className="mt-4 flex gap-3 font-body text-sm text-i1">
+        <div className="rounded-3xl border-2 border-line bg-wh p-5 shadow-sm">
+          <h4 className="font-brand text-xl font-bold text-i0">Schedule</h4>
+          <div className="mt-4 flex gap-3 font-body text-base text-i1">
             <CalendarDays className="mt-0.5 size-5 shrink-0 text-d60" aria-hidden />
             <div>
               <p className="font-semibold text-i0">{previewDateLine(s)}</p>
@@ -116,7 +116,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
         </div>
 
         {s.bookingStatus === 'completed' && s.completionRating != null ? (
-          <div className="rounded-3xl border-2 border-pos bg-pos-bg/80 px-5 py-5">
+          <div className="rounded-3xl border-2 border-pos bg-pos-bg/80 p-5">
             <p className="font-brand text-sm font-bold uppercase tracking-wide text-pos">
               Employer rating · public
             </p>
@@ -129,7 +129,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
                   />
                 ))}
               </div>
-              <span className="font-brand text-xl font-extrabold text-i0">
+              <span className="font-brand text-2xl font-extrabold text-i0">
                 {s.completionRating}/5
               </span>
             </div>
@@ -244,7 +244,7 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
               key={c.id}
               type="button"
               onClick={() => setBookingFilter(c.id)}
-              className={`shrink-0 rounded-full border-2 px-4 py-2.5 font-body text-sm font-bold transition-colors min-h-[44px] ${
+              className={`shrink-0 rounded-full border-2 px-5 py-3 font-body text-base font-bold transition-colors min-h-[44px] ${
                 sel
                   ? 'border-d60 bg-d60 text-wh'
                   : 'border-line bg-wh text-i1 hover:border-d60/50 hover:bg-d5'
@@ -261,7 +261,7 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
         })}
       </div>
 
-      <ul className="space-y-3">
+      <ul className="space-y-4">
         {filteredRows.map((s) => {
           const sp = statusPresentation(s);
           return (
@@ -269,7 +269,7 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
               <button
                 type="button"
                 onClick={() => setDetailId(s.bookingId)}
-                className="card-grab flex w-full min-h-[96px] items-stretch gap-3 rounded-[14px] border-2 border-line bg-wh p-4 text-left shadow-sm transition-colors hover:border-d60/40 active:border-d60 focus-visible:outline focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
+                className="card-grab flex w-full min-h-[96px] items-stretch gap-4 rounded-[14px] border-2 border-line bg-wh p-5 text-left shadow-sm transition-colors hover:border-d60/40 active:border-d60 focus-visible:outline focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
               >
                 <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-d60/12 text-d70">
                   <Briefcase className="size-6" aria-hidden />
@@ -277,29 +277,29 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`rounded-full border px-2.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide ${sp.pill}`}
+                      className={`rounded-full border px-3 py-1 font-body text-sm font-bold uppercase tracking-wide ${sp.pill}`}
                     >
                       {sp.shortLabel}
                     </span>
-                    <span className="font-body text-[10px] font-bold uppercase tracking-wide text-i3">
+                    <span className="font-body text-sm font-bold uppercase tracking-wide text-i3">
                       {pricingLabel(s.pricingMode)}
                     </span>
                     {s.completionRating != null ? (
-                      <span className="flex items-center gap-0.5 font-body text-xs font-bold text-i0">
-                        <Star className="size-3.5 fill-g50 text-g50" aria-hidden />
+                      <span className="flex items-center gap-0.5 font-body text-sm font-bold text-i0">
+                        <Star className="size-4 fill-g50 text-g50" aria-hidden />
                         {s.completionRating}/5
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-2 line-clamp-3 font-brand text-lg font-semibold leading-tight text-i0">
+                  <p className="mt-2 line-clamp-3 font-brand text-xl font-semibold leading-tight text-i0">
                     {s.headline}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                    <span className="inline-flex items-center gap-1.5 font-body text-xs font-medium text-i3">
-                      <CalendarDays className="size-3.5 shrink-0" aria-hidden />
+                    <span className="inline-flex items-center gap-1.5 font-body text-sm font-medium text-i3">
+                      <CalendarDays className="size-4 shrink-0" aria-hidden />
                       {previewDateLine(s)}
                     </span>
-                    <span className="font-brand text-lg font-extrabold text-g50">
+                    <span className="font-brand text-xl font-extrabold text-g50">
                       {formatPHP(s.totalSnapshot)}
                     </span>
                   </div>

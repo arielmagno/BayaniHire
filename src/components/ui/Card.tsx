@@ -81,7 +81,7 @@ export const Badge: React.FC<BadgeProps> = ({
   };
 
   const sizeStyles = {
-    sm: 'px-2 py-1 text-[10px]',
+    sm: 'px-2 py-1 text-xs',
     md: 'px-3 py-1.5 text-xs',
   };
 

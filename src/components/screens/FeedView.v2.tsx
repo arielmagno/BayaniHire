@@ -1,41 +1,38 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
-  Briefcase,
-  MapPin,
-  Star,
-  CheckCircle2,
-  Loader2,
-  Search,
-  X,
-  Clock,
-  Flame,
-  Monitor,
-  Laptop,
-  TrendingUp,
-  DollarSign,
-  Zap,
-  Award,
   AlertCircle,
-  Building2,
-  Filter,
-  Users,
   ArrowUpDown,
+  Award,
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  Clock,
+  DollarSign,
+  Flame,
+  Laptop,
+  Loader2,
+  MapPin,
+  Monitor,
+  Search,
+  Star,
+  X,
+  Zap,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
+import { getSkillSuggestions } from '../../constants/skillsCatalog';
+import { applyToJob, getAllActiveJobs, getWorkerAppliedJobIds } from '../../lib/jobAPI';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
-import { recordSwipe, getPassedUserIds } from '../../lib/matchingAPI';
+import { getPassedUserIds, recordSwipe } from '../../lib/matchingAPI';
 import {
   getAllActiveSkillOfferings,
   getClientInterestedOfferingIds,
   recordSkillOfferingInterest,
 } from '../../lib/skillOfferingAPI';
-import { getAllActiveJobs, getWorkerAppliedJobIds, applyToJob } from '../../lib/jobAPI';
-import { getSkillSuggestions } from '../../constants/skillsCatalog';
 import { cn, formatPHP } from '../../lib/utils';
-import { Avatar, useSuccessToast, useErrorToast } from '../ui';
+import type { JobPosting, SkillOffering, UserProfile } from '../../types/matching';
+import { Avatar, useErrorToast, useSuccessToast } from '../ui';
 import { FeedDetailModal, FeedItemData } from './FeedDetailModal';
-import type { UserProfile, SkillOffering, JobPosting } from '../../types/matching';
 
 interface FeedViewProps {
   currentUser: UserProfile | null;
@@ -47,15 +44,78 @@ interface FeedViewProps {
 }
 
 const QUICK_FILTERS = [
-  { id: 'posted-recently', label: 'Recent', icon: Clock, bg: 'bg-[#E8F0FE]', text: 'text-blue-600', activeBorder: 'border-blue-600' },
-  { id: 'popular', label: 'Popular', icon: Flame, bg: 'bg-[#FFEBEB]', text: 'text-a50', activeBorder: 'border-a50' },
-  { id: 'near-me', label: 'Near Me', icon: MapPin, bg: 'bg-[#EBF9F7]', text: 'text-d60', activeBorder: 'border-d60' },
-  { id: 'budget-friendly', label: 'Budget', icon: DollarSign, bg: 'bg-[#FFF4E6]', text: 'text-g50', activeBorder: 'border-g50' },
-  { id: 'quick-gigs', label: 'Quick', icon: Zap, bg: 'bg-[#FFF0F5]', text: 'text-[#FF6B9D]', activeBorder: 'border-[#FF6B9D]' },
-  { id: 'top-rated', label: 'Top Rated', icon: Award, bg: 'bg-[#FFFAEB]', text: 'text-[#F59E0B]', activeBorder: 'border-[#F59E0B]' },
-  { id: 'urgent', label: 'Urgent', icon: AlertCircle, bg: 'bg-[#FEE2E2]', text: 'text-neg', activeBorder: 'border-neg' },
-  { id: 'remote-only', label: 'Remote', icon: Monitor, bg: 'bg-[#F3E8FF]', text: 'text-[#9333EA]', activeBorder: 'border-[#9333EA]' },
-  { id: 'full-time', label: 'Full-Time', icon: Building2, bg: 'bg-[#E0F2FE]', text: 'text-[#0284C7]', activeBorder: 'border-[#0284C7]' },
+  {
+    id: 'posted-recently',
+    label: 'Recent',
+    icon: Clock,
+    bg: 'bg-[#E8F0FE]',
+    text: 'text-blue-600',
+    activeBorder: 'border-blue-600',
+  },
+  {
+    id: 'popular',
+    label: 'Popular',
+    icon: Flame,
+    bg: 'bg-[#FFEBEB]',
+    text: 'text-a50',
+    activeBorder: 'border-a50',
+  },
+  {
+    id: 'near-me',
+    label: 'Near Me',
+    icon: MapPin,
+    bg: 'bg-[#EBF9F7]',
+    text: 'text-d60',
+    activeBorder: 'border-d60',
+  },
+  {
+    id: 'budget-friendly',
+    label: 'Budget',
+    icon: DollarSign,
+    bg: 'bg-[#FFF4E6]',
+    text: 'text-g50',
+    activeBorder: 'border-g50',
+  },
+  {
+    id: 'quick-gigs',
+    label: 'Quick',
+    icon: Zap,
+    bg: 'bg-[#FFF0F5]',
+    text: 'text-[#FF6B9D]',
+    activeBorder: 'border-[#FF6B9D]',
+  },
+  {
+    id: 'top-rated',
+    label: 'Top Rated',
+    icon: Award,
+    bg: 'bg-[#FFFAEB]',
+    text: 'text-[#F59E0B]',
+    activeBorder: 'border-[#F59E0B]',
+  },
+  {
+    id: 'urgent',
+    label: 'Urgent',
+    icon: AlertCircle,
+    bg: 'bg-[#FEE2E2]',
+    text: 'text-neg',
+    activeBorder: 'border-neg',
+  },
+  {
+    id: 'remote-only',
+    label: 'Remote',
+    icon: Monitor,
+    bg: 'bg-[#F3E8FF]',
+    text: 'text-[#9333EA]',
+    activeBorder: 'border-[#9333EA]',
+  },
+  {
+    id: 'full-time',
+    label: 'Full-Time',
+    icon: Building2,
+    bg: 'bg-[#E0F2FE]',
+    text: 'text-[#0284C7]',
+    activeBorder: 'border-[#0284C7]',
+  },
 ];
 
 export const FeedView: React.FC<FeedViewProps> = ({
@@ -76,7 +136,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
   const [activeSearchFocus, setActiveSearchFocus] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'for-you' | 'all'>('all');
-  const [sortBy, setSortBy] = useState<'recent' | 'price-low' | 'price-high' | 'distance' | 'rating'>('recent');
+  const [sortBy, setSortBy] = useState<
+    'recent' | 'price-low' | 'price-high' | 'distance' | 'rating'
+  >('recent');
 
   // Track client's interested offering IDs or worker's applied job IDs locally
   const [myInterestedOfferingIds, setMyInterestedOfferingIds] = useState<Set<string>>(new Set());
@@ -158,7 +220,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
           const lat = workerProfile?.location?.lat ?? userLocation.lat;
           const lng = workerProfile?.location?.lng ?? userLocation.lng;
           const distance = calculateDistance(userLocation.lat, userLocation.lng, lat, lng);
-          const city = workerProfile?.location?.city || workerProfile?.location?.address || 'Nearby';
+          const city =
+            workerProfile?.location?.city || workerProfile?.location?.address || 'Nearby';
 
           // Determine if Remote
           const isRemote =
@@ -168,15 +231,16 @@ export const FeedView: React.FC<FeedViewProps> = ({
             offering.description.toLowerCase().includes('remote') ||
             offering.description.toLowerCase().includes('online') ||
             offering.skills?.some(
-              (s) => s.toLowerCase().includes('remote') || s.toLowerCase().includes('online')
+              (s) => s.toLowerCase().includes('remote') || s.toLowerCase().includes('online'),
             );
 
           // Posted date
-          const postedAtDate = offering.postedAt instanceof Date
-            ? offering.postedAt
-            : (offering.postedAt as any)?.toDate
-              ? (offering.postedAt as any).toDate()
-              : new Date(offering.postedAt || Date.now());
+          const postedAtDate =
+            offering.postedAt instanceof Date
+              ? offering.postedAt
+              : (offering.postedAt as any)?.toDate
+                ? (offering.postedAt as any).toDate()
+                : new Date(offering.postedAt || Date.now());
 
           return {
             id: offering.id,
@@ -222,15 +286,16 @@ export const FeedView: React.FC<FeedViewProps> = ({
             job.description.toLowerCase().includes('remote') ||
             job.description.toLowerCase().includes('online') ||
             job.skillsRequired?.some(
-              (s) => s.toLowerCase().includes('remote') || s.toLowerCase().includes('online')
+              (s) => s.toLowerCase().includes('remote') || s.toLowerCase().includes('online'),
             );
 
           // Posted date
-          const postedAtDate = job.postedAt instanceof Date
-            ? job.postedAt
-            : (job.postedAt as any)?.toDate
-              ? (job.postedAt as any).toDate()
-              : new Date(job.postedAt || Date.now());
+          const postedAtDate =
+            job.postedAt instanceof Date
+              ? job.postedAt
+              : (job.postedAt as any)?.toDate
+                ? (job.postedAt as any).toDate()
+                : new Date(job.postedAt || Date.now());
 
           return {
             id: job.id,
@@ -268,7 +333,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
           item.title.toLowerCase().includes(q) ||
           item.description.toLowerCase().includes(q) ||
           item.posterName.toLowerCase().includes(q) ||
-          item.skills.some((s) => s.toLowerCase().includes(q))
+          item.skills.some((s) => s.toLowerCase().includes(q)),
       );
     }
 
@@ -336,8 +401,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
       if (mySkills.length > 0) {
         list = list.filter((item) =>
           item.skills.some((s) =>
-            mySkills.some((mySkill) => mySkill.toLowerCase() === s.toLowerCase())
-          )
+            mySkills.some((mySkill) => mySkill.toLowerCase() === s.toLowerCase()),
+          ),
         );
       } else {
         list = [];
@@ -351,15 +416,15 @@ export const FeedView: React.FC<FeedViewProps> = ({
         break;
       case 'price-low':
         list.sort((a, b) => {
-          const aPrice = a.type === 'offering' ? (a.rate || 0) : (a.budgetMin || 0);
-          const bPrice = b.type === 'offering' ? (b.rate || 0) : (b.budgetMin || 0);
+          const aPrice = a.type === 'offering' ? a.rate || 0 : a.budgetMin || 0;
+          const bPrice = b.type === 'offering' ? b.rate || 0 : b.budgetMin || 0;
           return aPrice - bPrice;
         });
         break;
       case 'price-high':
         list.sort((a, b) => {
-          const aPrice = a.type === 'offering' ? (a.rate || 0) : (a.budgetMax || a.budgetMin || 0);
-          const bPrice = b.type === 'offering' ? (b.rate || 0) : (b.budgetMax || b.budgetMin || 0);
+          const aPrice = a.type === 'offering' ? a.rate || 0 : a.budgetMax || a.budgetMin || 0;
+          const bPrice = b.type === 'offering' ? b.rate || 0 : b.budgetMax || b.budgetMin || 0;
           return bPrice - aPrice;
         });
         break;
@@ -400,7 +465,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
         await applyToJob(
           item.id,
           currentUser.id,
-          `Hi, I am interested in your job posting: "${item.title}". Let's discuss!`
+          `Hi, I am interested in your job posting: "${item.title}". Let's discuss!`,
         );
         setMyAppliedJobIds((prev) => {
           const next = new Set(prev);
@@ -449,9 +514,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
             <input
               type="text"
               placeholder={
-                isClient
-                  ? 'Search worker service offerings...'
-                  : 'Search job postings...'
+                isClient ? 'Search worker service offerings...' : 'Search job postings...'
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -509,7 +572,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
                     'w-12 h-12 rounded-full flex items-center justify-center shadow-xs transition-all border-2 border-transparent',
                     filter.bg,
                     filter.text,
-                    isActive ? filter.activeBorder + ' scale-105 shadow-md border-current' : 'group-hover:scale-102'
+                    isActive
+                      ? filter.activeBorder + ' scale-105 shadow-md border-current'
+                      : 'group-hover:scale-102',
                   )}
                 >
                   <Icon size={18} strokeWidth={2.5} />
@@ -517,7 +582,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                 <span
                   className={cn(
                     'font-body text-[10px] transition-colors',
-                    isActive ? 'font-bold text-i0' : 'font-medium text-i2'
+                    isActive ? 'font-bold text-i0' : 'font-medium text-i2',
                   )}
                 >
                   {filter.label}
@@ -550,7 +615,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                 'px-3 py-1.5 rounded-full font-body text-[11px] font-bold whitespace-nowrap transition-all flex-shrink-0',
                 sortBy === option.value
                   ? 'bg-gradient-to-r from-d60 to-d50 text-white shadow-sm'
-                  : 'bg-wh border border-line text-i2 hover:bg-d5 hover:border-d60/30'
+                  : 'bg-wh border border-line text-i2 hover:bg-d5 hover:border-d60/30',
               )}
             >
               {option.label}
@@ -565,10 +630,12 @@ export const FeedView: React.FC<FeedViewProps> = ({
             onClick={() => setActiveTab('for-you')}
             className="flex-1 py-2.5 font-brand text-sm relative text-center transition-colors cursor-pointer"
           >
-            <span className={cn(
-              'font-extrabold text-xs tracking-wider uppercase',
-              activeTab === 'for-you' ? 'text-d60' : 'text-i2'
-            )}>
+            <span
+              className={cn(
+                'font-extrabold text-xs tracking-wider uppercase',
+                activeTab === 'for-you' ? 'text-d60' : 'text-i2',
+              )}
+            >
               For You
             </span>
             {activeTab === 'for-you' && (
@@ -584,10 +651,12 @@ export const FeedView: React.FC<FeedViewProps> = ({
             onClick={() => setActiveTab('all')}
             className="flex-1 py-2.5 font-brand text-sm relative text-center transition-colors cursor-pointer"
           >
-            <span className={cn(
-              'font-extrabold text-xs tracking-wider uppercase',
-              activeTab === 'all' ? 'text-d60' : 'text-i2'
-            )}>
+            <span
+              className={cn(
+                'font-extrabold text-xs tracking-wider uppercase',
+                activeTab === 'all' ? 'text-d60' : 'text-i2',
+              )}
+            >
               {isClient ? 'All Offerings' : 'All Jobs'}
             </span>
             {activeTab === 'all' && (
@@ -635,7 +704,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
                 rateText = 'Nego';
               } else if (item.rate) {
                 rateText = formatPHP(item.rate);
-                rateSuffix = item.rateType === 'hourly' ? '/hr' : item.rateType === 'daily' ? '/day' : '';
+                rateSuffix =
+                  item.rateType === 'hourly' ? '/hr' : item.rateType === 'daily' ? '/day' : '';
                 if (item.isNegotiable) rateSuffix += ' · nego';
               }
             } else {
@@ -646,7 +716,12 @@ export const FeedView: React.FC<FeedViewProps> = ({
               } else {
                 rateText = 'Nego';
               }
-              rateSuffix = item.budgetType === 'hourly' ? '/hr' : item.budgetType === 'daily' ? '/day' : '/project';
+              rateSuffix =
+                item.budgetType === 'hourly'
+                  ? '/hr'
+                  : item.budgetType === 'daily'
+                    ? '/day'
+                    : '/project';
             }
 
             return (
@@ -710,7 +785,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   <div className="flex items-center gap-2 text-i2 min-w-0">
                     <Clock size={14} className="text-i3 flex-shrink-0" />
                     <span className="font-body text-xs text-i2 truncate font-medium">
-                      {item.postedAtDate ? item.postedAtDate.toISOString().split('T')[0] : '2026-03-01'}
+                      {item.postedAtDate
+                        ? item.postedAtDate.toISOString().split('T')[0]
+                        : '2026-03-01'}
                     </span>
                   </div>
 

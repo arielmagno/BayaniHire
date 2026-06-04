@@ -2,14 +2,15 @@
  * EditJobScreenWrapper
  *
  * Wrapper component that fetches job details and handles editing
+ * Uses PostJobScreen.v2 with prepopulated data for consistent UX
  */
 
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getJobPosting, updateJobPosting } from '../../lib/jobAPI';
 import { JobPosting } from '../../types/matching';
-import type { JobFormData } from './EditJobScreen';
-import { EditJobScreen } from './EditJobScreen';
+import { PostJobScreen } from './PostJobScreen.v2';
+import type { JobFormData } from './PostJobScreen.v2';
 
 interface EditJobScreenWrapperProps {
   jobId: string;
@@ -60,7 +61,12 @@ export const EditJobScreenWrapper: React.FC<EditJobScreenWrapperProps> = ({ jobI
         title: formData.title,
         description: formData.description || '',
         skillsRequired: formData.skillsRequired,
-        location: formData.location,
+        location: {
+          lat: formData.location.lat,
+          lng: formData.location.lng,
+          address: formData.location.address,
+          city: formData.location.city,
+        },
         budget: {
           min: formData.budgetMin,
           max: formData.budgetMax,
@@ -76,12 +82,6 @@ export const EditJobScreenWrapper: React.FC<EditJobScreenWrapperProps> = ({ jobI
       if (formData.duration) {
         updates.duration = formData.duration;
       }
-      if (formData.yearsOfExperienceRequired) {
-        updates.yearsOfExperienceRequired = formData.yearsOfExperienceRequired;
-      }
-      if (formData.certificationsRequired && formData.certificationsRequired.length > 0) {
-        updates.certificationsRequired = formData.certificationsRequired;
-      }
 
       await updateJobPosting(jobId, updates);
       console.log('✅ Job updated successfully');
@@ -90,8 +90,28 @@ export const EditJobScreenWrapper: React.FC<EditJobScreenWrapperProps> = ({ jobI
       onBack();
     } catch (err) {
       console.error('❌ Failed to update job:', err);
-      throw err; // Let EditJobScreen handle the error display
+      throw err; // Let PostJobScreen handle the error display
     }
+  };
+
+  // Convert JobPosting to JobFormData for prepopulation
+  const getInitialData = (job: JobPosting): JobFormData => {
+    return {
+      title: job.title,
+      description: job.description,
+      skillsRequired: job.skillsRequired,
+      location: {
+        lat: job.location.lat,
+        lng: job.location.lng,
+        address: job.location.address || '',
+        city: job.location.city || 'Cebu City',
+      },
+      budgetMin: job.budget.min,
+      budgetMax: job.budget.max,
+      budgetType: job.budget.type,
+      startDate: job.startDate ? new Date(job.startDate).toISOString().split('T')[0] : undefined,
+      duration: job.duration,
+    };
   };
 
   // Loading state
@@ -125,5 +145,13 @@ export const EditJobScreenWrapper: React.FC<EditJobScreenWrapperProps> = ({ jobI
     );
   }
 
-  return <EditJobScreen job={job} onBack={onBack} onSubmit={handleSubmit} />;
+  return (
+    <PostJobScreen
+      onBack={onBack}
+      onSubmit={handleSubmit}
+      initialData={getInitialData(job)}
+      isEditMode={true}
+      skipSuccessCelebration={true}
+    />
+  );
 };

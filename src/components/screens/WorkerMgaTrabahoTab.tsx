@@ -196,13 +196,13 @@ function BookingDetailPanel({
         <div className="rounded-2xl border-2 border-line bg-wh px-4 py-4 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`rounded-full border px-2.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide ${sp.pill}`}
+              className={`rounded-full border px-2.5 py-0.5 font-body text-xs font-bold uppercase tracking-wide ${sp.pill}`}
             >
               {sp.shortLabel}
             </span>
           </div>
           <p className="mt-3 font-brand text-lg font-extrabold text-g50 leading-none">{formatPHP(b.totalSnapshot)}</p>
-          <p className="mt-2 font-body text-[10px] font-bold uppercase tracking-wide text-i3">Work Description</p>
+          <p className="mt-2 font-body text-xs font-bold uppercase tracking-wide text-i3">Work Description</p>
           <p className="mt-1 whitespace-pre-wrap font-body text-sm leading-relaxed text-i1">{b.description || '—'}</p>
         </div>
 
@@ -230,7 +230,7 @@ function BookingDetailPanel({
 
         {b.attachmentPhotoURL ? (
           <div className="overflow-hidden rounded-2xl border-2 border-line bg-wh shadow-sm">
-            <p className="flex items-center gap-2 border-b border-line bg-d5/50 px-3 py-2 font-body text-[10px] font-bold uppercase tracking-wide text-d70">
+            <p className="flex items-center gap-2 border-b border-line bg-d5/50 px-3 py-2 font-body text-xs font-bold uppercase tracking-wide text-d70">
               <ImageIcon className="size-3.5 shrink-0" aria-hidden />
               Photo from employer
             </p>
@@ -688,12 +688,12 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`rounded-full border px-2 py-0.5 font-body text-[9px] font-bold uppercase tracking-wide ${sp.pill}`}
+                            className={`rounded-full border px-2 py-0.5 font-body text-xs font-bold uppercase tracking-wide ${sp.pill}`}
                           >
                             {sp.shortLabel}
                           </span>
                           {b.completionRating != null ? (
-                            <span className="flex items-center gap-0.5 font-body text-[10px] font-bold text-i0">
+                            <span className="flex items-center gap-0.5 font-body text-xs font-bold text-i0">
                               <Star className="size-3 fill-g50 text-g50" aria-hidden />
                               {b.completionRating}
                             </span>
@@ -749,7 +749,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                             {asp.label}
                           </span>
                           {sub ? (
-                            <span className="font-body text-[10px] font-semibold text-i3">{sub}</span>
+                            <span className="font-body text-xs font-semibold text-i3">{sub}</span>
                           ) : null}
                         </div>
                         <p className="mt-1.5 font-brand text-[15px] font-bold leading-tight text-i0">
@@ -806,7 +806,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                           <MessageSquare className="size-3.5 shrink-0" aria-hidden />
                           Message
                           {app.unreadMessages != null && app.unreadMessages > 0 ? (
-                            <span className="ml-0.5 rounded-full bg-wh px-1.5 py-0.5 text-[10px] font-bold text-a50">
+                            <span className="ml-0.5 rounded-full bg-wh px-1.5 py-0.5 text-xs font-bold text-a50">
                               {app.unreadMessages}
                             </span>
                           ) : null}

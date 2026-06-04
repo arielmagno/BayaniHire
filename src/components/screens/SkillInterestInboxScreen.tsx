@@ -150,7 +150,7 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
                     type="button"
                     onClick={() => void handleMsg(row.hirerId)}
                     disabled={msgBusyId === row.hirerId}
-                    className="flex shrink-0 items-center gap-1.5 rounded-xl bg-a50 hover:bg-a60 text-wh font-body text-xs font-bold px-3.5 py-2 shadow-md transition-all active:scale-[0.98] disabled:opacity-60"
+                    className="flex shrink-0 items-center gap-2 rounded-xl bg-a50 hover:bg-a60 text-wh font-body text-sm font-bold px-4 py-2.5 shadow-md transition-all active:scale-[0.98] disabled:opacity-60 min-h-[44px]"
                   >
                     <MessageCircle className="size-4" />
                     {msgBusyId === row.hirerId ? '…' : 'Message'}

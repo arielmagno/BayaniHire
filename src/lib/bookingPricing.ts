@@ -58,13 +58,13 @@ export function estimateBookingTotal(
   return Math.round(unit * Math.max(1, bookingDateCount));
 }
 
-export function pricingModeLabelFil(mode: BookingPricingMode): string {
+export function pricingModeLabelEng(mode: BookingPricingMode): string {
   switch (mode) {
     case 'full_day':
-      return 'Buong araw';
+      return 'Full Day';
     case 'half_day':
-      return 'Kalahating araw';
+      return 'Half Day';
     case 'hourly':
-      return 'Kada oras';
+      return 'Hourly';
   }
 }

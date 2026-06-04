@@ -123,7 +123,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   const [proximityVerified, setProximityVerified] = useState(false);
 
   const qrValue = buildQRPayload(bookingId, profile.id, type, pin, expiresAt);
-  const intervalRef = useRef<NodeJS.Timeout>();
+  const intervalRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   // Request GPS location on mount
   useEffect(() => {
@@ -260,7 +260,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
       <div className="w-full flex items-center gap-3 px-4 pt-14 pb-4">
         <button
           onClick={onBack}
-          className="w-9 h-9 rounded-full bg-white/15 border border-white/25
+          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/15 border border-white/25
                      flex items-center justify-center hover:bg-white/20 transition-colors"
           aria-label="Back"
         >
@@ -270,7 +270,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
           <h1 className="font-brand font-bold text-white text-[18px] leading-tight">
             {type === 'start' ? 'Check In to Start' : 'Check In to Complete'}
           </h1>
-          <p className="font-body text-white/60 text-xs mt-0.5">Both parties must be present</p>
+          <p className="font-body text-white/60 text-sm mt-0.5">Both parties must be present</p>
         </div>
         {profile.verificationTier && (
           <VerificationBadge tier={profile.verificationTier as 1 | 2 | 3 | 4} />
@@ -287,12 +287,12 @@ export const QRCheckin: FC<QRCheckinProps> = ({
         />
         <div className="flex-1">
           <p className="font-brand font-bold text-white text-[15px]">{profile.name}</p>
-          <p className="font-body text-[#6DD4C9] text-[12px] mt-0.5">
+          <p className="font-body text-[#6DD4C9] text-sm mt-0.5">
             {profile.skill || (profile.skills && profile.skills[0]) || 'Skilled Worker'}
           </p>
         </div>
         {profile.isAvailable && (
-          <div className="bg-[#16A057] text-white font-body font-bold text-[10px] px-2.5 py-1 rounded-full flex items-center gap-1">
+          <div className="bg-[#16A057] text-white font-body font-bold text-sm px-3 py-1.5 rounded-full flex items-center gap-1">
             <span className="w-1.5 h-1.5 rounded-full bg-white" />
             Available
           </div>
@@ -317,7 +317,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
           />
           <span
             className={cn(
-              'font-body text-sm font-semibold',
+              'font-body text-base font-semibold',
               isExpired ? 'text-neg' : isNearExpiry ? 'text-a50' : 'text-white/80',
             )}
           >
@@ -327,7 +327,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
         {isExpired && (
           <button
             onClick={() => window.location.reload()}
-            className="text-xs font-body font-bold text-neg underline"
+            className="text-sm font-body font-bold text-neg underline min-h-[44px] px-3 flex items-center justify-center"
           >
             Refresh
           </button>
@@ -343,10 +343,10 @@ export const QRCheckin: FC<QRCheckinProps> = ({
               color={gpsStatus.granted ? '#22C98B' : '#FF5F1F'}
               strokeWidth={2}
             />
-            <span className="font-body text-sm font-semibold text-white/90">GPS Location</span>
+            <span className="font-body text-base font-semibold text-white/90">GPS Location</span>
           </div>
           {gpsStatus.loading ? (
-            <span className="font-body text-xs text-white/60">Loading...</span>
+            <span className="font-body text-sm text-white/60">Loading...</span>
           ) : gpsStatus.granted ? (
             <Shield size={14} color="#22C98B" strokeWidth={2.5} />
           ) : (
@@ -356,11 +356,11 @@ export const QRCheckin: FC<QRCheckinProps> = ({
 
         {expectedLocation && gpsStatus.position && (
           <div className="flex items-center justify-between pt-2 border-t border-white/10">
-            <span className="font-body text-xs text-white/70">Distance to job site</span>
+            <span className="font-body text-sm text-white/70">Distance to job site</span>
             <div className="flex items-center gap-1.5">
               <span
                 className={cn(
-                  'font-body text-xs font-bold',
+                  'font-body text-sm font-bold',
                   proximityVerified ? 'text-pos' : 'text-a50',
                 )}
               >
@@ -372,7 +372,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
         )}
 
         {gpsStatus.error && (
-          <p className="text-xs font-body text-a50 pt-2 border-t border-white/10">
+          <p className="text-sm font-body text-a50 pt-2 border-t border-white/10">
             {gpsStatus.error}. Please enable location in settings.
           </p>
         )}
@@ -479,13 +479,13 @@ export const QRCheckin: FC<QRCheckinProps> = ({
                 {pin.split('').map((digit, i) => (
                   <div
                     key={i}
-                    className="w-10 h-12 bg-white/20 border border-white/30 rounded-lg flex items-center justify-center font-brand text-2xl font-bold text-white"
+                    className="w-11 h-12 bg-white/20 border border-white/30 rounded-lg flex items-center justify-center font-brand text-2xl font-bold text-white min-w-[44px]"
                   >
                     {digit}
                   </div>
                 ))}
               </div>
-              <p className="font-body text-xs text-white/60 text-center">
+              <p className="font-body text-sm text-white/60 text-center">
                 Share this PIN with the other party for manual check-in
               </p>
             </div>
@@ -500,7 +500,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
         disabled={phase !== 'idle' || isExpired || !gpsStatus.granted}
         className={cn(
           'w-[calc(100%-72px)] py-[18px] rounded-[18px] mb-3',
-          'font-brand font-bold text-white text-[17px]',
+          'font-brand font-bold text-white text-base',
           'transition-all duration-300',
           phase === 'idle' && !isExpired && gpsStatus.granted
             ? 'bg-gradient-to-r from-[#FF5F1F] to-[#E54D0D] shadow-[0_6px_20px_rgba(255,95,31,.40)] active:scale-[.98]'
@@ -531,14 +531,14 @@ export const QRCheckin: FC<QRCheckinProps> = ({
       {phase === 'idle' && !isExpired && (
         <button
           onClick={handlePINCheckIn}
-          className="w-[calc(100%-72px)] py-3 rounded-xl bg-white/10 border border-white/20 font-body font-semibold text-white text-sm hover:bg-white/15 transition-colors flex items-center justify-center gap-2"
+          className="w-[calc(100%-72px)] py-3 min-h-[44px] rounded-xl bg-white/10 border border-white/20 font-body font-semibold text-white text-base hover:bg-white/15 transition-colors flex items-center justify-center gap-2"
         >
           <KeyRound size={16} />
           {showPIN ? 'Hide PIN' : 'Use PIN Instead'}
         </button>
       )}
 
-      <p className="font-body text-[11px] text-white/45 mt-3.5 text-center px-10 leading-relaxed">
+      <p className="font-body text-sm text-white/45 mt-3.5 text-center px-10 leading-relaxed">
         {proximityVerified
           ? `Both parties scan to officially ${type === 'start' ? 'begin' : 'complete'} the job.`
           : `You must be within 300m of the job location to check in.`}
@@ -547,7 +547,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
       {/* Safety Notice */}
       <div className="absolute bottom-4 left-4 right-4 bg-d60/20 border border-d60/30 rounded-xl px-3 py-2 flex items-start gap-2">
         <Shield size={14} color="#22C98B" strokeWidth={2} className="flex-shrink-0 mt-0.5" />
-        <p className="font-body text-[10px] text-white/80 leading-relaxed">
+        <p className="font-body text-sm text-white/80 leading-relaxed">
           GPS verification and check-in logs are stored for safety and dispute resolution.
         </p>
       </div>

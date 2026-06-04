@@ -85,7 +85,7 @@ export function BrandScreenHeader({
           >
             <Bell size={18} strokeWidth={2} />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-neg px-1 text-[10px] font-bold text-white ring-2 ring-white animate-bounce-short">
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-neg px-1 text-xs font-bold text-white ring-2 ring-white animate-bounce-short">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}

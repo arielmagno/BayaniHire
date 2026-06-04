@@ -31,7 +31,7 @@ export const ClientPinVerifyModal: React.FC<ClientPinVerifyModalProps> = ({
           onSuccess();
           onClose();
         } else {
-          setError('Maling PIN. Pakisuyong tingnan muli ang PIN sa screen ng worker.');
+          setError("Incorrect PIN. Please check the PIN on the worker's screen.");
           setPinInput(''); // reset
         }
       }
@@ -75,8 +75,8 @@ export const ClientPinVerifyModal: React.FC<ClientPinVerifyModalProps> = ({
               {/* Close Button */}
               <button
                 onClick={onClose}
-                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
-                aria-label="Isara"
+                className="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors min-w-[44px] min-h-[44px]"
+                aria-label="Close"
               >
                 <X size={18} className="text-white" />
               </button>
@@ -85,8 +85,8 @@ export const ClientPinVerifyModal: React.FC<ClientPinVerifyModalProps> = ({
                 <KeyRound size={24} className="text-[#22BFB0]" />
               </div>
 
-              <h2 className="font-brand font-black text-xl mb-1">Manual Check-In Override</h2>
-              <p className="font-body text-xs text-white/60 px-4 leading-relaxed mb-6">
+              <h2 className="font-brand font-black text-2xl mb-1">Manual Check-In Override</h2>
+              <p className="font-body text-sm text-white/60 px-4 leading-relaxed mb-6">
                 GPS verification failed. Enter the 6-digit PIN shown on the worker's screen to begin work.
               </p>
 
@@ -114,7 +114,7 @@ export const ClientPinVerifyModal: React.FC<ClientPinVerifyModalProps> = ({
               {/* Error messages */}
               <div className="min-h-[32px] mb-2 flex items-center justify-center">
                 {error && (
-                  <div className="flex items-center gap-1.5 text-a30 text-[11px] font-semibold font-body bg-a50/15 border border-a50/20 px-3 py-1 rounded-full">
+                  <div className="flex items-center gap-1.5 text-a30 text-sm font-semibold font-body bg-a50/15 border border-a50/20 px-3 py-1.5 rounded-full">
                     <AlertCircle size={12} className="text-a50 shrink-0" />
                     <span>{error}</span>
                   </div>
@@ -136,7 +136,7 @@ export const ClientPinVerifyModal: React.FC<ClientPinVerifyModalProps> = ({
                 <motion.button
                   whileTap={{ scale: 0.92 }}
                   onClick={handleClear}
-                  className="h-12 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 font-body text-xs font-semibold flex items-center justify-center transition-colors"
+                  className="h-12 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 font-body text-sm font-semibold flex items-center justify-center transition-colors"
                 >
                   Clear
                 </motion.button>
@@ -144,14 +144,14 @@ export const ClientPinVerifyModal: React.FC<ClientPinVerifyModalProps> = ({
                   key="0"
                   whileTap={{ scale: 0.92 }}
                   onClick={() => handleKeyPress('0')}
-                  className="h-12 rounded-xl bg-white/10 hover:bg-white/15 active:bg-white/20 border border-white/5 font-brand text-lg font-bold transition-colors"
+                  className="h-12 rounded-xl bg-white/10 hover:bg-white/15 active:bg-white/20 border border-white/5 font-brand text-xl font-bold transition-colors"
                 >
                   0
                 </motion.button>
                 <motion.button
                   whileTap={{ scale: 0.92 }}
                   onClick={handleBackspace}
-                  className="h-12 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 font-body text-xs font-semibold flex items-center justify-center transition-colors"
+                  className="h-12 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 font-body text-sm font-semibold flex items-center justify-center transition-colors"
                 >
                   ⌫
                 </motion.button>

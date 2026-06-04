@@ -267,7 +267,7 @@ export function StatsCard({ stats, className }: StatsCardProps) {
       {stats.map(({ value, label, sublabel }, i) => (
         <div key={i} className="bg-white p-3 text-center flex flex-col justify-center min-h-[90px]">
           <div className="font-brand font-extrabold text-2xl text-i0 leading-tight tracking-tight">{value}</div>
-          <div className="font-body text-[10px] md:text-xs font-extrabold uppercase tracking-widest text-i2 mt-1.5">
+          <div className="font-body text-xs md:text-xs font-extrabold uppercase tracking-widest text-i2 mt-1.5">
             {label}
           </div>
           {sublabel ? (
@@ -481,7 +481,7 @@ export function WorkerCard({
               {rating}
             </span>
           </div>
-          <span className="text-[#B5AFA8] text-[10px]">·</span>
+          <span className="text-[#B5AFA8] text-xs">·</span>
           <div className="flex items-center gap-1">
             <svg
               width="11"
