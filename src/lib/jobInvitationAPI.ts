@@ -14,15 +14,14 @@ import {
   Timestamp,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore';
-import { db } from './firebase';
-import type { JobInvitation, JobApplication } from '../types/jobInvitation';
+import type { JobInvitation } from '../types/jobInvitation';
 import type { JobPosting } from '../types/matching';
-import { getOrCreateConversation, sendMessage } from './messagingAPI';
-import { getUserProfile } from './userAPI';
-import { createNotification } from './notificationAPI';
 import { logger } from '../utils/logger';
+import { db } from './firebase';
+import { sendMessage } from './messagingAPI';
+import { createNotification } from './notificationAPI';
+import { getUserProfile } from './userAPI';
 
 const INVITATIONS_COLLECTION = 'jobInvitations';
 const APPLICATIONS_COLLECTION = 'jobApplications';
@@ -85,7 +84,7 @@ export async function inviteWorkerToJobPosts(
 
   // Send system message to chat
   const jobTitles = jobSnaps.map((s) => s.data().title).join(', ');
-  const text = `🎯 ${clientProfile.name} invited you to apply for ${jobPostIds.length} job${jobPostIds.length > 1 ? 's' : ''}: ${jobTitles}`;
+  const text = `🎯 ${clientProfile.name} invited you to ${jobPostIds.length > 1 ? 'these job openings' : 'this job opening'}: ${jobTitles}`;  
 
   await sendMessage(conversationId, clientId, workerId, text, 'system', {
     invitationId: invitationRef.id,
@@ -94,19 +93,19 @@ export async function inviteWorkerToJobPosts(
   });
 
   // Create notification for worker
-  await createNotification({
-    userId: workerId,
-    type: 'job_invitation',
-    title: 'New Job Offer!',
-    body: `Congrats! ${clientProfile.name} has sent you a job offer.`,
-    metadata: {
+  await createNotification(
+    workerId,
+    'job_invitation',
+    'New Job Offer!',
+    `${clientProfile.name} invited you to apply for ${jobPostIds.length} job${jobPostIds.length > 1 ? 's' : ''}.`,
+    {
       senderId: clientId,
       senderName: clientProfile.name,
       invitationId: invitationRef.id,
       targetScreen: 'chat',
       conversationId,
     },
-  });
+  );
 
   logger.info('[JobInvitation] Created', {
     invitationId: invitationRef.id,
@@ -197,22 +196,23 @@ export async function applyToJobFromChat(
   }
 
   // Send system message to chat
-  const negotiationText = negotiationMessage ? ` with a message: "${negotiationMessage}"` : '';
-  const text = `📋 ${workerProfile.name} applied to your job post "${jobData.title}"${negotiationText}`;
+  const negotiationText = negotiationMessage ? `. Message: "${negotiationMessage}"` : '';
+  const text = `📋 ${workerProfile.name} applied for "${jobData.title}"${negotiationText}`;  
 
   await sendMessage(conversationId, workerId, clientId, text, 'system', {
     applicationId: applicationRef.id,
     jobId: jobPostId,
+    negotiationMessage: negotiationMessage || undefined,
     jobInvitationEvent: 'job_application_received',
   });
 
   // Create notification for client
-  await createNotification({
-    userId: clientId,
-    type: 'job_application',
-    title: 'New Application!',
-    body: `${workerProfile.name} applied to "${jobData.title}"`,
-    metadata: {
+  await createNotification(
+    clientId,
+    'job_application',
+    'New Application!',
+    `${workerProfile.name} applied to "${jobData.title}"`,
+    {
       senderId: workerId,
       senderName: workerProfile.name,
       applicationId: applicationRef.id,
@@ -220,7 +220,7 @@ export async function applyToJobFromChat(
       targetScreen: 'chat',
       conversationId,
     },
-  });
+  );
 
   logger.info('[JobApplication] Created from chat', {
     applicationId: applicationRef.id,
@@ -230,6 +230,135 @@ export async function applyToJobFromChat(
   });
 
   return applicationRef.id;
+}
+
+/**
+ * Get job IDs that the worker has already applied to (for a specific client)
+ */
+export async function getAppliedJobIdsForClient(
+  workerId: string,
+  clientJobIds: string[],
+): Promise<string[]> {
+  if (clientJobIds.length === 0) return [];
+
+  // Firestore 'in' query is limited to 30 items
+  const batchSize = 30;
+  const appliedJobIds: string[] = [];
+
+  for (let i = 0; i < clientJobIds.length; i += batchSize) {
+    const batch = clientJobIds.slice(i, i + batchSize);
+    const applicationsQuery = query(
+      collection(db, APPLICATIONS_COLLECTION),
+      where('freelancerId', '==', workerId),
+      where('jobId', 'in', batch),
+    );
+
+    const snapshot = await getDocs(applicationsQuery);
+    snapshot.docs.forEach((doc) => {
+      appliedJobIds.push(doc.data().jobId);
+    });
+  }
+
+  return appliedJobIds;
+}
+
+/**
+ * Get pending applications for a worker in a specific conversation
+ */
+export async function getPendingApplicationsForConversation(
+  workerId: string,
+  conversationId: string,
+): Promise<Array<{ id: string; jobId: string; jobTitle: string; appliedAt: Date; status: string }>> {
+  const applicationsQuery = query(
+    collection(db, APPLICATIONS_COLLECTION),
+    where('freelancerId', '==', workerId),
+    where('conversationId', '==', conversationId),
+    where('status', 'in', ['pending', 'approved', 'rejected']),
+  );
+
+  const snapshot = await getDocs(applicationsQuery);
+
+  // Fetch job details for each application
+  const applications = await Promise.all(
+    snapshot.docs.map(async (docSnap) => {
+      const data = docSnap.data();
+      const jobDoc = await getDoc(doc(db, JOBS_COLLECTION, data.jobId));
+      const jobData = jobDoc.exists() ? jobDoc.data() : null;
+
+      return {
+        id: docSnap.id,
+        jobId: data.jobId,
+        jobTitle: jobData?.title || 'Job Post',
+        appliedAt:
+          data.appliedAt instanceof Timestamp ? data.appliedAt.toDate() : new Date(data.appliedAt),
+        status: data.status || 'pending',
+      };
+    }),
+  );
+
+  return applications.sort((a, b) => b.appliedAt.getTime() - a.appliedAt.getTime());
+}
+
+/**
+ * Get applications from a worker for the client's jobs (for client's chat view)
+ * Shows all statuses: pending, approved, rejected, etc.
+ */
+export async function getWorkerApplicationsForClient(
+  clientId: string,
+  workerId: string,
+  conversationId: string,
+): Promise<
+  Array<{
+    id: string;
+    jobId: string;
+    jobTitle: string;
+    status: string;
+    appliedAt: Date;
+    negotiationMessage?: string;
+  }>
+> {
+  // First, get client's jobs
+  const clientJobsQuery = query(
+    collection(db, JOBS_COLLECTION),
+    where('hirerId', '==', clientId),
+  );
+  const jobsSnapshot = await getDocs(clientJobsQuery);
+  const clientJobIds = jobsSnapshot.docs.map((doc) => doc.id);
+
+  if (clientJobIds.length === 0) {
+    return [];
+  }
+
+  // Get applications from worker for client's jobs in this conversation
+  const applicationsQuery = query(
+    collection(db, APPLICATIONS_COLLECTION),
+    where('freelancerId', '==', workerId),
+    where('conversationId', '==', conversationId),
+    where('clientId', '==', clientId),
+  );
+
+  const appsSnapshot = await getDocs(applicationsQuery);
+
+  // Fetch job details for each application
+  const applications = await Promise.all(
+    appsSnapshot.docs.map(async (doc) => {
+      const data = doc.data();
+      const jobDoc = await getDoc(doc(db, JOBS_COLLECTION, data.jobId));
+      const jobData = jobDoc.exists() ? jobDoc.data() : null;
+
+      return {
+        id: doc.id,
+        jobId: data.jobId,
+        jobTitle: jobData?.title || 'Job Post',
+        status: data.status || 'pending',
+        appliedAt:
+          data.appliedAt instanceof Timestamp ? data.appliedAt.toDate() : new Date(data.appliedAt),
+        negotiationMessage: data.negotiationMessage,
+      };
+    }),
+  );
+
+  return applications.sort((a, b) => b.appliedAt.getTime() - a.appliedAt.getTime());
 }
 
 /**
@@ -243,17 +372,86 @@ export async function getActiveJobPostsForClient(clientId: string): Promise<JobP
   );
 
   const snapshot = await getDocs(jobsQuery);
-  
+
   return snapshot.docs.map((doc) => {
     const data = doc.data();
     return {
       id: doc.id,
       ...data,
-      postedAt: data.postedAt instanceof Timestamp ? data.postedAt.toDate() : new Date(data.postedAt),
-      expiresAt: data.expiresAt instanceof Timestamp ? data.expiresAt.toDate() : data.expiresAt ? new Date(data.expiresAt) : undefined,
-      startDate: data.startDate instanceof Timestamp ? data.startDate.toDate() : data.startDate ? new Date(data.startDate) : undefined,
+      postedAt:
+        data.postedAt instanceof Timestamp ? data.postedAt.toDate() : new Date(data.postedAt),
+      expiresAt:
+        data.expiresAt instanceof Timestamp
+          ? data.expiresAt.toDate()
+          : data.expiresAt
+            ? new Date(data.expiresAt)
+            : undefined,
+      startDate:
+        data.startDate instanceof Timestamp
+          ? data.startDate.toDate()
+          : data.startDate
+            ? new Date(data.startDate)
+            : undefined,
     } as JobPosting;
   });
+}
+
+/**
+ * Get full application details with job info (for preview modal)
+ */
+export async function getApplicationWithJobDetails(applicationId: string): Promise<{
+  application: {
+    id: string;
+    jobId: string;
+    status: string;
+    appliedAt: Date;
+    negotiationMessage?: string;
+  };
+  job: JobPosting | null;
+} | null> {
+  const appDoc = await getDoc(doc(db, APPLICATIONS_COLLECTION, applicationId));
+  
+  if (!appDoc.exists()) {
+    return null;
+  }
+
+  const appData = appDoc.data();
+  const jobDoc = await getDoc(doc(db, JOBS_COLLECTION, appData.jobId));
+  
+  let jobPosting: JobPosting | null = null;
+  if (jobDoc.exists()) {
+    const data = jobDoc.data();
+    jobPosting = {
+      id: jobDoc.id,
+      ...data,
+      postedAt:
+        data.postedAt instanceof Timestamp ? data.postedAt.toDate() : new Date(data.postedAt),
+      expiresAt:
+        data.expiresAt instanceof Timestamp
+          ? data.expiresAt.toDate()
+          : data.expiresAt
+            ? new Date(data.expiresAt)
+            : undefined,
+      startDate:
+        data.startDate instanceof Timestamp
+          ? data.startDate.toDate()
+          : data.startDate
+            ? new Date(data.startDate)
+            : undefined,
+    } as JobPosting;
+  }
+
+  return {
+    application: {
+      id: appDoc.id,
+      jobId: appData.jobId,
+      status: appData.status || 'pending',
+      appliedAt:
+        appData.appliedAt instanceof Timestamp ? appData.appliedAt.toDate() : new Date(appData.appliedAt),
+      negotiationMessage: appData.negotiationMessage,
+    },
+    job: jobPosting,
+  };
 }
 
 /**

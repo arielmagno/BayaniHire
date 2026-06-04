@@ -6,29 +6,38 @@
 import { Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { isBookableWorkerProfile } from '../../lib/bookingAPI';
+import { effectiveOpenForWorkToday } from '../../lib/availabilityTodaySync';
+import { getLatestBookingBetweenUsers, isBookableWorkerProfile } from '../../lib/bookingAPI';
+import {
+  applyToJobFromChat,
+  getActiveJobPostsForClient,
+  getAppliedJobIdsForClient,
+  getPendingApplicationsForConversation,
+  inviteWorkerToJobPosts,
+} from '../../lib/jobInvitationAPI';
 import {
   markMessagesAsRead,
   messageToUI,
   sendMessage as sendMessageAPI,
-  subscribeToMessages,
   setTypingStatus,
   subscribeToConversation,
+  subscribeToMessages,
   uploadChatImage,
 } from '../../lib/messagingAPI';
 import { subscribeToUserPresence } from '../../lib/presenceAPI';
-import { effectiveOpenForWorkToday } from '../../lib/availabilityTodaySync';
+import { isConversationUnmatched, unmatchUser } from '../../lib/unmatchAPI';
 import { subscribeUserProfile } from '../../lib/userAPI';
-import type { PortfolioItem, UserProfile } from '../../types/matching';
+import { subscribeToActiveWorkSummary } from '../../lib/workThreadAPI';
+import type { JobPosting, PortfolioItem, UserProfile } from '../../types/matching';
 import type { Message, UserPresence } from '../../types/messaging';
 import type { ActiveWorkSummary } from '../../types/workThread';
-import { getActiveWorkSummary } from '../../lib/workThreadAPI';
-import { getActiveJobPostsForClient, inviteWorkerToJobPosts, applyToJobFromChat } from '../../lib/jobInvitationAPI';
-import { unmatchUser, isConversationUnmatched } from '../../lib/unmatchAPI';
-import type { JobPosting } from '../../types/matching';
-import { ChatInterfaceV2 } from './ChatInterface.v2';
+import { useErrorToast, useSuccessToast } from '../ui';
 import { ActiveWorkBanner } from '../ui/ActiveWorkBanner';
-import { useSuccessToast, useErrorToast } from '../ui';
+import {
+  PendingApplicationsBanner,
+  type PendingApplication,
+} from '../ui/PendingApplicationsBanner';
+import { ChatInterfaceV2 } from './ChatInterface.v2';
 
 interface ChatInterfaceWrapperV2Props {
   conversationId: string;
@@ -56,10 +65,7 @@ function isOpenForWork(profile: UserProfile | null): boolean {
   if (profile.availabilityCalendar) {
     return effectiveOpenForWorkToday(profile.availabilityCalendar);
   }
-  return (
-    profile.isAvailable === true ||
-    profile.availability?.availableNow === true
-  );
+  return profile.isAvailable === true || profile.availability?.availableNow === true;
 }
 
 export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
@@ -84,12 +90,16 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   const [activeWorkSummary, setActiveWorkSummary] = useState<ActiveWorkSummary | null>(null);
   const [clientJobPosts, setClientJobPosts] = useState<JobPosting[]>([]);
   const [workerJobPosts, setWorkerJobPosts] = useState<JobPosting[]>([]);
+  const [appliedJobIds, setAppliedJobIds] = useState<string[]>([]);
+  const [pendingApplications, setPendingApplications] = useState<PendingApplication[]>([]);
   const [isUnmatched, setIsUnmatched] = useState(false);
   const [unmatchedByMe, setUnmatchedByMe] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [otherUserTyping, setOtherUserTyping] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [hasBookingWorkflowAccess, setHasBookingWorkflowAccess] = useState(false);
+  const [viewerIsBookedWorker, setViewerIsBookedWorker] = useState(false);
 
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isTypingRef = useRef(false);
@@ -154,24 +164,24 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     if (!user?.uid || !otherUserId || !myProfile || !otherUserProfile) return;
 
     // Determine client and worker roles
-    const isClientToWorker = 
-      (myProfile.accountType === 'hiring-manager' || myProfile.type === 'client' || myProfile.type === 'both') &&
-      (otherUserProfile.accountType === 'freelancer' || otherUserProfile.type === 'worker' || otherUserProfile.type === 'both');
+    const isClientToWorker =
+      (myProfile.accountType === 'hiring-manager' ||
+        myProfile.type === 'client' ||
+        myProfile.type === 'both') &&
+      (otherUserProfile.accountType === 'freelancer' ||
+        otherUserProfile.type === 'worker' ||
+        otherUserProfile.type === 'both');
 
     if (!isClientToWorker) {
       setActiveWorkSummary(null);
       return;
     }
 
-    // Fetch active work summary
-    getActiveWorkSummary(user.uid, otherUserId)
-      .then((summary) => {
-        setActiveWorkSummary(summary);
-      })
-      .catch((error) => {
-        console.error('Failed to fetch active work summary:', error);
-        setActiveWorkSummary(null);
-      });
+    const unsubscribe = subscribeToActiveWorkSummary(user.uid, otherUserId, (summary) => {
+      setActiveWorkSummary(summary);
+    });
+
+    return unsubscribe;
   }, [user?.uid, otherUserId, myProfile, otherUserProfile]);
 
   const updateTypingLocal = useCallback(
@@ -185,7 +195,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         console.error('Error setting typing status:', err);
       }
     },
-    [user?.uid, conversationId]
+    [user?.uid, conversationId],
   );
 
   const handleInputChange = useCallback(
@@ -201,7 +211,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         void updateTypingLocal(false);
       }, 2500);
     },
-    [user?.uid, conversationId, updateTypingLocal]
+    [user?.uid, conversationId, updateTypingLocal],
   );
 
   useEffect(() => {
@@ -288,7 +298,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   const handleDeleteConversation = useCallback(() => {
     if (
       window.confirm(
-        'Are you sure you want to delete this conversation? This will hide it from your messages list.'
+        'Are you sure you want to delete this conversation? This will hide it from your messages list.',
       )
     ) {
       const deleted = localStorage.getItem('deletedConversations');
@@ -311,9 +321,18 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   const handleSendMessage = useCallback(
     async (text: string, type?: Message['type'], metadata?: Message['metadata']) => {
       if (!user || !conversationId) return;
+      const otherUserHasMessagedFirst = messages.some(
+        (m) => m.senderId === otherUserId && m.type !== 'system',
+      );
+      const bookingWorkflowUnlocked =
+        hasBookingWorkflowAccess && (!viewerIsBookedWorker || otherUserHasMessagedFirst);
+
+      if (hasBookingWorkflowAccess && viewerIsBookedWorker && !otherUserHasMessagedFirst) {
+        return;
+      }
 
       // ── Pre-match 1-message gate ───────────────────────────────────────────
-      if (!isMutualMatch) {
+      if (!isMutualMatch && !bookingWorkflowUnlocked) {
         const mySentCount = messages.filter(
           (m) => m.senderId === user.uid && m.type !== 'system',
         ).length;
@@ -332,21 +351,23 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
 
       setSending(true);
       try {
-        await sendMessageAPI(
-          conversationId,
-          user.uid,
-          otherUserId,
-          text,
-          type ?? 'text',
-          metadata,
-        );
+        await sendMessageAPI(conversationId, user.uid, otherUserId, text, type ?? 'text', metadata);
       } catch (error) {
         console.error('❌ Error sending message:', error);
       } finally {
         setSending(false);
       }
     },
-    [user, conversationId, otherUserId, isMutualMatch, messages, updateTypingLocal],
+    [
+      user,
+      conversationId,
+      otherUserId,
+      isMutualMatch,
+      messages,
+      updateTypingLocal,
+      hasBookingWorkflowAccess,
+      viewerIsBookedWorker,
+    ],
   );
 
   const handleUploadImage = useCallback(
@@ -364,10 +385,17 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         setIsUploadingImage(false);
       }
     },
-    [user?.uid, conversationId, handleSendMessage]
+    [user?.uid, conversationId, handleSendMessage],
   );
 
   const transformedMessages = messages.map((msg) => messageToUI(msg, user?.uid || ''));
+  const currentUserAccountType =
+    myProfile?.accountType === 'freelancer' ||
+    myProfile?.accountType === 'hiring-manager'
+      ? myProfile.accountType
+      : myProfile?.type === 'worker' || myProfile?.type === 'client'
+        ? myProfile.type
+        : undefined;
 
   const workAvailable = isOpenForWork(otherUserProfile);
   const presenceOnline = otherUserPresence?.online === true;
@@ -406,6 +434,43 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
       });
   }, [conversationId, user?.uid]);
 
+  useEffect(() => {
+    if (!user?.uid || !otherUserId) {
+      setHasBookingWorkflowAccess(false);
+      setViewerIsBookedWorker(false);
+      return;
+    }
+
+    let cancelled = false;
+    void getLatestBookingBetweenUsers(user.uid, otherUserId)
+      .then((booking) => {
+        if (cancelled || !booking) {
+          if (!cancelled) {
+            setHasBookingWorkflowAccess(false);
+            setViewerIsBookedWorker(false);
+          }
+          return;
+        }
+
+        const unlockedStatuses = new Set(['confirmed', 'check_in_pending', 'in_progress', 'completed']);
+        if (!cancelled) {
+          setHasBookingWorkflowAccess(unlockedStatuses.has(booking.status));
+          setViewerIsBookedWorker(booking.workerId === user.uid);
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to check booking workflow access:', error);
+        if (!cancelled) {
+          setHasBookingWorkflowAccess(false);
+          setViewerIsBookedWorker(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, otherUserId, conversationId]);
+
   // Fetch job posts for action bars
   useEffect(() => {
     if (!myProfile || !otherUserProfile || !user?.uid) return;
@@ -441,7 +506,24 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         .then((posts) => setWorkerJobPosts(posts))
         .catch((error) => console.error('Failed to fetch worker job posts:', error));
     }
-  }, [myProfile, otherUserProfile, user?.uid, otherUserId]);
+  }, [myProfile, otherUserProfile, user?.uid, otherUserId, conversationId]);
+
+  // Fetch applied job IDs and pending applications for worker
+  useEffect(() => {
+    if (!user?.uid || !conversationId || workerJobPosts.length === 0) return;
+
+    const jobIds = workerJobPosts.map((j) => j.id);
+
+    // Get applied job IDs
+    getAppliedJobIdsForClient(user.uid, jobIds)
+      .then((ids) => setAppliedJobIds(ids))
+      .catch((error) => console.error('Failed to fetch applied job IDs:', error));
+
+    // Get pending applications for this conversation
+    getPendingApplicationsForConversation(user.uid, conversationId)
+      .then((apps) => setPendingApplications(apps))
+      .catch((error) => console.error('Failed to fetch pending applications:', error));
+  }, [user?.uid, conversationId, workerJobPosts]);
 
   // Handle job invitation
   const handleInviteWorkerToJobs = useCallback(
@@ -459,6 +541,10 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     [user?.uid, otherUserId, conversationId],
   );
 
+  // Toast hooks - must be declared before callbacks that use them
+  const successToast = useSuccessToast();
+  const errorToast = useErrorToast();
+
   // Handle job application
   const handleApplyToJob = useCallback(
     async (jobId: string, negotiationMessage?: string) => {
@@ -467,18 +553,24 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
       try {
         await applyToJobFromChat(user.uid, jobId, conversationId, undefined, negotiationMessage);
         console.log('✅ Applied to job from chat');
+        
+        // Update applied job IDs immediately
+        setAppliedJobIds((prev) => [...prev, jobId]);
+        
+        // Refresh pending applications
+        const apps = await getPendingApplicationsForConversation(user.uid, conversationId);
+        setPendingApplications(apps);
+        
+        successToast('Application sent!', 'The client will review your application.');
       } catch (error) {
         console.error('Failed to apply to job:', error);
-        alert(error instanceof Error ? error.message : 'Failed to submit application');
+        errorToast('Failed to apply', error instanceof Error ? error.message : 'Please try again');
       }
     },
-    [user?.uid, conversationId],
+    [user?.uid, conversationId, successToast, errorToast],
   );
 
   // Handle unmatch
-  const successToast = useSuccessToast();
-  const errorToast = useErrorToast();
-
   const handleUnmatch = useCallback(async () => {
     if (!user?.uid || !conversationId) return;
 
@@ -499,8 +591,19 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     () => messages.filter((m) => m.senderId === user?.uid && m.type !== 'system').length,
     [messages, user?.uid],
   );
-  const isPreMatch = !isMutualMatch;
-  const preMatchLocked = isPreMatch && mySentCount >= 1;
+  const otherUserHasMessagedFirst = useMemo(
+    () => messages.some((m) => m.senderId === otherUserId && m.type !== 'system'),
+    [messages, otherUserId],
+  );
+  const bookingWorkflowUnlocked =
+    hasBookingWorkflowAccess && (!viewerIsBookedWorker || otherUserHasMessagedFirst);
+  const isPreMatch = !isMutualMatch && !bookingWorkflowUnlocked;
+  const preMatchLockReason =
+    hasBookingWorkflowAccess && viewerIsBookedWorker && !otherUserHasMessagedFirst
+      ? 'waiting_for_client'
+      : 'match_required';
+  const preMatchLocked =
+    preMatchLockReason === 'waiting_for_client' ? true : isPreMatch && mySentCount >= 1;
 
   if (loading) {
     return (
@@ -531,7 +634,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         matchPortfolioCount={otherUserProfile?.portfolioItems?.length || 0}
         messages={transformedMessages}
         currentUserId={user?.uid ?? ''}
-        currentUserAccountType={myProfile?.accountType || myProfile?.type}
+        currentUserAccountType={currentUserAccountType}
         workAvailable={workAvailable}
         presenceOnline={presenceOnline}
         verified={otherUserProfile?.verificationTier ?? 0}
@@ -547,6 +650,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         onShareLocation={onShareLocation}
         isPreMatch={isPreMatch}
         preMatchLocked={preMatchLocked}
+        preMatchLockReason={preMatchLockReason}
         otherUserTyping={otherUserTyping}
         onUploadImage={handleUploadImage}
         isUploadingImage={isUploadingImage}
@@ -558,8 +662,14 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         onDeleteConversation={handleDeleteConversation}
         clientJobPosts={clientJobPosts}
         workerJobPosts={workerJobPosts}
+        appliedJobIds={appliedJobIds}
+        pendingApplications={pendingApplications}
         onInviteWorkerToJobs={handleInviteWorkerToJobs}
         onApplyToJob={handleApplyToJob}
+        onViewJob={(jobId) => {
+          // Navigate to job detail page
+          window.location.href = `/jobs/${jobId}`;
+        }}
         onBookNow={onOpenBooking}
         onUnmatch={handleUnmatch}
         isUnmatched={isUnmatched}

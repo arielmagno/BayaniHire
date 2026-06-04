@@ -34,6 +34,7 @@ export interface NotificationMetadata {
   conversationId?: string;
   applicationId?: string;
   jobId?: string;
+  bookingId?: string;
   senderId?: string;
   senderName?: string;
   offeringId?: string;

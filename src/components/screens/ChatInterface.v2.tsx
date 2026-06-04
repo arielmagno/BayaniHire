@@ -14,9 +14,12 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Archive,
   ArrowLeft,
   Briefcase,
   Calendar,
+  Check,
+  CheckCheck,
   CheckCircle2,
   Clock,
   DollarSign,
@@ -25,32 +28,42 @@ import {
   Lock,
   MapPin,
   MessageCircle,
+  MoreVertical,
   Paperclip,
+  Pin,
   Send,
   Shield,
   Star,
-  Check,
-  CheckCheck,
-  Pin,
-  Archive,
   Trash2,
-  MoreVertical,
 } from 'lucide-react';
 import { Map, Marker } from 'pigeon-maps';
 import React, { useEffect, useRef, useState } from 'react';
-import type { BookingMessageEvent, Message as CoreMessage, MessageUI } from '../../types/messaging';
-import type { JobPosting } from '../../types/matching';
-import type { JobPost } from '../../types/userProfile';
 import { cn, formatPHP } from '../../lib/utils';
-import { Avatar } from '../ui/Avatar';
-import { BookingChatRequestCard } from './BookingChatRequestCard';
-import { PostMatchActionBar } from '../ui/PostMatchActionBar';
-import { JobPostCarousel } from '../ui/JobPostCarousel';
-import { JobInvitationCard } from '../ui/JobInvitationCard';
-import { JobApplicationCard } from '../ui/JobApplicationCard';
-import { JobPostSelectionModal } from '../modals/JobPostSelectionModal';
+import type { JobPosting } from '../../types/matching';
+import type { Message as CoreMessage, MessageUI } from '../../types/messaging';
 import { JobApplicationModal } from '../modals/JobApplicationModal';
+import { JobPostSelectionModal } from '../modals/JobPostSelectionModal';
 import { UnmatchConfirmationModal } from '../modals/UnmatchConfirmationModal';
+import { Avatar } from '../ui/Avatar';
+import { JobApplicationCard } from '../ui/JobApplicationCard';
+import { JobInvitationCard } from '../ui/JobInvitationCard';
+import { JobPostCarousel } from '../ui/JobPostCarousel';
+import { PendingApplicationsBanner } from '../ui/PendingApplicationsBanner';
+import { ApplicationPreviewModal } from '../modals/ApplicationPreviewModal';
+import { PostMatchActionBar } from '../ui/PostMatchActionBar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  ScrollArea,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '../ui/radix-primitives';
+import { BookingChatRequestCard } from './BookingChatRequestCard';
 
 function chatAvatarInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -116,6 +129,7 @@ interface ChatInterfaceV2Props {
    * Locks the input and shows a "match first" prompt.
    */
   preMatchLocked?: boolean;
+  preMatchLockReason?: 'match_required' | 'waiting_for_client';
   otherUserTyping?: boolean;
   onUploadImage?: (file: File) => Promise<void> | void;
   isUploadingImage?: boolean;
@@ -128,8 +142,11 @@ interface ChatInterfaceV2Props {
   /** Post-match action bar props */
   clientJobPosts?: JobPosting[];
   workerJobPosts?: JobPosting[];
+  appliedJobIds?: string[];
+  pendingApplications?: Array<{ id: string; jobId: string; jobTitle: string; appliedAt: Date; status: string }>;
   onInviteWorkerToJobs?: (jobPostIds: string[]) => Promise<void> | void;
   onApplyToJob?: (jobId: string, negotiationMessage?: string) => Promise<void> | void;
+  onViewJob?: (jobId: string) => void;
   onBookNow?: () => void;
   onUnmatch?: () => Promise<void> | void;
   isUnmatched?: boolean;
@@ -162,6 +179,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   onSharePortfolioItem,
   isPreMatch = false,
   preMatchLocked = false,
+  preMatchLockReason = 'match_required',
   otherUserTyping = false,
   onUploadImage,
   isUploadingImage = false,
@@ -173,21 +191,26 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   onDeleteConversation,
   clientJobPosts = [],
   workerJobPosts = [],
+  appliedJobIds = [],
+  pendingApplications = [],
   onInviteWorkerToJobs,
   onApplyToJob,
+  onViewJob,
   onBookNow,
   onUnmatch,
   isUnmatched = false,
   unmatchedByMe = false,
 }) => {
   const [inputText, setInputText] = useState('');
-  const [showMenu, setShowMenu] = useState(false);
   const [showRateNegotiation, setShowRateNegotiation] = useState(false);
   const [rateAmount, setRateAmount] = useState('');
   const [rateUnit, setRateUnit] = useState<'hour' | 'day' | 'milestone'>('hour');
   const [showJobInviteModal, setShowJobInviteModal] = useState(false);
-  const [selectedJobForApplication, setSelectedJobForApplication] = useState<JobPosting | null>(null);
+  const [selectedJobForApplication, setSelectedJobForApplication] = useState<JobPosting | null>(
+    null,
+  );
   const [showUnmatchModal, setShowUnmatchModal] = useState(false);
+  const [selectedApplicationId, setSelectedApplicationId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showSafetyReminder, setShowSafetyReminder] = useState(messages.length === 0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -214,7 +237,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   // For workers: Ask about client needs, availability, rates
   // For clients: Ask about worker availability, rates, portfolio
   const isWorker = currentUserId ? true : false; // TODO: Get actual user type from context/props
-  
+
   const workerQuickReplies = [
     'Can you tell me more about your project?',
     'When do you need the work done?',
@@ -234,168 +257,130 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   ];
 
   // Determine which quick replies to show based on account type
-  const isWorkerType = currentUserAccountType === 'worker' || currentUserAccountType === 'freelancer';
+  const isWorkerType =
+    currentUserAccountType === 'worker' || currentUserAccountType === 'freelancer';
   const quickReplies = isWorkerType ? workerQuickReplies : clientQuickReplies;
 
   return (
+    <TooltipProvider>
     <div className="absolute inset-0 bg-bg flex flex-col">
       {/* Sticky Worker Preview Header */}
-        {/* Premium sticky header */}
-        <div className="flex-shrink-0 shadow-sm">
-          {/* Back button + profile info row */}
-          <div
-            className="px-4 py-3 bg-wh border-b border-line flex items-center gap-3"
-            style={{ paddingTop: 'max(52px, env(safe-area-inset-top))' }}
+      {/* Premium sticky header */}
+      <div className="flex-shrink-0 shadow-sm">
+        {/* Back button + profile info row */}
+        <div
+          className="px-4 py-3 bg-wh border-b border-line flex items-center gap-3"
+          style={{ paddingTop: 'max(52px, env(safe-area-inset-top))' }}
+        >
+          <button
+            onClick={onBack}
+            aria-label="Back"
+            type="button"
+            className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-full bg-d5 hover:bg-d10 active:scale-95 transition-all"
           >
-            <button
-              onClick={onBack}
-              aria-label="Back"
-              type="button"
-              className="flex-shrink-0 w-11 h-11 flex items-center justify-center rounded-full bg-d5 hover:bg-d10 active:scale-95 transition-all"
-            >
-              <ArrowLeft size={20} strokeWidth={2.5} className="text-d60" />
-            </button>
+            <ArrowLeft size={20} strokeWidth={2.5} className="text-d60" />
+          </button>
 
-            <button onClick={onViewProfile} className="flex items-center gap-3 flex-1 min-w-0">
-              <div className="relative flex-shrink-0">
-                <Avatar
-                  src={matchPhoto || undefined}
-                  name={matchName}
-                  size={44}
-                  alt={matchName}
-                  verified={verified >= 2}
-                  online={workAvailable}
-                />
-              </div>
-              <div className="flex-1 min-w-0 text-left">
-                <div className="font-brand font-bold text-base text-i0 truncate leading-tight">{matchName}</div>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  {workAvailable ? (
-                    <>
-                      <span className="w-1.5 h-1.5 rounded-full bg-pos flex-shrink-0" />
-                      <span className="font-body font-semibold text-xs text-pos truncate">
-                        Available for work
-                      </span>
-                    </>
-                  ) : (
-                    <span className="font-body text-xs text-i3 truncate">
-                      {presenceOnline ? 'Active on app' : 'Offline'}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </button>
-
+          <button onClick={onViewProfile} className="flex items-center gap-3 flex-1 min-w-0">
             <div className="relative flex-shrink-0">
+              <Avatar
+                src={matchPhoto || undefined}
+                name={matchName}
+                size={44}
+                alt={matchName}
+                verified={verified >= 2}
+                online={workAvailable}
+              />
+            </div>
+            <div className="flex-1 min-w-0 text-left">
+              <div className="font-brand font-bold text-base text-i0 truncate leading-tight">
+                {matchName}
+              </div>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                {workAvailable ? (
+                  <>
+                    <span className="w-1.5 h-1.5 rounded-full bg-pos flex-shrink-0" />
+                    <span className="font-body font-semibold text-xs text-pos truncate">
+                      Available for work
+                    </span>
+                  </>
+                ) : (
+                  <span className="font-body text-xs text-i3 truncate">
+                    {presenceOnline ? 'Active on app' : 'Offline'}
+                  </span>
+                )}
+              </div>
+            </div>
+          </button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                onClick={() => setShowMenu(!showMenu)}
                 aria-label="More options"
                 className="w-10 h-10 rounded-full bg-d5 hover:bg-d10 border border-line flex items-center justify-center transition-all active:scale-95"
               >
                 <MoreVertical className="w-5 h-5 text-i1" />
               </button>
+            </DropdownMenuTrigger>
 
-              <AnimatePresence>
-                {showMenu && (
-                  <>
-                    {/* Backdrop to close menu */}
-                    <div
-                      className="fixed inset-0 z-40"
-                      onClick={() => setShowMenu(false)}
-                    />
-                    
-                    {/* Dropdown Menu */}
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95, y: -10 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute right-0 mt-2 w-56 bg-wh border border-line rounded-2xl shadow-xl z-50 overflow-hidden py-1.5"
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onViewProfile}>
+                <Eye className="w-4 h-4 text-i2" />
+                View Profile
+              </DropdownMenuItem>
+
+              {onPinToggle && (
+                <DropdownMenuItem onClick={onPinToggle}>
+                  <Pin className={cn('w-4 h-4 text-i2', isPinned ? 'fill-a50 text-a50' : '')} />
+                  {isPinned ? 'Unpin Chat' : 'Pin Chat'}
+                </DropdownMenuItem>
+              )}
+
+              {onArchiveToggle && (
+                <DropdownMenuItem onClick={onArchiveToggle}>
+                  <Archive className="w-4 h-4 text-i2" />
+                  {isArchived ? 'Unarchive Chat' : 'Archive Chat'}
+                </DropdownMenuItem>
+              )}
+
+              {onUnmatch && !isUnmatched && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="danger"
+                    onClick={() => setShowUnmatchModal(true)}
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onViewProfile();
-                          setShowMenu(false);
-                        }}
-                        className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-d5 transition-colors font-body text-sm text-i0 font-semibold"
-                      >
-                        <Eye className="w-4 h-4 text-i2" />
-                        View Profile
-                      </button>
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6"
+                      />
+                    </svg>
+                    Unmatch
+                  </DropdownMenuItem>
+                </>
+              )}
 
-                      {onPinToggle && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onPinToggle();
-                            setShowMenu(false);
-                          }}
-                          className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-d5 transition-colors font-body text-sm text-i0 font-semibold"
-                        >
-                          <Pin className={cn('w-4 h-4 text-i2', isPinned ? 'fill-a50 text-a50' : '')} />
-                          {isPinned ? 'Unpin Chat' : 'Pin Chat'}
-                        </button>
-                      )}
-
-                      {onArchiveToggle && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onArchiveToggle();
-                            setShowMenu(false);
-                          }}
-                          className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-d5 transition-colors font-body text-sm text-i0 font-semibold"
-                        >
-                          <Archive className="w-4 h-4 text-i2" />
-                          {isArchived ? 'Unarchive Chat' : 'Archive Chat'}
-                        </button>
-                      )}
-
-                      {onUnmatch && !isUnmatched && (
-                        <div className="border-t border-line my-1.5" />
-                      )}
-
-                      {onUnmatch && !isUnmatched && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowUnmatchModal(true);
-                            setShowMenu(false);
-                          }}
-                          className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-a50/5 text-a50 transition-colors font-body text-sm font-bold"
-                        >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6" />
-                          </svg>
-                          Unmatch
-                        </button>
-                      )}
-
-                      {onDeleteConversation && (
-                        <div className="border-t border-line my-1.5" />
-                      )}
-
-                      {onDeleteConversation && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onDeleteConversation();
-                            setShowMenu(false);
-                          }}
-                          className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-neg/5 text-neg transition-colors font-body text-sm font-bold"
-                        >
-                          <Trash2 className="w-4 h-4 text-neg" />
-                          Delete Chat
-                        </button>
-                      )}
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
+              {onDeleteConversation && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="danger" onClick={onDeleteConversation}>
+                    <Trash2 className="w-4 h-4" />
+                    Delete Chat
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
         <div className="px-5 py-3 bg-d10 border-b border-d30">
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-1.5">
@@ -441,49 +426,71 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
         {/* Quick Action Bar */}
         <div className="px-5 py-3 bg-wh border-b border-line">
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {onViewPortfolio && (
-              <button
-                onClick={onViewPortfolio}
-                className="flex items-center gap-2 bg-d10 hover:bg-d20 border border-d30 rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
-              >
-                <Eye className="w-4 h-4 text-d60" />
-                <span className="font-body font-bold text-sm text-d60">Portfolio</span>
-              </button>
+            {/* Portfolio - Only show for workers */}
+            {onViewPortfolio && (currentUserAccountType === 'worker' || currentUserAccountType === 'freelancer') && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={onViewPortfolio}
+                    className="flex items-center gap-2 bg-d10 hover:bg-d20 border border-d30 rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
+                  >
+                    <Eye className="w-4 h-4 text-d60" />
+                    <span className="font-body font-bold text-sm text-d60">Portfolio</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>View portfolio and past work</TooltipContent>
+              </Tooltip>
             )}
-            {onSchedule && (
-              <button
-                onClick={onSchedule}
-                className="flex items-center gap-2 bg-i0/5 hover:bg-i0/10 border border-line rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
-              >
-                <Calendar className="w-4 h-4 text-i1" />
-                <span className="font-body font-bold text-sm text-i1">Schedule</span>
-              </button>
+            {/* Schedule - Only show for clients */}
+            {onSchedule && (currentUserAccountType === 'hiring-manager' || currentUserAccountType === 'client') && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={onSchedule}
+                    className="flex items-center gap-2 bg-i0/5 hover:bg-i0/10 border border-line rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
+                  >
+                    <Calendar className="w-4 h-4 text-i1" />
+                    <span className="font-body font-bold text-sm text-i1">Schedule</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Schedule a meeting or booking</TooltipContent>
+              </Tooltip>
             )}
             {onShareLocation && (
-              <button
-                onClick={onShareLocation}
-                className="flex items-center gap-2 bg-i0/5 hover:bg-i0/10 border border-line rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
-              >
-                <MapPin className="w-4 h-4 text-i1" />
-                <span className="font-body font-bold text-sm text-i1">Location</span>
-              </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={onShareLocation}
+                    className="flex items-center gap-2 bg-i0/5 hover:bg-i0/10 border border-line rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
+                  >
+                    <MapPin className="w-4 h-4 text-i1" />
+                    <span className="font-body font-bold text-sm text-i1">Location</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Send your current location</TooltipContent>
+              </Tooltip>
             )}
             {showNegotiate && (
-            <button
-              onClick={() => setShowRateNegotiation(!showRateNegotiation)}
-              className="flex items-center gap-2 bg-a50/10 hover:bg-a50/20 border border-a50/30 rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
-            >
-              <DollarSign className="w-4 h-4 text-a50" />
-              <span className="font-body font-bold text-sm text-a50">Negotiate</span>
-            </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={() => setShowRateNegotiation(!showRateNegotiation)}
+                    className="flex items-center gap-2 bg-a50/10 hover:bg-a50/20 border border-a50/30 rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
+                  >
+                    <DollarSign className="w-4 h-4 text-a50" />
+                    <span className="font-body font-bold text-sm text-a50">Negotiate</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Discuss pricing and terms</TooltipContent>
+              </Tooltip>
             )}
           </div>
         </div>
-
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-5 py-5">
+      <ScrollArea className="flex-1">
+        <div className="px-5 py-5">
         {/* Safety Reminder */}
         <AnimatePresence>
           {showSafetyReminder && (
@@ -496,10 +503,9 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               <div className="flex items-start gap-3">
                 <Shield className="w-5 h-5 text-a50 flex-shrink-0 mt-0.5" />
                 <div className="flex-1">
-                  <h4 className="font-brand font-bold text-base text-a50 mb-1">Safety First</h4>
+                  <h4 className="font-brand font-bold text-base text-a50 mb-1">Stay Safe</h4>
                   <p className="font-body text-sm text-i1 leading-relaxed mb-2">
-                    Always meet in public places, verify credentials, and never share personal
-                    banking information.
+                    Always meet in public places, verify credentials before starting work, and never share banking information through chat.
                   </p>
                   <button
                     onClick={() => setShowSafetyReminder(false)}
@@ -512,6 +518,16 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Pending Applications Banner - for worker view */}
+        {pendingApplications.length > 0 && (
+          <PendingApplicationsBanner
+            applications={pendingApplications}
+            onViewApplication={(app) => {
+              setSelectedApplicationId(app.id);
+            }}
+          />
+        )}
 
         {/* Date divider */}
         <div className="font-body text-sm font-bold text-i3 text-center mb-6">Today</div>
@@ -533,7 +549,10 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                   summaryLine={msg.text}
                   onOpenVerifiedStart={
                     onOpenVerifiedStartFromBooking
-                      ? async (booking) => onOpenVerifiedStartFromBooking(booking.id ?? msg.metadata?.bookingId ?? '')
+                      ? async (booking) =>
+                          onOpenVerifiedStartFromBooking(
+                            booking.id ?? msg.metadata?.bookingId ?? '',
+                          )
                       : undefined
                   }
                 />
@@ -542,15 +561,22 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           }
 
           // Job invitation system message
-          if (msg.type === 'job-invitation' && msg.metadata?.jobInvitation) {
+          if (msg.type === 'system' && msg.metadata?.jobInvitationEvent === 'job_invitation_sent') {
+            // Build invitation object from metadata
+            const invitation = {
+              jobPostIds: msg.metadata.jobPostIds || [],
+              status: 'pending' as const,
+            };
+            
             return (
               <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
                 <JobInvitationCard
-                  invitation={msg.metadata.jobInvitation}
+                  invitation={invitation}
                   jobPosts={msg.sender === 'me' ? clientJobPosts : workerJobPosts}
                   onViewJobPost={(jobPostId) => {
-                    // TODO: Implement job post detail view
-                    console.log('View job post:', jobPostId);
+                    if (onViewJob) {
+                      onViewJob(jobPostId);
+                    }
                   }}
                   isSender={msg.sender === 'me'}
                 />
@@ -559,18 +585,35 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           }
 
           // Job application system message
-          if (msg.type === 'job-application' && msg.metadata?.jobPostId) {
+          if (msg.type === 'system' && msg.metadata?.jobInvitationEvent === 'job_application_received') {
+            console.log('🔍 Rendering job application card:', msg.metadata);
+            const isSender = msg.sender === 'me';
+            const jobPost = isSender
+              ? workerJobPosts?.find((jp) => jp.id === msg.metadata?.jobId)
+              : clientJobPosts?.find((jp) => jp.id === msg.metadata?.jobId);
+            
+            console.log('📋 Job post found:', jobPost?.title || 'Not found');
+            
+            // Get application status from pendingApplications
+            let applicationStatus = 'pending';
+            if (pendingApplications.length > 0) {
+              const app = pendingApplications.find(a => a.jobId === msg.metadata?.jobId);
+              if (app) applicationStatus = app.status;
+            }
+            
             return (
               <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
                 <JobApplicationCard
-                  jobPostId={msg.metadata.jobPostId}
+                  jobPostId={msg.metadata.jobId}
+                  status={applicationStatus}
                   negotiationMessage={msg.metadata.negotiationMessage}
-                  jobPost={msg.sender === 'me' ? workerJobPosts?.find((jp) => jp.id === msg.metadata?.jobPostId) : clientJobPosts?.find((jp) => jp.id === msg.metadata?.jobPostId)}
+                  jobPost={jobPost}
                   onViewJobPost={(jobPostId) => {
-                    // TODO: Implement job post detail view
-                    console.log('View job post:', jobPostId);
+                    if (onViewJob) {
+                      onViewJob(jobPostId);
+                    }
                   }}
-                  isSender={msg.sender === 'me'}
+                  isSender={isSender}
                 />
               </div>
             );
@@ -587,22 +630,21 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                     ? 'border-a50/40 bg-a50/10'
                     : ev === 'booking_check_in_pending'
                       ? 'border-a50/45 bg-a50/10'
-                    : ev === 'booking_started'
-                      ? 'border-d60/45 bg-d10/80'
-                      : ev === 'booking_completed'
-                        ? 'border-pos/50 bg-pos-bg'
-                        : 'border-d60/35 bg-gradient-to-br from-d5 via-wh to-d10';
+                      : ev === 'booking_started'
+                        ? 'border-d60/45 bg-d10/80'
+                        : ev === 'booking_completed'
+                          ? 'border-pos/50 bg-pos-bg'
+                          : 'border-d60/35 bg-gradient-to-br from-d5 via-wh to-d10';
             return (
               <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
                 <div
-                  className={cn(
-                    'max-w-[94%] rounded-2xl border px-4 py-3 shadow-sm',
-                    ribbonClass,
-                  )}
+                  className={cn('max-w-[94%] rounded-2xl border px-4 py-3 shadow-sm', ribbonClass)}
                 >
                   <div className="flex items-start gap-2">
                     <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-d70" aria-hidden />
-                    <p className="text-left font-body text-sm leading-relaxed text-i0">{msg.text}</p>
+                    <p className="text-left font-body text-sm leading-relaxed text-i0">
+                      {msg.text}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -622,196 +664,191 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
             >
               {msg.sender === 'them' && <Avatar src={matchPhoto} name={matchName} size={32} />}
 
-            <div className="max-w-[74%]">
-              {msg.metadata?.portfolioShare && (
-                <div
-                  className={cn(
-                    'px-4 py-3 rounded-2xl border-2',
-                    msg.sender === 'me'
-                      ? 'bg-d10 border-d30 rounded-br-md'
-                      : 'bg-wh border-line rounded-bl-md shadow-sm',
-                  )}
-                >
-                  <p className="font-body text-xs font-bold uppercase text-d60 tracking-wide">
-                    Portfolio
-                  </p>
-                  <p className="font-brand font-bold text-base text-i0 mt-1">
-                    {msg.metadata.portfolioShare.title}
-                  </p>
-                  {msg.metadata.portfolioShare.description ? (
-                    <p className="font-body text-sm text-i2 mt-2 whitespace-pre-wrap leading-relaxed">
-                      {msg.metadata.portfolioShare.description}
+              <div className="max-w-[74%]">
+                {msg.metadata?.portfolioShare && (
+                  <div
+                    className={cn(
+                      'px-4 py-3 rounded-2xl border-2',
+                      msg.sender === 'me'
+                        ? 'bg-d10 border-d30 rounded-br-md'
+                        : 'bg-wh border-line rounded-bl-md shadow-sm',
+                    )}
+                  >
+                    <p className="font-body text-xs font-bold uppercase text-d60 tracking-wide">
+                      Portfolio
                     </p>
-                  ) : null}
-                  {msg.metadata.portfolioShare.skills && msg.metadata.portfolioShare.skills.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {msg.metadata.portfolioShare.skills.map((s) => (
-                        <span
-                          key={s}
-                          className="text-xs font-body font-semibold px-2 py-1 rounded-full bg-d5 text-d70"
-                        >
-                          {s}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                  {msg.metadata.portfolioShare.imageUrls && msg.metadata.portfolioShare.imageUrls[0] ? (
-                    <img
-                      src={msg.metadata.portfolioShare.imageUrls[0]}
-                      alt=""
-                      className="mt-3 rounded-xl w-full max-h-48 object-cover border border-line"
-                    />
-                  ) : null}
-                </div>
-              )}
-
-              {/* Rate offer message */}
-              {msg.type === 'rate-offer' && (
-                <div
-                  className={cn(
-                    'px-4 py-3 rounded-2xl border-2',
-                    msg.sender === 'me'
-                      ? 'bg-g10 border-g30 rounded-br-md'
-                      : 'bg-wh border-line rounded-bl-md shadow-sm',
-                  )}
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <DollarSign
-                      className={msg.sender === 'me' ? 'text-g50' : 'text-d60'}
-                      size={16}
-                    />
-                    <span className="font-brand font-bold text-sm text-i0">Rate Offer</span>
-                  </div>
-                  <div className="font-brand font-extrabold text-2xl text-g50 mb-2">
-                    {formatPHP(msg.metadata?.amount || 0)}
-                  </div>
-                  <p className="font-body text-sm text-i1 mb-3">{msg.text}</p>
-                  {msg.metadata?.status === 'pending' && msg.sender === 'them' && (
-                    <div className="flex gap-2">
-                      <button className="flex-1 bg-pos hover:bg-pos/90 text-wh rounded-xl py-2 font-body font-bold text-sm transition-colors">
-                        Accept
-                      </button>
-                      <button className="flex-1 bg-i0/10 hover:bg-i0/20 text-i0 border border-line rounded-xl py-2 font-body font-bold text-sm transition-colors">
-                        Counter
-                      </button>
-                    </div>
-                  )}
-                  {msg.metadata?.status === 'accepted' && (
-                    <div className="bg-pos/10 border border-pos/30 rounded-lg px-3 py-2 flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-pos" />
-                      <span className="font-body font-bold text-sm text-pos">Offer Accepted</span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Regular text message */}
-              {msg.type === 'text' && !msg.metadata?.portfolioShare && (
-                <div
-                  className={cn(
-                    'px-4 py-3 rounded-2xl',
-                    msg.sender === 'me'
-                      ? 'bg-d60 text-wh rounded-br-md'
-                      : 'bg-wh text-i0 border border-line rounded-bl-md shadow-sm',
-                  )}
-                >
-                  <p className="font-body text-base leading-relaxed">{msg.text}</p>
-                </div>
-              )}
-
-              {/* Image attachment message bubble */}
-              {msg.type === 'photo' && msg.metadata?.imageUrl && (
-                <div
-                  className={cn(
-                    'rounded-2xl overflow-hidden border max-w-sm',
-                    msg.sender === 'me'
-                      ? 'bg-d10 border-d30 rounded-br-md'
-                      : 'bg-wh border-line rounded-bl-md shadow-sm',
-                  )}
-                >
-                  <img
-                    src={msg.metadata.imageUrl}
-                    alt="Chat attachment"
-                    className="max-w-full max-h-60 object-cover w-full"
-                    style={{ pointerEvents: 'auto' }}
-                  />
-                  {msg.text && msg.text !== 'Sent an image attachment' && (
-                    <div className="px-4 py-2 bg-wh/30 backdrop-blur-sm border-t border-line/45">
-                      <p className="font-body text-sm text-i0 leading-relaxed">{msg.text}</p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Location message with map preview */}
-              {msg.type === 'location' && msg.metadata?.location && (
-                <div
-                  className={cn(
-                    'rounded-2xl overflow-hidden border-2',
-                    msg.sender === 'me'
-                      ? 'bg-d10 border-d30 rounded-br-md'
-                      : 'bg-wh border-line rounded-bl-md shadow-sm',
-                  )}
-                >
-                  {/* Map preview */}
-                  <div className="relative h-40 w-full bg-i0/5">
-                    <Map
-                      height={160}
-                      center={[msg.metadata.location.lat, msg.metadata.location.lng]}
-                      zoom={15}
-                      dprs={[1, 2]}
-                    >
-                      <Marker
-                        key={`marker-${msg.id}`}
-                        width={40}
-                        anchor={[msg.metadata.location.lat, msg.metadata.location.lng]}
-                        color="#12A898"
-                      />
-                    </Map>
-                  </div>
-                  {/* Location details */}
-                  <div className="px-4 py-3 space-y-2">
-                    <div className="flex items-start gap-2">
-                      <MapPin
-                        className={cn(
-                          'w-4 h-4 flex-shrink-0 mt-0.5',
-                          msg.sender === 'me' ? 'text-d60' : 'text-d60',
-                        )}
-                      />
-                      <p className="font-body text-sm text-i1 leading-relaxed flex-1">
-                        {msg.metadata.location.address}
+                    <p className="font-brand font-bold text-base text-i0 mt-1">
+                      {msg.metadata.portfolioShare.title}
+                    </p>
+                    {msg.metadata.portfolioShare.description ? (
+                      <p className="font-body text-sm text-i2 mt-2 whitespace-pre-wrap leading-relaxed">
+                        {msg.metadata.portfolioShare.description}
                       </p>
-                    </div>
-                    <a
-                      href={`https://maps.google.com/?q=${msg.metadata.location.lat},${msg.metadata.location.lng}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-sm font-body font-bold text-d60 hover:underline"
-                    >
-                      Open in Maps →
-                    </a>
+                    ) : null}
+                    {msg.metadata.portfolioShare.skills &&
+                    msg.metadata.portfolioShare.skills.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {msg.metadata.portfolioShare.skills.map((s) => (
+                          <span
+                            key={s}
+                            className="text-xs font-body font-semibold px-2 py-1 rounded-full bg-d5 text-d70"
+                          >
+                            {s}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {msg.metadata.portfolioShare.imageUrls &&
+                    msg.metadata.portfolioShare.imageUrls[0] ? (
+                      <img
+                        src={msg.metadata.portfolioShare.imageUrls[0]}
+                        alt=""
+                        className="mt-3 rounded-xl w-full max-h-48 object-cover border border-line"
+                      />
+                    ) : null}
                   </div>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 mt-1">
-                <span className="font-body text-xs text-i3">{msg.timestamp}</span>
-                {msg.sender === 'me' && (
-                  msg.read ? (
-                    <CheckCheck
-                      className="w-3.5 h-3.5 text-pos"
-                      strokeWidth={2.5}
-                    />
-                  ) : (
-                    <Check
-                      className="w-3.5 h-3.5 text-i3"
-                      strokeWidth={2.5}
-                    />
-                  )
                 )}
+
+                {/* Rate offer message */}
+                {msg.type === 'rate-offer' && (
+                  <div
+                    className={cn(
+                      'px-4 py-3 rounded-2xl border-2',
+                      msg.sender === 'me'
+                        ? 'bg-g10 border-g30 rounded-br-md'
+                        : 'bg-wh border-line rounded-bl-md shadow-sm',
+                    )}
+                  >
+                    <div className="flex items-center gap-2 mb-2">
+                      <DollarSign
+                        className={msg.sender === 'me' ? 'text-g50' : 'text-d60'}
+                        size={16}
+                      />
+                      <span className="font-brand font-bold text-sm text-i0">Rate Offer</span>
+                    </div>
+                    <div className="font-brand font-extrabold text-2xl text-g50 mb-2">
+                      {formatPHP(msg.metadata?.amount || 0)}
+                    </div>
+                    <p className="font-body text-sm text-i1 mb-3">{msg.text}</p>
+                    {msg.metadata?.status === 'pending' && msg.sender === 'them' && (
+                      <div className="flex gap-2">
+                        <button className="flex-1 bg-pos hover:bg-pos/90 text-wh rounded-xl py-2 font-body font-bold text-sm transition-colors">
+                          Accept
+                        </button>
+                        <button className="flex-1 bg-i0/10 hover:bg-i0/20 text-i0 border border-line rounded-xl py-2 font-body font-bold text-sm transition-colors">
+                          Counter
+                        </button>
+                      </div>
+                    )}
+                    {msg.metadata?.status === 'accepted' && (
+                      <div className="bg-pos/10 border border-pos/30 rounded-lg px-3 py-2 flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-pos" />
+                        <span className="font-body font-bold text-sm text-pos">Offer Accepted</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Regular text message */}
+                {msg.type === 'text' && !msg.metadata?.portfolioShare && (
+                  <div
+                    className={cn(
+                      'px-4 py-3 rounded-2xl',
+                      msg.sender === 'me'
+                        ? 'bg-d60 text-wh rounded-br-md'
+                        : 'bg-wh text-i0 border border-line rounded-bl-md shadow-sm',
+                    )}
+                  >
+                    <p className="font-body text-base leading-relaxed">{msg.text}</p>
+                  </div>
+                )}
+
+                {/* Image attachment message bubble */}
+                {msg.type === 'photo' && msg.metadata?.imageUrl && (
+                  <div
+                    className={cn(
+                      'rounded-2xl overflow-hidden border max-w-sm',
+                      msg.sender === 'me'
+                        ? 'bg-d10 border-d30 rounded-br-md'
+                        : 'bg-wh border-line rounded-bl-md shadow-sm',
+                    )}
+                  >
+                    <img
+                      src={msg.metadata.imageUrl}
+                      alt="Chat attachment"
+                      className="max-w-full max-h-60 object-cover w-full"
+                      style={{ pointerEvents: 'auto' }}
+                    />
+                    {msg.text && msg.text !== 'Sent an image attachment' && (
+                      <div className="px-4 py-2 bg-wh/30 backdrop-blur-sm border-t border-line/45">
+                        <p className="font-body text-sm text-i0 leading-relaxed">{msg.text}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Location message with map preview */}
+                {msg.type === 'location' && msg.metadata?.location && (
+                  <div
+                    className={cn(
+                      'rounded-2xl overflow-hidden border-2',
+                      msg.sender === 'me'
+                        ? 'bg-d10 border-d30 rounded-br-md'
+                        : 'bg-wh border-line rounded-bl-md shadow-sm',
+                    )}
+                  >
+                    {/* Map preview */}
+                    <div className="relative h-40 w-full bg-i0/5">
+                      <Map
+                        height={160}
+                        center={[msg.metadata.location.lat, msg.metadata.location.lng]}
+                        zoom={15}
+                        dprs={[1, 2]}
+                      >
+                        <Marker
+                          key={`marker-${msg.id}`}
+                          width={40}
+                          anchor={[msg.metadata.location.lat, msg.metadata.location.lng]}
+                          color="#12A898"
+                        />
+                      </Map>
+                    </div>
+                    {/* Location details */}
+                    <div className="px-4 py-3 space-y-2">
+                      <div className="flex items-start gap-2">
+                        <MapPin
+                          className={cn(
+                            'w-4 h-4 flex-shrink-0 mt-0.5',
+                            msg.sender === 'me' ? 'text-d60' : 'text-d60',
+                          )}
+                        />
+                        <p className="font-body text-sm text-i1 leading-relaxed flex-1">
+                          {msg.metadata.location.address}
+                        </p>
+                      </div>
+                      <a
+                        href={`https://maps.google.com/?q=${msg.metadata.location.lat},${msg.metadata.location.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-sm font-body font-bold text-d60 hover:underline"
+                      >
+                        Open in Maps →
+                      </a>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="font-body text-xs text-i3">{msg.timestamp}</span>
+                  {msg.sender === 'me' &&
+                    (msg.read ? (
+                      <CheckCheck className="w-3.5 h-3.5 text-pos" strokeWidth={2.5} />
+                    ) : (
+                      <Check className="w-3.5 h-3.5 text-i3" strokeWidth={2.5} />
+                    ))}
+                </div>
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
           );
         })}
 
@@ -825,15 +862,25 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           >
             <Avatar src={matchPhoto} name={matchName} size={32} />
             <div className="bg-wh/90 backdrop-blur-md border border-line rounded-2xl px-4 py-2 shadow-sm rounded-bl-md flex items-center gap-1 min-h-[36px]">
-              <span className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce" style={{ animationDelay: '0ms' }} />
-              <span className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce" style={{ animationDelay: '150ms' }} />
-              <span className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce" style={{ animationDelay: '300ms' }} />
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce"
+                style={{ animationDelay: '0ms' }}
+              />
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce"
+                style={{ animationDelay: '150ms' }}
+              />
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce"
+                style={{ animationDelay: '300ms' }}
+              />
             </div>
           </motion.div>
         )}
 
         <div ref={messagesEndRef} />
-      </div>
+        </div>
+      </ScrollArea>
 
       {/* Rate Negotiation Widget */}
       <AnimatePresence>
@@ -953,6 +1000,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           {workerJobPosts && workerJobPosts.length > 0 && onApplyToJob && (
             <JobPostCarousel
               jobPosts={workerJobPosts}
+              appliedJobIds={appliedJobIds}
               onApply={(job) => {
                 setSelectedJobForApplication(job);
               }}
@@ -1006,10 +1054,14 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-body font-bold text-sm text-i0 leading-snug">
-                Match first to message more
+                {preMatchLockReason === 'waiting_for_client'
+                  ? 'Waiting for client message'
+                  : 'Waiting for match'}
               </p>
               <p className="font-body text-xs text-i2 mt-0.5">
-                They need to swipe you back to unlock the chat.
+                {preMatchLockReason === 'waiting_for_client'
+                  ? 'The client needs to send the first message before you can reply.'
+                  : 'They need to match with you to continue messaging.'}
               </p>
             </div>
           </div>
@@ -1105,6 +1157,13 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
         }}
         onClose={() => setShowUnmatchModal(false)}
       />
+
+      <ApplicationPreviewModal
+        isOpen={!!selectedApplicationId}
+        applicationId={selectedApplicationId || ''}
+        onClose={() => setSelectedApplicationId(null)}
+      />
     </div>
+    </TooltipProvider>
   );
 };

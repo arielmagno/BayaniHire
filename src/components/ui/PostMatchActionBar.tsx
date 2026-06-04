@@ -57,9 +57,7 @@ export const PostMatchActionBar: FC<PostMatchActionBarProps> = ({
             <p className="font-brand font-bold text-gray-900 text-[14px] leading-tight">
               Quick Actions
             </p>
-            <p className="font-body text-gray-500 text-[12px]">
-              Start working together
-            </p>
+            <p className="font-body text-gray-500 text-[12px]">Start working together</p>
           </div>
         </div>
 

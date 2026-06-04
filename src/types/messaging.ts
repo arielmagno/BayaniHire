@@ -27,7 +27,14 @@ export interface Message {
   timestamp: Date;
   read: boolean;
   readAt?: Date;
-  type: 'text' | 'system' | 'location' | 'rate-offer' | 'image' | 'job-invitation' | 'job-application';
+  type:
+    | 'text'
+    | 'system'
+    | 'location'
+    | 'rate-offer'
+    | 'image'
+    | 'job-invitation'
+    | 'job-application';
   metadata?: {
     imageUrl?: string;
     jobId?: string;
@@ -94,7 +101,15 @@ export interface MessageUI {
   sender: 'me' | 'them' | 'system';
   timestamp: string;
   read?: boolean;
-  type?: 'text' | 'system' | 'rate-offer' | 'location' | 'project-brief' | 'photo' | 'job-invitation' | 'job-application';
+  type?:
+    | 'text'
+    | 'system'
+    | 'rate-offer'
+    | 'location'
+    | 'project-brief'
+    | 'photo'
+    | 'job-invitation'
+    | 'job-application';
   metadata?: {
     imageUrl?: string;
     amount?: number;

@@ -1,11 +1,13 @@
+import { ChevronRight, CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
 import React from 'react';
-import { FileText, ChevronRight } from 'lucide-react';
 import { cn, formatPHP } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
 
 interface JobApplicationCardProps {
   /** Job post ID that was applied to */
   jobPostId: string;
+  /** Application status */
+  status?: string;
   /** Optional negotiation message from worker */
   negotiationMessage?: string;
   /** Job post details (to show title and rate) */
@@ -19,23 +21,52 @@ interface JobApplicationCardProps {
 
 /**
  * JobApplicationCard
- * 
+ *
  * Displays a system message card when a worker applies to a job post.
- * Shows the job post title, optional negotiation message, and view button.
+ * Shows the job post title, optional negotiation message, status badge, and view button.
  */
 export const JobApplicationCard: React.FC<JobApplicationCardProps> = ({
   jobPostId,
+  status = 'pending',
   negotiationMessage,
   jobPost,
   onViewJobPost,
   isSender,
   className,
 }) => {
+  const getStatusBadge = () => {
+    switch (status) {
+      case 'approved':
+        return (
+          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-pos/10 rounded text-pos font-body text-xs font-bold">
+            <CheckCircle2 size={12} />
+            Approved
+          </div>
+        );
+      case 'rejected':
+        return (
+          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-neg/10 rounded text-neg font-body text-xs font-bold">
+            <XCircle size={12} />
+            Rejected
+          </div>
+        );
+      case 'pending':
+      default:
+        return (
+          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-a50/10 rounded text-a50 font-body text-xs font-bold">
+            <Clock size={12} />
+            <div className="w-1.5 h-1.5 bg-a50 rounded-full animate-pulse" />
+            Pending Review
+          </div>
+        );
+    }
+  };
+
   return (
     <div
       className={cn(
         'w-full max-w-md mx-auto p-4 bg-a50/5 border border-a50/20 rounded-2xl',
-        className
+        className,
       )}
     >
       {/* Header */}
@@ -44,12 +75,10 @@ export const JobApplicationCard: React.FC<JobApplicationCardProps> = ({
           <FileText className="w-5 h-5 text-white" />
         </div>
         <div className="flex-1">
-          <p className="font-brand text-sm font-bold text-i4 mb-0.5">
+          <p className="font-brand text-sm font-bold text-i0 mb-1">
             {isSender ? 'You applied to job post' : 'Worker applied to your job post'}
           </p>
-          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-a50/10 rounded text-a50 font-body text-xs font-bold">
-            Application Submitted
-          </div>
+          {getStatusBadge()}
         </div>
       </div>
 
@@ -60,16 +89,12 @@ export const JobApplicationCard: React.FC<JobApplicationCardProps> = ({
         className="w-full p-3 bg-white border border-line rounded-xl flex items-center justify-between hover:border-a50 transition-colors group mb-3"
       >
         <div className="flex-1 text-left">
-          <p className="font-brand text-sm font-bold text-i4 mb-0.5">
+          <p className="font-brand text-sm font-bold text-i0 mb-0.5">
             {jobPost?.title || 'Job Post'}
           </p>
-          {jobPost?.budget && (
+          {jobPost?.payRate && (
             <p className="font-body text-xs text-a50 font-bold">
-              {formatPHP(jobPost.budget.min)}
-              {jobPost.budget.max && jobPost.budget.max !== jobPost.budget.min
-                ? ` - ${formatPHP(jobPost.budget.max)}`
-                : ''}
-              /{jobPost.budget.type}
+              {formatPHP(jobPost.payRate)}/{jobPost.payPeriod || 'hour'}
             </p>
           )}
         </div>
@@ -82,18 +107,20 @@ export const JobApplicationCard: React.FC<JobApplicationCardProps> = ({
           <p className="font-body text-xs text-i3 mb-1 font-bold">
             {isSender ? 'Your message:' : 'Worker message:'}
           </p>
-          <p className="font-body text-sm text-i4">
-            {negotiationMessage}
-          </p>
+          <p className="font-body text-sm text-i1 leading-relaxed">{negotiationMessage}</p>
         </div>
       )}
 
       {/* Footer */}
       <div className="mt-3 pt-3 border-t border-a50/10">
         <p className="font-body text-xs text-i2 text-center">
-          {isSender 
-            ? 'The client will review your application' 
-            : 'Review the application in your job post dashboard'}
+          {isSender
+            ? status === 'approved'
+              ? '🎉 Congratulations! Your application was approved'
+              : status === 'rejected'
+              ? 'This application was not selected'
+              : 'Waiting for client response'
+            : 'View full details on job posting page'}
         </p>
       </div>
     </div>

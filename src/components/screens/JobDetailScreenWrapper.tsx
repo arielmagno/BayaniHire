@@ -19,7 +19,16 @@ import {
 import { getUserProfile } from '../../lib/userAPI';
 import { JobApplication, JobPosting } from '../../types/matching';
 import { ApplicantJobPostingScreen } from './ApplicantJobPostingScreen';
-import { JobDetailScreen } from './JobDetailScreen';
+import { JobDetailScreenV2 } from './JobDetailScreen.v2';
+import { useErrorToast, useSuccessToast } from '../ui';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../ui/radix-primitives';
+import { AlertTriangle } from 'lucide-react';
 
 interface JobDetailScreenWrapperProps {
   jobId: string;
@@ -46,6 +55,11 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   const [myApplication, setMyApplication] = useState<JobApplication | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showHireConfirm, setShowHireConfirm] = useState<string | null>(null);
+  const [isHiringApplicant, setIsHiringApplicant] = useState(false);
+
+  const successToast = useSuccessToast();
+  const errorToast = useErrorToast();
 
   const fetchJobDetails = async () => {
     try {
@@ -115,61 +129,66 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   }, [jobId, profile?.id]);
 
   const handleDelete = async () => {
-    if (
-      !confirm('Are you sure you want to delete this job posting? This action cannot be undone.')
-    ) {
-      return;
-    }
-
     try {
       await deleteJobPosting(jobId);
+      successToast('Job Deleted', 'Your job posting has been removed');
       onBack();
     } catch (err) {
       console.error('❌ Failed to delete job:', err);
-      alert('Failed to delete job. Please try again.');
+      errorToast('Delete Failed', 'Unable to delete job posting. Please try again.');
     }
   };
 
   const handleMarkAsFilled = async () => {
-    if (!confirm('Mark this job as filled? It will be moved to your past jobs.')) {
-      return;
-    }
-
     try {
       await updateJobStatus(jobId, 'filled');
       await fetchJobDetails();
+      successToast('Position Filled', 'Job moved to past postings');
     } catch (err) {
       console.error('❌ Failed to mark job as filled:', err);
-      alert('Failed to update job status. Please try again.');
+      errorToast('Update Failed', 'Unable to update job status. Please try again.');
     }
   };
 
   const handleCancel = async () => {
-    if (!confirm('Cancel this job posting? It will be moved to your past jobs.')) {
-      return;
-    }
-
     try {
       await updateJobStatus(jobId, 'cancelled');
       await fetchJobDetails();
+      successToast('Job Cancelled', 'Posting moved to past jobs');
     } catch (err) {
       console.error('❌ Failed to cancel job:', err);
-      alert('Failed to cancel job. Please try again.');
+      errorToast('Cancel Failed', 'Unable to cancel job. Please try again.');
     }
   };
 
   const handleAcceptApplicant = async (applicationId: string) => {
     if (!profile?.id) return;
-    const ok = window.confirm(
-      'Only one applicant can be hired for this post. All other pending applicants will be automatically marked as not selected, and a system chat message will be sent to them. Continue?',
-    );
-    if (!ok) return;
+    setShowHireConfirm(applicationId);
+  };
+
+  const confirmHireApplicant = async () => {
+    if (!profile?.id || !showHireConfirm) return;
+    const selectedApplication = applications.find((app) => app.id === showHireConfirm) ?? null;
     try {
-      await hireApplicantForJob(jobId, profile.id, applicationId);
+      setIsHiringApplicant(true);
+      await hireApplicantForJob(jobId, profile.id, showHireConfirm);
       await fetchJobDetails();
+      setShowHireConfirm(null);
+      successToast(
+        'Worker hired',
+        'The worker has been notified. Opening your conversation now.',
+      );
+      if (selectedApplication) {
+        await onMessageApplicant(selectedApplication.freelancerId);
+      }
     } catch (err) {
       console.error(err);
-      alert(err instanceof Error ? err.message : 'Failed to hire applicant. Please try again.');
+      errorToast(
+        'Hire Failed',
+        err instanceof Error ? err.message : 'Unable to hire applicant. Please try again.',
+      );
+    } finally {
+      setIsHiringApplicant(false);
     }
   };
 
@@ -178,9 +197,13 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
     try {
       await rejectJobApplication(jobId, profile.id, applicationId);
       await fetchJobDetails();
+      successToast('Application Rejected', 'Applicant has been notified of your decision');
     } catch (err) {
       console.error(err);
-      alert(err instanceof Error ? err.message : 'Failed to reject applicant. Please try again.');
+      errorToast(
+        'Reject Failed',
+        err instanceof Error ? err.message : 'Unable to reject application. Please try again.',
+      );
     }
   };
 
@@ -228,18 +251,74 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   }
 
   return (
-    <JobDetailScreen
-      job={job}
-      applications={applications}
-      onBack={onBack}
-      onEdit={() => onEdit(jobId)}
-      onDelete={handleDelete}
-      onAcceptApplicant={handleAcceptApplicant}
-      onRejectApplicant={handleRejectApplicant}
-      onViewApplicantProfile={onViewApplicantProfile}
-      onMessageApplicant={onMessageApplicant}
-      onMarkAsFilled={handleMarkAsFilled}
-      onCancel={handleCancel}
-    />
+    <>
+      <JobDetailScreenV2
+        job={job}
+        applications={applications}
+        onBack={onBack}
+        onEdit={() => onEdit(jobId)}
+        onDelete={handleDelete}
+        onAcceptApplicant={handleAcceptApplicant}
+        onRejectApplicant={handleRejectApplicant}
+        onViewApplicantProfile={onViewApplicantProfile}
+        onMessageApplicant={onMessageApplicant}
+        onMarkAsFilled={handleMarkAsFilled}
+        onCancel={handleCancel}
+      />
+
+      {/* Hire Confirmation Modal */}
+      <Dialog open={!!showHireConfirm} onOpenChange={(open) => !open && setShowHireConfirm(null)}>
+        <DialogContent showClose={true}>
+          <DialogHeader className="px-6 py-5 flex items-center gap-3 bg-a50/10">
+            <div className="w-10 h-10 rounded-full flex items-center justify-center bg-a50/20">
+              <AlertTriangle size={20} className="text-a50" />
+            </div>
+            <div>
+              <DialogTitle className="font-brand font-bold text-lg text-i0">
+                Hire This Applicant?
+              </DialogTitle>
+            </div>
+          </DialogHeader>
+
+          <div className="px-6 py-4">
+            <p className="font-body text-sm text-i1 leading-relaxed mb-4">
+              You can only hire <span className="font-bold">one applicant</span> for this position.
+            </p>
+            <div className="bg-a50/5 border border-a50/20 rounded-xl p-4">
+              <p className="font-body text-sm text-i1 leading-relaxed">
+                ⚠️ All other pending applicants will be automatically{' '}
+                <span className="font-bold text-neg">notified via chat</span> that the position has been filled.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="px-6 py-4 border-t border-line flex flex-col sm:flex-row gap-3">
+            <button
+              type="button"
+              disabled={isHiringApplicant}
+              onClick={() => setShowHireConfirm(null)}
+              className="flex-1 bg-i4 hover:bg-i3 disabled:cursor-not-allowed disabled:opacity-60 text-i0 font-brand font-bold py-3 rounded-xl transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isHiringApplicant}
+              onClick={confirmHireApplicant}
+              className="flex-1 bg-pos hover:bg-pos/90 disabled:cursor-not-allowed disabled:opacity-75 text-white font-brand font-bold py-3 rounded-xl transition-colors"
+            >
+              {isHiringApplicant ? (
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/70 border-t-transparent" />
+                  Hiring worker...
+                </span>
+              ) : (
+                'Confirm & Hire'
+              )}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };

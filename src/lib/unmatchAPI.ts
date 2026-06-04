@@ -13,9 +13,8 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { db } from './firebase';
-import type { BookingRecord } from './bookingAPI';
 import { logger } from '../utils/logger';
+import { db } from './firebase';
 
 const CONVERSATIONS_COLLECTION = 'conversations';
 const BOOKINGS_COLLECTION = 'bookings';
@@ -24,7 +23,10 @@ const MATCHES_COLLECTION = 'matches';
 /**
  * Check if user can unmatch (no active bookings)
  */
-export async function canUnmatch(userId: string, otherUserId: string): Promise<{
+export async function canUnmatch(
+  userId: string,
+  otherUserId: string,
+): Promise<{
   canUnmatch: boolean;
   reason?: string;
   activeBookingCount?: number;
@@ -54,7 +56,8 @@ export async function canUnmatch(userId: string, otherUserId: string): Promise<{
   if (activeBookingCount > 0) {
     return {
       canUnmatch: false,
-      reason: 'Cannot unmatch while there are active bookings. Please complete or cancel existing bookings first.',
+      reason:
+        'Cannot unmatch while there are active bookings. Please complete or cancel existing bookings first.',
       activeBookingCount,
     };
   }

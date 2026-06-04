@@ -3,12 +3,12 @@
  * Client selects which job posts to invite worker to (max 3)
  */
 
+import { formatDistance } from 'date-fns';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Briefcase, Check, DollarSign, MapPin, X } from 'lucide-react';
 import { type FC, useState } from 'react';
-import type { JobPosting } from '../../types/matching';
 import { cn, formatPHP } from '../../lib/utils';
-import { formatDistance } from 'date-fns';
+import type { JobPosting } from '../../types/matching';
 
 interface JobPostSelectionModalProps {
   isOpen: boolean;
@@ -89,9 +89,7 @@ export const JobPostSelectionModal: FC<JobPostSelectionModalProps> = ({
             {jobPosts.length === 0 ? (
               <div className="text-center py-12">
                 <Briefcase size={48} className="text-gray-300 mx-auto mb-3" />
-                <p className="font-body text-gray-500 text-[14px]">
-                  No active job posts available
-                </p>
+                <p className="font-body text-gray-500 text-[14px]">No active job posts available</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -115,9 +113,7 @@ export const JobPostSelectionModal: FC<JobPostSelectionModalProps> = ({
                 {selectedIds.length} of 3 selected
               </span>
               {selectedIds.length === 3 && (
-                <span className="font-body text-a50 text-[12px] font-bold">
-                  Maximum reached
-                </span>
+                <span className="font-body text-a50 text-[12px] font-bold">Maximum reached</span>
               )}
             </div>
             <button
@@ -148,9 +144,10 @@ interface JobPostItemProps {
 
 const JobPostItem: FC<JobPostItemProps> = ({ job, isSelected, onToggle, disabled }) => {
   const postedAgo = formatDistance(job.postedAt, new Date(), { addSuffix: true });
-  const budgetDisplay = job.budget.max && job.budget.max !== job.budget.min
-    ? `${formatPHP(job.budget.min)} - ${formatPHP(job.budget.max)}`
-    : `${formatPHP(job.budget.min)}`;
+  const budgetDisplay =
+    job.budget.max && job.budget.max !== job.budget.min
+      ? `${formatPHP(job.budget.min)} - ${formatPHP(job.budget.max)}`
+      : `${formatPHP(job.budget.min)}`;
 
   return (
     <button
@@ -170,9 +167,7 @@ const JobPostItem: FC<JobPostItemProps> = ({ job, isSelected, onToggle, disabled
         <div
           className={cn(
             'w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 mt-1',
-            isSelected
-              ? 'bg-d60 border-d60'
-              : 'bg-white border-gray-300',
+            isSelected ? 'bg-d60 border-d60' : 'bg-white border-gray-300',
           )}
         >
           {isSelected && <Check size={14} className="text-white" strokeWidth={3} />}
@@ -198,7 +193,8 @@ const JobPostItem: FC<JobPostItemProps> = ({ job, isSelected, onToggle, disabled
           </div>
 
           <p className="font-body text-gray-500 text-[11px]">
-            Posted {postedAgo} • {job.applicantsCount || 0} applicant{job.applicantsCount !== 1 ? 's' : ''}
+            Posted {postedAgo} • {job.applicantsCount || 0} applicant
+            {job.applicantsCount !== 1 ? 's' : ''}
           </p>
         </div>
       </div>

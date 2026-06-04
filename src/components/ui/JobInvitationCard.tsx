@@ -1,9 +1,8 @@
-import React from 'react';
 import { Briefcase, ChevronRight } from 'lucide-react';
-import { cn } from '../../lib/utils';
-import type { JobInvitationEvent } from '../../types/messaging';
+import React from 'react';
+import { cn, formatPHP } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
-import { formatPHP } from '../../lib/utils';
+import type { JobInvitationEvent } from '../../types/messaging';
 
 interface JobInvitationCardProps {
   /** Job invitation event metadata */
@@ -19,7 +18,7 @@ interface JobInvitationCardProps {
 
 /**
  * JobInvitationCard
- * 
+ *
  * Displays a system message card when a client invites a worker to job posts.
  * Shows up to 3 job posts with title and rate.
  */
@@ -74,7 +73,7 @@ export const JobInvitationCard: React.FC<JobInvitationCardProps> = ({
     <div
       className={cn(
         'w-full max-w-md mx-auto p-4 bg-d60/5 border border-d60/20 rounded-2xl',
-        className
+        className,
       )}
     >
       {/* Header */}
