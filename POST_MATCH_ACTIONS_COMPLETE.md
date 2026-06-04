@@ -101,6 +101,7 @@ getActiveJobPostsForClient(clientId: string): Promise<JobPost[]>
 ```
 
 **Features:**
+
 - 7-day expiration on invitations
 - Max 3 job posts per invitation
 - Status tracking (pending, applied, accepted, rejected, expired)
@@ -138,6 +139,7 @@ rematchUser(
 ```
 
 **Features:**
+
 - Blocks unmatch if active bookings exist (safety check)
 - One-sided (doesn't require mutual agreement)
 - Soft delete (sets `unmatchedBy` field on conversation)
@@ -155,12 +157,12 @@ interface JobInvitation {
   id?: string;
   clientId: string;
   workerId: string;
-  jobPostIds: string[];       // max 3
+  jobPostIds: string[]; // max 3
   conversationId: string;
   status: JobInvitationStatus;
   createdAt: Date;
   updatedAt: Date;
-  expiresAt: Date;            // 7 days
+  expiresAt: Date; // 7 days
 }
 
 interface JobApplication {
@@ -172,12 +174,7 @@ interface JobApplication {
   appliedAt: Date;
 }
 
-type JobInvitationStatus = 
-  | 'pending' 
-  | 'applied' 
-  | 'accepted' 
-  | 'rejected' 
-  | 'expired';
+type JobInvitationStatus = 'pending' | 'applied' | 'accepted' | 'rejected' | 'expired';
 ```
 
 ### Messaging Types (Updated)
@@ -191,19 +188,19 @@ interface JobInvitationEvent {
 }
 
 // Added message types
-type MessageType = 
+type MessageType =
   | 'text'
   | 'system'
   | 'location'
   | 'rate-offer'
   | 'image'
-  | 'job-invitation'    // NEW
-  | 'job-application';  // NEW
+  | 'job-invitation' // NEW
+  | 'job-application'; // NEW
 
 // Added to Conversation
 interface Conversation {
   // ... existing fields
-  unmatchedBy?: string[];     // NEW
+  unmatchedBy?: string[]; // NEW
   blockedMessaging?: boolean; // NEW
 }
 ```
@@ -233,11 +230,11 @@ interface Conversation {
 // Messages - Added new message types
 function isValidMessage(data) {
   return data.type in [
-    'text', 
-    'system', 
-    'location', 
-    'rate-offer', 
-    'image', 
+    'text',
+    'system',
+    'location',
+    'rate-offer',
+    'image',
     'job-invitation',     // NEW
     'job-application'     // NEW
   ];
@@ -267,24 +264,24 @@ match /jobInvitations/{invitationId} {
   {
     "collectionGroup": "jobInvitations",
     "fields": [
-      {"fieldPath": "clientId", "order": "ASCENDING"},
-      {"fieldPath": "status", "order": "ASCENDING"},
-      {"fieldPath": "createdAt", "order": "DESCENDING"}
+      { "fieldPath": "clientId", "order": "ASCENDING" },
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "DESCENDING" }
     ]
   },
   {
     "collectionGroup": "jobInvitations",
     "fields": [
-      {"fieldPath": "workerId", "order": "ASCENDING"},
-      {"fieldPath": "status", "order": "ASCENDING"},
-      {"fieldPath": "createdAt", "order": "DESCENDING"}
+      { "fieldPath": "workerId", "order": "ASCENDING" },
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "DESCENDING" }
     ]
   },
   {
     "collectionGroup": "jobInvitations",
     "fields": [
-      {"fieldPath": "conversationId", "order": "ASCENDING"},
-      {"fieldPath": "createdAt", "order": "DESCENDING"}
+      { "fieldPath": "conversationId", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "DESCENDING" }
     ]
   }
 ]
@@ -299,6 +296,7 @@ match /jobInvitations/{invitationId} {
 ### ChatInterfaceWrapper.v2.tsx
 
 **Added State:**
+
 ```typescript
 const [clientJobPosts, setClientJobPosts] = useState<JobPost[]>([]);
 const [workerJobPosts, setWorkerJobPosts] = useState<JobPost[]>([]);
@@ -307,6 +305,7 @@ const [unmatchedByMe, setUnmatchedByMe] = useState(false);
 ```
 
 **Added Handlers:**
+
 ```typescript
 const handleInviteWorkerToJobs = async (jobPostIds: string[]) => {
   // Creates invitation with up to 3 job posts
@@ -328,6 +327,7 @@ const handleUnmatch = async () => {
 ```
 
 **Added Effects:**
+
 ```typescript
 useEffect(() => {
   // Check unmatch status on mount
@@ -355,20 +355,21 @@ useEffect(() => {
 ### ChatInterface.v2.tsx
 
 **Added Props:**
+
 ```typescript
 interface ChatInterfaceV2Props {
   // ... existing props
-  
+
   // Job posts
   clientJobPosts?: JobPost[];
   workerJobPosts?: JobPost[];
-  
+
   // Handlers
   onInviteWorkerToJobs?: (jobPostIds: string[]) => void;
   onApplyToJob?: (jobPostId: string, message?: string) => void;
   onBookNow?: () => void;
   onUnmatch?: () => void;
-  
+
   // Status
   isUnmatched?: boolean;
   unmatchedByMe?: boolean;
@@ -378,65 +379,80 @@ interface ChatInterfaceV2Props {
 **UI Integration:**
 
 1. **Action Bars** (inserted before input section):
-```tsx
-{/* Client action bar */}
-{myProfile?.accountType === 'client' && !isUnmatched && (
-  <PostMatchActionBar
-    hasJobPosts={clientJobPosts && clientJobPosts.length > 0}
-    isVerified={verified > 0}
-    onBookNow={onBookNow}
-    onInviteJobPost={() => setShowJobInviteModal(true)}
-  />
-)}
 
-{/* Worker job carousel */}
-{myProfile?.accountType === 'worker' && !isUnmatched && (
-  <JobPostCarousel
-    jobPosts={workerJobPosts || []}
-    onApplyToJob={(jobPostId) => {
-      setSelectedJobForApplication(jobPostId);
-    }}
-  />
-)}
+```tsx
+{
+  /* Client action bar */
+}
+{
+  myProfile?.accountType === 'client' && !isUnmatched && (
+    <PostMatchActionBar
+      hasJobPosts={clientJobPosts && clientJobPosts.length > 0}
+      isVerified={verified > 0}
+      onBookNow={onBookNow}
+      onInviteJobPost={() => setShowJobInviteModal(true)}
+    />
+  );
+}
+
+{
+  /* Worker job carousel */
+}
+{
+  myProfile?.accountType === 'worker' && !isUnmatched && (
+    <JobPostCarousel
+      jobPosts={workerJobPosts || []}
+      onApplyToJob={(jobPostId) => {
+        setSelectedJobForApplication(jobPostId);
+      }}
+    />
+  );
+}
 ```
 
 2. **Unmatch Button** (in header dropdown menu):
+
 ```tsx
-{onUnmatch && !isUnmatched && (
-  <button
-    onClick={() => setShowUnmatchModal(true)}
-    className="text-a50 hover:bg-a50/5"
-  >
-    Unmatch
-  </button>
-)}
+{
+  onUnmatch && !isUnmatched && (
+    <button onClick={() => setShowUnmatchModal(true)} className="text-a50 hover:bg-a50/5">
+      Unmatch
+    </button>
+  );
+}
 ```
 
 3. **Message Rendering** (in chat timeline):
+
 ```tsx
 // Job invitation card
-{msg.type === 'job-invitation' && msg.metadata?.jobInvitation && (
-  <JobInvitationCard
-    invitation={msg.metadata.jobInvitation}
-    jobPosts={msg.sender === 'me' ? clientJobPosts : workerJobPosts}
-    onViewJobPost={handleViewJobPost}
-    isSender={msg.sender === 'me'}
-  />
-)}
+{
+  msg.type === 'job-invitation' && msg.metadata?.jobInvitation && (
+    <JobInvitationCard
+      invitation={msg.metadata.jobInvitation}
+      jobPosts={msg.sender === 'me' ? clientJobPosts : workerJobPosts}
+      onViewJobPost={handleViewJobPost}
+      isSender={msg.sender === 'me'}
+    />
+  );
+}
 
 // Job application card
-{msg.type === 'job-application' && msg.metadata?.jobPostId && (
-  <JobApplicationCard
-    jobPostId={msg.metadata.jobPostId}
-    negotiationMessage={msg.metadata.negotiationMessage}
-    jobPost={findJobPost(msg.metadata.jobPostId)}
-    onViewJobPost={handleViewJobPost}
-    isSender={msg.sender === 'me'}
-  />
-)}
+{
+  msg.type === 'job-application' && msg.metadata?.jobPostId && (
+    <JobApplicationCard
+      jobPostId={msg.metadata.jobPostId}
+      negotiationMessage={msg.metadata.negotiationMessage}
+      jobPost={findJobPost(msg.metadata.jobPostId)}
+      onViewJobPost={handleViewJobPost}
+      isSender={msg.sender === 'me'}
+    />
+  );
+}
 ```
 
 4. **Modals** (end of component):
+
 ```tsx
 <JobPostSelectionModal
   isOpen={showJobInviteModal}
@@ -551,6 +567,7 @@ interface ChatInterfaceV2Props {
 ## 🚀 Deployment Status
 
 ### Frontend
+
 - ✅ All components created and integrated
 - ✅ TypeScript strict mode (no errors)
 - ✅ No compilation errors
@@ -559,6 +576,7 @@ interface ChatInterfaceV2Props {
 - ✅ Brand guidelines followed
 
 ### Backend
+
 - ✅ Firestore rules deployed
 - ✅ Firestore indexes deployed
 - ✅ Job invitation collection configured
@@ -566,6 +584,7 @@ interface ChatInterfaceV2Props {
 - ✅ Conversation unmatch fields added
 
 ### API
+
 - ✅ Job invitation API complete
 - ✅ Job application API complete
 - ✅ Unmatch API with safety checks
@@ -684,6 +703,6 @@ interface ChatInterfaceV2Props {
 
 ---
 
-*Implementation Date: January 1, 2026*  
-*Platform: BayaniHire - Mobile-first gig platform for Filipino workers*  
-*Tech Stack: React 19, TypeScript, Firebase, Tailwind CSS, Framer Motion*
+_Implementation Date: January 1, 2026_  
+_Platform: BayaniHire - Mobile-first gig platform for Filipino workers_  
+_Tech Stack: React 19, TypeScript, Firebase, Tailwind CSS, Framer Motion_
