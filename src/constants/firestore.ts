@@ -16,7 +16,8 @@ export const COLLECTIONS = {
   REVIEWS: 'reviews',
   BOOKINGS: 'bookings',
   /** Employer-safe rows for freelancer profile “work history” (no clientId / address) */
-  BOOKING_PUBLIC_SNAPSHOTS: 'bookingPublicSnapshots',  /** Operational work threads tied to specific bookings */
+  BOOKING_PUBLIC_SNAPSHOTS:
+    'bookingPublicSnapshots' /** Operational work threads tied to specific bookings */,
   WORK_THREADS: 'workThreads',
   /** Events within work threads (check-in, progress, completion) */
   WORK_THREAD_EVENTS: 'workThreadEvents',

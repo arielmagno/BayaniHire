@@ -3,26 +3,23 @@
  * Displays operational work thread timeline with check-in evidence and progress updates
  */
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { formatDistance } from 'date-fns';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
-  Calendar,
   CheckCircle2,
   Clock,
   Image as ImageIcon,
   MapPin,
   MessageSquare,
   Shield,
-  User,
 } from 'lucide-react';
 import { type FC, useEffect, useState } from 'react';
-import type { UserProfile } from '../../types/matching';
-import type { WorkThread, WorkThreadEvent, WorkThreadEventUI } from '../../types/workThread';
-import { subscribeToWorkThread, subscribeToWorkThreadEvents } from '../../lib/workThreadAPI';
 import { cn } from '../../lib/utils';
+import { subscribeToWorkThread, subscribeToWorkThreadEvents } from '../../lib/workThreadAPI';
+import type { UserProfile } from '../../types/matching';
+import type { WorkThread, WorkThreadEvent } from '../../types/workThread';
 import { Avatar } from '../ui/Avatar';
-import { formatPHP } from '../../lib/utils';
-import { formatDistance } from 'date-fns';
 
 interface WorkThreadViewProps {
   workThreadId: string;
@@ -150,9 +147,7 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
           <div
             className={cn(
               'px-3 py-1 rounded-full font-body font-bold text-[11px]',
-              workThread.status === 'active'
-                ? 'bg-pos text-white'
-                : 'bg-white/20 text-white',
+              workThread.status === 'active' ? 'bg-pos text-white' : 'bg-white/20 text-white',
             )}
           >
             {workThread.status.toUpperCase()}
@@ -185,10 +180,7 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}
-              className={cn(
-                'rounded-2xl border p-4',
-                getEventColor(event.type),
-              )}
+              className={cn('rounded-2xl border p-4', getEventColor(event.type))}
             >
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center flex-shrink-0">
@@ -217,7 +209,7 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
                         <div className="flex items-center gap-2 text-[12px] text-gray-600">
                           <MapPin size={14} />
                           <span className="font-body">
-                            Location: {event.metadata.checkInEvidence.location.lat.toFixed(4)}, 
+                            Location: {event.metadata.checkInEvidence.location.lat.toFixed(4)},
                             {event.metadata.checkInEvidence.location.lng.toFixed(4)}
                           </span>
                         </div>
@@ -233,19 +225,19 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
                           {event.metadata.progressUpdate.text}
                         </p>
                       )}
-                      {event.metadata.progressUpdate.photoURLs && 
-                       event.metadata.progressUpdate.photoURLs.length > 0 && (
-                        <div className="flex gap-2 mt-2">
-                          {event.metadata.progressUpdate.photoURLs.map((url, i) => (
-                            <img
-                              key={i}
-                              src={url}
-                              alt="Progress"
-                              className="w-20 h-20 object-cover rounded-lg"
-                            />
-                          ))}
-                        </div>
-                      )}
+                      {event.metadata.progressUpdate.photoURLs &&
+                        event.metadata.progressUpdate.photoURLs.length > 0 && (
+                          <div className="flex gap-2 mt-2">
+                            {event.metadata.progressUpdate.photoURLs.map((url, i) => (
+                              <img
+                                key={i}
+                                src={url}
+                                alt="Progress"
+                                className="w-20 h-20 object-cover rounded-lg"
+                              />
+                            ))}
+                          </div>
+                        )}
                     </div>
                   )}
                 </div>

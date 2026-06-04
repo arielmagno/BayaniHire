@@ -98,7 +98,7 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
       setSelected(null);
       setMessage('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Hindi na-update.');
+      setError(e instanceof Error ? e.message : 'Failed to update.');
     } finally {
       setBusy(false);
     }
@@ -106,32 +106,32 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
 
   return (
     <div className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-bg">
-      <header className="flex shrink-0 items-center gap-3 border-b border-line bg-wh px-4 py-4">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line bg-wh px-5 py-4">
         <button
           type="button"
           onClick={onBack}
           className="flex size-11 items-center justify-center rounded-2xl border border-line text-i0"
-          aria-label="Balik"
+          aria-label="Back"
         >
           <ArrowLeft className="size-5" />
         </button>
         <div>
-          <h1 className="font-brand text-lg font-bold text-i0">Mga booking papasok</h1>
-          <p className="font-body text-sm text-i2">Tingnan ang mahahalaga at sagutin kung tama ang trabaho.</p>
+          <h1 className="font-brand text-2xl font-bold text-i0">Incoming Bookings</h1>
+          <p className="font-body text-base text-i2">View and respond to pending booking requests.</p>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
         {loading ? (
           <div className="flex justify-center py-16">
             <Loader2 className="size-8 animate-spin text-d60" />
           </div>
         ) : rows.length === 0 ? (
-          <p className="rounded-2xl border border-line bg-wh p-6 text-center font-body text-sm text-i2">
-            Walang nakabinbing booking sa ngayon.
+          <p className="rounded-2xl border border-line bg-wh p-6 text-center font-body text-base text-i2">
+            No pending booking requests at the moment.
           </p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-4">
             {rows.map((b) => {
               const name = clientNames[b.clientId] ?? 'Employer';
               const firstKey = b.bookingDateKeys[0];
@@ -144,14 +144,14 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
                       setMessage(b.workerMessage ?? '');
                       setError(null);
                     }}
-                    className="w-full rounded-2xl border border-line bg-wh p-4 text-left shadow-sm transition-colors hover:border-d60/50"
+                    className="w-full rounded-2xl border border-line bg-wh p-5 text-left shadow-sm transition-colors hover:border-d60/55 min-h-[44px]"
                   >
-                    <p className="font-brand font-bold text-i0">{name}</p>
-                    <p className="mt-1 line-clamp-2 font-body text-sm text-i2">{b.description}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 font-body text-xs text-i3">
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-d5 px-2 py-0.5 font-semibold text-d80">
-                        <CalendarDays className="size-3.5" />
-                        {b.bookingDateKeys.length} petsa · {firstKey ?? '—'}
+                    <p className="font-brand text-xl font-bold text-i0">{name}</p>
+                    <p className="mt-1 line-clamp-2 font-body text-base text-i2">{b.description}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 font-body text-sm text-i3">
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-d5 px-3 py-1.5 font-semibold text-d80">
+                        <CalendarDays className="size-4" />
+                        {b.bookingDateKeys.length} date(s) · {firstKey ?? '—'}
                       </span>
                       <span className="font-semibold text-a50">{formatPHP(b.totalSnapshot)}</span>
                     </div>
@@ -170,15 +170,15 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
           aria-modal
         >
           <div className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-3xl bg-wh p-5 shadow-2xl">
-            <p className="font-body text-[10px] font-bold uppercase tracking-wide text-i2">
-              Kahilingan sa trabaho
+            <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">
+              Booking Request
             </p>
-            <h2 className="mt-1 font-brand text-xl font-bold text-i0">
+            <h2 className="mt-1 font-brand text-2xl font-bold text-i0">
               {clientNames[selected.clientId] ?? 'Employer'}
             </h2>
 
             {selected.description ? (
-              <p className="mt-4 whitespace-pre-wrap rounded-2xl border-2 border-d30/45 bg-d5/40 px-3 py-2.5 font-body text-[15px] font-medium leading-relaxed text-i0">
+              <p className="mt-4 whitespace-pre-wrap rounded-2xl border-2 border-d30/45 bg-d5/40 p-5 font-body text-base font-medium leading-relaxed text-i0">
                 {selected.description}
               </p>
             ) : null}
@@ -193,16 +193,16 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
               </div>
             ) : null}
 
-            <div className="mt-4 rounded-2xl border-2 border-d60/45 bg-d5/40 px-3 py-3">
-              <p className="font-brand text-[10px] font-bold uppercase tracking-wide text-d70">
-                Iskedyul at oras
+            <div className="mt-4 rounded-2xl border-2 border-d60/45 bg-d5/40 px-4 py-3">
+              <p className="font-brand text-sm font-bold uppercase tracking-wide text-d70">
+                Schedule & Time
               </p>
-              <p className="mt-1 font-brand text-lg font-extrabold leading-tight text-i0">
+              <p className="mt-1 font-brand text-xl font-extrabold leading-tight text-i0">
                 {selected.bookingDateKeys.length > 0
                   ? selected.bookingDateKeys.join(' · ')
-                  : `${selected.bookingDays} araw`}
+                  : `${selected.bookingDays} day(s)`}
               </p>
-              <p className="mt-1 font-body text-base font-semibold text-d70">
+              <p className="mt-1 font-body text-lg font-semibold text-d70">
                 {selected.timeSlotLabel || '—'}
                 {schedule
                   ? ` · ${schedule.start.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
@@ -213,17 +213,17 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
                   <a
                     href={bookingToGoogleCalendarUrl({
                       title: `BayaniHire · ${clientNames[selected.clientId] ?? 'Booking'}`,
-                      details: `${selected.description}\n\nBayad: ${formatPHP(selected.totalSnapshot)}`,
+                      details: `${selected.description}\n\nPayment: ${formatPHP(selected.totalSnapshot)}`,
                       location: selected.location,
                       start: schedule.start,
                       end: schedule.end,
                     })}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-d60 bg-wh px-3 py-2.5 font-body text-xs font-bold text-d70 hover:bg-d5"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-d60 bg-wh px-4 py-3 font-body text-base font-bold text-d70 hover:bg-d5 min-h-[44px]"
                   >
                     <CalendarDays className="size-4 shrink-0" />
-                    Buksan sa Google Calendar
+                    Open in Google Calendar
                   </a>
                   <button
                     type="button"
@@ -231,67 +231,67 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
                       const { href, filename } = bookingToIcsDownload({
                         uid: `${selected.id}-${schedule.start.getTime()}`,
                         title: `BayaniHire · ${clientNames[selected.clientId] ?? 'Booking'}`,
-                        description: `${selected.description}\n\nBayad: ${formatPHP(selected.totalSnapshot)}`,
+                        description: `${selected.description}\n\nPayment: ${formatPHP(selected.totalSnapshot)}`,
                         location: selected.location,
                         start: schedule.start,
                         end: schedule.end,
                       });
                       downloadIcsHref(href, filename);
                     }}
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-d60 px-3 py-2.5 font-body text-xs font-bold text-wh hover:bg-d70"
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-d60 px-4 py-3 font-body text-base font-bold text-wh hover:bg-d70 min-h-[44px]"
                   >
-                    I-download (.ics)
+                    Download (.ics)
                   </button>
                 </div>
               ) : null}
             </div>
 
-            <div className="mt-4 flex items-baseline justify-between rounded-xl border border-g30/50 bg-g10/50 px-3 py-2.5">
-              <span className="text-xs font-bold uppercase tracking-wide text-i2">Kasunduang bayad</span>
+            <div className="mt-4 flex items-baseline justify-between rounded-xl border border-g30/50 bg-g10/50 px-4 py-3">
+              <span className="text-sm font-bold uppercase tracking-wide text-i2">Agreed Payment</span>
               <span className="font-brand text-2xl font-extrabold text-a50">{formatPHP(selected.totalSnapshot)}</span>
             </div>
 
-            <label className="mt-5 block font-body text-[10px] font-bold uppercase text-i2">
-              Mensahe (opsyonal)
+            <label className="mt-5 block font-body text-sm font-bold uppercase text-i2">
+              Message (optional)
             </label>
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               maxLength={500}
               rows={3}
-              placeholder="Halimbawa: puwede bang ibang oras?"
-              className="mt-2 w-full resize-none rounded-xl border-2 border-line bg-bg px-3 py-2 font-body text-sm outline-none focus:border-d60"
+              placeholder="Example: Can we adjust the time?"
+              className="mt-2 w-full resize-none rounded-xl border-2 border-line bg-bg px-4 py-3 font-body text-base outline-none focus:border-d60"
             />
 
-            {error ? <p className="mt-2 text-sm font-medium text-neg">{error}</p> : null}
+            {error ? <p className="mt-2 text-base font-medium text-neg">{error}</p> : null}
 
             <div className="mt-5 flex flex-col gap-2">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void respond('confirmed')}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-pos py-3 font-body text-sm font-bold text-wh disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-pos py-3 font-body text-base font-bold text-wh disabled:opacity-50 min-h-[44px]"
               >
                 {busy ? <Loader2 className="size-5 animate-spin" /> : <CheckCircle2 className="size-5" />}
-                Tanggapin
+                Accept
               </button>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void respond('changes_requested')}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-a50 py-3 font-body text-sm font-bold text-a50 disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-a50 py-3 font-body text-base font-bold text-a50 disabled:opacity-50 min-h-[44px]"
               >
                 <MessageSquareWarning className="size-5" />
-                Humiling ng binago
+                Request Changes
               </button>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void respond('declined')}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-neg/40 py-3 font-body text-sm font-bold text-neg disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-neg/40 py-3 font-body text-base font-bold text-neg disabled:opacity-50 min-h-[44px]"
               >
                 <XCircle className="size-5" />
-                Tanggihan
+                Decline
               </button>
               <button
                 type="button"
@@ -301,9 +301,9 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
                   setMessage('');
                   setError(null);
                 }}
-                className="py-2 font-body text-sm font-semibold text-i2"
+                className="py-3 font-body text-base font-semibold text-i2 min-h-[44px] flex items-center justify-center"
               >
-                Isara
+                Close
               </button>
             </div>
           </div>

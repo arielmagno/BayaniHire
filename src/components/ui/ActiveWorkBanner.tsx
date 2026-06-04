@@ -4,11 +4,10 @@
  * Provides navigation to dedicated work thread
  */
 
+import { formatDistance } from 'date-fns';
 import { motion } from 'framer-motion';
 import { ArrowRight, Briefcase, Clock } from 'lucide-react';
 import { type FC } from 'react';
-import { cn } from '../../lib/utils';
-import { formatDistance } from 'date-fns';
 import type { ActiveWorkSummary } from '../../types/workThread';
 
 interface ActiveWorkBannerProps {
@@ -32,17 +31,20 @@ export const ActiveWorkBanner: FC<ActiveWorkBannerProps> = ({ summary, onClick }
                  flex items-center gap-3 hover:opacity-90 transition-opacity
                  border-b border-white/10"
     >
-      <div className="w-10 h-10 rounded-full bg-white/20 border border-white/30
-                      flex items-center justify-center flex-shrink-0">
+      <div
+        className="w-10 h-10 rounded-full bg-white/20 border border-white/30
+                      flex items-center justify-center flex-shrink-0"
+      >
         <Briefcase size={18} className="text-white" />
       </div>
-      
+
       <div className="flex-1 text-left min-w-0">
         <p className="font-brand font-bold text-white text-[14px] leading-tight">
           {summary.status === 'active' ? 'Active Work in Progress' : 'Work Thread'}
         </p>
         <p className="font-body text-white/70 text-[12px] mt-0.5 truncate">
-          {summary.jobTitle || 'View work thread'} • Updated {formatLastActivity(summary.lastActivity)}
+          {summary.jobTitle || 'View work thread'} • Updated{' '}
+          {formatLastActivity(summary.lastActivity)}
         </p>
       </div>
 
@@ -50,9 +52,7 @@ export const ActiveWorkBanner: FC<ActiveWorkBannerProps> = ({ summary, onClick }
         {summary.status === 'active' && (
           <div className="flex items-center gap-1.5 bg-pos px-2.5 py-1 rounded-full">
             <Clock size={12} className="text-white" />
-            <span className="font-body font-bold text-white text-[10px]">
-              ACTIVE
-            </span>
+            <span className="font-body font-bold text-white text-xs">ACTIVE</span>
           </div>
         )}
         <ArrowRight size={18} className="text-white" />

@@ -146,6 +146,34 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // Booking from job hire - already confirmed since worker accepted application
+    function isValidJobHireBookingCreate(data) {
+      return data.clientId == request.auth.uid
+        && data.workerId is string && data.workerId.size() > 0 && data.workerId != data.clientId
+        && data.status == 'confirmed'
+        && data.jobId is string && data.jobId.size() > 0
+        && data.applicationId is string && data.applicationId.size() > 0
+        && data.scheduledAt is timestamp
+        && (data.durationHours is int || data.durationHours is float)
+        && data.durationHours >= 0.5 && data.durationHours <= 1000
+        && data.bookingDays is int && data.bookingDays >= 1 && data.bookingDays <= 365
+        && data.bookingDateKeys is list
+        && data.bookingDateKeys.size() >= 1 && data.bookingDateKeys.size() <= 14
+        && data.pricingMode in ['full_day', 'half_day', 'hourly']
+        && (data.hoursPerSession is int || data.hoursPerSession is float)
+        && data.workerMessage is string && data.workerMessage.size() == 0
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 5000
+        && data.location is string && data.location.size() > 0 && data.location.size() <= 500
+        && data.attachmentPhotoURL is string && data.attachmentPhotoURL.size() <= 2000
+        && (data.locationLat is int || data.locationLat is float) && data.locationLat >= -90 && data.locationLat <= 90
+        && (data.locationLng is int || data.locationLng is float) && data.locationLng >= -180 && data.locationLng <= 180
+        && data.timeSlotLabel is string && data.timeSlotLabel.size() > 0 && data.timeSlotLabel.size() <= 80
+        && (data.hourlyRateSnapshot is int || data.hourlyRateSnapshot is float) && data.hourlyRateSnapshot >= 0
+        && (data.totalSnapshot is int || data.totalSnapshot is float) && data.totalSnapshot >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function bookingWorkerRespond(prev) {
       return prev.workerId == request.auth.uid
         && prev.status in ['pending_worker', 'pending']
@@ -168,12 +196,23 @@ service cloud.firestore {
     /** Employer starts job after worker confirmed acceptance. */
     function bookingClientLifecycleStart(prev) {
       return prev.clientId == request.auth.uid
-        && prev.status == 'confirmed'
+        && prev.status in ['confirmed', 'check_in_pending']
         && incoming().clientId == prev.clientId
         && incoming().workerId == prev.workerId
         && incoming().status == 'in_progress'
         && incoming().jobStartedAt is timestamp
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'jobStartedAt']);
+    }
+
+    /** Employer starts check-in flow. */
+    function bookingClientBeginCheckIn(prev) {
+      return prev.clientId == request.auth.uid
+        && prev.status == 'confirmed'
+        && incoming().clientId == prev.clientId
+        && incoming().workerId == prev.workerId
+        && incoming().status == 'check_in_pending'
+        && incoming().checkInStartedAt is timestamp
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'checkInStartedAt']);
     }
 
     function validBookingCompletionPhotoList(urls) {
@@ -212,10 +251,11 @@ service cloud.firestore {
         resource.data.clientId == request.auth.uid ||
         resource.data.workerId == request.auth.uid
       );
-      allow create: if isSignedIn() && isValidBookingCreate(incoming());
+      allow create: if isSignedIn() && (isValidBookingCreate(incoming()) || isValidJobHireBookingCreate(incoming()));
       allow update: if isSignedIn() && resource != null && (
         bookingWorkerRespond(existing())
         || bookingClientCancelAwaiting(existing())
+        || bookingClientBeginCheckIn(existing())
         || bookingClientLifecycleStart(existing())
         || bookingClientLifecycleComplete(existing())
       );
@@ -855,8 +895,10 @@ service cloud.firestore {
         request.auth.uid == resource.data.workerId
       );
       
-      // Only backend can create work threads (via booking confirmation)
-      allow create: if false;
+      // Workers can create work threads client-side when confirming bookings
+      allow create: if isSignedIn()
+        && isValidWorkThread(incoming())
+        && incoming().workerId == request.auth.uid;
       
       // Users can update work threads they're part of
       allow update: if isSignedIn() && (
@@ -892,8 +934,15 @@ service cloud.firestore {
           get(/databases/$(database)/documents/workThreads/$(resource.data.workThreadId)).data.workerId == request.auth.uid
         );
       
-      // Only backend creates events (logged automatically)
-      allow create: if false;
+      // Allow participants to log work thread events (e.g. check-in status, progress updates)
+      allow create: if isSignedIn()
+        && isValidWorkThreadEvent(incoming())
+        && exists(/databases/$(database)/documents/workThreads/$(incoming().workThreadId))
+        && (
+          get(/databases/$(database)/documents/workThreads/$(incoming().workThreadId)).data.clientId == request.auth.uid ||
+          get(/databases/$(database)/documents/workThreads/$(incoming().workThreadId)).data.workerId == request.auth.uid
+        )
+        && incoming().userId == request.auth.uid;
       
       // No updates or deletes
       allow update, delete: if false;

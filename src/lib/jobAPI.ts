@@ -23,6 +23,7 @@ import { db } from './firebase';
 import { getOrCreateConversation, sendMessage } from './messagingAPI';
 import { getUserProfile } from './userAPI';
 import { createNotification } from './notificationAPI';
+import { createWorkThread } from './workThreadAPI';
 
 /**
  * Create a new job posting
@@ -364,17 +365,17 @@ export async function applyToJob(
     const jobRef = doc(db, 'jobs', jobId);
     const jobSnap = await getDoc(jobRef);
     if (!jobSnap.exists()) {
-      throw new Error('Walang ganitong job.');
+      throw new Error('Job not found.');
     }
     const jd = jobSnap.data();
     if (jd.hirerId === freelancerId) {
-      throw new Error('Hindi ka maaaring mag-apply sa sarili mong post.');
+      throw new Error('You cannot apply to your own job post.');
     }
     if (jd.status !== 'active') {
-      throw new Error('Hindi na tumatanggap ng applications ang job na ito.');
+      throw new Error('This job is no longer accepting applications.');
     }
     if (typeof jd.hiredFreelancerId === 'string' && jd.hiredFreelancerId.trim().length > 0) {
-      throw new Error('May nai-hire na para sa post na ito — isang worker lang bawat job.');
+      throw new Error('This job already has a hired worker. Only one worker can be hired per job.');
     }
 
     const applicationsRef = collection(db, 'jobApplications');
@@ -497,6 +498,7 @@ async function sendJobApplicationSystemLine(
   peerId: string,
   body: string,
   jobId: string,
+  bookingId?: string,
 ): Promise<void> {
   const [hirer, peer] = await Promise.all([getUserProfile(hirerId), getUserProfile(peerId)]);
   if (!hirer || !peer) return;
@@ -519,7 +521,7 @@ async function sendJobApplicationSystemLine(
     peerDetails,
   );
 
-  await sendMessage(conversationId, hirerId, peerId, body, 'system', { jobId });
+  await sendMessage(conversationId, hirerId, peerId, body, 'system', { jobId, bookingId });
 }
 
 /**
@@ -529,7 +531,7 @@ export async function hireApplicantForJob(
   jobId: string,
   hirerId: string,
   applicationId: string,
-): Promise<void> {
+): Promise<string> {
   const jobRef = doc(db, 'jobs', jobId);
   const jobSnap = await getDoc(jobRef);
   if (!jobSnap.exists()) {
@@ -540,10 +542,10 @@ export async function hireApplicantForJob(
     throw new Error('Not your job');
   }
   if (job.status !== 'active') {
-    throw new Error('Hindi na active ang job.');
+    throw new Error('This job is no longer active.');
   }
   if (typeof job.hiredFreelancerId === 'string' && job.hiredFreelancerId.trim().length > 0) {
-    throw new Error('May nai-hire na — isang worker lang bawat post.');
+    throw new Error('A worker has already been hired for this job post.');
   }
 
   const hiredAppRef = doc(db, 'jobApplications', applicationId);
@@ -593,6 +595,102 @@ export async function hireApplicantForJob(
 
   const title = (job.title as string) || 'Trabaho';
 
+  // Create a confirmed booking from the job posting
+  // This enables QR check-in workflow in the chat
+  const jobBudget = job.budget as { min: number; max: number; type: 'hourly' | 'fixed' | 'daily' };
+  const jobLocation = job.location as { lat: number; lng: number; address?: string; city?: string };
+  const jobStartDate = job.startDate instanceof Timestamp ? job.startDate.toDate() : new Date();
+  const jobDescription = (job.description as string) || '';
+  
+  // Determine pricing mode and estimate rate
+  const pricingMode = jobBudget.type === 'hourly' ? 'hourly' : 'full_day';
+  const estimatedRate = jobBudget.type === 'hourly' ? jobBudget.min : Math.round(jobBudget.min / 8);
+  const duration = job.duration as string | undefined;
+  
+  // Calculate booking days (default to 1 if not specified)
+  let bookingDays = 1;
+  if (duration) {
+    const daysMatch = duration.match(/(\d+)\s*day/i);
+    const weeksMatch = duration.match(/(\d+)\s*week/i);
+    if (daysMatch) bookingDays = parseInt(daysMatch[1], 10);
+    else if (weeksMatch) bookingDays = parseInt(weeksMatch[1], 10) * 7;
+  }
+  
+  const dateKeys: string[] = [];
+  for (let i = 0; i < Math.min(bookingDays, 14); i++) {
+    const d = new Date(jobStartDate);
+    d.setDate(d.getDate() + i);
+    dateKeys.push(d.toISOString().split('T')[0]);
+  }
+
+  const bookingRef = await addDoc(collection(db, 'bookings'), {
+    clientId: hirerId,
+    workerId: hiredFreelancerId,
+    jobTitle: title,
+    scopeOfWork: jobDescription.trim() || title,
+    scheduledAt: Timestamp.fromDate(jobStartDate),
+    durationHours: pricingMode === 'hourly' ? 8 : bookingDays * 8,
+    bookingDays,
+    bookingDateKeys: dateKeys,
+    pricingMode,
+    hoursPerSession: pricingMode === 'hourly' ? 8 : 0,
+    description: `${title}\n\n${jobDescription}`,
+    location: jobLocation.address || jobLocation.city || 'See job details',
+    attachmentPhotoURL: '',
+    locationLat: jobLocation.lat,
+    locationLng: jobLocation.lng,
+    timeSlotLabel: 'Morning (8:00 AM - 12:00 PM)',
+    hourlyRateSnapshot: estimatedRate,
+    totalSnapshot: jobBudget.min,
+    workerMessage: '',
+    status: 'confirmed',
+    jobId,
+    applicationId,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  const bookingId = bookingRef.id;
+
+  try {
+    const hirer = await getUserProfile(hirerId);
+    const worker = await getUserProfile(hiredFreelancerId);
+
+    let conversationId: string | undefined;
+    if (hirer && worker) {
+      conversationId = await getOrCreateConversation(
+        hirerId,
+        hiredFreelancerId,
+        {
+          name: hirer.name || 'Client',
+          photoURL: hirer.photoURL || '',
+          skills: hirer.skills ?? [],
+        },
+        {
+          name: worker.name || 'Worker',
+          photoURL: worker.photoURL || '',
+          skills: worker.skills ?? [],
+        },
+      );
+    }
+
+    const workThreadId = await createWorkThread(
+      bookingId,
+      hirerId,
+      hiredFreelancerId,
+      title,
+      jobLocation.address || jobLocation.city || 'See job details',
+      conversationId,
+    );
+
+    await updateDoc(doc(db, 'bookings', bookingId), {
+      workThreadId,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    console.error('Failed to create work thread for hired applicant booking:', error);
+  }
+
   // Real-time Notification Trigger for the hired worker
   try {
     await createNotification(
@@ -603,6 +701,7 @@ export async function hireApplicantForJob(
       {
         applicationId,
         jobId,
+        bookingId,
         senderId: hirerId,
         targetScreen: 'worker-job-detail',
       }
@@ -614,8 +713,9 @@ export async function hireApplicantForJob(
   await sendJobApplicationSystemLine(
     hirerId,
     hiredFreelancerId,
-    `BayaniHire: Congrats! Napili kang manggagawa para sa "${title}". Makipag-usap sa client para sa susunod na hakbang.`,
+    `BayaniHire: Congratulations! You were hired for "${title}". The client can message you now and will start the work using QR verification when it is time to begin.`,
     jobId,
+    bookingId,
   );
 
   for (const app of rejectApplicants) {
@@ -640,10 +740,12 @@ export async function hireApplicantForJob(
     await sendJobApplicationSystemLine(
       hirerId,
       app.freelancerId,
-      `BayaniHire: Salamat sa application mo sa "${title}". Napili na ang ibang manggagawa para sa post na ito.`,
+      `BayaniHire: Thank you for applying to "${title}". Another worker has been selected for this job post.`,
       jobId,
     );
   }
+
+  return bookingId;
 }
 
 /**

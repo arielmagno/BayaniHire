@@ -74,27 +74,27 @@ export interface WorkThread {
   clientId: string;
   workerId: string;
   status: WorkThreadStatus;
-  
+
   // Lifecycle timestamps
   createdAt: Timestamp;
   checkInStartedAt?: Timestamp;
   workStartedAt?: Timestamp;
   workCompletedAt?: Timestamp;
-  
+
   // Check-in state
   checkInEvidence?: CheckInEvidence;
   checkInAttempts?: number;
-  
+
   // Progress tracking
   progressUpdates: ProgressUpdate[];
-  
+
   // Metadata
   jobTitle?: string;
   jobLocation?: string;
-  
+
   // References to related data
   conversationId?: string; // link back to relationship chat
-  
+
   // Audit
   updatedAt: Timestamp;
 }

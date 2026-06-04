@@ -17,22 +17,20 @@ import {
   Timestamp,
   updateDoc,
   where,
-  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { db } from './firebase';
 import { COLLECTIONS } from '../constants/firestore';
 import type {
+  ActiveWorkSummary,
+  CheckInEvidence,
+  ProgressUpdate,
   WorkThread,
   WorkThreadEvent,
   WorkThreadEventType,
   WorkThreadStatus,
-  CheckInEvidence,
-  ProgressUpdate,
-  WorkThreadMessage,
-  ActiveWorkSummary,
 } from '../types/workThread';
 import { logger } from '../utils/logger';
+import { db } from './firebase';
 
 const WORK_THREADS_COLLECTION = COLLECTIONS.WORK_THREADS;
 const WORK_THREAD_EVENTS_COLLECTION = COLLECTIONS.WORK_THREAD_EVENTS;
@@ -82,10 +80,7 @@ export async function createWorkThread(
  * Get work thread by booking ID
  */
 export async function getWorkThreadByBookingId(bookingId: string): Promise<WorkThread | null> {
-  const q = query(
-    collection(db, WORK_THREADS_COLLECTION),
-    where('bookingId', '==', bookingId),
-  );
+  const q = query(collection(db, WORK_THREADS_COLLECTION), where('bookingId', '==', bookingId));
 
   const snapshot = await getDocs(q);
 
@@ -269,10 +264,7 @@ export async function recordCheckInEvidence(
 /**
  * Record work started
  */
-export async function recordWorkStarted(
-  workThreadId: string,
-  userId: string,
-): Promise<void> {
+export async function recordWorkStarted(workThreadId: string, userId: string): Promise<void> {
   await updateDoc(doc(db, WORK_THREADS_COLLECTION, workThreadId), {
     workStartedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -326,10 +318,7 @@ export async function addProgressUpdate(
 /**
  * Record work completion
  */
-export async function recordWorkCompleted(
-  workThreadId: string,
-  userId: string,
-): Promise<void> {
+export async function recordWorkCompleted(workThreadId: string, userId: string): Promise<void> {
   await updateDoc(doc(db, WORK_THREADS_COLLECTION, workThreadId), {
     status: 'completed',
     workCompletedAt: serverTimestamp(),
@@ -367,6 +356,65 @@ export async function getActiveWorkSummary(
   };
 }
 
+/**
+ * Subscribe to active work summary for banner display.
+ * Keeps relationship chat in sync as soon as a booking/work thread is created.
+ */
+export function subscribeToActiveWorkSummary(
+  clientId: string,
+  workerId: string,
+  callback: (summary: ActiveWorkSummary | null) => void,
+): Unsubscribe {
+  const q = query(
+    collection(db, WORK_THREADS_COLLECTION),
+    where('clientId', '==', clientId),
+    where('workerId', '==', workerId),
+    where('status', '==', 'active'),
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      if (snapshot.empty) {
+        callback(null);
+        return;
+      }
+
+      const sorted = snapshot.docs
+        .map((doc) => parseWorkThread(doc.id, doc.data()))
+        .filter((thread): thread is WorkThread => thread !== null)
+        .sort((a, b) => {
+          const aTime = a.createdAt?.toMillis?.() ?? 0;
+          const bTime = b.createdAt?.toMillis?.() ?? 0;
+          return bTime - aTime;
+        });
+
+      const workThread = sorted[0] ?? null;
+      if (!workThread) {
+        callback(null);
+        return;
+      }
+
+      callback({
+        workThreadId: workThread.id,
+        bookingId: workThread.bookingId,
+        status: workThread.status,
+        jobTitle: workThread.jobTitle,
+        startedAt: workThread.workStartedAt?.toDate(),
+        lastActivity: workThread.updatedAt.toDate(),
+      });
+    },
+    (error) => {
+      logger.error('[WorkThread] Active summary subscription error', {
+        clientId,
+        workerId,
+        error,
+      });
+      callback(null);
+    },
+  );
+}
+
 // Helper functions
 
 function parseWorkThread(id: string, data: any): WorkThread | null {
@@ -381,7 +429,8 @@ function parseWorkThread(id: string, data: any): WorkThread | null {
     workerId: data.workerId,
     status: data.status || 'active',
     createdAt: data.createdAt instanceof Timestamp ? data.createdAt : Timestamp.now(),
-    checkInStartedAt: data.checkInStartedAt instanceof Timestamp ? data.checkInStartedAt : undefined,
+    checkInStartedAt:
+      data.checkInStartedAt instanceof Timestamp ? data.checkInStartedAt : undefined,
     workStartedAt: data.workStartedAt instanceof Timestamp ? data.workStartedAt : undefined,
     workCompletedAt: data.workCompletedAt instanceof Timestamp ? data.workCompletedAt : undefined,
     checkInEvidence: data.checkInEvidence,

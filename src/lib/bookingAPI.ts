@@ -19,12 +19,12 @@ import {
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { COLLECTIONS } from '../constants/firestore';
 import type { UserProfile } from '../types/matching';
-import { computeDurationHours, estimateBookingTotal } from './bookingPricing';
+import { logger } from '../utils/logger';
 import type { BookingPricingMode } from './bookingPricing';
+import { computeDurationHours, estimateBookingTotal } from './bookingPricing';
+import { reconcilePublicBookingSnapshot } from './bookingPublicSnapshot';
 import { db, storage } from './firebase';
 import { compressImageFileToMaxBytes, STORAGE_IMAGE_MAX_BYTES } from './imageCompress';
-import { logger } from '../utils/logger';
-import { reconcilePublicBookingSnapshot } from './bookingPublicSnapshot';
 import { createWorkThread } from './workThreadAPI';
 
 export type BookingStatus =
@@ -42,6 +42,10 @@ export interface BookingRecord {
   id?: string;
   clientId: string;
   workerId: string;
+  jobTitle?: string;
+  scopeOfWork?: string;
+  jobId?: string;
+  applicationId?: string;
   scheduledAt: Timestamp;
   durationHours: number;
   bookingDays: number;
@@ -114,6 +118,10 @@ function parseBookingRecord(id: string, raw: Record<string, unknown>): BookingRe
     id,
     clientId,
     workerId,
+    jobTitle: typeof raw.jobTitle === 'string' ? raw.jobTitle : undefined,
+    scopeOfWork: typeof raw.scopeOfWork === 'string' ? raw.scopeOfWork : undefined,
+    jobId: typeof raw.jobId === 'string' ? raw.jobId : undefined,
+    applicationId: typeof raw.applicationId === 'string' ? raw.applicationId : undefined,
     scheduledAt,
     durationHours,
     bookingDays,
@@ -131,7 +139,9 @@ function parseBookingRecord(id: string, raw: Record<string, unknown>): BookingRe
         ? raw.hourlyRateSnapshot
         : 0,
     totalSnapshot:
-      typeof raw.totalSnapshot === 'number' && Number.isFinite(raw.totalSnapshot) ? raw.totalSnapshot : 0,
+      typeof raw.totalSnapshot === 'number' && Number.isFinite(raw.totalSnapshot)
+        ? raw.totalSnapshot
+        : 0,
     status,
     workerMessage: typeof raw.workerMessage === 'string' ? raw.workerMessage : '',
     workThreadId: typeof raw.workThreadId === 'string' ? raw.workThreadId : undefined,
@@ -152,7 +162,9 @@ function parseBookingRecord(id: string, raw: Record<string, unknown>): BookingRe
     wouldRehireWorker:
       typeof raw.wouldRehireWorker === 'boolean' ? raw.wouldRehireWorker : undefined,
     completionPhotoURLs: Array.isArray(raw.completionPhotoURLs)
-      ? raw.completionPhotoURLs.filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+      ? raw.completionPhotoURLs.filter(
+          (u): u is string => typeof u === 'string' && u.trim().length > 0,
+        )
       : undefined,
     createdAt,
     updatedAt,
@@ -163,17 +175,13 @@ function parseBookingRecord(id: string, raw: Record<string, unknown>): BookingRe
 export function canUserActAsClientForBooking(profile: UserProfile | null): boolean {
   if (!profile || profile.profileSetupDeferred === true) return false;
   return (
-    profile.accountType === 'hiring-manager' ||
-    profile.type === 'client' ||
-    profile.type === 'both'
+    profile.accountType === 'hiring-manager' || profile.type === 'client' || profile.type === 'both'
   );
 }
 
 export function isBookableWorkerProfile(worker: UserProfile): boolean {
   if (worker.profileSetupDeferred === true) return false;
-  return (
-    worker.accountType === 'freelancer' || worker.type === 'worker' || worker.type === 'both'
-  );
+  return worker.accountType === 'freelancer' || worker.type === 'worker' || worker.type === 'both';
 }
 
 export function assertBookingPartiesAllowed(client: UserProfile, worker: UserProfile): void {
@@ -291,7 +299,11 @@ export async function createBooking(args: {
     updatedAt: serverTimestamp(),
   });
 
-  logger.info('Booking created', { bookingId: docRef.id, clientId: args.client.id, workerId: args.worker.id });
+  logger.info('Booking created', {
+    bookingId: docRef.id,
+    clientId: args.client.id,
+    workerId: args.worker.id,
+  });
   return docRef.id;
 }
 
@@ -335,7 +347,9 @@ export async function fetchBooking(bookingId: string): Promise<BookingRecord | n
 }
 
 /** One-shot load of completed bookings for earnings (worker query + client filter; no extra index). */
-export async function fetchWorkerCompletedBookingsForEarnings(workerId: string): Promise<BookingRecord[]> {
+export async function fetchWorkerCompletedBookingsForEarnings(
+  workerId: string,
+): Promise<BookingRecord[]> {
   const qRef = query(collection(db, COLLECTIONS.BOOKINGS), where('workerId', '==', workerId));
   const snap = await getDocs(qRef);
   const rows: BookingRecord[] = [];
@@ -427,6 +441,39 @@ export function subscribeBookingById(
   );
 }
 
+export async function getLatestBookingBetweenUsers(
+  userAId: string,
+  userBId: string,
+): Promise<BookingRecord | null> {
+  const [asClient, asWorker] = await Promise.all([
+    getDocs(
+      query(
+        collection(db, COLLECTIONS.BOOKINGS),
+        where('clientId', '==', userAId),
+        where('workerId', '==', userBId),
+      ),
+    ),
+    getDocs(
+      query(
+        collection(db, COLLECTIONS.BOOKINGS),
+        where('clientId', '==', userBId),
+        where('workerId', '==', userAId),
+      ),
+    ),
+  ]);
+
+  const rows: BookingRecord[] = [];
+  for (const snap of [asClient, asWorker]) {
+    snap.forEach((d) => {
+      const rec = parseBookingRecord(d.id, d.data() as Record<string, unknown>);
+      if (rec) rows.push(rec);
+    });
+  }
+
+  rows.sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
+  return rows[0] ?? null;
+}
+
 export async function workerRespondToBooking(args: {
   bookingId: string;
   workerId: string;
@@ -454,7 +501,7 @@ export async function workerRespondToBooking(args: {
     workerMessage: msg,
     updatedAt: serverTimestamp(),
   });
-  
+
   // Create work thread when booking is confirmed
   if (nextStatus === 'confirmed') {
     try {
@@ -465,25 +512,25 @@ export async function workerRespondToBooking(args: {
         data.description as string | undefined,
         data.location as string | undefined,
       );
-      
+
       // Update booking with work thread reference
       await updateDoc(ref, {
         workThreadId,
       });
-      
-      logger.info('[Booking] Work thread created on confirmation', { 
-        bookingId: args.bookingId, 
-        workThreadId 
+
+      logger.info('[Booking] Work thread created on confirmation', {
+        bookingId: args.bookingId,
+        workThreadId,
       });
     } catch (error) {
-      logger.error('[Booking] Failed to create work thread', { 
-        bookingId: args.bookingId, 
-        error 
+      logger.error('[Booking] Failed to create work thread', {
+        bookingId: args.bookingId,
+        error,
       });
       // Don't fail the booking confirmation if work thread creation fails
     }
   }
-  
+
   const refreshed = await fetchBooking(args.bookingId);
   await reconcilePublicBookingSnapshot(args.bookingId, refreshed);
 }
@@ -494,7 +541,8 @@ export async function clientStartBookingJob(bookingId: string, clientId: string)
   const snap: DocumentSnapshot = await getDoc(ref);
   if (!snap.exists()) throw new Error('Booking not found.');
   const data = snap.data() as Record<string, unknown>;
-  if (data.clientId !== clientId) throw new Error('Only the client for this booking can start the work.');
+  if (data.clientId !== clientId)
+    throw new Error('Only the client for this booking can start the work.');
   if (data.status !== 'check_in_pending') {
     throw new Error('Work can only move into progress after verified check-in has started.');
   }
@@ -558,7 +606,8 @@ export async function clientCompleteBookingJob(
   const snap: DocumentSnapshot = await getDoc(ref);
   if (!snap.exists()) throw new Error('Booking not found.');
   const data = snap.data() as Record<string, unknown>;
-  if (data.clientId !== clientId) throw new Error('Only the client for this booking can complete the work.');
+  if (data.clientId !== clientId)
+    throw new Error('Only the client for this booking can complete the work.');
   if (data.status !== 'in_progress') {
     throw new Error('Work must be in progress before it can be completed.');
   }

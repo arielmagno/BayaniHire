@@ -2,7 +2,10 @@
  * In-chat pings for booking workflow (Firestore messages, type system).
  */
 
+import { Timestamp } from 'firebase/firestore';
 import type { UserProfile } from '../types/matching';
+import type { CheckInEvidence } from '../types/workThread';
+import { logger } from '../utils/logger';
 import {
   clientBeginBookingCheckIn,
   clientCompleteBookingJob,
@@ -11,23 +14,21 @@ import {
   workerRespondToBooking,
   type BookingCompletionPayload,
 } from './bookingAPI';
+import { getOrCreateConversation, sendMessage } from './messagingAPI';
 import { getUserProfile, mergeBookingDatesIntoWorkerBlockedCalendar } from './userAPI';
 import { formatPHP } from './utils';
-import { getOrCreateConversation, sendMessage } from './messagingAPI';
-import { 
+import {
   getWorkThreadByBookingId,
   recordCheckInEvidence,
-  recordWorkStarted,
   recordWorkCompleted,
-  addWorkThreadEvent,
+  recordWorkStarted,
 } from './workThreadAPI';
-import type { CheckInEvidence } from '../types/workThread';
-import { Timestamp } from 'firebase/firestore';
-import { logger } from '../utils/logger';
 
 type Participant = { name: string; photoURL: string; skills: string[] };
 
-function asParticipant(profile: Pick<UserProfile, 'id' | 'name' | 'photoURL' | 'skills'>): Participant {
+function asParticipant(
+  profile: Pick<UserProfile, 'id' | 'name' | 'photoURL' | 'skills'>,
+): Participant {
   return {
     name: profile.name || 'User',
     photoURL: profile.photoURL || '',
@@ -72,10 +73,7 @@ export async function pingClientChatForBookingResponse(args: {
   const msgTrim = (args.workerMessage ?? '').trim();
   const suffix = msgTrim ? ` "${msgTrim.slice(0, 180)}${msgTrim.length > 180 ? '…' : ''}"` : '';
   let text: string;
-  let bookingEvent:
-    | 'booking_confirmed'
-    | 'booking_declined'
-    | 'booking_changes_requested';
+  let bookingEvent: 'booking_confirmed' | 'booking_declined' | 'booking_changes_requested';
   if (args.decision === 'confirmed') {
     text = `✅ ${args.worker.name} accepted the booking${suffix}`;
     bookingEvent = 'booking_confirmed';
@@ -145,7 +143,10 @@ export async function completeWorkerBookingResponse(args: {
   }
 }
 
-export async function clientStartBookingLifecycle(bookingId: string, clientId: string): Promise<void> {
+export async function clientStartBookingLifecycle(
+  bookingId: string,
+  clientId: string,
+): Promise<void> {
   await clientStartBookingJob(bookingId, clientId);
   const booking = await fetchBooking(bookingId);
   if (!booking) return;
@@ -211,9 +212,9 @@ export async function clientVerifiedStartWorkflow(args: {
 
   // Record check-in evidence in work thread
   await recordCheckInEvidence(workThread.id, evidence);
-  logger.info('[VerifiedStart] Check-in evidence recorded', { 
-    workThreadId: workThread.id, 
-    bookingId 
+  logger.info('[VerifiedStart] Check-in evidence recorded', {
+    workThreadId: workThread.id,
+    bookingId,
   });
 
   // Move booking to in_progress
@@ -278,7 +279,7 @@ export async function clientCompleteBookingLifecycle(
 ): Promise<void> {
   const before = await fetchBooking(bookingId);
   if (!before) throw new Error('Booking not found.');
-  
+
   // Complete the booking
   await clientCompleteBookingJob(bookingId, clientId, completion);
 
@@ -286,9 +287,9 @@ export async function clientCompleteBookingLifecycle(
   const workThread = await getWorkThreadByBookingId(bookingId);
   if (workThread) {
     await recordWorkCompleted(workThread.id, clientId);
-    logger.info('[BookingComplete] Work completion recorded in thread', { 
-      workThreadId: workThread.id, 
-      bookingId 
+    logger.info('[BookingComplete] Work completion recorded in thread', {
+      workThreadId: workThread.id,
+      bookingId,
     });
   }
 
@@ -297,7 +298,7 @@ export async function clientCompleteBookingLifecycle(
     getUserProfile(before.workerId),
   ]);
   if (!clientProfile || !workerProfile) return;
-  
+
   // Optionally notify in relationship chat (transitional)
   const convId = await getOrCreateConversation(
     before.clientId,
@@ -305,9 +306,7 @@ export async function clientCompleteBookingLifecycle(
     asParticipant(clientProfile),
     asParticipant(workerProfile),
   );
-  const rehire = completion.wouldRehire
-    ? 'Would hire again.'
-    : 'Would not rehire at this time.';
+  const rehire = completion.wouldRehire ? 'Would hire again.' : 'Would not rehire at this time.';
   const stars = '⭐'.repeat(Math.min(5, Math.max(1, Math.round(completion.rating))));
   const text = `🏁 ${clientProfile.name} completed the work (${formatPHP(before.totalSnapshot)}).\n${stars} ${completion.rating}/5\n${rehire}\n\nView work thread for complete details.`;
   await sendMessage(convId, before.clientId, before.workerId, text, 'system', {
