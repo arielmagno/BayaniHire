@@ -212,7 +212,7 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <a
                     href={bookingToGoogleCalendarUrl({
-                      title: `BayaniHire · ${clientNames[selected.clientId] ?? 'Booking'}`,
+                      title: `HireHero · ${clientNames[selected.clientId] ?? 'Booking'}`,
                       details: `${selected.description}\n\nPayment: ${formatPHP(selected.totalSnapshot)}`,
                       location: selected.location,
                       start: schedule.start,
@@ -230,7 +230,7 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
                     onClick={() => {
                       const { href, filename } = bookingToIcsDownload({
                         uid: `${selected.id}-${schedule.start.getTime()}`,
-                        title: `BayaniHire · ${clientNames[selected.clientId] ?? 'Booking'}`,
+                        title: `HireHero · ${clientNames[selected.clientId] ?? 'Booking'}`,
                         description: `${selected.description}\n\nPayment: ${formatPHP(selected.totalSnapshot)}`,
                         location: selected.location,
                         start: schedule.start,

@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+
 export interface AppRouteState {
   screen: string;
   jobId?: string;
@@ -16,6 +18,8 @@ function safeSegment(value?: string): string | undefined {
 
 export function buildAppPath(route: AppRouteState): string {
   switch (route.screen) {
+    case 'home-dashboard':
+      return '/';
     case 'grid-map':
       return '/discover';
     case 'card-stack':
@@ -65,7 +69,7 @@ export function buildAppPath(route: AppRouteState): string {
     case 'pricing':
       return '/pricing';
     default:
-      return '/discover';
+      return '/';
   }
 }
 
@@ -73,7 +77,9 @@ export function parseAppPath(pathname: string): AppRouteState {
   const path = pathname.replace(/\/+$/, '') || '/';
   const parts = path.split('/').filter(Boolean).map((part) => decodeURIComponent(part));
 
-  if (parts.length === 0) return { screen: 'grid-map' };
+  if (parts.length === 0) return { screen: 'home-dashboard' };
+  // Capacitor / WebView sometimes boots at /index.html instead of /
+  if (parts[0] === 'index.html' || parts[0] === 'home') return { screen: 'home-dashboard' };
   if (parts[0] === 'discover') return { screen: 'grid-map' };
   if (parts[0] === 'swipe') return { screen: 'card-stack' };
   if (parts[0] === 'messages') {
@@ -116,5 +122,35 @@ export function parseAppPath(pathname: string): AppRouteState {
   }
   if (parts[0] === 'pricing') return { screen: 'pricing' };
 
-  return { screen: 'grid-map' };
+  // Unknown paths → new Home lobby (not the old map Discover screen)
+  return { screen: 'home-dashboard' };
+}
+
+const NATIVE_DEEP_LINK =
+  /^\/(messages|jobs|profiles|book|work|settings|invitations|pricing|swipe)(\/|$)/;
+
+function isNativeShell(): boolean {
+  if (import.meta.env.VITE_CAPACITOR === 'true') return true;
+  return typeof window !== 'undefined' && Capacitor.isNativePlatform();
+}
+
+/**
+ * Boot route for the shell. On Capacitor, WebView often restores `/discover`
+ * (old map Home) from persisted session state — always open the new dashboard
+ * unless the user landed on a real deep link.
+ */
+export function resolveBootRoute(pathname: string): AppRouteState {
+  if (isNativeShell()) {
+    const path = pathname.replace(/\/+$/, '') || '/';
+    if (NATIVE_DEEP_LINK.test(path)) {
+      return parseAppPath(pathname);
+    }
+    return { screen: 'home-dashboard' };
+  }
+  return parseAppPath(pathname);
+}
+
+export function isNativeDeepLinkPath(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  return NATIVE_DEEP_LINK.test(path);
 }

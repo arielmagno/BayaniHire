@@ -12,7 +12,7 @@ export interface ReviewRequestModalProps {
   workerId: string;
   workerName: string;
   draftMessage: string;
-  /** After send — open Bayani chat with this thread */
+  /** After send — open the HireHero chat with this thread */
   onOpenExistingChat?: (conversationId: string, otherUserId: string) => void;
 }
 
@@ -178,7 +178,7 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
           <div className="p-5 flex-1 overflow-y-auto space-y-4 bg-white">
             <p className="text-base text-i2 font-body leading-relaxed">
               Piliin ang kliyente kung saan <strong className="text-i0">natapos na</strong> ang booking.
-              Puwede mong baguhin ang text bago ipadala sa Bayani chat.
+              Puwede mong baguhin ang text bago ipadala sa HireHero chat.
             </p>
 
             {loading ? (

@@ -1,6 +1,6 @@
 /**
  * Payment and Subscription Constants
- * BayaniHire - Affordable pricing for Filipino users
+ * HireHero - Affordable pricing for Filipino users
  */
 
 export const SUBSCRIPTION_TIERS = {
@@ -112,12 +112,13 @@ export const PAYMENT_METHODS = {
 
 export type PaymentMethodId = keyof typeof PAYMENT_METHODS;
 
-// PayMongo API Configuration
+// PayMongo API Configuration.
+// Only the PUBLIC key may live in client code. The secret key and webhook
+// signing secret must stay in Cloud Functions env — any VITE_* variable is
+// embedded into the shipped JS bundle and readable by every user.
 export const PAYMONGO_CONFIG = {
   apiUrl: 'https://api.paymongo.com/v1',
   publicKey: import.meta.env.VITE_PAYMONGO_PUBLIC_KEY || '',
-  secretKey: import.meta.env.VITE_PAYMONGO_SECRET_KEY || '', // Server-side only
-  webhookSigningSecret: import.meta.env.VITE_PAYMONGO_WEBHOOK_SECRET || '',
 };
 
 // Referral Rewards

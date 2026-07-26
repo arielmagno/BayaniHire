@@ -37,8 +37,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Map, Marker } from 'pigeon-maps';
-import React, { useEffect, useRef, useState } from 'react';
-import { cn, formatPHP } from '../../lib/utils';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { cn, formatChatTimestamp, formatPHP } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
 import type { Message as CoreMessage, MessageUI } from '../../types/messaging';
 import { JobApplicationModal } from '../modals/JobApplicationModal';
@@ -214,6 +214,19 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showSafetyReminder, setShowSafetyReminder] = useState(messages.length === 0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const latestBookingCardMessageIndex: globalThis.Map<string, number> = useMemo(() => {
+    const latestByBookingId = new globalThis.Map<string, number>();
+    messages.forEach((msg, index) => {
+      if (
+        (msg.sender === 'system' || msg.type === 'system') &&
+        msg.metadata?.bookingId &&
+        msg.metadata?.bookingEvent
+      ) {
+        latestByBookingId.set(msg.metadata.bookingId, index);
+      }
+    });
+    return latestByBookingId;
+  }, [messages]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -387,28 +400,28 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               <Briefcase className="w-4 h-4 text-d60" />
               <span className="font-body font-bold text-sm text-d60">{matchSkill}</span>
             </div>
-            {matchRating && (
+            {matchRating != null && matchRating > 0 ? (
               <div className="flex items-center gap-1">
                 <Star className="w-4 h-4 text-g50 fill-g50" />
                 <span className="font-body font-bold text-sm text-i0">
                   {matchRating.toFixed(1)}
                 </span>
               </div>
-            )}
-            {matchYearsExp && (
+            ) : null}
+            {matchYearsExp != null && matchYearsExp > 0 ? (
               <div className="flex items-center gap-1">
                 <Clock className="w-4 h-4 text-i2" />
                 <span className="font-body font-semibold text-sm text-i1">{matchYearsExp} yrs</span>
               </div>
-            )}
-            {matchHourlyRate && (
+            ) : null}
+            {matchHourlyRate != null && matchHourlyRate > 0 ? (
               <div className="flex items-center gap-1">
                 <span className="font-brand font-extrabold text-sm text-g50">
                   {formatPHP(matchHourlyRate)}
                 </span>
                 <span className="font-body text-xs text-i3">/hr</span>
               </div>
-            )}
+            ) : null}
             {matchPortfolioCount && matchPortfolioCount > 0 && (
               <button
                 onClick={onViewPortfolio}
@@ -533,14 +546,18 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
         <div className="font-body text-sm font-bold text-i3 text-center mb-6">Today</div>
 
         {/* Messages */}
-        {messages.map((msg) => {
+        {messages.map((msg, index) => {
           const isSystem = msg.sender === 'system' || msg.type === 'system';
-          if (
+          const shouldRenderBookingCard =
             isSystem &&
-            msg.metadata?.bookingEvent === 'booking_created' &&
-            msg.metadata?.bookingId &&
-            currentUserId
-          ) {
+            !!msg.metadata?.bookingId &&
+            !!msg.metadata?.bookingEvent &&
+            currentUserId &&
+            latestBookingCardMessageIndex.get(msg.metadata.bookingId) === index &&
+            !['booking_declined', 'booking_changes_requested', 'booking_completed'].includes(
+              msg.metadata.bookingEvent,
+            );
+          if (shouldRenderBookingCard) {
             return (
               <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
                 <BookingChatRequestCard
@@ -634,7 +651,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                         ? 'border-d60/45 bg-d10/80'
                         : ev === 'booking_completed'
                           ? 'border-pos/50 bg-pos-bg'
-                          : 'border-d60/35 bg-gradient-to-br from-d5 via-wh to-d10';
+                          : 'border-d60/35 bg-d5';
             return (
               <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
                 <div
@@ -839,7 +856,9 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                 )}
 
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="font-body text-xs text-i3">{msg.timestamp}</span>
+                  <span className="font-body text-xs text-i3">
+                    {formatChatTimestamp(msg.timestamp)}
+                  </span>
                   {msg.sender === 'me' &&
                     (msg.read ? (
                       <CheckCheck className="w-3.5 h-3.5 text-pos" strokeWidth={2.5} />

@@ -13,6 +13,7 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { motion } from 'framer-motion';
 import { Handshake, RotateCcw, X, Zap } from 'lucide-react';
 import type { FC } from 'react';
+import { SPRING_SNAPPY } from '../../lib/motion';
 
 interface SwipeActionsProps {
   onLike: () => void;
@@ -40,7 +41,12 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
         paddingTop: '24px',
       }}
     >
-      <div className="flex items-center justify-center gap-5">
+      <motion.div
+        className="flex items-center justify-center gap-5"
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ ...SPRING_SNAPPY, delay: 0.05 }}
+      >
         {/* Rewind */}
         {onRewind && (
           <Tooltip.Root>
@@ -74,6 +80,8 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
             <motion.button
               type="button"
               whileTap={{ scale: 0.86 }}
+              whileHover={{ scale: 1.06 }}
+              transition={SPRING_SNAPPY}
               onClick={onPass}
               disabled={disabled}
               aria-label="Pass"
@@ -128,11 +136,13 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
             <motion.button
               type="button"
               whileTap={{ scale: 0.86 }}
+              whileHover={{ scale: 1.06 }}
+              transition={SPRING_SNAPPY}
               onClick={onLike}
               disabled={disabled}
               aria-label="Interested — job match"
               className="w-[64px] h-[64px] rounded-full flex items-center justify-center
-                         bg-gradient-to-br from-a50 to-a60 border-[2.5px] border-a30/60
+                         bg-a50 border-[2.5px] border-a30/60
                          shadow-[0_8px_28px_rgba(255,95,31,.55)]
                          disabled:opacity-40 transition-opacity"
             >
@@ -149,7 +159,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
             </Tooltip.Content>
           </Tooltip.Portal>
         </Tooltip.Root>
-      </div>
+      </motion.div>
     </div>
   </Tooltip.Provider>
 );

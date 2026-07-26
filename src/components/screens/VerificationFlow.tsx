@@ -69,7 +69,7 @@ export const VerificationFlow: React.FC<VerificationFlowProps> = ({
           </div>
           <div className="w-full h-2 bg-d5 rounded-full overflow-hidden">
             <motion.div
-              className="h-full bg-gradient-to-r from-d60 to-d70"
+              className="h-full bg-d60"
               initial={{ width: 0 }}
               animate={{ width: `${progress}%` }}
               transition={{ duration: 0.25 }}
@@ -88,7 +88,7 @@ export const VerificationFlow: React.FC<VerificationFlowProps> = ({
               exit={{ opacity: 0, y: -12 }}
               className="flex flex-col items-center text-center"
             >
-              <div className="w-20 h-20 bg-gradient-to-br from-d60 to-d70 rounded-full flex items-center justify-center mb-5 shadow-lg">
+              <div className="w-20 h-20 bg-d70 rounded-full flex items-center justify-center mb-5 shadow-lg">
                 <Shield className="w-10 h-10 text-wh" />
               </div>
               <h2 className="font-brand font-extrabold text-2xl text-i0 mb-2">
@@ -97,7 +97,7 @@ export const VerificationFlow: React.FC<VerificationFlowProps> = ({
               <p className="text-i2 text-sm leading-relaxed mb-6 max-w-md">
                 Mag-upload ng valid government ID para makita ng komunidad na ikaw ay tunay na user.
                 Ang pangalan sa ID dapat{' '}
-                <strong className="text-i0">eksaktong tumugma</strong> sa buong pangalan sa iyong BayaniHire
+                <strong className="text-i0">eksaktong tumugma</strong> sa buong pangalan sa iyong HireHero
                 profile.
               </p>
               <div className="w-full rounded-2xl border border-d30 bg-d10/80 px-4 py-3 text-left mb-8">

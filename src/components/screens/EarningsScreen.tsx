@@ -108,7 +108,7 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
   return (
     <div className="min-h-screen bg-bg pb-32">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-gradient-to-br from-d60 to-d70">
+      <div className="sticky top-0 z-10 bg-d70">
         <div className="px-5 py-4">
           <div className="flex items-center gap-3 mb-6">
             <button
@@ -345,7 +345,7 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
             <AlertCircle className="w-5 h-5 text-g60 flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-sm text-i1 leading-relaxed">
-                <strong className="font-semibold">Paalala:</strong> Hindi nagpo-process ng bayad ang BayaniHire.
+                <strong className="font-semibold">Paalala:</strong> Hindi nagpo-process ng bayad ang HireHero.
                 Ang halaga ng <strong>nagawang booking</strong> ay ang kasunduan sa trabaho kapag tinapos na — ayusin
                 ninyo ang bayad nang direkta off-app. Kung may job-post payment sa listahan, depende iyan sa usapan
                 (hal. GCash/bangko). Hindi kami bahagi sa hindi pagkakaunawaan sa bayad.

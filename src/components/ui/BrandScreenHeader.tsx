@@ -30,8 +30,8 @@ export function BrandScreenHeader({
   return (
     <div
       className={cn(
-        'flex items-center gap-3 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3.5',
-        dark ? 'bg-gradient-to-b from-d90 to-d80' : 'bg-wh border-b border-line',
+        'flex items-center gap-3 px-4 pt-safe pb-3.5',
+        dark ? 'bg-d90' : 'bg-wh border-b border-line',
         className,
       )}
     >

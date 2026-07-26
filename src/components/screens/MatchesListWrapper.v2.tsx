@@ -14,6 +14,7 @@ import { subscribeToMultipleUsersPresence } from '../../lib/presenceAPI';
 import { getUserProfile } from '../../lib/userAPI';
 import type { UserProfile } from '../../types/matching';
 import type { Conversation, UserPresence } from '../../types/messaging';
+import { ScreenSkeleton } from '../ui';
 import { MatchesListV2 } from './MatchesList.v2';
 
 interface MatchesListWrapperV2Props {
@@ -193,10 +194,6 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
 
         const presence = presenceMap.get(otherUserId);
 
-        // Calculate match quality (simple algorithm based on rating)
-        // Note: Distance would require user's current location
-        const matchQuality = Math.min(100, Math.round(85 + (profile.rating || 0) * 3));
-
         return {
           id: conversation.id, // Use conversationId for navigation
           userId: otherUserId, // Separate userId for profile viewing
@@ -217,7 +214,8 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
           verified: profile.verificationTier || 0,
           isPinned: pinnedMatches.has(otherUserId),
           isArchived: archivedConversations.has(conversation.id),
-          matchQuality: matchQuality >= 80 ? matchQuality : undefined,
+          // Real rating only — shown when the worker actually has reviews.
+          reviewCount: profile.reviewCount || 0,
           hourlyRate: profile.hourlyRate,
           portfolioUpdatedAt: undefined, // TODO: Track portfolio updates
         };
@@ -234,14 +232,7 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
   ]);
 
   if (authLoading || loading || !initialProfilesLoaded) {
-    return (
-      <div className="absolute inset-0 flex items-center justify-center bg-bg">
-        <div className="text-center">
-          <div className="w-12 h-12 border-4 border-d60 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="font-body text-base text-i2">Loading messages...</p>
-        </div>
-      </div>
-    );
+    return <ScreenSkeleton variant="messages" />;
   }
 
   if (error) {

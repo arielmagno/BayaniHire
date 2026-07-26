@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { type FC, useEffect, useState } from 'react';
 import { getApplicationWithJobDetails } from '../../lib/jobInvitationAPI';
-import { cn, formatPHP } from '../../lib/utils';
+import { cn, formatJobBudget } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
 
 interface ApplicationPreviewModalProps {
@@ -172,7 +172,7 @@ export const ApplicationPreviewModal: FC<ApplicationPreviewModalProps> = ({
                     <div>
                       <p className="font-body text-xs text-i3">Pay Rate</p>
                       <p className="font-body font-bold text-sm text-i0">
-                        {formatPHP(job.payRate || 0)}/{job.payPeriod || 'hour'}
+                        {formatJobBudget(job.budget)}
                       </p>
                     </div>
                   </div>
@@ -209,11 +209,11 @@ export const ApplicationPreviewModal: FC<ApplicationPreviewModalProps> = ({
                 </div>
 
                 {/* Requirements */}
-                {job.requirements && job.requirements.length > 0 && (
+                {job.certificationsRequired && job.certificationsRequired.length > 0 && (
                   <div>
                     <h5 className="font-brand font-bold text-sm text-i0 mb-2">Requirements</h5>
                     <ul className="space-y-1">
-                      {job.requirements.map((req, idx) => (
+                      {job.certificationsRequired.map((req, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <span className="w-1.5 h-1.5 bg-d60 rounded-full mt-2 flex-shrink-0" />
                           <span className="font-body text-sm text-i1">{req}</span>

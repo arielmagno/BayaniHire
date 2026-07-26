@@ -116,7 +116,7 @@ export const DailyLimitReached: React.FC<DailyLimitReachedProps> = ({
           </Button>
           
           <p className="text-center text-xs text-gray-500 mt-4">
-            Help us grow! Share BayaniHire with your friends.
+            Help us grow! Share HireHero with your friends.
           </p>
         </motion.div>
       </motion.div>

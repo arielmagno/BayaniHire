@@ -1,5 +1,5 @@
 /**
- * Employer-facing BayaniHire work history on a freelancer profile (Upwork-style list + detail).
+ * Employer-facing HireHero work history on a freelancer profile (Upwork-style list + detail).
  * Data comes from bookingPublicSnapshots — participant-maintained only; walang pangalan ng individual employer.
  */
 
@@ -71,7 +71,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
             Profile · Bookings · Details
           </p>
           <h3 className="truncate font-brand text-2xl font-bold text-i0 leading-tight">
-            BayaniHire booking
+            HireHero booking
           </h3>
         </div>
       </div>
@@ -228,7 +228,7 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
     <div className="pb-10">
       {!visitorUpworkStyle ? (
         <div className="mb-5 rounded-[14px] border-l-4 border-d60 bg-d5 px-4 py-3 shadow-sm">
-          <p className="font-brand text-base font-semibold text-d60">Work History on BayaniHire</p>
+          <p className="font-brand text-base font-semibold text-d60">Work History on HireHero</p>
           <p className="mt-1 font-body text-sm leading-relaxed text-i2">
             Bookings accepted by the worker that are <strong>scheduled</strong>, currently{' '}
             <strong>in progress</strong>, or <strong>completed</strong>.

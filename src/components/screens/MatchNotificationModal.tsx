@@ -14,6 +14,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, MessageCircle, Send, Sparkles, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import type { UserProfile } from '../../types/matching';
 import { cn } from '../../lib/utils';
 import { Confetti } from '../ui/Confetti';
@@ -41,9 +42,11 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
   onViewProfile,
   onKeepSwiping,
 }) => {
+  const { t } = useTranslation();
   const [messageText, setMessageText] = useState('');
   const [sending, setSending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const firstName = matchedUserName.split(' ')[0];
 
   // Focus message input and trigger haptic feedback after mount
   useEffect(() => {
@@ -80,15 +83,15 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
   };
 
   const quickMessages = [
-    `Kumusta ${matchedUserName.split(' ')[0]}! Interesado akong makipag-usap sa iyo.`,
-    'Hi! Gusto ko sanang malaman ang tungkol sa iyong serbisyo.',
-    'Magandang araw! Tuklasin natin kung paano tayo makakatulong sa isa\'t isa.',
+    t('match.quickMsgHi', { name: firstName }),
+    t('match.quickMsgAsk'),
+    t('match.quickMsgCollab'),
   ];
+  const quickLabels = [t('match.quickHi'), t('match.quickAsk'), t('match.quickCollab')];
 
   return (
     <motion.div
-      className="fixed inset-0 z-[1000] flex flex-col items-center justify-between overflow-hidden"
-      style={{ background: 'linear-gradient(160deg, #08574d 0%, #12a898 45%, #0d8073 100%)' }}
+      className="fixed inset-0 z-[1000] flex flex-col items-center justify-between overflow-hidden bg-d70"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, scale: 0.96 }}
@@ -119,7 +122,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
         >
           <Sparkles className="w-4 h-4 text-g50" strokeWidth={2} />
           <span className="font-body font-bold text-sm text-white tracking-wide">
-            Magkatugma kayo!
+            {t('match.badge')}
           </span>
         </motion.div>
 
@@ -130,7 +133,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
           animate={{ y: 0, opacity: 1, scale: 1 }}
           transition={{ delay: 0.25, type: 'spring', stiffness: 350, damping: 20 }}
         >
-          It's a Match!
+          {t('match.title')}
         </motion.h1>
 
         <motion.p
@@ -139,9 +142,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
           animate={{ opacity: 1 }}
           transition={{ delay: 0.45 }}
         >
-          Ikaw at si{' '}
-          <span className="font-bold text-white">{matchedUserName.split(' ')[0]}</span>{' '}
-          ay parehong interesado sa isa't isa!
+          {t('match.subtitle', { name: firstName })}
         </motion.p>
 
         {/* Profile photos — overlapping circles */}
@@ -231,7 +232,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
                   : 'bg-white/15 text-white border-white/30 backdrop-blur-sm',
               )}
             >
-              {i === 0 ? '👋 Kumusta' : i === 1 ? '💬 Tanong' : '🤝 Makipagtulungan'}
+              {quickLabels[i]}
             </button>
           ))}
         </div>
@@ -246,7 +247,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              placeholder={`Mag-message kay ${matchedUserName.split(' ')[0]}...`}
+              placeholder={t('match.messagePlaceholder', { name: firstName })}
               className="flex-1 bg-transparent font-body text-[16px] text-i0 outline-none placeholder:text-i3 min-w-0"
             />
           </div>
@@ -282,7 +283,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
               onClick={onViewProfile}
               className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/30 font-body font-bold text-sm text-white active:scale-[0.98] transition-all"
             >
-              <span>Tingnan ang Profile</span>
+              <span>{t('match.viewProfile')}</span>
               <ArrowRight className="w-4 h-4" strokeWidth={2.5} />
             </button>
           )}
@@ -292,7 +293,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
             onClick={onKeepSwiping}
             className="flex-1 py-3.5 rounded-2xl font-body font-semibold text-sm text-white/70 active:text-white transition-all text-center"
           >
-            Mag-swipe pa
+            {t('match.keepSwiping')}
           </button>
         </div>
       </motion.div>

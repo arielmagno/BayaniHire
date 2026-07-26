@@ -239,7 +239,7 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
               </button>
               <button
                 onClick={onApply}
-                className="flex-1 py-4 px-4 bg-gradient-to-r from-d60 to-d50 text-wh font-body font-extrabold rounded-2xl hover:shadow-lg transition-all shadow-md active:scale-[0.98] text-base"
+                className="flex-1 py-4 px-4 bg-d60 text-wh font-body font-extrabold rounded-2xl hover:shadow-lg transition-all shadow-md active:scale-[0.98] text-base"
               >
                 Apply Filters
               </button>

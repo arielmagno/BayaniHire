@@ -33,6 +33,7 @@ interface QRCheckinProps {
   profile: UserProfile;
   bookingId: string;
   type: 'start' | 'complete';
+  viewerRole?: 'client' | 'worker';
   expectedLocation?: { lat: number; lng: number };
   onSuccess: (checkInData: CheckInData) => void;
   onBack: () => void;
@@ -103,6 +104,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   profile,
   bookingId,
   type,
+  viewerRole = 'client',
   expectedLocation,
   onSuccess,
   onBack,
@@ -239,11 +241,16 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   }, [gpsStatus, proximityVerified, expectedLocation, proximityDistance, qrValue, pin, onSuccess]);
 
   const handlePINCheckIn = () => {
+    if (viewerRole === 'worker') {
+      setShowPIN((prev) => !prev);
+      return;
+    }
     setIsPinModalOpen(true);
   };
 
   const isExpired = timeRemaining <= 0;
   const isNearExpiry = timeRemaining <= 300; // 5 minutes
+  const isWorkerPresenter = viewerRole === 'worker';
 
   return (
     <motion.div
@@ -268,9 +275,19 @@ export const QRCheckin: FC<QRCheckinProps> = ({
         </button>
         <div className="flex-1">
           <h1 className="font-brand font-bold text-white text-[18px] leading-tight">
-            {type === 'start' ? 'Check In to Start' : 'Check In to Complete'}
+            {isWorkerPresenter
+              ? type === 'start'
+                ? 'Worker Check-In Ready'
+                : 'Worker Completion Check-In'
+              : type === 'start'
+                ? 'Check In to Start'
+                : 'Check In to Complete'}
           </h1>
-          <p className="font-body text-white/60 text-sm mt-0.5">Both parties must be present</p>
+          <p className="font-body text-white/60 text-sm mt-0.5">
+            {isWorkerPresenter
+              ? 'Show this QR or PIN to the client to verify your presence'
+              : 'Both parties must be present'}
+          </p>
         </div>
         {profile.verificationTier && (
           <VerificationBadge tier={profile.verificationTier as 1 | 2 | 3 | 4} />
@@ -494,38 +511,47 @@ export const QRCheckin: FC<QRCheckinProps> = ({
       </AnimatePresence>
 
       {/* Primary CTA */}
-      <motion.button
-        whileTap={{ scale: 0.97 }}
-        onClick={phase === 'idle' ? handleScan : undefined}
-        disabled={phase !== 'idle' || isExpired || !gpsStatus.granted}
-        className={cn(
-          'w-[calc(100%-72px)] py-[18px] rounded-[18px] mb-3',
-          'font-brand font-bold text-white text-base',
-          'transition-all duration-300',
-          phase === 'idle' && !isExpired && gpsStatus.granted
-            ? 'bg-gradient-to-r from-[#FF5F1F] to-[#E54D0D] shadow-[0_6px_20px_rgba(255,95,31,.40)] active:scale-[.98]'
-            : phase === 'scanning' || phase === 'validating'
-              ? 'bg-white/10'
-              : phase === 'done'
-                ? 'bg-pos'
-                : 'bg-white/10 opacity-50 cursor-not-allowed',
-        )}
-      >
-        {phase === 'idle' && (
-          <span className="flex items-center justify-center gap-2">
-            <QrCode size={20} strokeWidth={2} />
-            Scan QR Code
-          </span>
-        )}
-        {phase === 'scanning' && '📱 Scanning...'}
-        {phase === 'validating' && '📍 Verifying Location...'}
-        {phase === 'done' && (
-          <span className="flex items-center justify-center gap-2">
-            <CheckCircle2 size={20} strokeWidth={2} />
-            Check-in Complete!
-          </span>
-        )}
-      </motion.button>
+      {isWorkerPresenter ? (
+        <div className="w-[calc(100%-72px)] rounded-[18px] mb-3 border border-white/15 bg-white/10 px-4 py-4 text-center">
+          <p className="font-brand text-base font-bold text-white">Ready for Client Verification</p>
+          <p className="mt-1 font-body text-sm text-white/70">
+            Keep this screen open so the client can scan the QR or ask for your 6-digit PIN.
+          </p>
+        </div>
+      ) : (
+        <motion.button
+          whileTap={{ scale: 0.97 }}
+          onClick={phase === 'idle' ? handleScan : undefined}
+          disabled={phase !== 'idle' || isExpired || !gpsStatus.granted}
+          className={cn(
+            'w-[calc(100%-72px)] py-[18px] rounded-[18px] mb-3',
+            'font-brand font-bold text-white text-base',
+            'transition-all duration-300',
+            phase === 'idle' && !isExpired && gpsStatus.granted
+              ? 'bg-gradient-to-r from-[#FF5F1F] to-[#E54D0D] shadow-[0_6px_20px_rgba(255,95,31,.40)] active:scale-[.98]'
+              : phase === 'scanning' || phase === 'validating'
+                ? 'bg-white/10'
+                : phase === 'done'
+                  ? 'bg-pos'
+                  : 'bg-white/10 opacity-50 cursor-not-allowed',
+          )}
+        >
+          {phase === 'idle' && (
+            <span className="flex items-center justify-center gap-2">
+              <QrCode size={20} strokeWidth={2} />
+              Scan QR Code
+            </span>
+          )}
+          {phase === 'scanning' && '📱 Scanning...'}
+          {phase === 'validating' && '📍 Verifying Location...'}
+          {phase === 'done' && (
+            <span className="flex items-center justify-center gap-2">
+              <CheckCircle2 size={20} strokeWidth={2} />
+              Check-in Complete!
+            </span>
+          )}
+        </motion.button>
+      )}
 
       {/* PIN Backup Button */}
       {phase === 'idle' && !isExpired && (
@@ -534,14 +560,16 @@ export const QRCheckin: FC<QRCheckinProps> = ({
           className="w-[calc(100%-72px)] py-3 min-h-[44px] rounded-xl bg-white/10 border border-white/20 font-body font-semibold text-white text-base hover:bg-white/15 transition-colors flex items-center justify-center gap-2"
         >
           <KeyRound size={16} />
-          {showPIN ? 'Hide PIN' : 'Use PIN Instead'}
+          {isWorkerPresenter ? (showPIN ? 'Hide PIN' : 'Show PIN') : 'Use PIN Instead'}
         </button>
       )}
 
       <p className="font-body text-sm text-white/45 mt-3.5 text-center px-10 leading-relaxed">
-        {proximityVerified
-          ? `Both parties scan to officially ${type === 'start' ? 'begin' : 'complete'} the job.`
-          : `You must be within 300m of the job location to check in.`}
+        {isWorkerPresenter
+          ? 'If scanning fails, tap Show PIN and let the client enter the code on their device.'
+          : proximityVerified
+            ? `Both parties scan to officially ${type === 'start' ? 'begin' : 'complete'} the job.`
+            : `You must be within 300m of the job location to check in.`}
       </p>
 
       {/* Safety Notice */}
@@ -552,24 +580,26 @@ export const QRCheckin: FC<QRCheckinProps> = ({
         </p>
       </div>
 
-      <ClientPinVerifyModal
-        isOpen={isPinModalOpen}
-        onClose={() => setIsPinModalOpen(false)}
-        correctPin={pin}
-        onSuccess={() => {
-          setPhase('done');
-          setTimeout(() => {
-            onSuccess({
-              qrCode: qrValue,
-              pin,
-              timestamp: new Date(),
-              location: gpsStatus.position || { lat: 10.3157, lng: 123.8854 },
-              proximityVerified: true,
-              distance: proximityDistance,
-            });
-          }, 1800);
-        }}
-      />
+      {!isWorkerPresenter ? (
+        <ClientPinVerifyModal
+          isOpen={isPinModalOpen}
+          onClose={() => setIsPinModalOpen(false)}
+          correctPin={pin}
+          onSuccess={() => {
+            setPhase('done');
+            setTimeout(() => {
+              onSuccess({
+                qrCode: qrValue,
+                pin,
+                timestamp: new Date(),
+                location: gpsStatus.position || { lat: 10.3157, lng: 123.8854 },
+                proximityVerified: true,
+                distance: proximityDistance,
+              });
+            }, 1800);
+          }}
+        />
+      ) : null}
     </motion.div>
   );
 };

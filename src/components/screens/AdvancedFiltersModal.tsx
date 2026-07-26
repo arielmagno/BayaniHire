@@ -95,7 +95,7 @@ export const AdvancedFiltersModal: React.FC<AdvancedFiltersModalProps> = ({ isOp
             className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md bg-white rounded-2xl shadow-2xl z-50 max-h-[85vh] overflow-hidden flex flex-col"
           >
             {/* \u2728 REVAMP 2026: Header with Dagat brand color */}
-            <div className="flex items-center justify-between px-6 py-5 bg-gradient-to-r from-d60 to-d50">
+            <div className="flex items-center justify-between px-6 py-5 bg-d60">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
                   <Sliders className="w-5 h-5 text-white" />

@@ -1,7 +1,7 @@
 /**
  * GrabUI.tsx
- * Grab-style UI component library for BayaniHire
- * Preserves BayaniHire branding while adopting Grab's familiar UX patterns
+ * Grab-style UI component library for HireHero
+ * Preserves HireHero branding while adopting Grab's familiar UX patterns
  */
 
 import { ArrowLeft, LucideIcon } from 'lucide-react';

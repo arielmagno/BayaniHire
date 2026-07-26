@@ -107,7 +107,7 @@ export function BookingFinalizeStep(props: BookingFinalizeStepProps) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-d60/40 bg-gradient-to-br from-d5/90 via-wh to-wh p-4">
+      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-d60/40 bg-d5 p-4">
         <CalendarDays className="size-11 text-d70" />
         <div className="min-w-[140px] flex-1">
           <p className="font-body text-sm font-bold uppercase text-i3">Dates</p>
@@ -120,7 +120,7 @@ export function BookingFinalizeStep(props: BookingFinalizeStepProps) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-a50/35 bg-gradient-to-r from-a10 via-wh to-g10 p-5 shadow-sm ring-2 ring-wh">
+      <div className="rounded-2xl border border-a50/35 bg-a10 p-5 shadow-sm ring-2 ring-wh">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">Estimated total</p>

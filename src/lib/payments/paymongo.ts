@@ -74,7 +74,7 @@ export async function createPaymentIntent(
           amount, // in centavos
           currency: 'PHP',
           description,
-          statement_descriptor: 'BayaniHire',
+          statement_descriptor: 'HireHero',
           metadata: {
             app: 'bayanihire',
             ...metadata,
@@ -225,7 +225,7 @@ export async function purchaseBoost(
     // Step 1: Create payment intent
     const paymentIntent = await createPaymentIntent(
       BOOST_PRICING.singleBoost.priceCentavos,
-      'BayaniHire Profile Boost - 1 Hour',
+      'HireHero Profile Boost - 1 Hour',
       { userId, productType: 'boost' }
     );
 

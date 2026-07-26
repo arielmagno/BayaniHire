@@ -206,7 +206,10 @@ export async function canReviewJob(
       return { canReview: false, reason: 'Job not found' };
     }
 
-    if (job.status !== 'completed') {
+    // Jobs are reviewable once work concluded: 'filled' in the current model,
+    // plus legacy records that stored 'completed' directly.
+    const concludedStatuses: string[] = ['filled', 'completed'];
+    if (!concludedStatuses.includes(job.status)) {
       return { canReview: false, reason: 'Job not completed yet' };
     }
 

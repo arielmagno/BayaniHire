@@ -2,7 +2,11 @@ import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import React from 'react';
 
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps
+  extends Omit<
+    React.ButtonHTMLAttributes<HTMLButtonElement>,
+    'onAnimationStart' | 'onDrag' | 'onDragStart' | 'onDragEnd'
+  > {
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'soft' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;

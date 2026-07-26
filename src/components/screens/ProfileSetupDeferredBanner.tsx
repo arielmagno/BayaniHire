@@ -15,7 +15,7 @@ export const ProfileSetupDeferredBanner: FC<ProfileSetupDeferredBannerProps> = (
     <button
       type="button"
       onClick={onPress}
-      className={`w-full text-left px-4 py-3 bg-gradient-to-r from-a10 to-g10 border-b border-a30/40 flex items-center gap-2 active:opacity-90 ${className}`}
+      className={`w-full text-left px-4 py-3 bg-a10 border-b border-a30/40 flex items-center gap-2 active:opacity-90 ${className}`}
     >
       <span className="font-body font-bold text-xs text-i0 flex-1 leading-snug">
         Incomplete profile — tapusin ang setup para sa message, booking, at post.

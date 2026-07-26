@@ -59,7 +59,7 @@ function notificationGroupKey(notification: InAppNotification): string {
 }
 
 function deriveActorName(notification: InAppNotification): string {
-  return notification.metadata.senderName?.trim() || 'BayaniHire';
+  return notification.metadata.senderName?.trim() || 'HireHero';
 }
 
 function derivePreviewText(notification: InAppNotification): string {

@@ -391,7 +391,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             ) : (
               <>
                 <div className="absolute -top-16 -right-16 w-48 h-48 bg-wh/10 rounded-full blur-2xl pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-br from-[#042E29] to-[#12A898]" />
+                <div className="absolute inset-0 bg-d80" />
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="relative z-10 w-20 h-20 rounded-full border border-white/20 bg-white/10 backdrop-blur-md flex items-center justify-center shadow-lg">
                     <span className="font-brand font-bold text-2xl text-white">
@@ -530,7 +530,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               {/* Ambient glows */}
               <div className="absolute -top-32 -right-32 w-96 h-96 bg-wh/10 rounded-full blur-3xl pointer-events-none" />
               <div className="absolute -bottom-32 -left-32 w-[30rem] h-[30rem] bg-d80/40 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-br from-[#042E29] via-[#08574D] to-[#12A898]" />
+              <div className="absolute inset-0 bg-d80" />
               {/* Glassmorphism initials */}
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="relative z-10 w-32 h-32 rounded-full border-2 border-white/30 bg-white/10 backdrop-blur-md flex items-center justify-center shadow-2xl ring-1 ring-white/10">
@@ -1031,7 +1031,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                     <div className="rounded-2xl border border-line bg-wh p-5 shadow-sm">
                       <h3 className="font-brand text-lg font-bold text-i0 mb-3 flex items-center gap-2">
                         <Sparkles className="h-5 w-5 shrink-0 text-a50" aria-hidden />
-                        Service Offerings
+                        Skill Offerings
                       </h3>
                       {skillOfferingsLoading ? (
                         <p className="font-body text-base text-i2">Loading...</p>
@@ -1061,7 +1061,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                                       profile.id === skillInterestViewer.userId
                                     }
                                     onClick={() => void handleRecordSkillInterest(o.id)}
-                                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-a50 to-a60 px-4 py-2 font-body text-sm font-bold text-wh shadow-sm disabled:pointer-events-none disabled:opacity-55"
+                                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-a50 px-4 py-2 font-body text-sm font-bold text-wh shadow-sm disabled:pointer-events-none disabled:opacity-55"
                                   >
                                     <Heart
                                       className={`h-4 w-4 shrink-0 ${hirerInterestByOfferingId[o.id] ? 'fill-wh' : ''}`}

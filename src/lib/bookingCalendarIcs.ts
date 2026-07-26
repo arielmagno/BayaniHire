@@ -57,7 +57,7 @@ export function bookingToIcsDownload(args: {
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'CALSCALE:GREGORIAN',
-    'PRODID:-//BayaniHire//Booking//EN',
+    'PRODID:-//HireHero//Booking//EN',
     'BEGIN:VEVENT',
     `UID:${escapeIcsText(args.uid)}`,
     `DTSTAMP:${toUtc(new Date())}`,

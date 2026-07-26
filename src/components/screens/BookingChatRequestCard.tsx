@@ -184,12 +184,12 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
       });
   const clientDisplayName = clientName.trim() || (viewerIsClient ? 'You' : 'Client');
 
-  const calTitle = `BayaniHire · ${viewerIsWorker ? clientName || 'Booking' : 'Work'}`;
+  const calTitle = `HireHero · ${viewerIsWorker ? clientName || 'Booking' : 'Work'}`;
   const calDetails = `${booking.description}\n\nPayment: ${formatPHP(booking.totalSnapshot)}`;
 
   return (
     <div className="w-full max-w-md overflow-hidden rounded-2xl border-2 border-d60/35 bg-wh shadow-md">
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-gradient-to-r from-d5 to-wh px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-d5 px-4 py-3">
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-d60/15">
             <Briefcase className="size-4 text-d70" aria-hidden />
@@ -347,7 +347,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
 
       {/* Enhanced worker status banners */}
       {!pending && viewerIsWorker && booking.status === 'confirmed' && !booking.jobStartedAt ? (
-        <div className="mx-4 mb-3 rounded-2xl border-2 border-d60/40 bg-gradient-to-br from-d5 to-d10 px-4 py-4 shadow-sm">
+        <div className="mx-4 mb-3 rounded-2xl border-2 border-d60/40 bg-d5 px-4 py-4 shadow-sm">
           <div className="flex items-start gap-3">
             <div className="flex-shrink-0 w-10 h-10 bg-d60 rounded-xl flex items-center justify-center">
               <Clock className="w-5 h-5 text-wh" />
@@ -364,7 +364,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
       ) : null}
 
       {!pending && viewerIsWorker && booking.status === 'check_in_pending' ? (
-        <div className="mx-4 mb-3 rounded-2xl border-2 border-a50/40 bg-gradient-to-br from-a10 to-a10/50 px-4 py-4 shadow-sm">
+        <div className="mx-4 mb-3 rounded-2xl border-2 border-a50/40 bg-a10 px-4 py-4 shadow-sm">
           <div className="flex items-start gap-3">
             <div className="flex-shrink-0 w-10 h-10 bg-a50 rounded-xl flex items-center justify-center animate-pulse">
               <QrCode className="w-5 h-5 text-wh" />
@@ -375,6 +375,25 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                 The client has initiated verified start. Scan their QR code or use PIN to begin
                 work.
               </p>
+              {onOpenVerifiedStart ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setError(null);
+                    setBusy(true);
+                    void Promise.resolve(onOpenVerifiedStart(booking))
+                      .catch((e) =>
+                        setError(e instanceof Error ? e.message : 'Could not open check-in.'),
+                      )
+                      .finally(() => setBusy(false));
+                  }}
+                  className="mt-3 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-a50 px-4 py-2.5 font-body text-sm font-bold text-wh shadow-md disabled:opacity-50 hover:bg-a60 transition-colors"
+                >
+                  {busy ? <Loader2 className="size-4 animate-spin" /> : <QrCode className="size-4" />}
+                  Open QR / PIN
+                </button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -536,7 +555,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
 
       {/* Enhanced client Start Work section */}
       {!pending && viewerIsClient && booking.status === 'confirmed' ? (
-        <div className="border-t border-line bg-gradient-to-b from-bg to-a10/20 px-4 py-5">
+        <div className="border-t border-line bg-bg px-4 py-5">
           <div className="mb-3 flex items-start gap-2 bg-wh rounded-xl px-3 py-2.5 border border-d30">
             <Zap className="w-4 h-4 text-a50 flex-shrink-0 mt-0.5" />
             <p className="font-body text-xs text-i1 leading-relaxed">
@@ -555,7 +574,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                 .catch((e) => setError(e instanceof Error ? e.message : 'Could not save changes.'))
                 .finally(() => setBusy(false));
             }}
-            className="flex w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-a50 to-a60 py-4 font-brand text-base font-bold text-wh shadow-lg disabled:opacity-50 hover:shadow-xl transition-all active:scale-[0.98]"
+            className="flex w-full items-center justify-center gap-3 rounded-2xl bg-a50 py-4 font-brand text-base font-bold text-wh shadow-lg disabled:opacity-50 hover:shadow-xl transition-all active:scale-[0.98]"
           >
             {busy ? <Loader2 className="size-6 animate-spin" /> : <QrCode className="size-6" />}
             Start Work – QR Verification
@@ -567,7 +586,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
       ) : null}
 
       {!pending && viewerIsClient && booking.status === 'check_in_pending' ? (
-        <div className="border-t border-line bg-gradient-to-b from-bg to-a10/20 px-4 py-5">
+        <div className="border-t border-line bg-bg px-4 py-5">
           <div className="mb-3 rounded-xl bg-a50/15 border-2 border-a50/30 px-4 py-3">
             <div className="flex items-center gap-2 mb-1">
               <div className="w-8 h-8 bg-a50 rounded-lg flex items-center justify-center animate-pulse">
@@ -600,7 +619,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
 
       {/* Work in progress success banner */}
       {!pending && booking.status === 'in_progress' && booking.jobStartedAt ? (
-        <div className="mx-4 mb-3 rounded-2xl border-2 border-pos/40 bg-gradient-to-br from-pos/10 to-pos/5 px-4 py-4 shadow-sm">
+        <div className="mx-4 mb-3 rounded-2xl border-2 border-pos/40 bg-pos-bg px-4 py-4 shadow-sm">
           <div className="flex items-start gap-3">
             <div className="flex-shrink-0 w-10 h-10 bg-pos rounded-xl flex items-center justify-center">
               <CheckCircle2 className="w-5 h-5 text-wh" />

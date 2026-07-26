@@ -2,11 +2,17 @@ import { Briefcase, ChevronRight } from 'lucide-react';
 import React from 'react';
 import { cn, formatPHP } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
-import type { JobInvitationEvent } from '../../types/messaging';
+
+export interface JobInvitationCardData {
+  /** Job posts included in the invitation (up to 3) */
+  jobPostIds: string[];
+  /** Current invitation status */
+  status: 'pending' | 'applied' | 'accepted' | 'rejected' | 'expired';
+}
 
 interface JobInvitationCardProps {
   /** Job invitation event metadata */
-  invitation: JobInvitationEvent;
+  invitation: JobInvitationCardData;
   /** List of job posts (to show titles and details) */
   jobPosts?: JobPosting[];
   /** View job post details */

@@ -7,12 +7,27 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { Language } from '../locales/translations';
+
+export type { Language };
 
 // ============================================================
 // Settings Store
 // ============================================================
 
-export type Language = 'en' | 'tl' | 'ceb';
+/** Legacy language prefs ('ceb', old 'appLanguage' localStorage key) map to Filipino. */
+function normalizeLanguage(value: unknown): Language {
+  return value === 'en' ? 'en' : 'tl';
+}
+
+function readLegacyLanguage(): Language | null {
+  try {
+    const legacy = localStorage.getItem('appLanguage');
+    return legacy ? normalizeLanguage(legacy) : null;
+  } catch {
+    return null;
+  }
+}
 
 interface SettingsState {
   // Language & Localization
@@ -40,8 +55,8 @@ interface SettingsState {
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
-      // Defaults
-      language: 'en',
+      // Defaults (legacy 'appLanguage' preference wins on first load)
+      language: readLegacyLanguage() ?? 'en',
       reduceMotion: false,
       highContrast: false,
       fontSize: 'normal',
@@ -49,7 +64,7 @@ export const useSettingsStore = create<SettingsState>()(
       soundEnabled: true,
 
       // Actions
-      setLanguage: (language) => set({ language }),
+      setLanguage: (language) => set({ language: normalizeLanguage(language) }),
       setReduceMotion: (reduceMotion) => set({ reduceMotion }),
       setHighContrast: (highContrast) => set({ highContrast }),
       setFontSize: (fontSize) => set({ fontSize }),
@@ -58,6 +73,11 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'bayanihire-settings', // localStorage key
+      version: 1,
+      migrate: (persisted) => {
+        const state = persisted as Partial<SettingsState>;
+        return { ...state, language: normalizeLanguage(state.language) } as SettingsState;
+      },
     },
   ),
 );

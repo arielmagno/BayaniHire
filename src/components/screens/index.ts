@@ -95,7 +95,6 @@ export { ApplicationsTab } from './ApplicationsTab';
 export { DashboardTab } from './DashboardTab';
 export { EditJobScreen } from './EditJobScreen';
 export { EditJobScreenWrapper } from './EditJobScreenWrapper';
-export { JobDetailScreen } from './JobDetailScreen';
 export { JobDetailScreenV2 } from './JobDetailScreen.v2';
 export { JobDetailScreenWrapper } from './JobDetailScreenWrapper';
 export { PostJobScreen } from './PostJobScreen.v2';

@@ -1,13 +1,13 @@
 /**
  * Referral System Utilities (Phase 2.4 - Revamp 2026)
  *
- * Human-readable referral codes: BAYANI-[NAME][NN]
- * Example: BAYANI-ROLLY47, BAYANI-MARIA23
+ * Human-readable referral codes: HERO-[NAME][NN]
+ * Example: HERO-ROLLY47, HERO-MARIA23
  */
 
 /**
  * Generate a human-readable referral code from user's name
- * Format: BAYANI-[NAME][NN] where NAME is cleaned and NN is random 2-digit number
+ * Format: HERO-[NAME][NN] where NAME is cleaned and NN is random 2-digit number
  */
 export function generateReferralCode(name: string): string {
   // Clean name: remove non-alphabetic characters, convert to uppercase
@@ -19,15 +19,16 @@ export function generateReferralCode(name: string): string {
   // Generate random 2-digit number (10-99)
   const randomNum = Math.floor(Math.random() * 90) + 10;
 
-  return `BAYANI-${cleanedName}${randomNum}`;
+  return `HERO-${cleanedName}${randomNum}`;
 }
 
 /**
- * Validate referral code format
+ * Validate referral code format.
+ * Accepts both the current HERO- prefix and the legacy BAYANI- prefix so
+ * codes issued before the rebrand keep working.
  */
 export function isValidReferralCode(code: string): boolean {
-  // Format: BAYANI-[LETTERS][2DIGITS]
-  const pattern = /^BAYANI-[A-Z]{1,10}\d{2}$/;
+  const pattern = /^(HERO|BAYANI)-[A-Z]{1,10}\d{2}$/;
   return pattern.test(code);
 }
 
@@ -38,7 +39,7 @@ export function shareReferralCode(
   code: string,
   platform: 'viber' | 'facebook' | 'whatsapp' | 'sms',
 ): void {
-  const message = `Samahan mo ako sa BayaniHire! Use my referral code ${code} at makakuha ng ₱20 free credits. Download: https://bayanihire.ph/app`;
+  const message = `Samahan mo ako sa HireHero! Use my referral code ${code} at makakuha ng ₱20 free credits. Download: https://bayanihire.ph/app`;
   const encodedMessage = encodeURIComponent(message);
 
   let url: string;
@@ -67,7 +68,7 @@ export function shareReferralCode(
 
   // Open share dialog
   if (typeof window !== 'undefined') {
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 }
 

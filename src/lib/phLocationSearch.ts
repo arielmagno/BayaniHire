@@ -107,7 +107,7 @@ export async function reverseGeocodePhilippines(lat: number, lng: number): Promi
     const res = await fetch(nomUrl, {
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'BayaniHire/1.0 (+https://github.com/bayanihire)',
+        'User-Agent': 'HireHero/1.0 (+https://github.com/bayanihire)',
       },
     });
     if (!res.ok) return null;

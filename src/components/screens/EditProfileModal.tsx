@@ -144,9 +144,13 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
         (entry) =>
           entry &&
           entry.name?.trim() &&
-          typeof entry.rate === 'number' &&
-          entry.rate > 0 &&
-          (entry.rateUnit === 'hr' || entry.rateUnit === 'day' || entry.rateUnit === 'project'),
+          (entry.rateUnit === 'negotiable'
+            ? true
+            : typeof entry.rate === 'number' &&
+              entry.rate > 0 &&
+              (entry.rateUnit === 'hr' ||
+                entry.rateUnit === 'day' ||
+                entry.rateUnit === 'project')),
       );
 
       if (rows && rows.length > 0) {
@@ -655,7 +659,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                   {/* Sliding active highlight background */}
                   <div className="absolute inset-y-1 left-1 right-1 pointer-events-none flex" aria-hidden>
                     <motion.div
-                      className="h-full bg-gradient-to-r from-d60 to-d50 rounded-full shadow-md"
+                      className="h-full bg-d60 rounded-full shadow-md"
                       style={{ width: '50%' }}
                       initial={false}
                       animate={{ x: `${(profileType === 'worker' ? 0 : 1) * 100}%` }}
@@ -900,17 +904,25 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                                 {entry.name}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                <span className="rounded-full bg-d70 px-2.5 py-1 text-xs font-bold text-wh">
-                                  PHP {entry.rate > 0 ? entry.rate.toLocaleString() : '0'}
-                                </span>
-                                <span className="rounded-full border border-line/70 bg-bg px-2.5 py-1 text-xs font-medium text-i2">
-                                  per{' '}
-                                  {entry.rateUnit === 'hr'
-                                    ? 'hour'
-                                    : entry.rateUnit === 'day'
-                                      ? 'day'
-                                      : 'project'}
-                                </span>
+                                {entry.rateUnit === 'negotiable' ? (
+                                  <span className="rounded-full bg-g50 px-2.5 py-1 text-xs font-bold text-wh">
+                                    Negotiable
+                                  </span>
+                                ) : (
+                                  <>
+                                    <span className="rounded-full bg-d70 px-2.5 py-1 text-xs font-bold text-wh">
+                                      PHP {entry.rate > 0 ? entry.rate.toLocaleString() : '0'}
+                                    </span>
+                                    <span className="rounded-full border border-line/70 bg-bg px-2.5 py-1 text-xs font-medium text-i2">
+                                      per{' '}
+                                      {entry.rateUnit === 'hr'
+                                        ? 'hour'
+                                        : entry.rateUnit === 'day'
+                                          ? 'day'
+                                          : 'project'}
+                                    </span>
+                                  </>
+                                )}
                                 <span className="rounded-full border border-line/70 bg-bg px-2.5 py-1 text-xs font-medium text-i2">
                                   {entry.yearsOfExperience || 0} years
                                 </span>
@@ -972,11 +984,12 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                                   <label className="mb-1.5 block text-sm font-bold uppercase tracking-wide text-i2">
                                     Unit
                                   </label>
-                                  <div className="grid grid-cols-3 gap-2 rounded-2xl bg-bg/70 p-1">
+                                  <div className="grid grid-cols-2 gap-2 rounded-2xl bg-bg/70 p-1">
                                     {([
-                                      ['hr', 'Hour'],
-                                      ['day', 'Day'],
-                                      ['project', 'Project'],
+                                      ['day', 'Per day'],
+                                      ['hr', 'Per hour'],
+                                      ['project', 'Per project'],
+                                      ['negotiable', 'Negotiable'],
                                     ] as const).map(([unit, label]) => (
                                       <button
                                         key={unit}
@@ -1370,12 +1383,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           <div className="absolute z-20 mt-1 w-full max-h-52 overflow-auto rounded-2xl border border-line bg-wh shadow-lg">
                             {meetupSuggestions.map((hit, idx) => (
                               <button
-                                key={`${hit.place_id}-${idx}`}
+                                key={`${hit.lat}-${hit.lng}-${idx}`}
                                 type="button"
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => {
-                                  const displayName = hit.display_name || hit.name || 'Unknown';
-                                  handleChange('contactAddress', displayName);
+                                  handleChange('contactAddress', hit.displayName || 'Unknown');
                                   setMeetupFieldFocused(false);
                                   setMeetupSuggestions([]);
                                 }}
@@ -1384,10 +1396,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-d60" />
                                 <div className="min-w-0">
                                   <p className="font-body text-sm font-semibold text-i0 leading-snug">
-                                    {hit.name || 'Unknown'}
+                                    {hit.displayName.split(',')[0] || 'Unknown'}
                                   </p>
                                   <p className="mt-0.5 font-body text-xs text-i2 leading-snug">
-                                    {hit.display_name || 'No address'}
+                                    {hit.displayName || 'No address'}
                                   </p>
                                 </div>
                               </button>
@@ -1414,7 +1426,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                 type="button"
                 onClick={() => void handleSave()}
                 disabled={isSaving}
-                className="flex-1 h-12 bg-gradient-to-r from-d60 to-d50 text-wh font-brand font-bold text-base rounded-2xl hover:shadow-lg transition-all flex items-center justify-center gap-2 active:scale-[0.98] shadow-md disabled:opacity-50 cursor-pointer"
+                className="flex-1 h-12 bg-d60 text-wh font-brand font-bold text-base rounded-2xl hover:shadow-lg transition-all flex items-center justify-center gap-2 active:scale-[0.98] shadow-md disabled:opacity-50 cursor-pointer"
               >
                 {isSaving ? (
                   <>

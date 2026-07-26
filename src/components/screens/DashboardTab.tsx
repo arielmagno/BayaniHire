@@ -1,7 +1,7 @@
 /**
  * DashboardTab - Profile Overview
  *
- * Quick actions and summary stats (BayaniHire Brand 2026)
+ * Quick actions and summary stats (HireHero Brand 2026)
  */
 
 import { motion } from 'framer-motion';
@@ -15,6 +15,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import React, { useRef } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { formatPHP } from '../../lib/utils';
 import { JobApplication, JobPosting } from '../../types/matching';
 
@@ -83,6 +84,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   sentInvitationsSummary,
   myJobsSection,
 }) => {
+  const { t } = useTranslation();
   const isFreelancer = mode === 'freelancer';
   const myJobsRef = useRef<HTMLDivElement>(null);
 
@@ -113,20 +115,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               onViewAllJobs();
             }
           }}
-          className="flex min-h-[80px] flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-d60 to-d50 p-4 text-wh shadow-lg"
+          className="flex min-h-[80px] flex-col items-center justify-center gap-2 rounded-2xl bg-d60 p-4 text-wh shadow-lg"
         >
           <Briefcase className="w-7 h-7" />
-          <span className="font-brand text-sm font-bold">My Jobs</span>
+          <span className="font-brand text-sm font-bold">{t('dash.myJobs')}</span>
         </motion.button>
 
         <motion.button
           type="button"
           whileTap={{ scale: 0.95 }}
           onClick={onViewMessages}
-          className="relative flex min-h-[80px] flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-a50 to-a60 p-4 text-wh shadow-lg"
+          className="relative flex min-h-[80px] flex-col items-center justify-center gap-2 rounded-2xl bg-a50 p-4 text-wh shadow-lg"
         >
           <MessageSquare className="w-7 h-7" />
-          <span className="font-brand text-sm font-bold">Messages</span>
+          <span className="font-brand text-sm font-bold">{t('dash.messages')}</span>
           {unreadCount > 0 ? (
             <div className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-wh">
               <span className="text-xs font-bold text-a50">{unreadCount > 9 ? '9+' : unreadCount}</span>
@@ -140,10 +142,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           type="button"
           whileTap={{ scale: 0.97 }}
           onClick={() => freelancerNextBooking.onOpen()}
-          className="flex w-full min-h-[64px] flex-col items-start justify-center gap-1 rounded-2xl border-2 border-pos/40 bg-pos-bg px-4 py-3 text-left shadow-md"
+          className="flex w-full min-h-[64px] flex-col items-start justify-center gap-1 rounded-2xl border-2 border-pos bg-pos-bg px-4 py-3 text-left shadow-md"
         >
-          <span className="rounded-full bg-pos/15 px-2 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-pos">
-            {freelancerNextBooking.kind === 'incoming' ? 'Action needed' : 'In progress'}
+          <span className="rounded-full bg-pos px-2 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-wh">
+            {freelancerNextBooking.kind === 'incoming'
+              ? t('dash.actionNeeded')
+              : t('dash.inProgress')}
           </span>
           <span className="font-brand text-base font-extrabold text-i0">{freelancerNextBooking.title}</span>
           <span className="font-body text-sm leading-snug text-i2">{freelancerNextBooking.subtitle}</span>
@@ -155,18 +159,18 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           type="button"
           whileTap={{ scale: 0.98 }}
           onClick={skillInterestInbox.onOpen}
-          className="flex w-full min-h-[72px] items-center justify-between gap-3 rounded-2xl border-2 border-a50/35 bg-gradient-to-r from-a10 to-wh px-4 py-3 text-left shadow-md"
+          className="flex w-full min-h-[72px] items-center justify-between gap-3 rounded-2xl border border-a20 bg-a10 px-4 py-3 text-left shadow-sm"
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-a50/20 text-a50">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-a50 text-wh">
               <Heart className="size-6" aria-hidden />
             </div>
             <div className="min-w-0">
-              <p className="font-brand text-base font-extrabold text-i0">Clients interested in your skills and services</p>
+              <p className="font-brand text-base font-extrabold text-i0">{t('dash.clientsInterested')}</p>
               <p className="font-body text-sm text-i2">
                 {skillInterestInbox.count > 0
-                  ? `${skillInterestInbox.count} client${skillInterestInbox.count === 1 ? '' : 's'} interested`
-                  : 'View inquiries'}
+                  ? t('dash.clientsInterestedCount', { count: skillInterestInbox.count })
+                  : t('dash.viewInquiries')}
               </p>
             </div>
           </div>
@@ -187,61 +191,52 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <div className="rounded-2xl border-2 border-line bg-wh p-5 shadow-md">
               <h3 className="mb-4 flex items-center gap-2 font-brand text-lg font-extrabold text-i0">
                 <TrendingUp className="w-5 h-5 text-d60" />
-                Monthly Performance
+                {t('dash.monthlyPerformance')}
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="mb-1 font-body text-sm text-i2">Jobs Applied</p>
+                  <p className="mb-1 font-body text-sm text-i2">{t('dash.jobsApplied')}</p>
                   <p className="font-brand text-2xl font-extrabold text-d60">{monthlyStats.jobsApplied || 0}</p>
                 </div>
                 <div>
-                  <p className="mb-1 font-body text-sm text-i2">Hired</p>
+                  <p className="mb-1 font-body text-sm text-i2">{t('dash.hired')}</p>
                   <p className="font-brand text-2xl font-extrabold text-pos">{monthlyStats.hired || 0}</p>
                 </div>
                 <div>
-                  <p className="mb-1 font-body text-sm text-i2">Success Rate</p>
-                  <p className="font-brand text-2xl font-extrabold text-g50">{monthlyStats.successRate || 0}%</p>
+                  <p className="mb-1 font-body text-sm text-i2">{t('dash.successRate')}</p>
+                  <p className="font-brand text-2xl font-extrabold text-g60">{monthlyStats.successRate || 0}%</p>
                 </div>
                 <div>
-                  <p className="mb-1 font-body text-sm text-i2">Total Earned</p>
-                  <p className="font-brand text-2xl font-extrabold text-g50">{formatPHP(monthlyStats.totalEarned || 0)}</p>
+                  <p className="mb-1 font-body text-sm text-i2">{t('dash.totalEarned')}</p>
+                  <p className="font-brand text-2xl font-extrabold text-g60">{formatPHP(monthlyStats.totalEarned || 0)}</p>
                 </div>
               </div>
             </div>
           )}
 
-          <div className="rounded-2xl border-2 border-a50/25 bg-gradient-to-br from-a10 to-g10 p-5">
+          <div className="rounded-2xl border border-a20 bg-a10 p-5">
             <h3 className="mb-3 flex items-center gap-2 font-brand text-lg font-extrabold text-i0">
               <Briefcase className="w-5 h-5 text-a50" />
-              Tips to Get Hired Faster
+              {t('dash.tipsHired')}
             </h3>
             <ul className="space-y-3">
-              <li>
-                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
-                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-pos" />
-                  <span className="font-body text-sm text-i1 flex-1">
-                    Add 2 portfolio photos → <strong className="text-pos">+40% hire rate</strong>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
-                </button>
+              <li className="flex items-start gap-3">
+                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-pos" />
+                <span className="font-body text-sm text-i1 flex-1">
+                  {t('dash.tipPortfolio')} → <strong className="text-pos">{t('dash.tipPortfolioGain')}</strong>
+                </span>
               </li>
-              <li>
-                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
-                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-d60" />
-                  <span className="font-body text-sm text-i1 flex-1">
-                    Complete your ID verification → <strong className="text-d60">+60% visibility</strong>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
-                </button>
+              <li className="flex items-start gap-3">
+                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-d60" />
+                <span className="font-body text-sm text-i1 flex-1">
+                  {t('dash.tipVerify')} → <strong className="text-d60">{t('dash.tipVerifyGain')}</strong>
+                </span>
               </li>
-              <li>
-                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
-                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-g50" />
-                  <span className="font-body text-sm text-i1 flex-1">
-                    Reply within 1 hour → <strong className="text-g50">2× more bookings</strong>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
-                </button>
+              <li className="flex items-start gap-3">
+                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-g60" />
+                <span className="font-body text-sm text-i1 flex-1">
+                  {t('dash.tipReply')} → <strong className="text-g60">{t('dash.tipReplyGain')}</strong>
+                </span>
               </li>
             </ul>
           </div>
@@ -257,20 +252,23 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               type="button"
               whileTap={{ scale: 0.97 }}
               onClick={sentInvitationsSummary.onOpen}
-              className="flex w-full min-h-[72px] items-center justify-between gap-3 rounded-2xl border-2 border-a50/30 bg-gradient-to-r from-a10 to-wh px-4 py-3 text-left shadow-md"
+              className="flex w-full min-h-[72px] items-center justify-between gap-3 rounded-2xl border border-a20 bg-a10 px-4 py-3 text-left shadow-sm"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3">
-                <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-a50/20 text-a50">
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-a50 text-wh">
                   <Heart className="size-6" aria-hidden />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-brand text-base font-extrabold text-i0">Sent Invitations</p>
+                  <p className="font-brand text-base font-extrabold text-i0">{t('inv.title')}</p>
                   <p className="font-body text-sm text-i2">
                     {sentInvitationsSummary.pending > 0
-                      ? `${sentInvitationsSummary.pending} waiting, ${sentInvitationsSummary.accepted} accepted`
+                      ? t('dash.invWaiting', {
+                          pending: sentInvitationsSummary.pending,
+                          accepted: sentInvitationsSummary.accepted,
+                        })
                       : sentInvitationsSummary.total > 0
-                        ? `${sentInvitationsSummary.total} invite${sentInvitationsSummary.total === 1 ? '' : 's'} sent`
-                        : 'Track workers you invited to your jobs'}
+                        ? t('dash.invSent', { count: sentInvitationsSummary.total })
+                        : t('dash.invTrack')}
                   </p>
                 </div>
               </div>
@@ -282,61 +280,54 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <div className="rounded-2xl border-2 border-line bg-wh p-5 shadow-md">
               <h3 className="mb-4 flex items-center gap-2 font-brand text-lg font-extrabold text-i0">
                 <TrendingUp className="w-5 h-5 text-d60" />
-                Monthly Hiring Activity
+                {t('dash.monthlyHiring')}
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="mb-1 font-body text-sm text-i2">Jobs Posted</p>
+                  <p className="mb-1 font-body text-sm text-i2">{t('dash.jobsPosted')}</p>
                   <p className="font-brand text-2xl font-extrabold text-d60">{monthlyStats.jobsPosted || 0}</p>
                 </div>
                 <div>
-                  <p className="mb-1 font-body text-sm text-i2">Successfully Hired</p>
+                  <p className="mb-1 font-body text-sm text-i2">{t('dash.successfullyHired')}</p>
                   <p className="font-brand text-2xl font-extrabold text-pos">{monthlyStats.successfullyHired || 0}</p>
                 </div>
                 <div>
-                  <p className="mb-1 font-body text-sm text-i2">Avg. Days to Hire</p>
-                  <p className="font-brand text-2xl font-extrabold text-g50">{monthlyStats.avgTimeToHire || 0} days</p>
+                  <p className="mb-1 font-body text-sm text-i2">{t('dash.avgDaysToHire')}</p>
+                  <p className="font-brand text-2xl font-extrabold text-g60">
+                    {monthlyStats.avgTimeToHire || 0} {t('dash.days')}
+                  </p>
                 </div>
                 <div>
-                  <p className="mb-1 font-body text-sm text-i2">Total Applicants</p>
-                  <p className="font-brand text-2xl font-extrabold text-g50">{monthlyStats.totalApplicants || 0}</p>
+                  <p className="mb-1 font-body text-sm text-i2">{t('dash.totalApplicants')}</p>
+                  <p className="font-brand text-2xl font-extrabold text-g60">{monthlyStats.totalApplicants || 0}</p>
                 </div>
               </div>
             </div>
           )}
 
-          <div className="rounded-2xl border-2 border-d60/25 bg-gradient-to-br from-d10 to-a10 p-5">
+          <div className="rounded-2xl border border-d20 bg-d5 p-5">
             <h3 className="mb-3 flex items-center gap-2 font-brand text-lg font-extrabold text-i0">
               <Briefcase className="w-5 h-5 text-d60" />
-              Tips to Find the Best Workers
+              {t('dash.tipsWorkers')}
             </h3>
             <ul className="space-y-3">
-              <li>
-                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
-                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-pos" />
-                  <span className="font-body text-sm text-i1 flex-1">
-                    Add a photo to your job post → <strong className="text-pos">+50% more applicants</strong>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
-                </button>
+              <li className="flex items-start gap-3">
+                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-pos" />
+                <span className="font-body text-sm text-i1 flex-1">
+                  {t('dash.tipJobPhoto')} → <strong className="text-pos">{t('dash.tipJobPhotoGain')}</strong>
+                </span>
               </li>
-              <li>
-                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
-                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-d60" />
-                  <span className="font-body text-sm text-i1 flex-1">
-                    Respond within 2 hours → <strong className="text-d60">+70% acceptance</strong>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
-                </button>
+              <li className="flex items-start gap-3">
+                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-d60" />
+                <span className="font-body text-sm text-i1 flex-1">
+                  {t('dash.tipRespond')} → <strong className="text-d60">{t('dash.tipRespondGain')}</strong>
+                </span>
               </li>
-              <li>
-                <button type="button" onClick={undefined} className="w-full flex items-center gap-3 text-left group">
-                  <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-g50" />
-                  <span className="font-body text-sm text-i1 flex-1">
-                    Set a clear budget range → <strong className="text-g50">2× better candidates</strong>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-i3 flex-shrink-0 group-hover:text-i1 transition-colors" />
-                </button>
+              <li className="flex items-start gap-3">
+                <CheckCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-g60" />
+                <span className="font-body text-sm text-i1 flex-1">
+                  {t('dash.tipBudget')} → <strong className="text-g60">{t('dash.tipBudgetGain')}</strong>
+                </span>
               </li>
             </ul>
           </div>

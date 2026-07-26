@@ -268,7 +268,7 @@ export function BookingScreen(props: BookingScreenProps) {
 
   return (
     <div className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-bg animate-slide-in-right">
-      <div className="relative z-0 flex-shrink-0 bg-gradient-to-br from-d80 to-d60 px-5 pb-5 pt-4">
+      <div className="relative z-0 flex-shrink-0 bg-d70 px-5 pb-5 pt-4">
         <div className="flex items-start gap-3 pb-2">
           <button
             type="button"
@@ -392,7 +392,7 @@ export function BookingScreen(props: BookingScreenProps) {
                 ) : null}
               </div>
 
-              <div className="mt-4 flex items-center justify-between rounded-xl border border-a50/35 bg-gradient-to-r from-a10 via-wh to-g10 p-5 ring-2 ring-wh">
+              <div className="mt-4 flex items-center justify-between rounded-xl border border-a50/35 bg-a10 p-5 ring-2 ring-wh">
                 <div>
                   <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">Estimated total</p>
                   <p className="font-brand text-2xl font-extrabold tracking-tight text-a50">{formatPHP(estimatedTotal)}</p>
@@ -665,7 +665,7 @@ function BookingPreviewBanner(props: {
     bookingDayCount === 0 ? '—' : `${bookingDayCount} date${bookingDayCount === 1 ? '' : 's'} (${selectedKeys.slice(0, 3).join(', ')}${selectedKeys.length > 3 ? '…' : ''})`;
 
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-d60/40 bg-gradient-to-br from-d5/90 via-wh to-wh p-4">
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-d60/40 bg-d5 p-4">
       <CalendarDays className="size-11 text-d70" />
       <div className="min-w-[140px] flex-1">
         <p className="font-body text-sm font-bold uppercase text-i3">Schedule Summary</p>

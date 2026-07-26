@@ -2,8 +2,9 @@
  * Read-only job posting detail for workers / applicants (Grab-style layout).
  */
 
-import { Briefcase, MapPin, Phone } from 'lucide-react';
-import React from 'react';
+import { Briefcase, MapPin, Phone, Send } from 'lucide-react';
+import React, { useState } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { formatPHP } from '../../lib/utils';
 import type { JobApplication, JobPosting } from '../../types/matching';
 import { GrabBtn, GrabTopBar } from '../ui/GrabUI';
@@ -30,6 +31,8 @@ export interface ApplicantJobPostingScreenProps {
   myApplication: JobApplication | null;
   onBack: () => void;
   onCallEmployer?: (phone: string) => void;
+  /** Submit an application (express interest) with an optional note. */
+  onApply?: (note: string) => Promise<void>;
 }
 
 export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps> = ({
@@ -37,10 +40,27 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
   myApplication,
   onBack,
   onCallEmployer,
+  onApply,
 }) => {
+  const { t } = useTranslation();
+  const [note, setNote] = useState('');
+  const [applying, setApplying] = useState(false);
+
+  const canApply = !myApplication && job.status === 'active' && !!onApply;
+
+  const handleApply = async () => {
+    if (!onApply || applying) return;
+    setApplying(true);
+    try {
+      await onApply(note.trim());
+    } finally {
+      setApplying(false);
+    }
+  };
+
   const posted =
     job.postedAt instanceof Date
-      ? job.postedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      ? job.postedAt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
       : '';
 
   return (
@@ -49,7 +69,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
       <div className="sticky top-0 z-20 bg-wh shadow-md shrink-0">
         <GrabTopBar
           onBack={onBack}
-          title="Job Details"
+          title={t('applicant.jobDetails')}
           sub={job.hirerName?.trim() || 'Employer'}
         />
       </div>
@@ -98,13 +118,23 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
               </p>
             ) : null}
           </div>
-        ) : (
+        ) : canApply ? (
           <div
-            className="w-full rounded-[14px] border border-d30/50 bg-d5/40 px-4 py-3 font-body text-[13px] text-i1"
+            className="w-full rounded-[14px] border border-d30 bg-d5 px-4 py-4"
+            style={{ boxShadow: '0 2px 12px rgba(0,0,0,.06)' }}
           >
-            You will see your application status here once you apply.
+            <label className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+              {t('applicant.notePlaceholder')}
+            </label>
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={3}
+              className="mt-2 w-full resize-none rounded-xl border border-line bg-wh px-3 py-2.5 font-body text-[15px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
+              placeholder={t('applicant.notePlaceholder')}
+            />
           </div>
-        )}
+        ) : null}
 
         <div
           className="w-full rounded-[14px] border border-[#E2DDD8] bg-wh px-4 py-4"
@@ -137,10 +167,20 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
       </div>
 
       {/* Floating Action Buttons */}
-      {myApplication?.status === 'accepted' && myApplication.employerPhone && onCallEmployer ? (
-        <div className="fixed bottom-0 left-0 right-0 z-30 mx-auto max-w-lg border-t border-line bg-wh/95 px-4 pb-8 pt-3 backdrop-blur-sm">
+      {canApply ? (
+        <div className="fixed bottom-0 left-0 right-0 z-30 mx-auto max-w-lg border-t border-line bg-wh px-4 pb-8 pt-3">
           <GrabBtn
-            label="Call Employer"
+            label={applying ? t('applicant.applying') : t('applicant.apply')}
+            icon={Send}
+            color="#E54D0D"
+            onClick={() => void handleApply()}
+            disabled={applying}
+          />
+        </div>
+      ) : myApplication?.status === 'accepted' && myApplication.employerPhone && onCallEmployer ? (
+        <div className="fixed bottom-0 left-0 right-0 z-30 mx-auto max-w-lg border-t border-line bg-wh px-4 pb-8 pt-3">
+          <GrabBtn
+            label={t('applicant.callEmployer')}
             sub={myApplication.employerPhone}
             icon={Phone}
             outline

@@ -87,7 +87,7 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
           {userName ? `Kumusta, ${userName.split(' ')[0]}!` : 'Welcome!'}
         </h1>
         <p className="font-body text-base text-i2 leading-relaxed">
-          How will you use BayaniHire?
+          How will you use HireHero?
         </p>
       </motion.div>
 

@@ -15,8 +15,10 @@ interface TutorialStep {
   };
   pointerPosition: 'top' | 'bottom' | 'left' | 'right';
   highlightArea?: {
-    top: string;
-    left: string;
+    top?: string;
+    bottom?: string;
+    left?: string;
+    right?: string;
     width: string;
     height: string;
   };

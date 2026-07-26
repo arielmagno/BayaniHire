@@ -21,3 +21,4 @@ export { LocationMapPreview } from './LocationMapPreview';
 export { MicDictationButton } from './MicDictationButton';
 export { VerificationBadge, VerificationCheckmark, VerificationLevel } from './VerificationBadge';
 export { GlobalLoader } from './GlobalLoader';
+export { ScreenSkeleton, type ScreenSkeletonVariant } from './ScreenSkeleton';

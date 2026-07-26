@@ -32,6 +32,9 @@ import {
 } from '../types/matching';
 
 interface MatchContextType {
+  /** True when the signed-in user has a paid plan (pro/premier). Free users
+   *  only see the FREE_NEARBY_PROFILE_LIMIT nearest profiles. */
+  isPremiumUser: boolean;
   // Card Stack
   cardStack: string[];
   currentCardIndex: number;
@@ -358,9 +361,9 @@ export function MatchProvider({
     }
   }, [currentUser, demoMode, availableProfiles, filters, swipedInSession, matches]); // Re-initialize when filters or profiles change
 
-  // Load user preferences on mount (skip in demo mode)
+  // Load user preferences on mount (skip in demo mode; guests can't read Firestore)
   useEffect(() => {
-    if (!currentUser || demoMode) {
+    if (!currentUser || currentUser.id === 'guest' || demoMode) {
       if (demoMode) console.log('📦 Skipping Firebase preferences load (demo mode)');
       return;
     }
@@ -386,9 +389,9 @@ export function MatchProvider({
     loadPreferences();
   }, [currentUser, demoMode]);
 
-  // Load daily like count (skip in demo mode)
+  // Load daily like count (skip in demo mode; guests can't read Firestore)
   useEffect(() => {
-    if (!currentUser || demoMode) return;
+    if (!currentUser || currentUser.id === 'guest' || demoMode) return;
 
     const loadDailyCount = async () => {
       const count = await getDailyLikeCount(currentUser.id);
@@ -398,9 +401,9 @@ export function MatchProvider({
     loadDailyCount();
   }, [currentUser, demoMode]);
 
-  // Subscribe to matches in real-time (skip in demo mode)
+  // Subscribe to matches in real-time (skip in demo mode; guests can't read Firestore)
   useEffect(() => {
-    if (!currentUser || demoMode) {
+    if (!currentUser || currentUser.id === 'guest' || demoMode) {
       setIsLoadingMatches(false);
       return;
     }
@@ -828,6 +831,7 @@ export function MatchProvider({
   }, [currentUser]);
 
   const value: MatchContextType = {
+    isPremiumUser: premiumTier === 'pro' || premiumTier === 'premier',
     cardStack,
     currentCardIndex,
     isLoadingStack,

@@ -14,6 +14,7 @@ import { motion } from 'framer-motion';
 import { Clock, Info, MapPin, Settings, Star, UserCheck } from 'lucide-react';
 import React, { useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
+import { useTranslation } from '../../context/TranslationContext';
 import { cn } from '../../lib/utils';
 import { SwipeFilters } from '../../types/matching';
 import { BrandScreenHeader } from '../ui/BrandScreenHeader';
@@ -31,6 +32,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
   overlayMode = false,
 }) => {
   const { filters, updateFilters } = useMatch();
+  const { t } = useTranslation();
 
   // Role toggle options
   const roleOptions: Array<{ value: SwipeFilters['accountType']; label: string; icon: string }> = [
@@ -73,7 +75,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
         style={{
           background:
             'linear-gradient(to bottom, rgba(0,0,0,0.70) 0%, rgba(0,0,0,0.30) 60%, transparent 100%)',
-          paddingTop: 'env(safe-area-inset-top, 12px)',
+          paddingTop: 'max(12px, env(safe-area-inset-top, 0px), var(--app-safe-top, 0px))',
         }}
       >
         <div className="px-4 pt-2 pb-4">
@@ -166,11 +168,11 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
         subtitle={
           profileCount !== undefined
             ? profileCount === 0
-              ? 'Walang tumugma sa filter mo'
+              ? t('swipe.noMatch')
               : profileCount === 1
-                ? '1 profile · Swipe para mag-connect'
-                : `${profileCount} profiles · Swipe para mag-connect`
-            : 'Swipe para humanap ng trabahante'
+                ? t('swipe.oneProfile')
+                : t('swipe.profilesCount', { count: profileCount })
+            : t('swipe.findWorkers')
         }
       />
 

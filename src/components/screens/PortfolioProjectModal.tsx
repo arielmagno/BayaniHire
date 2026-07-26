@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Camera, Link2, MapPin, Trash2, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { STORAGE_IMAGE_MAX_BYTES } from '../../lib/imageCompress';
 import { uploadPortfolioImage } from '../../lib/userAPI';
 import type { PortfolioItem } from '../../types/matching';
@@ -51,6 +52,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const { t } = useTranslation();
   const [title, setTitle] = useState('');
   const [skillCategory, setSkillCategory] = useState('');
   const [description, setDescription] = useState('');
@@ -122,11 +124,11 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
       if (s.kind === 'remote') {
         out.push(s.url);
       } else if (s.kind === 'pendingUrl') {
-        const t = s.text.trim();
-        if (!t.startsWith('http')) {
-          throw new Error('Ang URL dapat nagsisimula sa https://');
+        const urlText = s.text.trim();
+        if (!urlText.startsWith('http')) {
+          throw new Error(t('pf.urlMustBeHttps'));
         }
-        out.push(t);
+        out.push(urlText);
       } else {
         const url = await uploadPortfolioImage(userId, s.file);
         out.push(url);
@@ -211,13 +213,13 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
         >
           <div className="sticky top-0 bg-white border-b border-line px-5 py-4 flex items-center justify-between z-[1]">
             <h2 className="font-brand font-bold text-xl text-i0">
-              {initial ? 'I-edit ang project' : 'Bagong portfolio project'}
+              {initial ? t('pf.editTitle') : t('pf.newTitle')}
             </h2>
             <button
               type="button"
               onClick={handleModalClose}
               className="p-2 rounded-full hover:bg-bg text-i2"
-              aria-label="Isara"
+              aria-label={t('settings.close')}
             >
               <X className="w-6 h-6" />
             </button>
@@ -225,26 +227,28 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
 
           <div className="p-5 space-y-5">
             <div>
-              <label className="block font-body text-base font-semibold text-i0 mb-2">Pamagat *</label>
+              <label className="block font-body text-base font-semibold text-i0 mb-2">
+                {t('pf.title')} *
+              </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Hal. Repainting ng townhouse"
+                placeholder={t('pf.titlePlaceholder')}
                 className="w-full px-4 py-3.5 bg-white border-2 border-line rounded-xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
               />
             </div>
 
             <div>
               <label className="block font-body text-base font-semibold text-i0 mb-2">
-                Skill / kategorya *
+                {t('pf.skillCategory')} *
               </label>
               <select
                 value={skillCategory}
                 onChange={(e) => setSkillCategory(e.target.value)}
                 className="w-full px-4 py-3.5 bg-white border-2 border-line rounded-xl font-body text-base text-i0 focus:border-d60 focus:outline-none"
               >
-                <option value="">Pumili…</option>
+                <option value="">…</option>
                 {skills.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -252,19 +256,16 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                 ))}
               </select>
               {!skills.length ? (
-                <p className="text-xs text-a50 font-body mt-1">
-                  Magdagdag muna ng skills sa Edit profile.
-                </p>
+                <p className="text-xs text-a50 font-body mt-1">{t('pf.addSkillsFirst')}</p>
               ) : null}
             </div>
 
             <div>
               <label className="block font-body text-base font-semibold text-i0 mb-2">
-                Mga larawan (opsyonal, hanggang {MAX_PHOTO_SLOTS})
+                {t('pf.photos', { max: MAX_PHOTO_SLOTS })}
               </label>
               <p className="text-sm text-i2 mb-3 font-body leading-relaxed">
-                Puwedeng walang larawan — deskripsyon lang. Kung may file, awtomatik na icocompress sa ~{kbHint} KB
-                bago i-upload. Puwede ring <strong className="text-i0">https URL</strong>.
+                {t('pf.photosHint', { kb: kbHint })}
               </p>
 
               <div className="space-y-3">
@@ -288,7 +289,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                         <input
                           type="file"
                           accept="image/*"
-                          aria-label={`Pumili ng larawan ${idx + 1}`}
+                          aria-label={t('pf.pickPhoto', { num: idx + 1 })}
                           className="block w-full text-sm font-body text-i1 file:mr-2 file:rounded-lg file:border-0 file:bg-d60 file:text-wh file:px-3 file:py-2.5 file:font-semibold"
                           onChange={(e) => {
                             handleFilePick(idx, e.target.files?.[0]);
@@ -297,7 +298,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                         />
                         <div className="flex items-center gap-1 text-xs text-i3 font-body uppercase tracking-wide">
                           <Link2 className="w-3 h-3 shrink-0" />
-                          Opsiyonal URL (https)
+                          {t('pf.optionalUrl')}
                         </div>
                         <input
                           type="url"
@@ -318,7 +319,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                           type="button"
                           onClick={() => removeSlot(idx)}
                           className="p-2 text-neg hover:bg-neg/10 rounded-lg shrink-0"
-                          aria-label="Alisin ang slot"
+                          aria-label={t('pf.removeSlot')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -336,20 +337,20 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                   onClick={addSlotRow}
                   className="mt-2 text-base font-semibold text-d60 hover:text-d70 font-body"
                 >
-                  + Dagdag pang larawan ({slots.length}/{MAX_PHOTO_SLOTS})
+                  {t('pf.addPhoto', { count: slots.length, max: MAX_PHOTO_SLOTS })}
                 </button>
               ) : null}
             </div>
 
             <div>
               <label className="block font-body text-base font-semibold text-i0 mb-2">
-                Deskripsiyon *
+                {t('pf.description')} *
               </label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
-                placeholder="Ano ang ginawa, materyales, timeline…"
+                placeholder={t('pf.descriptionPlaceholder')}
                 className="w-full px-4 py-3.5 bg-white border-2 border-line rounded-xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none resize-none"
               />
             </div>
@@ -357,13 +358,13 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
             <div>
               <label className="flex items-center gap-2 font-body text-base font-semibold text-i0 mb-2">
                 <MapPin className="w-4 h-4 text-d60" />
-                Lokasyon ng trabaho
+                {t('pf.jobLocation')}
               </label>
               <input
                 type="text"
                 value={projectLocation}
                 onChange={(e) => setProjectLocation(e.target.value)}
-                placeholder="Hal. Lahug, Cebu City"
+                placeholder={t('pf.locationPlaceholder')}
                 className="w-full px-4 py-3.5 bg-white border-2 border-line rounded-xl font-body text-base text-i0 focus:border-d60 focus:outline-none"
               />
             </div>
@@ -375,7 +376,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
               onClick={handleModalClose}
               className="flex-1 py-3.5 rounded-xl bg-bg hover:bg-d5 font-body font-semibold text-i0"
             >
-              Kanselahin
+              {t('pf.cancel')}
             </button>
             <button
               type="button"
@@ -383,7 +384,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
               onClick={() => void handleSave()}
               className="flex-1 py-3.5 rounded-xl bg-d60 hover:bg-d70 disabled:opacity-50 disabled:cursor-not-allowed text-wh font-body font-bold"
             >
-              {saving ? 'Ini-upload…' : initial ? 'I-save' : 'Idagdag'}
+              {saving ? t('pf.uploading') : initial ? t('pf.save') : t('pf.add')}
             </button>
           </div>
         </motion.div>

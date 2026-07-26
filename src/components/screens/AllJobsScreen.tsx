@@ -90,7 +90,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
   return (
     <div className="min-h-screen bg-bg pb-32">
       {/* Header with Enhanced Gradient */}
-      <div className="sticky top-0 z-10 bg-gradient-to-br from-d60 via-d70 to-d50 shadow-xl">
+      <div className="sticky top-0 z-10 bg-d70 shadow-xl">
         <div className="px-5 py-6">
           <div className="flex items-center gap-3 mb-5">
             <button
@@ -112,7 +112,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
             <motion.button
               whileTap={{ scale: 0.95 }}
               onClick={onPostJob}
-              className="px-5 py-2.5 bg-gradient-to-r from-a50 to-a60 hover:from-a60 hover:to-a50 text-white rounded-xl font-body font-bold text-sm shadow-lg flex items-center gap-2 backdrop-blur-sm"
+              className="px-5 py-2.5 bg-a50 hover:from-a60 hover:to-a50 text-white rounded-xl font-body font-bold text-sm shadow-lg flex items-center gap-2 backdrop-blur-sm"
             >
               <Plus className="w-4 h-4" />
               Post Job
@@ -161,7 +161,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
               onClick={() => setSortBy(option.value)}
               className={`px-4 py-2.5 rounded-xl font-body text-sm font-bold whitespace-nowrap transition-all ${
                 sortBy === option.value
-                  ? 'bg-gradient-to-r from-d60 to-d50 text-white shadow-md scale-105'
+                  ? 'bg-d60 text-white shadow-md scale-105'
                   : 'bg-d5 text-d60 hover:bg-d10 border-2 border-d60/20 hover:border-d60/40'
               }`}
             >
@@ -186,7 +186,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', delay: 0.2 }}
-                className="w-24 h-24 bg-gradient-to-br from-d60 to-d50 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg"
+                className="w-24 h-24 bg-d60 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg"
               >
                 <Briefcase className="w-12 h-12 text-white" />
               </motion.div>
@@ -202,7 +202,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                 <motion.button
                   whileTap={{ scale: 0.95 }}
                   onClick={onPostJob}
-                  className="px-8 py-4 bg-gradient-to-r from-a50 to-a60 hover:from-a60 hover:to-a50 text-white rounded-2xl font-body font-extrabold text-base shadow-xl hover:shadow-2xl transition-shadow flex items-center gap-2 mx-auto"
+                  className="px-8 py-4 bg-a50 hover:from-a60 hover:to-a50 text-white rounded-2xl font-body font-extrabold text-base shadow-xl hover:shadow-2xl transition-shadow flex items-center gap-2 mx-auto"
                 >
                   <Sparkles className="w-5 h-5" />
                   Post Your First Job
@@ -229,14 +229,14 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                   className="w-full bg-white rounded-2xl p-5 shadow-lg hover:shadow-2xl transition-all text-left border-2 border-transparent hover:border-d60/30 relative overflow-hidden"
                 >
                   {/* Gradient Accent on Hover */}
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-d60 via-d50 to-d60 opacity-0 hover:opacity-100 transition-opacity" />
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-d60 opacity-0 hover:opacity-100 transition-opacity" />
                   {/* Header */}
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1 pr-3">
                       <h3 className="font-brand font-bold text-lg text-i0 mb-1 flex items-center gap-2">
                         {job.title}
                         {job.status === 'active' && job.viewsCount && job.viewsCount > 50 && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-gradient-to-r from-a50 to-a60 text-white text-xs font-bold rounded-full">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-a50 text-white text-xs font-bold rounded-full">
                             <TrendingUp className="w-3 h-3" />
                             HOT
                           </span>

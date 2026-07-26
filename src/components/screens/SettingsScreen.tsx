@@ -14,9 +14,12 @@ import {
   Volume2,
   Bug,
   Eye,
+  Languages,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../context/TranslationContext';
+import { LANGUAGE_OPTIONS } from '../../locales/translations';
 import { useSettingsStore } from '../../store';
 import { useSuccessToast, useInfoToast, useErrorToast } from '../ui';
 import { ReferralProgramSection } from './ReferralProgramSection';
@@ -50,6 +53,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const showSuccessToast = useSuccessToast();
   const showInfoToast = useInfoToast();
   const showErrorToast = useErrorToast();
+  const { language, setLanguage, t } = useTranslation();
 
   const [activeView, setActiveView] = useState<SettingsView>('home');
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false);
@@ -62,31 +66,28 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const viewTitle = useMemo(() => {
     switch (activeView) {
       case 'profile':
-        return 'Profile Settings';
+        return t('settings.profileSettings');
       case 'privacy':
-        return 'Privacy & Safety';
+        return t('settings.privacySafety');
       case 'notifications':
-        return 'Notifications';
+        return t('settings.notifications');
       case 'help':
-        return 'Help Center';
+        return t('settings.helpCenter');
       case 'legal':
-        return 'Terms & Privacy';
+        return t('settings.termsPrivacy');
       case 'home':
       default:
-        return 'Settings';
+        return t('settings.title');
     }
-  }, [activeView]);
+  }, [activeView, t]);
 
   const handleSignOut = async () => {
     try {
       await signOut();
-      showSuccessToast(
-        'Signed out',
-        'Ikaw ay ligtas na naka-log out. Balik ka pag handa ka na ulit, Bayani!',
-      );
+      showSuccessToast(t('settings.signedOutTitle'), t('settings.signedOutDesc'));
     } catch (error) {
       console.error('Error signing out:', error);
-      showErrorToast('Failed to sign out', 'Subukan muli ang pag-sign out.');
+      showErrorToast(t('settings.signOutFailTitle'), t('toast.tryAgain'));
     }
   };
 
@@ -105,7 +106,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const handleCopySupportDetails = async () => {
     const summary = [
-      `BayaniHire v1.0.0`,
+      `HireHero v1.0.0`,
       `User ID: ${user?.uid ?? 'guest'}`,
       `Account: ${profile?.accountType ?? 'unknown'}`,
       `Time: ${new Date().toISOString()}`,
@@ -147,24 +148,67 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const settingsGroups = [
     {
-      title: 'Account',
+      title: t('settings.account'),
       items: [
-        { icon: User, label: 'Profile Settings', action: () => setActiveView('profile') },
-        { icon: Shield, label: 'Privacy & Safety', action: () => setActiveView('privacy') },
-        { icon: Bell, label: 'Notifications', action: () => setActiveView('notifications') },
+        { icon: User, label: t('settings.profileSettings'), action: () => setActiveView('profile') },
+        { icon: Shield, label: t('settings.privacySafety'), action: () => setActiveView('privacy') },
+        { icon: Bell, label: t('settings.notifications'), action: () => setActiveView('notifications') },
       ],
     },
     {
-      title: 'Support',
+      title: t('settings.support'),
       items: [
-        { icon: HelpCircle, label: 'Help Center', action: () => setActiveView('help') },
-        { icon: FileText, label: 'Terms & Privacy', action: () => setActiveView('legal') },
+        { icon: HelpCircle, label: t('settings.helpCenter'), action: () => setActiveView('help') },
+        { icon: FileText, label: t('settings.termsPrivacy'), action: () => setActiveView('legal') },
       ],
     },
   ];
 
+  const renderLanguageSetting = () => (
+    <div className="bg-wh rounded-2xl border border-line p-4">
+      <div className="flex items-center gap-3 mb-3">
+        <Languages className="w-5 h-5 text-d60" />
+        <div className="flex-1">
+          <p className="font-body font-semibold text-i0">{t('settings.language')}</p>
+          <p className="font-body text-xs text-i2">{t('settings.languageDesc')}</p>
+        </div>
+      </div>
+      <div
+        role="radiogroup"
+        aria-label={t('settings.language')}
+        className="grid grid-cols-2 gap-2"
+      >
+        {LANGUAGE_OPTIONS.map((option) => {
+          const selected = language === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => {
+                if (selected) return;
+                setLanguage(option.value);
+                showSuccessToast(t('settings.languageChanged'), t('settings.languageChangedDesc'));
+              }}
+              className={`px-4 py-3 rounded-xl border-2 font-body font-semibold text-sm transition-colors ${
+                selected
+                  ? 'border-d60 bg-d5 text-d60'
+                  : 'border-line bg-wh text-i1 hover:bg-d5/50'
+              }`}
+            >
+              {option.nativeLabel}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   const renderProfileSettings = () => (
     <div className="space-y-3">
+      {renderLanguageSetting()}
+
       <button
         type="button"
         onClick={() => runOrExplain(onOpenProfile)}
@@ -172,8 +216,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       >
         <User className="w-5 h-5 text-d60" />
         <div className="flex-1">
-          <p className="font-body font-semibold text-i0">Open my profile</p>
-          <p className="font-body text-xs text-i2">Edit bio, skills, rate, and portfolio</p>
+          <p className="font-body font-semibold text-i0">{t('settings.openProfile')}</p>
+          <p className="font-body text-xs text-i2">{t('settings.openProfileDesc')}</p>
         </div>
         <ChevronRight className="w-5 h-5 text-i3" />
       </button>
@@ -185,8 +229,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       >
         <Calendar className="w-5 h-5 text-d60" />
         <div className="flex-1">
-          <p className="font-body font-semibold text-i0">Manage availability</p>
-          <p className="font-body text-xs text-i2">Set schedule, blocked dates, and available-now</p>
+          <p className="font-body font-semibold text-i0">{t('settings.manageAvailability')}</p>
+          <p className="font-body text-xs text-i2">{t('settings.manageAvailabilityDesc')}</p>
         </div>
         <ChevronRight className="w-5 h-5 text-i3" />
       </button>
@@ -198,8 +242,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       >
         <Eye className="w-5 h-5 text-d60" />
         <div className="flex-1">
-          <p className="font-body font-semibold text-i0">Accessibility</p>
-          <p className="font-body text-xs text-i2">Text size, contrast, and swipe mode</p>
+          <p className="font-body font-semibold text-i0">{t('settings.accessibility')}</p>
+          <p className="font-body text-xs text-i2">{t('settings.accessibilityDesc')}</p>
         </div>
         <ChevronRight className="w-5 h-5 text-i3" />
       </button>
@@ -211,8 +255,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       >
         <Shield className="w-5 h-5 text-d60" />
         <div className="flex-1">
-          <p className="font-body font-semibold text-i0">Identity verification</p>
-          <p className="font-body text-xs text-i2">Upload an ID to increase profile trust</p>
+          <p className="font-body font-semibold text-i0">{t('settings.verification')}</p>
+          <p className="font-body text-xs text-i2">{t('settings.verificationDesc')}</p>
         </div>
         <ChevronRight className="w-5 h-5 text-i3" />
       </button>
@@ -257,16 +301,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <div className="bg-wh rounded-2xl border border-line p-4 space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="font-body font-semibold text-i0">Enable notifications</p>
-            <p className="font-body text-xs text-i2">Receive in-app updates for chats and bookings</p>
+            <p className="font-body font-semibold text-i0">{t('settings.enableNotifications')}</p>
+            <p className="font-body text-xs text-i2">{t('settings.enableNotificationsDesc')}</p>
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={notificationsEnabled}
             onClick={() => setNotificationsEnabled(!notificationsEnabled)}
             className={`relative w-14 h-8 rounded-full transition-colors ${
               notificationsEnabled ? 'bg-d60' : 'bg-i4'
             }`}
-            aria-label="Toggle notifications"
+            aria-label={t('settings.enableNotifications')}
           >
             <span
               className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-wh transition-transform ${
@@ -280,17 +326,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <div className="flex items-start gap-2">
             <Volume2 className="w-4 h-4 text-i2 mt-0.5" />
             <div>
-              <p className="font-body font-semibold text-i0">Notification sound</p>
-              <p className="font-body text-xs text-i2">Play sound for new notifications</p>
+              <p className="font-body font-semibold text-i0">{t('settings.notificationSound')}</p>
+              <p className="font-body text-xs text-i2">{t('settings.notificationSoundDesc')}</p>
             </div>
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={soundEnabled}
             onClick={() => setSoundEnabled(!soundEnabled)}
             className={`relative w-14 h-8 rounded-full transition-colors ${
               soundEnabled ? 'bg-d60' : 'bg-i4'
             }`}
-            aria-label="Toggle notification sound"
+            aria-label={t('settings.notificationSound')}
           >
             <span
               className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-wh transition-transform ${
@@ -308,8 +356,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       >
         <Bell className="w-5 h-5 text-d60" />
         <div className="flex-1">
-          <p className="font-body font-semibold text-i0">Open notification inbox</p>
-          <p className="font-body text-xs text-i2">View unread updates and mark all as read</p>
+          <p className="font-body font-semibold text-i0">{t('settings.openInbox')}</p>
+          <p className="font-body text-xs text-i2">{t('settings.openInboxDesc')}</p>
         </div>
         <ChevronRight className="w-5 h-5 text-i3" />
       </button>
@@ -359,7 +407,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <div className="bg-wh rounded-2xl border border-line p-4">
         <h3 className="font-brand font-bold text-base text-i0 mb-2">Platform role and scope</h3>
         <p className="text-sm text-i1 font-body leading-relaxed">
-          BayaniHire is a job-matching platform only. We connect independent clients and independent
+          HireHero is a job-matching platform only. We connect independent clients and independent
           workers but are not a contractor, employer, agency, insurer, guarantor, or payment custodian
           for services arranged between users.
         </p>
@@ -368,8 +416,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <div className="bg-wh rounded-2xl border border-line p-4">
         <h3 className="font-brand font-bold text-base text-i0 mb-2">No commission on user-agreed payments</h3>
         <p className="text-sm text-i1 font-body leading-relaxed">
-          BayaniHire does not collect commissions from service fees agreed directly between users,
-          unless a separate written BayaniHire feature, product, or billing flow explicitly states
+          HireHero does not collect commissions from service fees agreed directly between users,
+          unless a separate written HireHero feature, product, or billing flow explicitly states
           otherwise.
         </p>
       </div>
@@ -377,7 +425,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <div className="bg-wh rounded-2xl border border-line p-4">
         <h3 className="font-brand font-bold text-base text-i0 mb-2">Liability disclaimer</h3>
         <p className="text-sm text-i1 font-body leading-relaxed">
-          To the fullest extent permitted by applicable law, BayaniHire is not liable for any loss,
+          To the fullest extent permitted by applicable law, HireHero is not liable for any loss,
           injury, damage, claim, dispute, delay, defect, misconduct, accident, or payment failure
           arising out of or related to services arranged between users, including legal or civil
           claims between a client and a worker.
@@ -397,11 +445,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <h3 className="font-brand font-bold text-base text-i0 mb-2">Transparency and records</h3>
         <p className="text-sm text-i1 font-body leading-relaxed mb-2">
           We strongly encourage in-app communication for transparency, accountability, and tracking
-          work data inside BayaniHire.
+          work data inside HireHero.
         </p>
         <ul className="space-y-2 text-sm text-i1 font-body">
           <li>- In-app messages and booking records help document agreements and timelines.</li>
-          <li>- BayaniHire may keep platform records as permitted by law and policy.</li>
+          <li>- HireHero may keep platform records as permitted by law and policy.</li>
           <li>- Contact details are protected until mutual match.</li>
         </ul>
       </div>
@@ -431,7 +479,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-gradient-to-br from-d60 to-d50 rounded-2xl p-6 text-wh shadow-md"
+              className="bg-d60 rounded-2xl p-6 text-wh shadow-md"
             >
               <div className="flex items-center gap-4">
                 <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-wh/40 bg-wh/10">
@@ -449,7 +497,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <h2 className="font-brand font-bold text-lg truncate">
-                    {user?.displayName || profile?.name || 'Bayani'}
+                    {user?.displayName || profile?.name || 'Hero'}
                   </h2>
                   <p className="text-wh/85 text-sm font-body truncate">{user?.email}</p>
                 </div>
@@ -495,17 +543,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </motion.div>
             ))}
 
-            <motion.button
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              type="button"
-              onClick={() => void handleSignOut()}
-              className="w-full bg-wh rounded-2xl px-4 py-4 flex items-center gap-3 hover:bg-neg/5 transition-colors border border-line shadow-sm group"
-            >
-              <LogOut className="w-5 h-5 text-neg group-hover:text-neg" />
-              <span className="flex-1 text-left font-body font-semibold text-neg">Sign Out</span>
-            </motion.button>
+            {user && (
+              <motion.button
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+                type="button"
+                onClick={() => void handleSignOut()}
+                className="w-full bg-wh rounded-2xl px-4 py-4 flex items-center gap-3 hover:bg-neg/5 transition-colors border border-line shadow-sm group"
+              >
+                <LogOut className="w-5 h-5 text-neg group-hover:text-neg" />
+                <span className="flex-1 text-left font-body font-semibold text-neg">
+                  {t('settings.signOut')}
+                </span>
+              </motion.button>
+            )}
           </>
         );
     }
@@ -521,7 +573,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 type="button"
                 onClick={() => setActiveView('home')}
                 className="p-2 hover:bg-d5 rounded-full transition-colors"
-                aria-label="Bumalik sa settings"
+                aria-label={t('settings.back')}
               >
                 <ArrowLeft className="w-5 h-5 text-i1" />
               </button>
@@ -532,7 +584,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             type="button"
             onClick={onClose}
             className="p-2 hover:bg-d5 rounded-full transition-colors"
-            aria-label="Isara"
+            aria-label={t('settings.close')}
           >
             <X className="w-6 h-6 text-i1" />
           </button>
@@ -543,7 +595,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         {renderActiveView()}
 
         <div className="text-center pt-4 pb-10">
-          <p className="text-xs text-i3 font-body">BayaniHire v1.0.0</p>
+          <p className="text-xs text-i3 font-body">HireHero v1.0.0</p>
         </div>
       </div>
     </div>

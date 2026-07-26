@@ -31,7 +31,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ALL_SKILLS,
   getSkillSuggestions,
@@ -111,6 +111,22 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
 
   // UI state
   const [mode, setMode] = useState<'quick' | 'full'>('quick');
+  // The fixed footer's height varies (summary card + wrapped validation
+  // hints appear/disappear as the form fills in) — track it so the scroll
+  // area's bottom padding always clears it instead of a static guess.
+  const footerRef = useRef<HTMLElement>(null);
+  const [footerHeight, setFooterHeight] = useState(180);
+
+  useLayoutEffect(() => {
+    const node = footerRef.current;
+    if (!node) return;
+    const update = () => setFooterHeight(node.offsetHeight);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   const [submitting, setSubmitting] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -328,7 +344,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
       />
 
       {/* Header */}
-      <header className="bg-gradient-to-r from-d60 to-d50 px-4 py-4 sticky top-0 z-20 shadow-lg">
+      <header className="bg-d60 px-4 py-4 sticky top-0 z-20 shadow-lg">
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
@@ -376,7 +392,10 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto px-5 py-6 pb-36 space-y-6">
+      <main
+        className="flex-1 overflow-y-auto px-5 py-6 space-y-6"
+        style={{ paddingBottom: footerHeight + 24 }}
+      >
         {/* Conversational Intro */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -885,7 +904,11 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
       </main>
 
       {/* Footer: Always-visible Post Button */}
-      <footer className="fixed bottom-0 left-0 right-0 bg-wh border-t-2 border-line px-5 py-5 shadow-2xl z-20">
+      <footer
+        ref={footerRef}
+        className="fixed bottom-0 left-0 right-0 bg-wh border-t-2 border-line px-5 pt-5 shadow-2xl z-20"
+        style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}
+      >
         {/* Inline Summary */}
         {isValid && (
           <motion.div
@@ -904,7 +927,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
         <Button
           onClick={handleSubmit}
           disabled={!isValid || submitting}
-          className="w-full h-14 text-base font-body font-bold bg-gradient-to-r from-a50 to-a60 hover:from-a60 hover:to-a50 text-wh rounded-xl shadow-lg disabled:opacity-50 disabled:grayscale transition-all active:scale-[0.98]"
+          className="w-full h-14 text-base font-body font-bold bg-a50 hover:from-a60 hover:to-a50 text-wh rounded-xl shadow-lg disabled:opacity-50 disabled:grayscale transition-all active:scale-[0.98]"
         >
           {submitting ? (
             <span className="flex items-center gap-2">

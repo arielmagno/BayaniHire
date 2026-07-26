@@ -1,117 +1,73 @@
 /**
- * OnboardingCarousel — BayaniHire Global Revamp 2026
+ * OnboardingCarousel — HireHero Brand 2026
  *
- * Design decisions:
- * - Slide 1: Workers — universal skilled-labor value prop (English-first)
- * - Slide 2: Employers/Clients — post a job, hire today
- * - Slide 3: Unified Join CTA — dual role cards (Worker / Employer)
- * - "Skip" replaces "Laktawan" — internationally accessible
- * - Stats updated to "Members" (inclusive of employers)
- * - Copy: English-first with Filipino warmth ("Bayani") preserved in brand
- * - New illustrations: diverse, culture-neutral, all trades
- * - Auto-advance every 10 s with animated progress bar
- * - Swipe gesture support
+ * Side-hustle community: swipe to match skills, pay after the job.
+ * Real people photos · short creative copy · subtle teal wash · lucide icons.
  */
 
 import { AnimatePresence, motion, useAnimation } from 'framer-motion';
 import {
-  Briefcase,
-  CheckCircle2,
   ChevronRight,
   Clock,
-  DollarSign,
-  MapPin,
-  MessageSquare,
-  QrCode,
-  Shield,
-  Star,
-  TrendingUp,
-  Users,
-  Wrench,
-  Zap,
+  Handshake,
+  HeartHandshake,
+  Sparkles,
+  Wallet,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Logo } from '../ui/Logo';
 
-const AUTO_ADVANCE_MS = 10000;
+const AUTO_ADVANCE_MS = 9000;
 
 interface OnboardingCarouselProps {
   onComplete: () => void;
   onSkip?: () => void;
 }
 
-/* ─────────────────────────── slide data ─────────────────────────── */
-const slides = [
+type Slide = {
+  id: number;
+  image: string;
+  imagePosition: string;
+  accent: string;
+  Icon: typeof Sparkles;
+  eyebrow: string;
+  headline: string;
+  sub: string;
+};
+
+const slides: Slide[] = [
   {
     id: 0,
-    image: '/onboarding1.png',
+    image: '/onboarding1.jpg',
+    imagePosition: 'object-[center_30%]',
     accent: '#FF5F1F',
-    accentLight: '#FFF0EA',
-    overlayFrom: 'from-[#0a1628]/0',
-    overlayTo: 'to-[#0a1628]/90',
-    eyebrow: '⚡ For Skilled Workers & Laborers',
-    headline: 'Turn Your\nSkills Into\nIncome',
-    sub: 'Plumber, carpenter, electrician, caregiver — whatever you do best, find jobs near you in minutes. No middlemen. No commission.',
-    stats: [
-      { value: '50k+', label: 'Members' },
-      { value: '$0', label: 'Commission fee' },
-      { value: '4.8★', label: 'Average rating' },
-    ],
-    pills: ['Set your own rate', 'Direct booking', 'Work on your terms'],
+    Icon: Clock,
+    eyebrow: 'Side hustle, your pace',
+    headline: 'Free time.\nNo pressure.',
+    sub: 'Use your extra hours to offer side gigs to neighbors — build cabinets, cook a meal, tutor a kid. Keep every peso.',
   },
   {
     id: 1,
-    image: '/onboarding2.png',
+    image: '/onboarding2.jpg',
+    imagePosition: 'object-[center_28%]',
     accent: '#12A898',
-    accentLight: '#E6F7F5',
-    overlayFrom: 'from-[#0a1f1e]/0',
-    overlayTo: 'to-[#0a1f1e]/92',
-    eyebrow: '🏗️ For Employers & Home Owners',
-    headline: 'Hire Skilled\nWorkers in\nMinutes',
-    sub: 'Post a job, browse verified workers nearby, and book directly — no agency, no markup, no hassle.',
-    features: [
-      { Icon: QrCode, label: 'Verified Workers', sub: 'Trusted profiles' },
-      { Icon: Zap, label: 'Instant Booking', sub: 'Done in seconds' },
-      { Icon: MessageSquare, label: 'Direct Chat', sub: 'No gatekeepers' },
-      { Icon: DollarSign, label: 'Pay on Completion', sub: 'Safe & secure' },
-      { Icon: MapPin, label: 'Nearby Only', sub: 'Local & fast' },
-      { Icon: Star, label: 'Review System', sub: 'Quality guaranteed' },
-    ],
+    Icon: HeartHandshake,
+    eyebrow: 'Swipe · Match · Meet',
+    headline: 'Like Tinder.\nFor skills.',
+    sub: 'Swipe someone who cooks, cleans Airbnbs, or builds cabinets. Match only when you both say yes.',
   },
   {
     id: 2,
-    image: '/onboarding3.png',
-    accent: '#F59E0B',
-    accentLight: '#FFFBEB',
-    overlayFrom: 'from-[#1a0a00]/0',
-    overlayTo: 'to-[#1a0a00]/90',
-    eyebrow: '🌐 Join the BayaniHire Community',
-    headline: 'Work Starts\nHere,\nRight Now',
-    sub: 'Whether you\'re finding work or finding workers — get started for free in under 2 minutes.',
-    roles: [
-      {
-        label: "I'm a Worker",
-        icon: Wrench,
-        bullets: [
-          'Set your skills & your rate',
-          'Get hired today',
-          'Build your reputation',
-        ],
-      },
-      {
-        label: "I'm an Employer",
-        icon: Briefcase,
-        bullets: [
-          'Post a job for free',
-          'Browse verified workers',
-          'Book & pay securely',
-        ],
-      },
-    ],
-    trust: 'Trusted by 50,000+ workers and employers worldwide',
+    image: '/onboarding3.jpg',
+    imagePosition: 'object-[center_40%]',
+    accent: '#F0A500',
+    Icon: Wallet,
+    eyebrow: 'Pay when it\'s done',
+    headline: 'No middleman.\nJust bayanihan.',
+    sub: 'Chat in-app, agree on the rate, pay after the work. Your barangay, your side hustle.',
   },
-] as const;
+];
 
-/* ─────────────────────────── component ─────────────────────────── */
 export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
   onComplete,
   onSkip,
@@ -120,34 +76,17 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
   const [direction, setDirection] = useState(1);
   const progressAnim = useAnimation();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dragStartX = useRef<number>(0);
+  const dragStartX = useRef(0);
   const isLast = current === slides.length - 1;
-  const isFirstMount = useRef(true);
 
+  // Mirror `current` in a ref so `advance` can decide about completion
+  // WITHOUT calling the parent's onComplete inside a setState updater
+  // (React forbids updating a parent while this component renders).
+  const currentRef = useRef(0);
   useEffect(() => {
-    if (isFirstMount.current) {
-      isFirstMount.current = false;
-      return;
-    }
-    const triggerHaptic = async () => {
-      try {
-        const { Capacitor } = await import('@capacitor/core');
-        if (Capacitor.isPluginAvailable('Haptics')) {
-          const { Haptics, ImpactStyle } = await import('@capacitor/haptics');
-          await Haptics.impact({ style: ImpactStyle.Light });
-        } else if (typeof navigator !== 'undefined' && navigator.vibrate) {
-          navigator.vibrate(8);
-        }
-      } catch {
-        if (typeof navigator !== 'undefined' && navigator.vibrate) {
-          navigator.vibrate(8);
-        }
-      }
-    };
-    void triggerHaptic();
+    currentRef.current = current;
   }, [current]);
 
-  /* ── auto-advance ── */
   const startProgress = useCallback(() => {
     progressAnim.set({ scaleX: 0 });
     void progressAnim.start({
@@ -158,16 +97,13 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
 
   const advance = useCallback(
     (dir: 1 | -1 = 1) => {
+      const next = currentRef.current + dir;
+      if (next >= slides.length) {
+        onComplete();
+        return;
+      }
       setDirection(dir);
-      setCurrent((prev) => {
-        const next = prev + dir;
-        if (next >= slides.length) {
-          onComplete();
-          return prev;
-        }
-        if (next < 0) return 0;
-        return next;
-      });
+      setCurrent(Math.max(0, next));
     },
     [onComplete],
   );
@@ -186,7 +122,6 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
     setCurrent(idx);
   };
 
-  /* ── swipe handling ── */
   const onPointerDown = (e: React.PointerEvent) => {
     dragStartX.current = e.clientX;
   };
@@ -198,20 +133,27 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
   };
 
   const slideVariants = {
-    enter: (d: number) => ({ opacity: 0, x: d * 60 }),
-    center: { opacity: 1, x: 0, transition: { duration: 0.45, ease: [0.4, 0, 0.2, 1] as const } },
-    exit: (d: number) => ({ opacity: 0, x: d * -60, transition: { duration: 0.35 } }),
+    enter: (d: number) => ({ opacity: 0, x: d * 40 }),
+    center: {
+      opacity: 1,
+      x: 0,
+      transition: { duration: 0.38, ease: [0.4, 0, 0.2, 1] as const },
+    },
+    exit: (d: number) => ({
+      opacity: 0,
+      x: d * -40,
+      transition: { duration: 0.26 },
+    }),
   };
 
   const slide = slides[current];
 
   return (
     <div
-      className="fixed inset-0 z-[100] overflow-hidden bg-i0 select-none"
+      className="fixed inset-0 z-[100] overflow-hidden bg-[#0a1f1c] select-none"
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
     >
-      {/* ── full-bleed background image ── */}
       <AnimatePresence mode="wait" custom={direction}>
         <motion.div
           key={`bg-${current}`}
@@ -225,27 +167,26 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
           <img
             src={slide.image}
             alt=""
-            className="w-full h-full object-cover object-top"
-            style={{ opacity: 0.45 }}
+            className={`w-full h-full object-cover ${slide.imagePosition}`}
             draggable={false}
           />
-          {/* Dark wash for legibility */}
+          {/* Subtle teal wash — photo stays visible */}
           <div
             className="absolute inset-0"
-            style={{ backgroundColor: 'rgba(6,28,24,0.62)' }}
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(8,87,77,0.18) 0%, rgba(4,46,41,0.28) 42%, rgba(4,26,24,0.88) 100%)',
+            }}
           />
-          {/* Gradient scrim — strongest at bottom */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#041a17]/98 via-[#041a17]/50 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-black/70 via-black/35 to-transparent" />
         </motion.div>
       </AnimatePresence>
 
-      {/* ── top bar: dots + skip ── */}
       <div
-        className="absolute top-0 inset-x-0 z-20 pt-safe flex items-center justify-between px-5 pt-4 pb-2"
+        className="absolute top-0 inset-x-0 z-20 flex items-center justify-between px-5"
         style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}
       >
-        {/* dot indicators with progress bar */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {slides.map((_, i) => (
             <button
               key={i}
@@ -253,39 +194,43 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
               onClick={() => goTo(i)}
               aria-label={`Slide ${i + 1}`}
               className="relative overflow-hidden rounded-full"
-              style={{ width: i === current ? 32 : 8, height: 8, transition: 'width 0.3s' }}
+              style={{
+                width: i === current ? 28 : 7,
+                height: 7,
+                transition: 'width 0.25s ease',
+              }}
             >
-              {/* track */}
               <div className="absolute inset-0 rounded-full bg-wh/30" />
-              {/* fill */}
               {i === current ? (
                 <motion.div
                   animate={progressAnim}
-                  className="absolute inset-0 rounded-full origin-left"
-                  style={{ backgroundColor: slide.accent }}
+                  className="absolute inset-0 rounded-full origin-left bg-a50"
                 />
               ) : (
                 <div
                   className="absolute inset-0 rounded-full"
-                  style={{ backgroundColor: i < current ? slide.accent : 'rgba(255,255,255,0.25)' }}
+                  style={{
+                    backgroundColor: i < current ? '#FF5F1F' : 'transparent',
+                  }}
                 />
               )}
             </button>
           ))}
         </div>
 
-        {onSkip && !isLast && (
+        {onSkip && !isLast ? (
           <button
             type="button"
             onClick={onSkip}
-            className="font-body text-sm font-semibold text-wh/70 hover:text-wh transition-colors px-2 py-1"
+            className="font-body text-sm font-semibold text-wh/75 hover:text-wh transition-colors min-h-[44px] px-2"
           >
             Skip
           </button>
+        ) : (
+          <span className="w-12" />
         )}
       </div>
 
-      {/* ── slide content ── */}
       <AnimatePresence mode="wait" custom={direction}>
         <motion.div
           key={`content-${current}`}
@@ -294,290 +239,153 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
           initial="enter"
           animate="center"
           exit="exit"
-          className="absolute inset-x-0 bottom-0 z-10 px-6 pb-safe"
-          style={{ paddingBottom: 'max(32px, env(safe-area-inset-bottom))' }}
+          className="absolute inset-x-0 bottom-0 z-10 px-6"
+          style={{ paddingBottom: 'max(28px, env(safe-area-inset-bottom))' }}
         >
-          {current === 0 && <SlideContent0 slide={slides[0]} advance={advance} />}
-          {current === 1 && <SlideContent1 slide={slides[1]} advance={advance} onComplete={onComplete} />}
-          {current === 2 && <SlideContent2 slide={slides[2]} onComplete={onComplete} />}
+          <Logo size={17} showWordmark variant="white" className="mb-5" />
+
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.06 }}
+            className="inline-flex items-center gap-2 mb-3.5"
+          >
+            <span
+              className="w-8 h-8 rounded-xl flex items-center justify-center backdrop-blur-sm"
+              style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+            >
+              <slide.Icon className="w-4 h-4" style={{ color: slide.accent }} strokeWidth={2.4} />
+            </span>
+            <span className="font-body text-[11px] font-bold uppercase tracking-[0.14em] text-wh/70">
+              {slide.eyebrow}
+            </span>
+          </motion.div>
+
+          <motion.h1
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.12 }}
+            className="font-brand font-extrabold text-wh leading-[1.06] tracking-tight whitespace-pre-line mb-3"
+            style={{ fontSize: 'clamp(32px, 8.5vw, 44px)' }}
+          >
+            {slide.headline}
+          </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.18 }}
+            className="font-body text-[15px] text-wh/78 leading-relaxed max-w-[34ch] mb-6"
+          >
+            {slide.sub}
+          </motion.p>
+
+          {current === 2 ? <FinalHints /> : <SwipeHint accent={slide.accent} index={current} />}
+
+          {current < 2 ? (
+            <NextButton accent={slide.accent} label="Continue" onClick={() => advance(1)} />
+          ) : (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.28 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={onComplete}
+              className="w-full flex items-center justify-between rounded-2xl px-5 py-4 font-brand font-extrabold text-[15px] text-wh"
+              style={{
+                background: 'linear-gradient(135deg, #FF5F1F 0%, #E54D0D 100%)',
+                boxShadow: '0 12px 28px -6px rgba(255,95,31,0.4)',
+              }}
+            >
+              <span>Start swiping — free</span>
+              <span className="w-9 h-9 rounded-xl bg-wh/20 flex items-center justify-center">
+                <Handshake className="w-5 h-5" />
+              </span>
+            </motion.button>
+          )}
         </motion.div>
       </AnimatePresence>
     </div>
   );
 };
 
-/* ─────────────────────── Slide 0: Workers — "Turn Your Skills Into Income" ─────────────────────── */
-const SlideContent0: React.FC<{
-  slide: typeof slides[0];
-  advance: (d?: 1 | -1) => void;
-}> = ({ slide, advance }) => (
-  <div className="space-y-5">
-    {/* eyebrow */}
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
+function SwipeHint({ accent, index }: { accent: string; index: number }) {
+  const labels =
+    index === 0
+      ? ['Your free time', 'No pressure', 'Help neighbors']
+      : ['Swipe right', 'Skill match', 'Chat direct'];
+
+  return (
+    <motion.ul
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.1 }}
-      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold font-body"
-      style={{ backgroundColor: slide.accent + '30', color: slide.accent, border: `1px solid ${slide.accent}55` }}
-    >
-      {slide.eyebrow}
-    </motion.div>
-
-    {/* headline */}
-    <motion.h1
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.2 }}
-      className="font-brand font-extrabold text-wh leading-[1.05] tracking-tight"
-      style={{ fontSize: 'clamp(38px, 10vw, 52px)', whiteSpace: 'pre-line' }}
-    >
-      {slide.headline}
-    </motion.h1>
-
-    {/* sub */}
-    <motion.p
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.3 }}
-      className="font-body text-base text-wh/80 leading-relaxed"
-    >
-      {slide.sub}
-    </motion.p>
-
-    {/* stats row */}
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.4 }}
-      className="flex gap-3"
-    >
-      {slide.stats.map((s) => (
-        <div
-          key={s.label}
-          className="flex-1 rounded-2xl border border-wh/20 bg-wh/15 backdrop-blur-md px-3 py-3 text-center"
-        >
-          <p className="font-brand font-extrabold text-xl text-wh">{s.value}</p>
-          <p className="font-body text-[10px] text-wh/60 mt-0.5 leading-tight">{s.label}</p>
-        </div>
-      ))}
-    </motion.div>
-
-    {/* pills */}
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.5 }}
-      className="flex flex-wrap gap-2"
-    >
-      {slide.pills.map((p) => (
-        <span
-          key={p}
-          className="flex items-center gap-1 rounded-full px-3 py-1.5 font-body text-xs font-semibold text-wh backdrop-blur-sm border border-wh/25"
-          style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
-        >
-          <CheckCircle2 className="w-3 h-3 flex-shrink-0" style={{ color: slide.accent }} />
-          {p}
-        </span>
-      ))}
-    </motion.div>
-
-    <NextCTA slide={slide} onClick={() => advance(1)} label="See how employers hire you →" />
-  </div>
-);
-
-/* ─────────────────────── Slide 1: Employers — "Hire Skilled Workers in Minutes" ─────────────────────── */
-const SlideContent1: React.FC<{
-  slide: typeof slides[1];
-  advance: (d?: 1 | -1) => void;
-  onComplete: () => void;
-}> = ({ slide, advance }) => (
-  <div className="space-y-4">
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.1 }}
-      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold font-body"
-      style={{ backgroundColor: slide.accent + '30', color: slide.accent, border: `1px solid ${slide.accent}55` }}
-    >
-      {slide.eyebrow}
-    </motion.div>
-
-    <motion.h1
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.15 }}
-      className="font-brand font-extrabold text-wh leading-[1.05] tracking-tight"
-      style={{ fontSize: 'clamp(34px, 9vw, 48px)', whiteSpace: 'pre-line' }}
-    >
-      {slide.headline}
-    </motion.h1>
-
-    <motion.p
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
       transition={{ delay: 0.22 }}
-      className="font-body text-sm text-wh/75 leading-relaxed"
+      className="flex flex-wrap gap-2 mb-5"
     >
-      {slide.sub}
-    </motion.p>
-
-    {/* feature grid 3×2 */}
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.3 }}
-      className="grid grid-cols-3 gap-2"
-    >
-      {slide.features.map(({ Icon, label, sub }) => (
-        <div
+      {labels.map((label) => (
+        <li
           key={label}
-          className="flex flex-col items-start gap-1.5 rounded-2xl border border-wh/20 bg-wh/15 backdrop-blur-md p-3"
+          className="rounded-full border border-wh/20 bg-black/25 backdrop-blur-sm px-3 py-1.5 font-body text-xs font-semibold text-wh/90"
         >
-          <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-            style={{ backgroundColor: slide.accent + '25', border: `1px solid ${slide.accent}40` }}
-          >
-            <Icon className="w-4 h-4" style={{ color: slide.accent }} />
-          </div>
-          <p className="font-brand font-bold text-xs text-wh leading-tight">{label}</p>
-          <p className="font-body text-[10px] text-wh/55 leading-tight">{sub}</p>
-        </div>
+          <span className="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle" style={{ backgroundColor: accent }} />
+          {label}
+        </li>
       ))}
-    </motion.div>
+    </motion.ul>
+  );
+}
 
-    <NextCTA slide={slide} onClick={() => advance(1)} label="Join the community →" />
-  </div>
-);
-
-/* ─────────────────────── Slide 2: Unified Join CTA ─────────────────────── */
-const SlideContent2: React.FC<{
-  slide: typeof slides[2];
-  onComplete: () => void;
-}> = ({ slide, onComplete }) => (
-  <div className="space-y-4">
+function FinalHints() {
+  return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.1 }}
-      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold font-body"
-      style={{ backgroundColor: slide.accent + '30', color: slide.accent, border: `1px solid ${slide.accent}55` }}
-    >
-      {slide.eyebrow}
-    </motion.div>
-
-    <motion.h1
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.15 }}
-      className="font-brand font-extrabold text-wh leading-[1.05] tracking-tight"
-      style={{ fontSize: 'clamp(32px, 9vw, 46px)', whiteSpace: 'pre-line' }}
-    >
-      {slide.headline}
-    </motion.h1>
-
-    <motion.p
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
       transition={{ delay: 0.22 }}
-      className="font-body text-sm text-wh/75 leading-relaxed"
+      className="grid grid-cols-2 gap-2 mb-5"
     >
-      {slide.sub}
-    </motion.p>
-
-    {/* dual role cards */}
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.3 }}
-      className="grid grid-cols-2 gap-3"
-    >
-      {slide.roles.map(({ label, icon: Icon, bullets }) => (
-        <div
-          key={label}
-          className="rounded-2xl border border-wh/20 bg-wh/15 backdrop-blur-md p-3.5 flex flex-col gap-2"
-        >
-          <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center"
-            style={{ backgroundColor: slide.accent + '25' }}
-          >
-            <Icon className="w-4 h-4" style={{ color: slide.accent }} />
-          </div>
-          <p className="font-brand font-bold text-sm text-wh leading-tight">{label}</p>
-          <ul className="space-y-1">
-            {bullets.map((b) => (
-              <li key={b} className="flex items-start gap-1.5">
-                <CheckCircle2 className="w-3 h-3 mt-0.5 flex-shrink-0" style={{ color: slide.accent }} />
-                <span className="font-body text-[11px] text-wh/70 leading-snug">{b}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <div className="rounded-2xl border border-wh/15 bg-black/30 backdrop-blur-sm px-3.5 py-3">
+        <Sparkles className="w-4 h-4 text-a50 mb-1.5" strokeWidth={2.3} />
+        <p className="font-brand font-bold text-sm text-wh">I offer skills</p>
+        <p className="font-body text-[11px] text-wh/55 mt-0.5">Side jobs near you</p>
+      </div>
+      <div className="rounded-2xl border border-wh/15 bg-black/30 backdrop-blur-sm px-3.5 py-3">
+        <Handshake className="w-4 h-4 text-d30 mb-1.5" strokeWidth={2.3} />
+        <p className="font-brand font-bold text-sm text-wh">I need help</p>
+        <p className="font-body text-[11px] text-wh/55 mt-0.5">Match &amp; pay after</p>
+      </div>
     </motion.div>
+  );
+}
 
-    {/* trust badge */}
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.45 }}
-      className="flex items-center gap-2 rounded-2xl border border-wh/20 bg-wh/15 backdrop-blur-md px-4 py-3"
-    >
-      <Shield className="w-5 h-5 flex-shrink-0" style={{ color: slide.accent }} />
-      <p className="font-body text-xs text-wh/80 leading-snug">{slide.trust}</p>
-    </motion.div>
-
-    {/* primary CTA */}
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.55 }}
-      className="space-y-2 pt-1"
-    >
-      <motion.button
-        type="button"
-        whileTap={{ scale: 0.97 }}
-        onClick={onComplete}
-        className="w-full flex items-center justify-center gap-2 rounded-2xl py-4 font-brand font-extrabold text-base text-wh shadow-xl transition-colors"
-        style={{
-          background: `linear-gradient(135deg, ${slide.accent} 0%, #FF5F1F 100%)`,
-          boxShadow: `0 12px 32px -6px ${slide.accent}70`,
-        }}
-      >
-        Get Started — It&apos;s Free
-        <ChevronRight className="w-5 h-5" />
-      </motion.button>
-      <p className="text-center font-body text-[10px] text-wh/45">
-        By continuing, you agree to our{' '}
-        <span className="text-wh/70 underline">Terms</span> &amp;{' '}
-        <span className="text-wh/70 underline">Privacy Policy</span>
-      </p>
-    </motion.div>
-  </div>
-);
-
-/* ─────────────────────── Shared: subtle next arrow ─────────────────────── */
-const NextCTA: React.FC<{
-  slide: typeof slides[number];
-  onClick: () => void;
+function NextButton({
+  accent,
+  label,
+  onClick,
+}: {
+  accent: string;
   label: string;
-}> = ({ slide, onClick, label }) => (
-  <motion.button
-    type="button"
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    transition={{ delay: 0.6 }}
-    whileTap={{ scale: 0.95 }}
-    onClick={onClick}
-    className="flex items-center gap-2 rounded-2xl border border-wh/20 bg-wh/15 backdrop-blur-md px-4 py-3 font-body text-sm font-semibold text-wh/90 hover:bg-wh/22 transition-colors w-full justify-between"
-  >
-    <span>{label}</span>
-    <div
-      className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
-      style={{ backgroundColor: slide.accent + '30' }}
+  onClick: () => void;
+}) {
+  return (
+    <motion.button
+      type="button"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.28 }}
+      whileTap={{ scale: 0.97 }}
+      onClick={onClick}
+      className="w-full flex items-center justify-between rounded-2xl border border-wh/25 bg-black/30 backdrop-blur-sm px-5 py-4 font-body font-bold text-sm text-wh"
     >
-      <ChevronRight className="w-4 h-4" style={{ color: slide.accent }} />
-    </div>
-  </motion.button>
-);
+      <span>{label}</span>
+      <span
+        className="w-9 h-9 rounded-xl flex items-center justify-center"
+        style={{ backgroundColor: `${accent}35` }}
+      >
+        <ChevronRight className="w-4 h-4" style={{ color: accent }} />
+      </span>
+    </motion.button>
+  );
+}
 
 export default OnboardingCarousel;

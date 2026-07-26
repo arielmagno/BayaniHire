@@ -67,7 +67,7 @@ export const ServiceOfferingDetailScreen: React.FC<ServiceOfferingDetailScreenPr
         {/* Detail Card Container */}
         <div className="bg-wh rounded-3xl border border-line shadow-sm overflow-hidden divide-y divide-line/60">
           {/* Header section (Service Title & Rate) */}
-          <div className="p-6 bg-gradient-to-br from-wh to-d5/30 space-y-4">
+          <div className="p-6 bg-wh space-y-4">
             <span className="inline-block rounded-full bg-d10 border border-d30/30 px-3 py-1 font-brand text-[10px] font-black uppercase tracking-wider text-d70">
               Offered Service Summary
             </span>

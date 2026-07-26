@@ -69,7 +69,7 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
   const showDropdown = dropdownOpen && skillSearch.trim().length > 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-d5/30 via-bg to-bg flex flex-col">
+    <div className="min-h-screen bg-bg flex flex-col">
       {/* Header */}
       <div
         className="bg-wh border-b border-line px-5 py-4 flex-shrink-0"
@@ -106,7 +106,7 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
         {/* Progress bar */}
         <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-d60 to-d50 rounded-full transition-all duration-500"
+            className="h-full bg-d60 rounded-full transition-all duration-500"
             style={{ width: '66%' }}
           />
         </div>

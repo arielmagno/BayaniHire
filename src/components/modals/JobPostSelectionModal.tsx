@@ -187,7 +187,9 @@ const JobPostItem: FC<JobPostItemProps> = ({ job, isSelected, onToggle, disabled
             {job.location && (
               <div className="flex items-center gap-1">
                 <MapPin size={12} />
-                <span className="font-body truncate max-w-[120px]">{job.location}</span>
+                <span className="font-body truncate max-w-[120px]">
+                  {job.location.address || job.location.city || 'Location TBD'}
+                </span>
               </div>
             )}
           </div>

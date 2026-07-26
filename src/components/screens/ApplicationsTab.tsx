@@ -139,7 +139,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           onClick={() => setFilter('all')}
           className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'all'
-              ? 'bg-gradient-to-r from-d60 to-d50 text-white'
+              ? 'bg-d60 text-white'
               : 'bg-white text-i2 border-2 border-line hover:border-d60'
           }`}
         >
@@ -151,7 +151,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           onClick={() => setFilter('pending')}
           className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'pending'
-              ? 'bg-gradient-to-r from-d60 to-d50 text-white'
+              ? 'bg-d60 text-white'
               : 'bg-white text-i2 border-2 border-line hover:border-d60'
           }`}
         >
@@ -163,7 +163,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           onClick={() => setFilter('viewed')}
           className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'viewed'
-              ? 'bg-gradient-to-r from-d60 to-d50 text-white'
+              ? 'bg-d60 text-white'
               : 'bg-white text-i2 border-2 border-line hover:border-d60'
           }`}
         >
@@ -175,7 +175,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           onClick={() => setFilter('shortlisted')}
           className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'shortlisted'
-              ? 'bg-gradient-to-r from-d60 to-d50 text-white'
+              ? 'bg-d60 text-white'
               : 'bg-white text-i2 border-2 border-line hover:border-d60'
           }`}
         >
@@ -187,7 +187,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           onClick={() => setFilter('accepted')}
           className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'accepted'
-              ? 'bg-gradient-to-r from-pos to-pos/80 text-white'
+              ? 'bg-pos text-white'
               : 'bg-white text-i2 border-2 border-line hover:border-pos'
           }`}
         >
@@ -199,7 +199,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           onClick={() => setFilter('rejected')}
           className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'rejected'
-              ? 'bg-gradient-to-r from-neg to-neg/80 text-white'
+              ? 'bg-neg text-white'
               : 'bg-white text-i2 border-2 border-line hover:border-neg'
           }`}
         >
@@ -347,7 +347,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                           <motion.button
                             whileTap={{ scale: 0.95 }}
                             onClick={() => onCall && onCall(app.employerPhone!)}
-                            className="py-5 bg-gradient-to-r from-d60 to-d50 text-white rounded-xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-lg"
+                            className="py-5 bg-d60 text-white rounded-xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-lg"
                           >
                             <Phone className="w-6 h-6" />
                             Call Now
@@ -370,7 +370,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                         <motion.button
                           whileTap={{ scale: 0.95 }}
                           onClick={() => onMessage && onMessage(app.employerId)}
-                          className={`${app.status === 'accepted' ? 'col-span-1' : 'col-span-2'} py-5 bg-gradient-to-r from-d60 to-d50 text-white rounded-xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-lg relative`}
+                          className={`${app.status === 'accepted' ? 'col-span-1' : 'col-span-2'} py-5 bg-d60 text-white rounded-xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-lg relative`}
                         >
                           <MessageSquare className="w-6 h-6" />
                           Message Employer
@@ -394,7 +394,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
 
                   {/* Performance Indicator for Accepted */}
                   {app.status === 'accepted' && (
-                    <div className="mt-4 bg-gradient-to-r from-pos/10 to-g10 rounded-xl p-4 border-2 border-pos/20">
+                    <div className="mt-4 bg-pos-bg rounded-xl p-4 border border-pos/30">
                       <div className="flex items-center gap-2 mb-2">
                         <TrendingUp className="w-5 h-5 text-pos" />
                         <span className="text-sm font-extrabold text-pos">Ready for coordination</span>

@@ -341,13 +341,13 @@ export async function getWorkerApplicationsForClient(
 
   // Fetch job details for each application
   const applications = await Promise.all(
-    appsSnapshot.docs.map(async (doc) => {
-      const data = doc.data();
+    appsSnapshot.docs.map(async (appDoc) => {
+      const data = appDoc.data();
       const jobDoc = await getDoc(doc(db, JOBS_COLLECTION, data.jobId));
-      const jobData = jobDoc.exists() ? jobDoc.data() : null;
+      const jobData = jobDoc.exists() ? (jobDoc.data() as { title?: string }) : null;
 
       return {
-        id: doc.id,
+        id: appDoc.id,
         jobId: data.jobId,
         jobTitle: jobData?.title || 'Job Post',
         status: data.status || 'pending',

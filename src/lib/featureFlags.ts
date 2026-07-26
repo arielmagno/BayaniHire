@@ -1,5 +1,5 @@
 /**
- * Feature Flags for BayaniHire
+ * Feature Flags for HireHero
  *
  * Strategy: Monetization-first approach (Phase 0 Revamp 2026)
  *
@@ -135,6 +135,14 @@ export function hasPremiumAccess(userTier: 'free' | 'pro' | 'premier'): boolean 
   // After 1000 users, only paid tiers have premium access
   return userTier === 'pro' || userTier === 'premier';
 }
+
+/**
+ * Nearby-profile paywall (Grindr model).
+ * Free-tier users can browse the N nearest profiles; everything beyond is
+ * locked behind a Pro/Premier subscription. Enforced in Swipe + Discover via
+ * `src/lib/nearbyPaywall.ts`.
+ */
+export const FREE_NEARBY_PROFILE_LIMIT = 15;
 
 /**
  * Get daily like limit based on tier and feature flags

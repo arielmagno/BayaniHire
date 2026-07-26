@@ -113,7 +113,7 @@ export const ReviewPromptModal: React.FC<ReviewPromptModalProps> = ({
             className="fixed inset-x-4 top-1/2 -translate-y-1/2 max-w-md mx-auto bg-wh rounded-2xl shadow-2xl z-50 overflow-hidden"
           >
             {/* Header */}
-            <div className="relative bg-gradient-to-br from-d60 to-d80 p-6 text-wh">
+            <div className="relative bg-d70 p-6 text-wh">
               <button
                 onClick={onClose}
                 className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-wh/20 hover:bg-wh/30 transition-colors"
@@ -205,13 +205,12 @@ export const ReviewPromptModal: React.FC<ReviewPromptModalProps> = ({
               <div className="space-y-3 pt-2">
                 <GrabBtn
                   icon={Star}
-                  color="dagat"
+                  color="#12A898"
                   onClick={handleSubmit}
                   disabled={rating === 0 || isSubmitting}
                   className="w-full"
-                >
-                  {isSubmitting ? 'Sinusubmit...' : 'I-submit ang Review'}
-                </GrabBtn>
+                  label={isSubmitting ? 'Sinusubmit...' : 'I-submit ang Review'}
+                />
 
                 <button
                   onClick={handleSkip}

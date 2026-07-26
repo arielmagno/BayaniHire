@@ -614,7 +614,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
               className={cn(
                 'px-3 py-1.5 rounded-full font-body text-[11px] font-bold whitespace-nowrap transition-all flex-shrink-0',
                 sortBy === option.value
-                  ? 'bg-gradient-to-r from-d60 to-d50 text-white shadow-sm'
+                  ? 'bg-d60 text-white shadow-sm'
                   : 'bg-wh border border-line text-i2 hover:bg-d5 hover:border-d60/30',
               )}
             >

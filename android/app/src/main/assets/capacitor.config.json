@@ -1,5 +1,12 @@
 {
 	"appId": "com.bayanihire.app",
-	"appName": "BayaniHire",
-	"webDir": "dist"
+	"appName": "HireHero",
+	"webDir": "dist",
+	"plugins": {
+		"StatusBar": {
+			"overlaysWebView": false,
+			"style": "DARK",
+			"backgroundColor": "#08574D"
+		}
+	}
 }

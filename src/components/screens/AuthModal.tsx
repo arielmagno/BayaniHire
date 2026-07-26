@@ -183,9 +183,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </button>
 
               {/* Header */}
-              <div className="bg-gradient-to-br from-d60 to-d80 px-6 pt-10 pb-8 text-center">
+              <div className="bg-d70 px-6 pt-10 pb-8 text-center">
                 <h2 className="font-brand font-bold text-2xl text-wh mb-2">
-                  {isSignup ? 'Join BayaniHire' : 'Welcome Back!'}
+                  {isSignup ? 'Join HireHero' : 'Welcome Back!'}
                 </h2>
                 <p className="font-body text-sm text-wh/80">
                   {isSignup

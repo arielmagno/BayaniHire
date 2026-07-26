@@ -713,7 +713,7 @@ export async function hireApplicantForJob(
   await sendJobApplicationSystemLine(
     hirerId,
     hiredFreelancerId,
-    `BayaniHire: Congratulations! You were hired for "${title}". The client can message you now and will start the work using QR verification when it is time to begin.`,
+    `HireHero: Congratulations! You were hired for "${title}". The client can message you now and will start the work using QR verification when it is time to begin.`,
     jobId,
     bookingId,
   );
@@ -740,7 +740,7 @@ export async function hireApplicantForJob(
     await sendJobApplicationSystemLine(
       hirerId,
       app.freelancerId,
-      `BayaniHire: Thank you for applying to "${title}". Another worker has been selected for this job post.`,
+      `HireHero: Thank you for applying to "${title}". Another worker has been selected for this job post.`,
       jobId,
     );
   }
@@ -810,7 +810,7 @@ export async function rejectJobApplication(
   await sendJobApplicationSystemLine(
     hirerId,
     app.freelancerId as string,
-    `BayaniHire: Salamat sa application mo sa "${title}". Hindi ito napili ngayon; maaari kang mag-apply sa iba pang post.`,
+    `HireHero: Salamat sa application mo sa "${title}". Hindi ito napili ngayon; maaari kang mag-apply sa iba pang post.`,
     jobId,
   );
 }

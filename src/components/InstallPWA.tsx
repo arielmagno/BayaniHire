@@ -40,7 +40,7 @@ export function InstallPWA() {
     <div className="fixed bottom-20 left-4 right-4 bg-teal-500 text-white p-4 rounded-lg shadow-2xl z-50">
       <div className="flex items-center justify-between">
         <div className="flex-1">
-          <h3 className="font-bold text-lg">Install BayaniHire</h3>
+          <h3 className="font-bold text-lg">Install HireHero</h3>
           <p className="text-sm opacity-90">Get faster access & work offline</p>
         </div>
         <div className="flex gap-2">

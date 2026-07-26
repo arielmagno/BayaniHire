@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">BayaniHire</string>
-    <string name="title_activity_main">BayaniHire</string>
+    <string name="app_name">HireHero</string>
+    <string name="title_activity_main">HireHero</string>
     <string name="package_name">com.bayanihire.app</string>
     <string name="custom_url_scheme">com.bayanihire.app</string>
 </resources>

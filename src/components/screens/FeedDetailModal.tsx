@@ -115,7 +115,7 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
           <div className="sticky top-0 bg-wh px-6 py-5 border-b border-line flex items-center justify-between z-10 flex-shrink-0">
             <div>
               <span className="font-brand font-black text-xs uppercase tracking-wider text-d60 bg-d10/60 px-2.5 py-1 rounded-full">
-                {isClientView ? 'Service Offering' : 'Job Posting'}
+                {isClientView ? 'Skill Offering' : 'Job Posting'}
               </span>
             </div>
             <button
@@ -235,8 +235,8 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
                 className={cn(
                   'w-full py-4 rounded-2xl font-brand font-extrabold text-base text-wh transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer',
                   isClientView
-                    ? 'bg-gradient-to-r from-a50 to-a60 shadow-a50/20'
-                    : 'bg-gradient-to-r from-d60 to-d50 shadow-d60/20'
+                    ? 'bg-a50 shadow-a50/20'
+                    : 'bg-d60 shadow-d60/20'
                 )}
               >
                 {isActionLoading ? (

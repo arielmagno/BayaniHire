@@ -57,7 +57,7 @@ export const GuestModePrompt: React.FC<GuestModePromptProps> = ({
               </button>
 
               {/* Header with gradient */}
-              <div className="bg-gradient-to-br from-neg to-neg/80 px-6 pt-12 pb-8 text-center relative overflow-hidden">
+              <div className="bg-neg px-6 pt-12 pb-8 text-center relative overflow-hidden">
                 {/* Decorative circles */}
                 <div className="absolute -top-10 -right-10 w-40 h-40 bg-wh/10 rounded-full blur-2xl" />
                 <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-wh/10 rounded-full blur-2xl" />
@@ -153,7 +153,7 @@ export const GuestModePrompt: React.FC<GuestModePromptProps> = ({
 
                 {/* Footer text */}
                 <p className="text-center font-body text-xs text-i3 mt-4 leading-relaxed">
-                  Join 50,000+ Filipinos using BayaniHire
+                  Join 50,000+ Filipinos using HireHero
                 </p>
               </div>
             </div>
@@ -284,7 +284,7 @@ function getContentByTrigger(trigger: GuestModePromptProps['trigger'], remaining
 
     default:
       return {
-        title: 'Join BayaniHire',
+        title: 'Join HireHero',
         subtitle: 'Sign up to unlock all features',
         features: [
           {

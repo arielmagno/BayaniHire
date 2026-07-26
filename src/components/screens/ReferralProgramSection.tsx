@@ -23,7 +23,7 @@ export const ReferralProgramSection: React.FC<ReferralProgramSectionProps> = ({
   className,
 }) => {
   const [showCopied, setShowCopied] = useState(false);
-  const referralCode = referralCodeStored || generateReferralCode(profileName || 'Ka-Bayani');
+  const referralCode = referralCodeStored || generateReferralCode(profileName || 'Kabayan');
 
   const handleCopy = async () => {
     const ok = await copyReferralCode(referralCode);
@@ -36,11 +36,11 @@ export const ReferralProgramSection: React.FC<ReferralProgramSectionProps> = ({
     <motion.section
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`bg-gradient-to-br from-g10 to-g5 border border-g50 rounded-2xl p-5 shadow-md ${className ?? ''}`}
+      className={`bg-g10 border border-g50 rounded-2xl p-5 shadow-md ${className ?? ''}`}
     >
       <div className="flex items-center gap-2 mb-3">
         <Gift className="w-5 h-5 text-g50" />
-        <h3 className="font-brand font-bold text-lg text-i0">I-refer ang BayaniHire</h3>
+        <h3 className="font-brand font-bold text-lg text-i0">I-refer ang HireHero</h3>
       </div>
 
       <p className="text-base font-body text-i1 mb-4">

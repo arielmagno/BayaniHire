@@ -42,7 +42,7 @@ export const CompleteProfilePrompt: FC<CompleteProfilePromptProps> = ({
               >
                 <X size={18} className="text-i0" />
               </button>
-              <div className="bg-gradient-to-br from-a50 to-a60 px-6 pt-10 pb-6 text-center">
+              <div className="bg-a50 px-6 pt-10 pb-6 text-center">
                 <div className="inline-flex w-14 h-14 rounded-2xl bg-wh/20 items-center justify-center mb-3">
                   <ClipboardList className="w-7 h-7 text-wh" />
                 </div>

@@ -77,31 +77,31 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
   const config = {
     success: {
       icon: CheckCircle2,
-      gradient: 'from-d60 to-d70',
-      iconBg: 'bg-wh/20',
+      surface: 'bg-d60',
+      iconBg: 'bg-d70',
       iconColor: 'text-wh',
     },
     error: {
       icon: XCircle,
-      gradient: 'from-neg to-[#C0392B]',
-      iconBg: 'bg-wh/20',
+      surface: 'bg-neg',
+      iconBg: 'bg-[#B0271C]',
       iconColor: 'text-wh',
     },
     warning: {
       icon: AlertCircle,
-      gradient: 'from-a50 to-a60',
-      iconBg: 'bg-wh/20',
+      surface: 'bg-a50',
+      iconBg: 'bg-a60',
       iconColor: 'text-wh',
     },
     info: {
       icon: Info,
-      gradient: 'from-d70 to-d80',
-      iconBg: 'bg-wh/20',
+      surface: 'bg-d70',
+      iconBg: 'bg-d80',
       iconColor: 'text-wh',
     },
   };
 
-  const { icon: Icon, gradient, iconBg, iconColor } = config[toast.type];
+  const { icon: Icon, surface, iconBg, iconColor } = config[toast.type];
 
   return (
     <motion.div
@@ -117,14 +117,14 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
       className="pointer-events-auto"
     >
       <div
-        className={`relative bg-gradient-to-r ${gradient} backdrop-blur-lg shadow-[0_8px_32px_rgba(18,168,152,0.25)] rounded-2xl p-4 pr-12 w-full border border-wh/25`}
+        className={`relative ${surface} shadow-[0_8px_28px_rgba(26,18,9,0.18)] rounded-2xl p-4 pr-12 w-full`}
       >
         {/* Progress Bar */}
         <motion.div
           initial={{ scaleX: 1 }}
           animate={{ scaleX: 0 }}
           transition={{ duration: (toast.duration || 5000) / 1000, ease: 'linear' }}
-          className="absolute bottom-0 left-0 right-0 h-1 bg-wh/30 rounded-b-2xl origin-left"
+          className="absolute bottom-0 left-0 right-0 h-1 bg-wh/40 rounded-b-2xl origin-left"
         />
 
         <div className="flex items-start gap-3">

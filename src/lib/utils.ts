@@ -1,5 +1,5 @@
 /**
- * Utility Functions for BayaniHire
+ * Utility Functions for HireHero
  *
  * Shared utilities used across v1 and v2 UI components
  */
@@ -38,6 +38,29 @@ export function formatPHP(amount: number, period?: 'hr' | 'day' | 'project'): st
   }).format(amount);
 
   return period ? `${formatted}/${period}` : formatted;
+}
+
+/**
+ * Format a JobPosting budget into a readable rate string
+ *
+ * @param budget - Budget object with min/max amounts and rate type
+ * @returns Formatted budget string (e.g., "₱500–₱800/hr", "₱5,000 fixed")
+ *
+ * @example
+ * formatJobBudget({ min: 500, max: 800, currency: 'PHP', type: 'hourly' }) // => "₱500–₱800/hr"
+ */
+export function formatJobBudget(budget?: {
+  min: number;
+  max: number;
+  type: 'hourly' | 'fixed' | 'daily';
+}): string {
+  if (!budget) return 'Rate negotiable';
+  const range =
+    budget.min === budget.max || budget.max === 0
+      ? formatPHP(budget.min)
+      : `${formatPHP(budget.min)}–${formatPHP(budget.max)}`;
+  const suffix = budget.type === 'hourly' ? '/hr' : budget.type === 'daily' ? '/day' : ' fixed';
+  return `${range}${suffix}`;
 }
 
 /**
@@ -102,6 +125,38 @@ export function formatRelativeTime(date: Date): string {
     day: 'numeric',
     year: now.getFullYear() !== new Date(date).getFullYear() ? 'numeric' : undefined,
   });
+}
+
+/**
+ * Human-readable timestamp for a chat message bubble.
+ * Today → "3:07 PM"; yesterday → "Yesterday 3:07 PM";
+ * this year → "May 29, 3:07 PM"; older → "May 29, 2025, 3:07 PM".
+ * Accepts a Date, ISO string, or epoch millis; invalid input → ''.
+ */
+export function formatChatTimestamp(input: Date | string | number): string {
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return '';
+
+  const now = new Date();
+  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+
+  if (sameDay(d, now)) return time;
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, yesterday)) return `Yesterday ${time}`;
+
+  const datePart = d.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+  });
+  return `${datePart}, ${time}`;
 }
 
 /**

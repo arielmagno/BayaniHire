@@ -1,5 +1,5 @@
 /**
- * Mga Trabaho — worker bookings + job applications (BayaniHire Brand 2026).
+ * Mga Trabaho — worker bookings + job applications (HireHero Brand 2026).
  * Single list with filters: Active, Pending, Completed, Archived.
  */
 
@@ -360,17 +360,17 @@ function SkillOfferingDetailPanel({
           <ArrowLeft className="size-5" aria-hidden />
         </button>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-brand text-base font-bold text-i0 leading-tight">Service Offering Details</h3>
+          <h3 className="truncate font-brand text-base font-bold text-i0 leading-tight">Skill Offering Details</h3>
           <p className="truncate font-body text-[11px] font-semibold text-d60">Manage your active service offering</p>
         </div>
       </div>
 
       <div className="flex-1 space-y-5 px-1 py-4">
-        {/* Unified Service Offering Details Card */}
+        {/* Unified Skill Offering Details Card */}
         <div className="bg-wh rounded-[24px] border border-line shadow-lg overflow-hidden divide-y divide-line">
           {/* Header section (Service Title & Rate) */}
-          <div className="p-6 bg-gradient-to-br from-wh to-d5/20 space-y-3">
-            <span className="font-brand text-xs font-bold uppercase tracking-widest text-d60">Service Offering Summary</span>
+          <div className="p-6 bg-wh space-y-3">
+            <span className="font-brand text-xs font-bold uppercase tracking-widest text-d60">Skill Offering Summary</span>
             <h3 className="font-brand font-black text-3xl text-i0 leading-tight break-words">{offering.title}</h3>
             
             <div className="flex flex-wrap items-center gap-3 pt-1.5">
@@ -568,7 +568,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
         <section className="mb-6 space-y-3">
           <div className="flex items-start justify-between gap-2">
             <h2 className="font-brand text-base font-bold text-i0 flex items-center gap-2 min-w-0">
-              <span>My Service Offerings</span>
+              <span>My Skill Offerings</span>
             </h2>
             {onCreateSkillOffering ? (
               <button

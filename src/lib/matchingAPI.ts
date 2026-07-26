@@ -14,6 +14,8 @@ import {
   setDoc,
   Timestamp,
   where,
+  type DocumentData,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import config from '../config/app.config';
 import { COLLECTIONS } from '../constants/firestore';
@@ -333,11 +335,15 @@ export async function getUserMatches(userId: string, mode?: 'worker' | 'rental')
 export async function getUserLikes(userId: string): Promise<Like[]> {
   const likesRef = collection(db, COLLECTIONS.LIKES);
 
-  const mapLikeDoc = (d: { id: string; data(): { timestamp: Timestamp; [key: string]: unknown } }) => ({
-    id: d.id,
-    ...d.data(),
-    timestamp: d.data().timestamp.toDate(),
-  } as Like);
+  const mapLikeDoc = (d: QueryDocumentSnapshot<DocumentData>) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      ...data,
+      timestamp:
+        data.timestamp instanceof Timestamp ? data.timestamp.toDate() : new Date(data.timestamp),
+    } as Like;
+  };
 
   try {
     const qSimple = query(likesRef, where('userId', '==', userId));

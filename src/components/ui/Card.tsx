@@ -1,7 +1,11 @@
 import { motion } from 'framer-motion';
 import React from 'react';
 
-export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface CardProps
+  extends Omit<
+    React.HTMLAttributes<HTMLDivElement>,
+    'onAnimationStart' | 'onDrag' | 'onDragStart' | 'onDragEnd'
+  > {
   variant?: 'default' | 'elevated' | 'outlined';
   padding?: 'none' | 'sm' | 'md' | 'lg';
   interactive?: boolean;
@@ -34,24 +38,27 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       lg: 'p-8',
     };
 
-    const Component = interactive ? motion.div : 'div';
-    const motionProps = interactive
-      ? {
-          whileHover: { scale: 1.01 },
-          whileTap: { scale: 0.98 },
-          transition: { type: 'spring', stiffness: 400, damping: 25 },
-        }
-      : {};
+    const combinedClassName = `${baseStyles} ${variantStyles[variant]} ${paddingStyles[padding]} ${interactive ? 'cursor-pointer select-none' : ''} ${className}`;
+
+    if (interactive) {
+      return (
+        <motion.div
+          ref={ref}
+          className={combinedClassName}
+          whileHover={{ scale: 1.01 }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+          {...props}
+        >
+          {children}
+        </motion.div>
+      );
+    }
 
     return (
-      <Component
-        ref={ref}
-        className={`${baseStyles} ${variantStyles[variant]} ${paddingStyles[padding]} ${interactive ? 'cursor-pointer select-none' : ''} ${className}`}
-        {...motionProps}
-        {...props}
-      >
+      <div ref={ref} className={combinedClassName} {...props}>
         {children}
-      </Component>
+      </div>
     );
   },
 );

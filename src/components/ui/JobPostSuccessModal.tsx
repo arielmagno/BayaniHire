@@ -52,7 +52,7 @@ export const JobPostSuccessModal: React.FC<JobPostSuccessModalProps> = ({
         </button>
 
         {/* Success Header */}
-        <div className="bg-gradient-to-br from-pos via-pos/90 to-pos/80 px-6 pt-12 pb-8 text-center">
+        <div className="bg-pos px-6 pt-12 pb-8 text-center">
           <motion.div
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
@@ -90,7 +90,7 @@ export const JobPostSuccessModal: React.FC<JobPostSuccessModalProps> = ({
         {/* Content */}
         <div className="px-6 py-6 space-y-4">
           {/* Pro Tip Section */}
-          <div className="bg-gradient-to-br from-a50 to-a60 rounded-2xl p-5 text-white">
+          <div className="bg-a50 rounded-2xl p-5 text-white">
             <div className="flex items-start gap-3 mb-3">
               <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
                 <Zap className="w-5 h-5 text-white" />
@@ -137,7 +137,7 @@ export const JobPostSuccessModal: React.FC<JobPostSuccessModalProps> = ({
         <div className="px-6 pb-6 space-y-3">
           <button
             onClick={onSwipe}
-            className="w-full py-4 bg-gradient-to-r from-d60 to-d50 hover:from-d70 hover:to-d60 text-white rounded-2xl font-body font-bold text-base shadow-lg hover:shadow-xl transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+            className="w-full py-4 bg-d60 hover:from-d70 hover:to-d60 text-white rounded-2xl font-body font-bold text-base shadow-lg hover:shadow-xl transition-all active:scale-[0.98] flex items-center justify-center gap-2"
           >
             <Zap className="w-5 h-5 fill-white" />
             Start Swiping Workers

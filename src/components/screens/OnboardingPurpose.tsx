@@ -67,7 +67,7 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
         animate={{ opacity: 1, y: 0 }}
       >
         <h1 className="text-4xl font-bold text-gray-900 mb-2">Why are you here?</h1>
-        <p className="text-gray-600">Choose how you want to use BayaniHire</p>
+        <p className="text-gray-600">Choose how you want to use HireHero</p>
       </motion.div>
 
       {/* Options */}

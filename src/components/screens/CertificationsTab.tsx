@@ -55,7 +55,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                 expired
                   ? 'border-line bg-bg opacity-70'
                   : cert.verified
-                  ? 'border-pos/30 bg-gradient-to-r from-pos/5 to-wh'
+                  ? 'border-pos/30 bg-pos-bg'
                   : 'border-line bg-wh hover:border-d30'
               }`}
               whileTap={{ scale: 0.98 }}
@@ -148,7 +148,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className={`px-5 pt-5 pb-4 ${selectedCert.verified ? 'bg-gradient-to-r from-pos/10 to-wh' : 'bg-wh'}`}>
+              <div className={`px-5 pt-5 pb-4 ${selectedCert.verified ? 'bg-pos-bg' : 'bg-wh'}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className={`w-12 h-12 flex-shrink-0 rounded-xl flex items-center justify-center ${
@@ -177,7 +177,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                 {selectedCert.verified && (
                   <div className="mt-3 flex items-center gap-1.5 text-pos">
                     <CheckCircle2 className="w-4 h-4" />
-                    <span className="font-body text-base font-bold">Admin Verified by BayaniHire</span>
+                    <span className="font-body text-base font-bold">Admin Verified by HireHero</span>
                   </div>
                 )}
               </div>
@@ -225,7 +225,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                   <div className="mt-2 flex items-start gap-2 rounded-xl bg-a50/10 border border-a50/25 px-3 py-2.5">
                     <Clock className="w-4 h-4 text-a50 flex-shrink-0 mt-0.5" />
                     <p className="font-body text-sm text-i1 leading-relaxed">
-                      This certification has not been verified by BayaniHire admins.
+                      This certification has not been verified by HireHero admins.
                     </p>
                   </div>
                 )}

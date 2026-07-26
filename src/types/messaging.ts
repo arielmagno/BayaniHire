@@ -1,6 +1,6 @@
 /**
  * Messaging Type Definitions
- * Real-time chat and presence system for BayaniHire
+ * Real-time chat and presence system for HireHero
  */
 
 export type BookingMessageEvent =
@@ -44,6 +44,7 @@ export interface Message {
     jobInvitationEvent?: JobInvitationEvent;
     jobPostIds?: string[]; // For job invitations (up to 3)
     applicationId?: string;
+    negotiationMessage?: string; // Worker's note attached to a job application
     location?: { lat: number; lng: number; address: string };
     amount?: number;
     status?: 'pending' | 'accepted' | 'declined';
@@ -122,6 +123,7 @@ export interface MessageUI {
     jobInvitationEvent?: JobInvitationEvent;
     jobPostIds?: string[];
     applicationId?: string;
+    negotiationMessage?: string;
     location?: {
       lat: number;
       lng: number;

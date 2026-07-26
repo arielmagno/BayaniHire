@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { getSentInvitations } from '../../lib/invitationAPI';
 import { getUserProfile } from '../../lib/userAPI';
 import { formatPHP, formatRelativeTime } from '../../lib/utils';
@@ -31,28 +32,28 @@ interface SentInvitationsScreenProps {
 
 type InvitationFilter = 'all' | 'pending' | 'accepted' | 'declined' | 'expired';
 
-function statusBadge(status: JobInvitation['status']) {
+function statusBadge(status: JobInvitation['status'], label: string) {
   switch (status) {
     case 'pending':
       return (
         <Badge variant="warning" size="sm">
-          Pending
+          {label}
         </Badge>
       );
     case 'accepted':
       return (
         <Badge variant="success" size="sm">
-          Accepted
+          {label}
         </Badge>
       );
     case 'declined':
       return (
         <Badge variant="error" size="sm">
-          Declined
+          {label}
         </Badge>
       );
     case 'expired':
-      return <Badge size="sm">Expired</Badge>;
+      return <Badge size="sm">{label}</Badge>;
   }
 }
 
@@ -65,6 +66,7 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
   onPostJob,
   highlightInvitationId,
 }) => {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<InvitationFilter>('all');
@@ -116,21 +118,19 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
 
   return (
     <div className="min-h-screen bg-bg pb-24">
-      <div className="sticky top-0 z-20 border-b border-line bg-wh/95 backdrop-blur-md">
+      <div className="sticky top-0 z-20 border-b border-line bg-wh">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-5 py-4">
           <button
             type="button"
             onClick={onBack}
             className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-bg"
-            aria-label="Back"
+            aria-label={t('common.back')}
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="font-brand text-xl font-extrabold text-i0">Sent Invitations</h1>
-            <p className="font-body text-sm text-i2">
-              Track which workers are reviewing, accepting, or declining your invites.
-            </p>
+            <h1 className="font-brand text-xl font-extrabold text-i0">{t('inv.title')}</h1>
+            <p className="font-body text-sm text-i2">{t('inv.subtitle')}</p>
           </div>
           <button
             type="button"
@@ -138,7 +138,7 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
             className="flex items-center gap-2 rounded-full border border-line bg-wh px-3 py-2 font-body text-xs font-bold text-i1 transition-colors hover:bg-bg"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
+            {t('inv.refresh')}
           </button>
         </div>
       </div>
@@ -146,18 +146,13 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
       <div className="mx-auto max-w-3xl space-y-5 px-5 py-5">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {[
-            { label: 'Total', value: counts.total, tone: 'from-d60 to-d50 text-wh' },
-            { label: 'Pending', value: counts.pending, tone: 'bg-a10 text-a60 border border-a50/20' },
-            { label: 'Accepted', value: counts.accepted, tone: 'bg-pos-bg text-pos border border-pos/20' },
-            { label: 'Declined', value: counts.declined, tone: 'bg-neg-bg text-neg border border-neg/20' },
+            { label: t('inv.total'), value: counts.total, tone: 'bg-d60 text-wh' },
+            { label: t('inv.pending'), value: counts.pending, tone: 'bg-a10 text-a60' },
+            { label: t('inv.accepted'), value: counts.accepted, tone: 'bg-pos-bg text-pos' },
+            { label: t('inv.declined'), value: counts.declined, tone: 'bg-neg-bg text-neg' },
           ].map((card) => (
-            <div
-              key={card.label}
-              className={`rounded-3xl px-4 py-4 shadow-sm ${card.tone}`}
-            >
-              <p className="font-body text-xs font-bold uppercase tracking-[0.18em] opacity-80">
-                {card.label}
-              </p>
+            <div key={card.label} className={`rounded-3xl px-4 py-4 ${card.tone}`}>
+              <p className="font-body text-xs font-bold uppercase tracking-[0.18em]">{card.label}</p>
               <p className="mt-2 font-brand text-3xl font-extrabold">{card.value}</p>
             </div>
           ))}
@@ -165,11 +160,11 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
 
         <div className="flex gap-2 overflow-x-auto pb-1">
           {[
-            { label: 'All', value: 'all' as const, count: counts.total },
-            { label: 'Pending', value: 'pending' as const, count: counts.pending },
-            { label: 'Accepted', value: 'accepted' as const, count: counts.accepted },
-            { label: 'Declined', value: 'declined' as const, count: counts.declined },
-            { label: 'Expired', value: 'expired' as const, count: counts.expired },
+            { label: t('inv.all'), value: 'all' as const, count: counts.total },
+            { label: t('inv.pending'), value: 'pending' as const, count: counts.pending },
+            { label: t('inv.accepted'), value: 'accepted' as const, count: counts.accepted },
+            { label: t('inv.declined'), value: 'declined' as const, count: counts.declined },
+            { label: t('inv.expired'), value: 'expired' as const, count: counts.expired },
           ].map((tab) => (
             <button
               key={tab.value}
@@ -189,22 +184,20 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
         {loading ? (
           <div className="rounded-3xl border border-line bg-wh px-6 py-16 text-center shadow-sm">
             <div className="mx-auto mb-4 h-11 w-11 animate-spin rounded-full border-b-2 border-d60" />
-            <p className="font-body text-sm font-semibold text-i2">Loading sent invitations...</p>
+            <p className="font-body text-sm font-semibold text-i2">{t('inv.loading')}</p>
           </div>
         ) : filteredInvitations.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-line bg-wh px-6 py-16 text-center shadow-sm">
             <Send className="mx-auto mb-4 h-14 w-14 text-i3" />
             <h2 className="font-brand text-2xl font-extrabold text-i0">
-              {counts.total === 0 ? 'No invitations sent yet' : `No ${filter} invitations`}
+              {counts.total === 0 ? t('inv.emptyTitle') : t('inv.emptyFilterTitle')}
             </h2>
             <p className="mt-2 font-body text-sm leading-relaxed text-i2">
-              {counts.total === 0
-                ? 'Invite workers directly from their profile to keep your hiring process structured.'
-                : 'Try another filter to review a different set of invitations.'}
+              {counts.total === 0 ? t('inv.emptyDesc') : t('inv.emptyFilterDesc')}
             </p>
             {counts.total === 0 && onPostJob ? (
               <div className="mt-5">
-                <Button onClick={onPostJob}>Post a Job</Button>
+                <Button onClick={onPostJob}>{t('home.postJob')}</Button>
               </div>
             ) : null}
           </div>
@@ -223,7 +216,7 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
                   transition={{ delay: index * 0.03 }}
                   className={`rounded-3xl p-5 shadow-sm ${
                     highlightInvitationId === invitation.id
-                      ? 'border-2 border-a50/35 bg-a10/35'
+                      ? 'border-2 border-a50 bg-a10'
                       : 'border border-line bg-wh'
                   }`}
                 >
@@ -249,24 +242,27 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
                           {freelancerName}
                         </button>
                         <p className="font-body text-sm text-i2">
-                          Invited to <span className="font-semibold text-i1">{invitation.jobTitle}</span>
+                          {t('inv.invitedTo')}{' '}
+                          <span className="font-semibold text-i1">{invitation.jobTitle}</span>
                         </p>
                         <p className="mt-1 font-body text-xs text-i3">
-                          Sent {formatRelativeTime(invitation.invitedAt)}
+                          {t('inv.sent')} {formatRelativeTime(invitation.invitedAt)}
                           {invitation.respondedAt
-                            ? ` • Responded ${formatRelativeTime(invitation.respondedAt)}`
+                            ? ` • ${t('inv.responded')} ${formatRelativeTime(invitation.respondedAt)}`
                             : ''}
                         </p>
                       </div>
                     </div>
-                    {statusBadge(invitation.status)}
+                    {statusBadge(invitation.status, t(`inv.${invitation.status}` as never))}
                   </div>
 
                   <div className="mt-4 grid gap-3 rounded-2xl bg-bg p-4 md:grid-cols-3">
                     <div className="flex items-start gap-2">
                       <Briefcase className="mt-0.5 h-4 w-4 text-d60" />
                       <div>
-                        <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">Budget</p>
+                        <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                          {t('inv.budget')}
+                        </p>
                         <p className="font-body text-sm font-semibold text-i1">
                           {formatPHP(invitation.budget.min)}
                           {invitation.budget.max !== invitation.budget.min
@@ -280,9 +276,13 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
                     <div className="flex items-start gap-2">
                       <MapPin className="mt-0.5 h-4 w-4 text-d60" />
                       <div>
-                        <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">Location</p>
+                        <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                          {t('inv.location')}
+                        </p>
                         <p className="font-body text-sm font-semibold text-i1">
-                          {invitation.location.city || invitation.location.address || 'To be confirmed'}
+                          {invitation.location.city ||
+                            invitation.location.address ||
+                            t('inv.toBeConfirmed')}
                         </p>
                       </div>
                     </div>
@@ -290,15 +290,17 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
                     <div className="flex items-start gap-2">
                       <Calendar className="mt-0.5 h-4 w-4 text-d60" />
                       <div>
-                        <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">Timing</p>
+                        <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                          {t('inv.timing')}
+                        </p>
                         <p className="font-body text-sm font-semibold text-i1">
                           {invitation.startDate
-                            ? new Date(invitation.startDate).toLocaleDateString('en-US', {
+                            ? new Date(invitation.startDate).toLocaleDateString(undefined, {
                                 month: 'short',
                                 day: 'numeric',
                                 year: 'numeric',
                               })
-                            : invitation.duration || 'Open schedule'}
+                            : invitation.duration || t('inv.openSchedule')}
                         </p>
                       </div>
                     </div>
@@ -307,7 +309,7 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
                   {invitation.message ? (
                     <div className="mt-4 rounded-2xl border border-line bg-wh px-4 py-3">
                       <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
-                        Your note
+                        {t('inv.yourNote')}
                       </p>
                       <p className="mt-1 font-body text-sm italic text-i1">"{invitation.message}"</p>
                     </div>
@@ -316,7 +318,7 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
                   <div className="mt-4 flex flex-wrap gap-2">
                     {onViewJob ? (
                       <Button size="sm" variant="outline" onClick={() => onViewJob(invitation.jobId)}>
-                        View Job
+                        {t('inv.viewJob')}
                       </Button>
                     ) : null}
 
@@ -326,7 +328,7 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
                         variant="outline"
                         onClick={() => onViewFreelancerProfile(invitation.freelancerId)}
                       >
-                        View Worker
+                        {t('inv.viewWorker')}
                       </Button>
                     ) : null}
 
@@ -336,28 +338,28 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
                         onClick={() => onMessageFreelancer(invitation.freelancerId)}
                         icon={<MessageSquare className="h-4 w-4" />}
                       >
-                        Message Worker
+                        {t('inv.messageWorker')}
                       </Button>
                     ) : null}
 
                     {invitation.status === 'pending' ? (
                       <div className="inline-flex items-center gap-2 rounded-full bg-a10 px-3 py-2 font-body text-xs font-bold text-a60">
                         <Clock className="h-3.5 w-3.5" />
-                        Awaiting worker response
+                        {t('inv.awaitingResponse')}
                       </div>
                     ) : null}
 
                     {invitation.status === 'accepted' ? (
                       <div className="inline-flex items-center gap-2 rounded-full bg-pos-bg px-3 py-2 font-body text-xs font-bold text-pos">
                         <CheckCircle className="h-3.5 w-3.5" />
-                        Ready to coordinate
+                        {t('inv.readyToCoordinate')}
                       </div>
                     ) : null}
 
                     {invitation.status === 'declined' ? (
                       <div className="inline-flex items-center gap-2 rounded-full bg-neg-bg px-3 py-2 font-body text-xs font-bold text-neg">
                         <XCircle className="h-3.5 w-3.5" />
-                        Worker declined
+                        {t('inv.workerDeclined')}
                       </div>
                     ) : null}
                   </div>

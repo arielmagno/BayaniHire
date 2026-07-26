@@ -1,4 +1,4 @@
-// BayaniHire Design System Tokens v3
+// HireHero Design System Tokens v3
 // Based on May 2026 Brand Audit specifications
 
 export const colors = {

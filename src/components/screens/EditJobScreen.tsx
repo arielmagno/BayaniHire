@@ -199,7 +199,12 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
     title: job.title,
     description: job.description,
     skillsRequired: job.skillsRequired,
-    location: job.location,
+    location: {
+      lat: job.location.lat,
+      lng: job.location.lng,
+      address: job.location.address ?? '',
+      city: job.location.city ?? '',
+    },
     budgetMin: job.budget.min,
     budgetMax: job.budget.max,
     budgetType: job.budget.type,
@@ -406,7 +411,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="bg-gradient-to-r from-a50 to-a60 rounded-2xl p-3 shadow-lg"
+                  className="bg-a50 rounded-2xl p-3 shadow-lg"
                 >
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-xs font-semibold text-wh/80">
@@ -475,7 +480,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                         addSkill(searchQuery);
                         setSearchQuery('');
                       }}
-                      className="w-full px-4 py-3 bg-gradient-to-r from-a50 to-a60 text-wh font-medium text-sm flex items-center justify-center gap-2 hover:from-a60 hover:to-a50 transition-all"
+                      className="w-full px-4 py-3 bg-a50 text-wh font-medium text-sm flex items-center justify-center gap-2 hover:from-a60 hover:to-a50 transition-all"
                     >
                       <Plus className="w-4 h-4" />
                       Add "{searchQuery}" as custom skill
@@ -529,7 +534,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                         onClick={() => (isSelected ? removeSkill(skill) : addSkill(skill))}
                         className={`p-3 rounded-xl text-sm font-medium transition-all text-left ${
                           isSelected
-                            ? 'bg-gradient-to-r from-a50 to-a60 text-wh shadow-lg'
+                            ? 'bg-a50 text-wh shadow-lg'
                             : 'bg-wh text-i0 shadow-sm hover:shadow-md active:bg-a50/10'
                         }`}
                       >
@@ -668,7 +673,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
               className="space-y-4"
             >
               <div className="text-center mb-6">
-                <div className="w-16 h-16 bg-gradient-to-br from-a50 to-a60 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
+                <div className="w-16 h-16 bg-a50 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
                   <FileText className="w-8 h-8 text-white" />
                 </div>
                 <h2 className="text-2xl font-brand font-bold text-i0 mb-2">Additional Details</h2>
@@ -832,7 +837,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
         <Button
           onClick={handleNext}
           disabled={!canProceed()}
-          className="flex-1 bg-gradient-to-r from-a50 to-a60 hover:from-a60 hover:to-a50 text-wh disabled:opacity-50"
+          className="flex-1 bg-a50 hover:from-a60 hover:to-a50 text-wh disabled:opacity-50"
           size="lg"
         >
           {currentStep === 6 ? 'Save Changes' : 'Next'}

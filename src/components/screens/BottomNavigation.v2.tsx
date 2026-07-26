@@ -7,8 +7,9 @@
  */
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { Handshake, Home, MessageCircle, Plus, Sparkles, User, Wrench } from 'lucide-react';
+import { Handshake, Home, MessageCircle, Plus, User, Wrench } from 'lucide-react';
 import type { FC } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { cn } from '../../lib/utils';
 
 type Tab = 'home' | 'mapa' | 'mag-post' | 'mensahe' | 'profile';
@@ -27,20 +28,6 @@ interface BottomNavV2Props {
   onMensaheBlocked?: () => void;
 }
 
-const HIRER_CENTER = {
-  id: 'mag-post' as Tab,
-  Icon: Plus,
-  label: 'Mag-Post',
-  isCenter: true,
-};
-
-const WORKER_CENTER = {
-  id: 'mag-post' as Tab,
-  Icon: Wrench,
-  label: 'Publish Service',
-  isCenter: true,
-};
-
 export const BottomNavV2: FC<BottomNavV2Props> = ({
   active,
   onNavigate,
@@ -50,13 +37,17 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
   mensaheDisabled = false,
   onMensaheBlocked,
 }) => {
-  const center = centerMode === 'worker' ? WORKER_CENTER : HIRER_CENTER;
+  const { t } = useTranslation();
+  const center =
+    centerMode === 'worker'
+      ? { id: 'mag-post' as Tab, Icon: Wrench, label: t('nav.publishService'), isCenter: true }
+      : { id: 'mag-post' as Tab, Icon: Plus, label: t('nav.post'), isCenter: true };
   const TABS = [
-    { id: 'home' as Tab, Icon: Home, label: 'Home' },
-    { id: 'mapa' as Tab, Icon: Handshake, label: 'Swipe' },
+    { id: 'home' as Tab, Icon: Home, label: t('nav.home') },
+    { id: 'mapa' as Tab, Icon: Handshake, label: t('nav.swipe') },
     center,
-    { id: 'mensahe' as Tab, Icon: MessageCircle, label: 'Mensahe' },
-    { id: 'profile' as Tab, Icon: User, label: 'Profile' },
+    { id: 'mensahe' as Tab, Icon: MessageCircle, label: t('nav.messages') },
+    { id: 'profile' as Tab, Icon: User, label: t('nav.profile') },
   ];
 
   return (
@@ -93,7 +84,7 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
                 className={cn(
                   'w-14 h-14 rounded-full',
                   'flex items-center justify-center',
-                  'bg-gradient-to-br from-a50 to-a60',
+                  'bg-a50',
                   'border-[3px] border-white',
                   'shadow-[0_6px_20px_rgba(255,95,31,0.40)]',
                 )}

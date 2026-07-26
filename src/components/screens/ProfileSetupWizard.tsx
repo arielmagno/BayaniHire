@@ -188,8 +188,9 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
           skillsWithRates.every(
             (entry) =>
               entry.name.trim().length > 0 &&
-              typeof entry.rate === 'number' &&
-              entry.rate > 0 &&
+              // Negotiable skills don't need a number — price is agreed in chat
+              (entry.rateUnit === 'negotiable' ||
+                (typeof entry.rate === 'number' && entry.rate > 0)) &&
               entry.yearsOfExperience >= 0,
           )
         );
@@ -288,6 +289,9 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
   };
 
   // ── Skill helpers ─────────────────────────────────────────────────────────
+  // Accordion behaviour: adding a skill opens ONLY that skill's pricing
+  // section and collapses the rest, so the form never becomes a wall of
+  // expanded panels as workers add more skills.
   const toggleSkill = (skill: string) => {
     setSelectedSkills((prev) => {
       if (prev.includes(skill)) {
@@ -297,7 +301,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
       }
       if (prev.length >= skillLimit) return prev;
       setSkillsWithRates((rows) => [...rows, { name: skill, rate: 0, rateUnit: 'day', yearsOfExperience: 0 }]);
-      setExpandedSkillRows((rows) => (rows.includes(skill) ? rows : [...rows, skill]));
+      setExpandedSkillRows([skill]);
       return [...prev, skill];
     });
   };
@@ -308,16 +312,15 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
       if (selectedSkills.length >= skillLimit) return;
       setSelectedSkills((prev) => [...prev, t]);
       setSkillsWithRates((rows) => [...rows, { name: t, rate: 0, rateUnit: 'day', yearsOfExperience: 0 }]);
-      setExpandedSkillRows((rows) => (rows.includes(t) ? rows : [...rows, t]));
+      setExpandedSkillRows([t]);
     }
     setSkillSearch('');
     setSkillDropdownOpen(false);
   };
 
+  // Exclusive accordion: opening one pricing section collapses the others.
   const toggleExpandedSkillRow = (skill: string) => {
-    setExpandedSkillRows((rows) =>
-      rows.includes(skill) ? rows.filter((name) => name !== skill) : [...rows, skill],
-    );
+    setExpandedSkillRows((rows) => (rows.includes(skill) ? [] : [skill]));
   };
 
   const filteredPresets = skillSearch.trim()
@@ -325,7 +328,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
     : PRESET_SKILLS;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-d5/40 via-bg to-bg flex flex-col">
+    <div className="min-h-screen bg-bg flex flex-col">
       {/* ── Header progress bar ────────────────────────────────────── */}
       <div
         className="bg-wh border-b border-line px-5 py-4 flex-shrink-0"
@@ -391,7 +394,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
             initial={{ width: 0 }}
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.4, ease: [0.34, 1.26, 0.64, 1] }}
-            className="h-full bg-gradient-to-r from-d60 to-d50 rounded-full"
+            className="h-full bg-d60 rounded-full"
           />
         </div>
       </div>
@@ -585,7 +588,7 @@ const IdentityStep: React.FC<{
               className="w-32 h-32 rounded-full object-cover border-4 border-d60 shadow-lg"
             />
           ) : (
-            <div className="w-32 h-32 rounded-full bg-gradient-to-br from-d10 to-d5 border-4 border-dashed border-d60/50 flex items-center justify-center shadow-inner">
+            <div className="w-32 h-32 rounded-full bg-d5 border-4 border-dashed border-d60/50 flex items-center justify-center shadow-inner">
               <User size={48} strokeWidth={1.5} className="text-d60/60" />
             </div>
           )}
@@ -874,17 +877,25 @@ const SkillsStep: React.FC<{
                     {entry.name}
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-d70 px-2 py-0.5 text-[11px] font-bold text-wh">
-                      PHP {entry.rate > 0 ? entry.rate.toLocaleString() : '0'}
-                    </span>
-                    <span className="rounded-full border border-line/70 bg-bg px-2 py-0.5 text-[11px] font-medium text-i3">
-                      per{' '}
-                      {entry.rateUnit === 'hr'
-                        ? 'hour'
-                        : entry.rateUnit === 'day'
-                          ? 'day'
-                          : 'project'}
-                    </span>
+                    {entry.rateUnit === 'negotiable' ? (
+                      <span className="rounded-full bg-g50 px-2 py-0.5 text-[11px] font-bold text-wh">
+                        Negotiable
+                      </span>
+                    ) : (
+                      <>
+                        <span className="rounded-full bg-d70 px-2 py-0.5 text-[11px] font-bold text-wh">
+                          PHP {entry.rate > 0 ? entry.rate.toLocaleString() : '0'}
+                        </span>
+                        <span className="rounded-full border border-line/70 bg-bg px-2 py-0.5 text-[11px] font-medium text-i3">
+                          per{' '}
+                          {entry.rateUnit === 'hr'
+                            ? 'hour'
+                            : entry.rateUnit === 'day'
+                              ? 'day'
+                              : 'project'}
+                        </span>
+                      </>
+                    )}
                     <span className="rounded-full border border-line/70 bg-bg px-2 py-0.5 text-[11px] font-medium text-i3">
                       {entry.yearsOfExperience || 0} years
                     </span>
@@ -920,39 +931,14 @@ const SkillsStep: React.FC<{
                   <div className="grid grid-cols-1 gap-2.5 border-t border-line/60 px-3.5 pb-3.5 pt-2.5">
                     <div>
                       <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-i3">
-                        Rate
+                        Pricing
                       </label>
-                      <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-d70">
-                          PHP
-                        </span>
-                        <input
-                          type="number"
-                          min={0}
-                          value={entry.rate || ''}
-                          onChange={(e) =>
-                            setSkillsWithRates((rows) =>
-                              rows.map((row, i) =>
-                                i === idx
-                                  ? { ...row, rate: Math.max(0, parseInt(e.target.value, 10) || 0) }
-                                  : row,
-                              ),
-                            )
-                          }
-                          placeholder="0"
-                          className="h-12 w-full rounded-2xl border border-line bg-wh pl-14 pr-4 text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-i3">
-                        Unit
-                      </label>
-                      <div className="grid grid-cols-3 gap-2 rounded-2xl border border-line bg-wh p-1">
+                      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-line bg-wh p-1">
                         {([
-                          ['hr', 'Hour'],
-                          ['day', 'Day'],
-                          ['project', 'Project'],
+                          ['day', 'Per day'],
+                          ['hr', 'Per hour'],
+                          ['project', 'Per project'],
+                          ['negotiable', 'Negotiable'],
                         ] as const).map(([unit, label]) => (
                           <button
                             key={unit}
@@ -978,6 +964,34 @@ const SkillsStep: React.FC<{
                         ))}
                       </div>
                     </div>
+                    {entry.rateUnit !== 'negotiable' && (
+                      <div>
+                        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-i3">
+                          Rate
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-d70">
+                            PHP
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={entry.rate || ''}
+                            onChange={(e) =>
+                              setSkillsWithRates((rows) =>
+                                rows.map((row, i) =>
+                                  i === idx
+                                    ? { ...row, rate: Math.max(0, parseInt(e.target.value, 10) || 0) }
+                                    : row,
+                                ),
+                              )
+                            }
+                            placeholder="0"
+                            className="h-12 w-full rounded-2xl border border-line bg-wh pl-14 pr-4 text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
                     <div>
                       <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-i3">
                         Experience

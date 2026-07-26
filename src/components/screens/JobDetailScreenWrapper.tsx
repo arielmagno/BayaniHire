@@ -8,6 +8,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import {
+  applyToJob,
   deleteJobPosting,
   getFreelancerApplicationForJob,
   getJobApplications,
@@ -16,6 +17,7 @@ import {
   rejectJobApplication,
   updateJobStatus,
 } from '../../lib/jobAPI';
+import { useTranslation } from '../../context/TranslationContext';
 import { getUserProfile } from '../../lib/userAPI';
 import { JobApplication, JobPosting } from '../../types/matching';
 import { ApplicantJobPostingScreen } from './ApplicantJobPostingScreen';
@@ -60,6 +62,22 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
 
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
+  const { t } = useTranslation();
+
+  const handleApply = async (note: string) => {
+    if (!profile?.id) return;
+    try {
+      await applyToJob(jobId, profile.id, note);
+      await fetchJobDetails();
+      successToast(t('applicant.appliedTitle'), t('applicant.appliedDesc'));
+    } catch (err) {
+      console.error('Failed to apply to job:', err);
+      errorToast(
+        t('applicant.applyFailTitle'),
+        err instanceof Error ? err.message : t('toast.tryAgain'),
+      );
+    }
+  };
 
   const fetchJobDetails = async () => {
     try {
@@ -243,6 +261,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
         job={job}
         myApplication={myApplication}
         onBack={onBack}
+        onApply={handleApply}
         onCallEmployer={(phone) => {
           window.location.href = `tel:${phone.replace(/\s+/g, '')}`;
         }}

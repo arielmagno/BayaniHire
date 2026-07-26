@@ -41,7 +41,7 @@ interface Match {
   verified?: number;
   isPinned?: boolean;
   jobStatus?: 'urgent' | 'ongoing' | 'completed';
-  matchQuality?: number;
+  reviewCount?: number;
   hourlyRate?: number;
   isArchived?: boolean;
 }
@@ -232,13 +232,16 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
               </span>
             )}
 
-            {/* Match quality dot — only shown on unread rows */}
-            {match.unread === 0 && match.matchQuality && match.matchQuality >= 85 && (
-              <span className="flex-shrink-0 flex items-center gap-0.5 font-body text-xs font-bold text-g50">
-                <Star className="w-3 h-3 fill-g50 text-g50" />
-                {match.matchQuality}%
-              </span>
-            )}
+            {/* Real worker rating — only when they actually have reviews */}
+            {match.unread === 0 &&
+              match.rating != null &&
+              match.rating > 0 &&
+              (match.reviewCount ?? 0) > 0 && (
+                <span className="flex-shrink-0 flex items-center gap-0.5 font-body text-xs font-bold text-g60">
+                  <Star className="w-3 h-3 fill-g50 text-g50" />
+                  {match.rating.toFixed(1)}
+                </span>
+              )}
           </div>
         </div>
       </motion.button>

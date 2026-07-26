@@ -135,7 +135,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="relative bg-gradient-to-br from-d80 via-d60 to-d50 pt-6 pb-28 px-5"
+        className="relative bg-d70 pt-6 pb-28 px-5"
       >
         {/* Navigation Bar */}
         <div className="flex items-center justify-between mb-6">
@@ -308,9 +308,9 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
             {/* Budget */}
             <motion.div
               whileHover={{ scale: 1.02 }}
-              className="flex items-center gap-4 p-4 bg-gradient-to-br from-d5/60 to-d5/30 border border-d20/50 rounded-2xl"
+              className="flex items-center gap-4 p-4 bg-d5 border border-d20/50 rounded-2xl"
             >
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-d80 to-d60 flex items-center justify-center text-white shrink-0 shadow-md">
+              <div className="w-12 h-12 rounded-xl bg-d70 flex items-center justify-center text-white shrink-0 shadow-md">
                 <span className="font-brand font-extrabold text-xl">₱</span>
               </div>
               <div>
@@ -325,9 +325,9 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
             {/* Location */}
             <motion.div
               whileHover={{ scale: 1.02 }}
-              className="flex items-center gap-4 p-4 bg-gradient-to-br from-a10/40 to-a10/20 border border-a20/40 rounded-2xl"
+              className="flex items-center gap-4 p-4 bg-a10 border border-a20/40 rounded-2xl"
             >
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-a50 to-a60 flex items-center justify-center text-white shrink-0 shadow-md">
+              <div className="w-12 h-12 rounded-xl bg-a50 flex items-center justify-center text-white shrink-0 shadow-md">
                 <MapPin className="w-6 h-6" />
               </div>
               <div className="min-w-0">
@@ -343,9 +343,9 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
           {(job.duration || job.startDate) && (
             <motion.div
               whileHover={{ scale: 1.01 }}
-              className="flex items-center gap-4 p-4 bg-gradient-to-br from-i5/60 to-i5/30 border border-line/40 rounded-2xl"
+              className="flex items-center gap-4 p-4 bg-bg border border-line/40 rounded-2xl"
             >
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-i2 to-i3 flex items-center justify-center text-white shrink-0 shadow-md">
+              <div className="w-12 h-12 rounded-xl bg-i2 flex items-center justify-center text-white shrink-0 shadow-md">
                 <Clock className="w-6 h-6" />
               </div>
               <div>
@@ -437,7 +437,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
         >
           {/* Section Header */}
           <div className="flex items-center gap-4 mb-5">
-            <div className="w-14 h-14 bg-gradient-to-br from-d80 to-d60 rounded-2xl flex items-center justify-center text-white shadow-md">
+            <div className="w-14 h-14 bg-d70 rounded-2xl flex items-center justify-center text-white shadow-md">
               <Users className="w-7 h-7" />
             </div>
             <div>
@@ -515,7 +515,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.4 + idx * 0.05 }}
                   whileHover={{ scale: 1.01, boxShadow: '0 10px 30px rgba(0,0,0,0.08)' }}
-                  className="p-5 bg-gradient-to-br from-i5/40 to-i5/20 hover:from-i5/60 hover:to-i5/40 border border-line/40 rounded-2xl transition-all"
+                  className="p-5 bg-bg hover:from-i5/60 hover:to-i5/40 border border-line/40 rounded-2xl transition-all"
                 >
                   {/* Applicant Header */}
                   <div className="flex items-start gap-4 mb-4">
@@ -532,7 +532,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-d80 to-d60 text-white font-brand font-bold text-xl">
+                        <div className="w-full h-full flex items-center justify-center bg-d70 text-white font-brand font-bold text-xl">
                           {application.freelancerName.charAt(0)}
                         </div>
                       )}

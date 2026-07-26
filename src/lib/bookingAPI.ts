@@ -419,6 +419,74 @@ export function subscribeWorkerAllBookings(
   );
 }
 
+/** Booking statuses that represent live/active work worth surfacing on the home dashboard. */
+export const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
+  'pending_worker',
+  'pending',
+  'confirmed',
+  'check_in_pending',
+  'in_progress',
+  'changes_requested',
+];
+
+/**
+ * Subscribe to all of a user's active bookings across BOTH roles (as worker and
+ * as client). Runs two Firestore listeners and merges the results, de-duplicated
+ * by booking id and sorted most-recently-updated first.
+ */
+export function subscribeUserActiveBookings(
+  userId: string,
+  onRows: (rows: BookingRecord[]) => void,
+): Unsubscribe {
+  const asWorker = new Map<string, BookingRecord>();
+  const asClient = new Map<string, BookingRecord>();
+
+  const emit = () => {
+    const merged = new Map<string, BookingRecord>();
+    for (const rec of asWorker.values()) if (rec.id) merged.set(rec.id, rec);
+    for (const rec of asClient.values()) if (rec.id) merged.set(rec.id, rec);
+    const rows = Array.from(merged.values())
+      .filter((rec) => ACTIVE_BOOKING_STATUSES.includes(rec.status))
+      .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
+    onRows(rows);
+  };
+
+  const collect = (target: Map<string, BookingRecord>, label: string) =>
+    (snap: import('firebase/firestore').QuerySnapshot) => {
+      target.clear();
+      snap.forEach((d) => {
+        const rec = parseBookingRecord(d.id, d.data() as Record<string, unknown>);
+        if (rec) target.set(d.id, rec);
+      });
+      emit();
+      void label;
+    };
+
+  const unsubWorker = onSnapshot(
+    query(collection(db, COLLECTIONS.BOOKINGS), where('workerId', '==', userId)),
+    collect(asWorker, 'worker'),
+    (err) => {
+      logger.error('subscribeUserActiveBookings(worker)', err);
+      asWorker.clear();
+      emit();
+    },
+  );
+  const unsubClient = onSnapshot(
+    query(collection(db, COLLECTIONS.BOOKINGS), where('clientId', '==', userId)),
+    collect(asClient, 'client'),
+    (err) => {
+      logger.error('subscribeUserActiveBookings(client)', err);
+      asClient.clear();
+      emit();
+    },
+  );
+
+  return () => {
+    unsubWorker();
+    unsubClient();
+  };
+}
+
 export function subscribeBookingById(
   bookingId: string,
   onBooking: (b: BookingRecord | null) => void,

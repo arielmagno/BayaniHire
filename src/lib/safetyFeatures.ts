@@ -230,6 +230,6 @@ export const SAFE_MEETUP_GUIDELINES = [
   'Verify the worker\'s credentials and reviews',
   'Discuss payment terms upfront and in writing',
   'Trust your instincts - if something feels wrong, cancel the meeting',
-  'Keep communication within the BayaniHire app',
+  'Keep communication within the HireHero app',
   'Report any suspicious behavior immediately',
 ];

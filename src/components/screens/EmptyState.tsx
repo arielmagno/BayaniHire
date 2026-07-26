@@ -1,22 +1,59 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { SearchX, MapPin, RefreshCw, TrendingUp } from 'lucide-react';
+import { SearchX, MapPin, RefreshCw, TrendingUp, UserPlus } from 'lucide-react';
 import { Button } from '../ui';
 import { useMatch } from '../../context/MatchContext';
+import { useTranslation } from '../../context/TranslationContext';
 
-export const EmptyState: React.FC = () => {
+interface EmptyStateProps {
+  /** Guest visitors get a sign-up call to action instead of filter advice */
+  isGuest?: boolean;
+  onSignUp?: () => void;
+}
+
+export const EmptyState: React.FC<EmptyStateProps> = ({ isGuest = false, onSignUp }) => {
   const { loadCardStack, maxDistance, expandSearchRadius } = useMatch();
-  
+  const { t } = useTranslation();
+
   const isAtMaxRadius = maxDistance >= 100;
-  
+
   const handleExpandDistance = () => {
     expandSearchRadius();
   };
-  
+
   const handleRefresh = () => {
     loadCardStack(true);
   };
-  
+
+  if (isGuest) {
+    return (
+      <div className="min-h-screen bg-d90 flex flex-col items-center justify-center p-6 text-wh">
+        <motion.div
+          className="text-center max-w-sm"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <div className="mb-6 flex justify-center">
+            <div className="w-32 h-32 bg-wh/10 rounded-full flex items-center justify-center border border-wh/10 shadow-inner">
+              <UserPlus className="w-16 h-16 text-wh/80" />
+            </div>
+          </div>
+          <h2 className="text-3xl font-brand font-extrabold text-wh mb-3 drop-shadow-md">
+            {t('guest.signInToBrowse')}
+          </h2>
+          <p className="text-wh/75 font-body text-base mb-8 leading-relaxed">
+            {t('guest.signInToBrowseDesc')}
+          </p>
+          {onSignUp && (
+            <Button size="lg" fullWidth onClick={onSignUp} icon={<UserPlus className="w-5 h-5" />}>
+              {t('common.signUp')}
+            </Button>
+          )}
+        </motion.div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-d90 flex flex-col items-center justify-center p-6 text-wh">
       <motion.div

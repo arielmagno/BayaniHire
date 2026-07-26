@@ -11,7 +11,7 @@ function nominatimHeaders(): HeadersInit {
   return {
     Accept: 'application/json',
     'Accept-Language': 'en',
-    'User-Agent': 'BayaniHire/1.0',
+    'User-Agent': 'HireHero/1.0',
   };
 }
 
@@ -73,7 +73,7 @@ export async function reverseGeocodePhilippines(lat: number, lng: number): Promi
       headers: {
         Accept: 'application/json',
         'Accept-Language': 'en',
-        'User-Agent': 'BayaniHire/1.0',
+        'User-Agent': 'HireHero/1.0',
       },
     });
     if (!res.ok) return 'Aking Lokasyon';

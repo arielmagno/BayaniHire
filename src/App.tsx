@@ -67,6 +67,9 @@ const EditJobScreenWrapper = React.lazy(() =>
   })),
 );
 const GuestModePrompt = React.lazy(() => import('./components/screens/GuestModePrompt'));
+const HomeDashboard = React.lazy(() =>
+  import('./components/screens/HomeDashboard').then((m) => ({ default: m.HomeDashboard })),
+);
 const InviteWorkerToJobModal = React.lazy(() =>
   import('./components/screens/InviteWorkerToJobModal').then((m) => ({
     default: m.InviteWorkerToJobModal,
@@ -201,8 +204,12 @@ const WorkerBookingRequestsScreen = React.lazy(() =>
 );
 
 import type { UserMode } from './components/screens/ModeToggle';
-import { GlobalLoader, useErrorToast, useSuccessToast, useToast } from './components/ui';
+import { GlobalLoader, ScreenSkeleton, useErrorToast, useSuccessToast, useToast } from './components/ui';
+import type { ScreenSkeletonVariant } from './components/ui';
+import { screenFade } from './lib/motion';
+import { UpgradeSheet } from './components/ui/UpgradeSheet';
 import { AccessibilityProvider } from './context/AccessibilityContext';
+import { useTranslation } from './context/TranslationContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { MatchProvider, useMatch } from './context/MatchContext';
 import {
@@ -210,7 +217,7 @@ import {
   useNotifications,
   type GroupedNotification,
 } from './context/NotificationsContext';
-import { buildAppPath, parseAppPath, type AppRouteState } from './lib/appRoutes';
+import { buildAppPath, parseAppPath, resolveBootRoute, isNativeDeepLinkPath, type AppRouteState } from './lib/appRoutes';
 import { isProfileActuallyComplete, isProfileComplete, needsRoleSelection } from './lib/authGuards';
 import { effectiveOpenForWorkToday } from './lib/availabilityTodaySync';
 import {
@@ -276,6 +283,7 @@ import type { Message } from './types/messaging';
 
 type Screen =
   | 'splash'
+  | 'home-dashboard'
   | 'onboarding-carousel'
   | 'auth-modal'
   | 'role-selection'
@@ -325,6 +333,7 @@ type Screen =
 type Tab = 'home' | 'mapa' | 'mag-post' | 'mensahe' | 'profile';
 
 const SCREENS_WITH_NAV: Screen[] = [
+  'home-dashboard',
   'grid-map',
   'card-stack',
   'matches-list',
@@ -334,6 +343,7 @@ const SCREENS_WITH_NAV: Screen[] = [
 ];
 
 const screenToTabMap: Record<string, Tab> = {
+  'home-dashboard': 'home',
   'grid-map': 'home',
   komunidad: 'home',
   'card-stack': 'mapa',
@@ -342,7 +352,28 @@ const screenToTabMap: Record<string, Tab> = {
   'accessibility-settings': 'profile',
 };
 
+function skeletonVariantForScreen(screen: Screen): ScreenSkeletonVariant {
+  switch (screen) {
+    case 'home-dashboard':
+    case 'grid-map':
+    case 'komunidad':
+      return 'home';
+    case 'card-stack':
+      return 'swipe';
+    case 'matches-list':
+    case 'chat':
+      return 'messages';
+    case 'user-profile':
+    case 'settings':
+    case 'accessibility-settings':
+      return 'profile';
+    default:
+      return 'generic';
+  }
+}
+
 const ROUTE_MANAGED_SCREENS: Screen[] = [
+  'home-dashboard',
   'grid-map',
   'card-stack',
   'matches-list',
@@ -364,7 +395,7 @@ const ROUTE_MANAGED_SCREENS: Screen[] = [
 ];
 
 const ROUTE_MANAGED_SCREEN_SET = new Set<Screen>(ROUTE_MANAGED_SCREENS);
-const FALLBACK_ROUTE_SCREEN: Screen = 'grid-map';
+const FALLBACK_ROUTE_SCREEN: Screen = 'home-dashboard';
 
 interface BrowserHistoryState {
   bhRoute?: AppRouteState;
@@ -441,7 +472,7 @@ function SwipeDismissNotificationRow({
               className="h-12 w-12 rounded-full border border-line object-cover"
             />
           ) : (
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-d20 to-d10 font-brand text-base font-extrabold text-d70">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-d10 font-brand text-base font-extrabold text-d70">
               {group.actorName.charAt(0).toUpperCase()}
             </div>
           )}
@@ -516,25 +547,10 @@ function App({ currentUser }: AppProps) {
       }
 
       if (isGuestUser) {
-        try {
-          console.log('📥 Loading profiles for guest user...');
-          const [workers, employers] = await Promise.all([
-            fetchCandidates('worker'),
-            fetchCandidates('employer'),
-          ]);
-          const dedupe = new Set<string>();
-          const profiles = [...workers, ...employers].filter((p) => {
-            if (dedupe.has(p.id)) return false;
-            dedupe.add(p.id);
-            return true;
-          });
-          console.log('✅ Loaded profiles:', profiles.length);
-          setFirestoreProfiles(profiles);
-        } catch (error) {
-          console.error('❌ Error loading profiles:', error);
-        } finally {
-          setLoadingProfiles(false);
-        }
+        // Firestore rules require auth for all profile reads, so guest queries
+        // would only produce permission-denied noise. Guests get sign-up CTAs.
+        setFirestoreProfiles([]);
+        setLoadingProfiles(false);
         return;
       }
 
@@ -602,7 +618,7 @@ function App({ currentUser }: AppProps) {
             photoURL: '',
           } as UserProfile)
         }
-        premiumTier="free"
+        premiumTier={currentUser?.premiumTier ?? 'free'}
         demoMode={matchDemoModeDevOnly}
         availableProfiles={availableProfiles}
       >
@@ -635,6 +651,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
   const { showToast } = useToast();
+  const { t } = useTranslation();
   const { notifications, groupedNotifications, unreadCount, drawerOpen, setDrawerOpen } =
     useNotifications();
   const {
@@ -659,6 +676,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   // Auth modal state for guest users
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'signup' | 'login'>('signup');
+
+  // GCash/Maya checkout sheet (nearby-profile paywall)
+  const [showUpgradeSheet, setShowUpgradeSheet] = useState(false);
 
   // Real-time conversation count for badge
   const [conversationCount, setConversationCount] = useState(0);
@@ -702,9 +722,32 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const profiles = availableProfiles;
 
   const browseProfiles = useMemo(() => {
-    if (isGuest || !currentUser?.id) return profiles;
-    return profiles.filter((p) => !excludedBrowseIds.has(p.id));
-  }, [profiles, isGuest, currentUser?.id, excludedBrowseIds]);
+    const base =
+      isGuest || !currentUser?.id ? profiles : profiles.filter((p) => !excludedBrowseIds.has(p.id));
+    // Nearest-first ordering: the free tier only unlocks the N nearest
+    // profiles (FREE_NEARBY_PROFILE_LIMIT), so deck/grid order must be by
+    // distance from the viewer for that promise to be truthful.
+    const viewerLat = currentUser?.location?.lat ?? 14.5995;
+    const viewerLng = currentUser?.location?.lng ?? 120.9842;
+    return [...base].sort((a, b) => {
+      const da =
+        a.location?.lat != null
+          ? calculateDistance(viewerLat, viewerLng, a.location.lat, a.location.lng)
+          : Number.MAX_SAFE_INTEGER;
+      const db =
+        b.location?.lat != null
+          ? calculateDistance(viewerLat, viewerLng, b.location.lat, b.location.lng)
+          : Number.MAX_SAFE_INTEGER;
+      return da - db;
+    });
+  }, [
+    profiles,
+    isGuest,
+    currentUser?.id,
+    currentUser?.location?.lat,
+    currentUser?.location?.lng,
+    excludedBrowseIds,
+  ]);
 
   const browseProfileById = useMemo(
     () => Object.fromEntries(browseProfiles.map((p) => [p.id, p] as const)),
@@ -744,7 +787,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const initialRouteRef = useRef<AppRouteState>(
     typeof window === 'undefined'
       ? { screen: FALLBACK_ROUTE_SCREEN }
-      : parseAppPath(window.location.pathname),
+      : resolveBootRoute(window.location.pathname),
   );
   const [routeContext, setRouteContext] = useState<AppRouteState>(initialRouteRef.current);
   const [currentScreen, setCurrentScreen] = useState<Screen>(
@@ -758,6 +801,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const [selectedBooking, setSelectedBooking] = useState<BookingRecord | null>(null);
   const [selectedBookingEmployerName, setSelectedBookingEmployerName] =
     useState<string>('Employer');
+  const [qrCheckinViewerRole, setQrCheckinViewerRole] = useState<'client' | 'worker'>('client');
   const [selectedApplication, setSelectedApplication] = useState<JobApplication | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [selectedProfileTab, setSelectedProfileTab] = useState<string>('overview');
@@ -898,6 +942,15 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       buildAppPath(initialRoute),
     );
 
+    // Belt-and-suspenders: WebView session restore can still land on grid-map.
+    if (
+      import.meta.env.VITE_CAPACITOR === 'true' &&
+      initialScreen === 'grid-map' &&
+      !isNativeDeepLinkPath(window.location.pathname)
+    ) {
+      applyRouteContext({ screen: 'home-dashboard' }, { replace: true });
+    }
+
     const handlePopState = (event: PopStateEvent) => {
       if (screenHistoryRef.current.length > 0) {
         screenHistoryRef.current.pop();
@@ -942,14 +995,11 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           console.log('🔄 Profile actually complete! Updating profileSetupDeferred to false...');
           await updateUserProfile(currentUser.id, { profileSetupDeferred: false });
           await refreshProfile?.();
-          navigateTo('grid-map', { replace: true, clearHistory: true });
-          successToast(
-            'Kumpleto na ang Profile!',
-            'Maligayang pagdating! Pwede mo nang magamit ang lahat ng features ng BayaniHire.',
-          );
+          navigateTo('home-dashboard', { replace: true, clearHistory: true });
+          successToast(t('toast.profileCompleteTitle'), t('toast.profileCompleteDesc'));
         } catch (error) {
           console.error('Error completing profile setup deferred:', error);
-          errorToast('Hindi ma-update ang profile', 'Subukan muli.');
+          errorToast(t('toast.profileUpdateFail'), t('toast.tryAgain'));
         }
       };
       void completeProfile();
@@ -1023,7 +1073,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     (tab: Tab) => {
       setActiveTab(tab);
       if (tab === 'home') {
-        navigateTo('grid-map', { replace: true, clearHistory: true });
+        navigateTo('home-dashboard', { replace: true, clearHistory: true });
       } else if (tab === 'mapa') {
         navigateTo('card-stack', { replace: true, clearHistory: true });
       } else if (tab === 'mag-post') {
@@ -1403,6 +1453,34 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     }
   }, [currentUser?.id, groupedNotifications, notifications]);
 
+  // Guests deep-linking to authed screens get redirected to browse + sign-up prompt
+  useEffect(() => {
+    if (!isGuest) return;
+    const guestBlocked: Screen[] = [
+      'matches-list',
+      'chat',
+      'user-profile',
+      'post-job',
+      'skill-offer-wizard',
+      'skill-interest-inbox',
+      'booking',
+      'booking-requests',
+      'manage-availability',
+      'verification',
+      'job-invitations',
+      'sent-invitations',
+      'earnings',
+      'past-jobs',
+      'worker-job-detail',
+      'pasabog-broadcast',
+    ];
+    if (guestBlocked.includes(currentScreen)) {
+      navigateTo('home-dashboard', { replace: true, clearHistory: true });
+      setGuestPromptTrigger('view-profile');
+      setShowGuestPrompt(true);
+    }
+  }, [currentScreen, isGuest, navigateTo]);
+
   useEffect(() => {
     if (!isBrowseOnly) return;
     const blocked: Screen[] = [
@@ -1416,7 +1494,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       'pasabog-broadcast',
     ];
     if (blocked.includes(currentScreen)) {
-      navigateTo('grid-map', { replace: true, clearHistory: true });
+      navigateTo('home-dashboard', { replace: true, clearHistory: true });
       setShowCompleteProfilePrompt(true);
     }
   }, [currentScreen, isBrowseOnly, navigateTo]);
@@ -1581,7 +1659,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       console.log('✅ Location shared successfully');
     } catch (error) {
       console.error('❌ Error sharing location:', error);
-      errorToast('Hindi maibahagi', 'Subukan muli ang pag-share ng lokasyon.');
+      errorToast(t('toast.cantShare'), t('toast.cantShareLocationDesc'));
     }
   };
 
@@ -1602,7 +1680,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         return (
           <SplashScreen
             onContinue={() => {
-              setCurrentScreen('grid-map');
+              setCurrentScreen('home-dashboard');
             }}
             onLanguageSelect={(lang) => console.log('Language:', lang)}
           />
@@ -1652,8 +1730,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       case 'tutorial':
         return (
           <TutorialOverlay
-            onComplete={() => setCurrentScreen('grid-map')}
-            onSkip={() => setCurrentScreen('grid-map')}
+            onComplete={() => setCurrentScreen('home-dashboard')}
+            onSkip={() => setCurrentScreen('home-dashboard')}
           />
         );
 
@@ -1673,6 +1751,11 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               <CardStackViewV2
                 mutualMatchIds={mutualMatchIds}
                 browseOnlyMode={isBrowseOnly}
+                isGuest={isGuest}
+                onGuestSignUp={() => {
+                  setAuthModalMode('signup');
+                  setShowAuthModal(true);
+                }}
                 onRequireCompleteProfile={() => setShowCompleteProfilePrompt(true)}
                 allowJobApply={Boolean(
                   currentUser && !isBrowseOnly && !isGuest && accountType === 'freelancer',
@@ -1757,10 +1840,10 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     navigateTo('chat', { conversationId, otherUserId });
                   } catch (error) {
                     console.error('Error opening chat:', error);
-                    errorToast('Hindi mabuksan ang chat', 'Subukan muli.');
+                    errorToast(t('toast.cantOpenChat'), t('toast.tryAgain'));
                   }
                 }}
-                onUpgrade={() => navigateTo('pricing')}
+                onUpgrade={() => setShowUpgradeSheet(true)}
                 onMatchFound={(matchedProfile) => {
                   // Guest mode check: guests can swipe but can't create matches
                   if (isGuest) {
@@ -1844,7 +1927,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   }
                 } catch (error) {
                   console.error('Error loading conversation:', error);
-                  errorToast('Hindi mabuksan ang chat', 'Subukan muli.');
+                  errorToast(t('toast.cantOpenChat'), t('toast.tryAgain'));
                 }
               }}
               onProfileClick={async (userId) => {
@@ -1898,12 +1981,29 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             onShareLocation={() => {
               setIsLocationModalOpen(true);
             }}
-            onCall={() => errorToast('Coming soon', 'Calling will arrive in a future update.')}
+            onCall={() => errorToast(t('toast.callSoon'), t('toast.callSoonDesc'))}
             onOpenVerifiedStartFromBooking={async (bookingId) => {
               if (!currentUser || !bookingId) return;
               const booking = await fetchBooking(bookingId);
               if (!booking) {
                 throw new Error('Booking not found.');
+              }
+
+              setSelectedBooking(booking);
+              if (currentUser.id === booking.workerId) {
+                const workerProfile =
+                  availableProfiles.find((p) => p.id === booking.workerId) ??
+                  (selectedProfile?.id === booking.workerId ? selectedProfile : null) ??
+                  (await getUserProfile(booking.workerId));
+
+                if (!workerProfile) {
+                  throw new Error('Worker profile could not be loaded for check-in.');
+                }
+
+                setQrCheckinViewerRole('worker');
+                setSelectedProfile(workerProfile);
+                navigateTo('qr-checkin');
+                return;
               }
 
               let workerProfile =
@@ -1918,12 +2018,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 throw new Error('Worker profile could not be loaded for verified start.');
               }
 
-              setSelectedBooking(booking);
+              setQrCheckinViewerRole('client');
               setSelectedProfile(workerProfile);
-              await clientInitiateBookingCheckInLifecycle(bookingId, currentUser.id);
-              const refreshedBooking = await fetchBooking(bookingId);
-              if (refreshedBooking) {
-                setSelectedBooking(refreshedBooking);
+              if (booking.status === 'confirmed') {
+                await clientInitiateBookingCheckInLifecycle(bookingId, currentUser.id);
+                const refreshedBooking = await fetchBooking(bookingId);
+                if (refreshedBooking) {
+                  setSelectedBooking(refreshedBooking);
+                }
               }
               navigateTo('qr-checkin');
             }}
@@ -2183,7 +2285,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 } catch (pingErr) {
                   console.warn('Booking chat ping failed:', pingErr);
                 }
-                successToast('Naipadala na', 'Magre-respond ang manggagawa sa iyong kahilingan.');
+                successToast(t('toast.bookingSentTitle'), t('toast.bookingSentDesc'));
               } catch (e) {
                 console.error(e);
                 errorToast(
@@ -2262,7 +2364,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 navigateTo('chat', { conversationId, otherUserId: freelancerId });
               } catch (error) {
                 console.error('Error opening worker chat from sent invitations:', error);
-                errorToast('Hindi mabuksan ang chat', 'Subukan muli.');
+                errorToast(t('toast.cantOpenChat'), t('toast.tryAgain'));
               }
             }}
           />
@@ -2284,14 +2386,37 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       case 'past-jobs':
         return (
           <PastJobsScreen
-            jobs={[]} // Mock empty for now
+            jobs={[]}
             onBack={goBack}
             onViewDetails={(jobId) => {
-              console.log('View job details:', jobId);
+              setSelectedJobId(jobId);
+              navigateTo('job-detail', { jobId });
             }}
-            onContactClient={(clientId) => {
-              console.log('Contact client:', clientId);
-              navigateTo('chat');
+            onContactClient={async (clientId) => {
+              if (!currentUser) return;
+              try {
+                const other = await getUserProfile(clientId);
+                const conversationId = await getOrCreateConversation(
+                  currentUser.id,
+                  clientId,
+                  {
+                    name: currentUser.name,
+                    photoURL: currentUser.photoURL || '',
+                    skills: currentUser.skills || [],
+                  },
+                  {
+                    name: other?.name || 'Client',
+                    photoURL: other?.photoURL || '',
+                    skills: other?.skills || [],
+                  },
+                );
+                setSelectedConversationId(conversationId);
+                setSelectedOtherUserId(clientId);
+                navigateTo('chat', { conversationId, otherUserId: clientId });
+              } catch (error) {
+                console.error('Error opening client chat from past jobs:', error);
+                errorToast(t('toast.cantOpenChat'), t('toast.tryAgain'));
+              }
             }}
           />
         );
@@ -2303,7 +2428,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             onBack={goBack}
             onSubmit={async (jobData) => {
               if (!currentUser?.id) {
-                errorToast('Walang user', 'Mag-sign in ulit at subukan.');
+                errorToast(t('toast.noUser'), t('toast.noUserDesc'));
                 throw new Error('No user ID');
               }
 
@@ -2534,7 +2659,79 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   setViewedProfiles((prev) => prev + 1);
                 }
               }}
-              onUpgrade={() => setCurrentScreen('pricing')}
+              onUpgrade={() => navigateTo('pricing')}
+            />
+          </div>
+        );
+
+      case 'home-dashboard':
+        return (
+          <div className="h-screen flex flex-col pb-16">
+            <HomeDashboard
+              currentUser={currentUser}
+              profiles={browseProfiles}
+              accountType={accountType}
+              unreadMessages={conversationCount}
+              onOpenNotifications={() => {
+                if (isGuest) {
+                  handleGuestViewProfile();
+                  return;
+                }
+                setDrawerOpen(true);
+              }}
+              onPrimaryPost={handleBottomCenterMagPost}
+              onFindWork={() => {
+                if (isGuest) {
+                  handleGuestViewProfile();
+                  return;
+                }
+                navigateTo('grid-map');
+              }}
+              onOpenSearch={() => {
+                if (isGuest) {
+                  handleGuestViewProfile();
+                  return;
+                }
+                navigateTo('grid-map');
+              }}
+              onStartSwiping={() => {
+                if (isGuest) {
+                  handleGuestViewProfile();
+                  return;
+                }
+                navigateTo('card-stack');
+              }}
+              onViewProfile={(id) => {
+                if (isGuest) {
+                  handleGuestViewProfile();
+                  return;
+                }
+                if (isBrowseOnly) {
+                  setShowCompleteProfilePrompt(true);
+                  return;
+                }
+                const profile = profiles.find((p) => p.id === id);
+                if (profile) {
+                  setSelectedProfile(profile);
+                  navigateTo('worker-detail', { profileId: profile.id });
+                }
+              }}
+              onOpenBooking={(booking) => {
+                setSelectedApplication(null);
+                setSelectedBooking(booking);
+                navigateTo('worker-job-detail', { bookingId: booking.id });
+              }}
+              onOpenMessages={() => {
+                if (isGuest) {
+                  handleGuestMessage();
+                  return;
+                }
+                if (isBrowseOnly) {
+                  setShowCompleteProfilePrompt(true);
+                  return;
+                }
+                navigateTo('matches-list');
+              }}
             />
           </div>
         );
@@ -2577,6 +2774,12 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               profileModels={browseProfileById}
               currentUser={currentUser}
               filterViewer={currentUser}
+              isGuest={isGuest}
+              onGuestSignUp={() => {
+                setAuthModalMode('signup');
+                setShowAuthModal(true);
+              }}
+              onUpgrade={() => setShowUpgradeSheet(true)}
               browseOnlyMode={isBrowseOnly}
               onRequireCompleteProfile={() => setShowCompleteProfilePrompt(true)}
               onProfileClick={(id) => {
@@ -2808,8 +3011,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       case 'daily-limit':
         return (
           <DailyLimitReached
-            onUpgrade={() => setCurrentScreen('pricing')}
-            onKeepSwiping={() => setCurrentScreen('card-stack')}
+            onUpgrade={() => navigateTo('pricing')}
+            onKeepSwiping={() => navigateTo('card-stack', { replace: true, clearHistory: true })}
           />
         );
 
@@ -2818,7 +3021,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           <SeeWhoLikedYou
             likeCount={12}
             blurredPhotos={Array(12).fill('https://picsum.photos/300/400?random=40')}
-            onUpgrade={() => setCurrentScreen('pricing')}
+            onUpgrade={() => navigateTo('pricing')}
           />
         );
 
@@ -2827,9 +3030,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           <PricingPage
             onSelectPlan={(plan, period) => {
               console.log('Selected:', plan, period);
-              setCurrentScreen('card-stack');
+              navigateTo('card-stack', { replace: true, clearHistory: true });
             }}
-            onClose={() => setCurrentScreen('card-stack')}
+            onClose={() => navigateTo('card-stack', { replace: true, clearHistory: true })}
           />
         );
 
@@ -2837,7 +3040,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         return (
           <VoiceInputUI
             onTranscript={(text) => console.log('Voice:', text)}
-            onClose={() => setCurrentScreen('card-stack')}
+            onClose={() => navigateTo('card-stack', { replace: true, clearHistory: true })}
             language="en"
           />
         );
@@ -2919,12 +3122,17 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             profile={selectedProfile}
             bookingId={selectedBooking.id ?? ''}
             type="start"
+            viewerRole={qrCheckinViewerRole}
             expectedLocation={
               selectedBooking.locationLat != null && selectedBooking.locationLng != null
                 ? { lat: selectedBooking.locationLat, lng: selectedBooking.locationLng }
                 : selectedProfile.location
             }
             onSuccess={async (checkInData) => {
+              if (qrCheckinViewerRole === 'worker') {
+                goBack();
+                return;
+              }
               console.log('QR check-in successful:', checkInData);
               // Use new verified start workflow with work-thread integration
               await clientVerifiedStartWorkflow({
@@ -3040,19 +3248,24 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   };
 
   return (
-    <div className="relative min-h-screen bg-gray-50">
+    <div className="relative min-h-screen bg-bg">
       {isBrowseOnly && currentUser && (
         <ProfileSetupDeferredBanner onPress={() => openProfileSetupWizard()} />
       )}
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={currentScreen}
-          initial={{ opacity: 0, x: 10 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -10 }}
-          transition={{ duration: 0.2, ease: 'easeInOut' }}
+          variants={screenFade}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          className="min-h-screen"
         >
-          <React.Suspense fallback={<GlobalLoader />}>{renderScreen()}</React.Suspense>
+          <React.Suspense
+            fallback={<ScreenSkeleton variant={skeletonVariantForScreen(currentScreen)} />}
+          >
+            {renderScreen()}
+          </React.Suspense>
         </motion.div>
       </AnimatePresence>
 
@@ -3277,7 +3490,10 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 setShowProfileDetail(false);
                 setProfileDetailBrowseRole(undefined);
                 setIsViewingMatchedProfile(false);
-                successToast('Na-unmatch', `Na-unmatch ka na kay ${selectedProfile.name}.`);
+                successToast(
+                  t('toast.unmatched'),
+                  t('toast.unmatchedDesc', { name: selectedProfile.name }),
+                );
               }}
             />
           )}
@@ -3285,6 +3501,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           {showMatchNotification && selectedProfile && (
             <MatchNotificationModal
               key="match-notification"
+              yourName={currentUser.name || 'You'}
               yourPhoto={currentUser.photoURL || ''}
               matchedUserPhoto={selectedProfile.photoURL || ''}
               matchedUserName={selectedProfile.name}
@@ -3549,13 +3766,23 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   console.log('✅ Schedule shared successfully');
                 } catch (error) {
                   console.error('❌ Error sharing schedule:', error);
-                  errorToast('Hindi maibahagi', 'Subukan muli ang pag-share ng schedule.');
+                  errorToast(t('toast.cantShare'), t('toast.cantShareScheduleDesc'));
                 }
               }}
             />
           )}
         </AnimatePresence>
       </React.Suspense>
+
+      <UpgradeSheet
+        isOpen={showUpgradeSheet}
+        onClose={() => setShowUpgradeSheet(false)}
+        currentUser={currentUser}
+        onSeeAllPlans={() => {
+          setShowUpgradeSheet(false);
+          navigateTo('pricing');
+        }}
+      />
 
       <InstallPWA />
     </div>
@@ -3576,6 +3803,7 @@ function AppContent() {
   const { user, loading, profile, refreshProfile, profileWizardOpen, closeProfileSetupWizard } =
     useAuth();
   const { showToast } = useToast();
+  const { t } = useTranslation();
 
   console.log('🎯 AppContent state:', {
     user: user?.email || null,
@@ -3685,9 +3913,8 @@ function AppContent() {
     closeProfileSetupWizard();
     showToast({
       type: 'success',
-      title: 'Basic info setup completed!',
-      message:
-        'Welcome sa BayaniHire! Kumpleto na ang basic info mo. Upang makakuha ng tiwala at maximum visibility, i-add ang iyong portfolio, certifications, at i-verify ang iyong account sa Profile tab.',
+      title: t('setup.completeTitle'),
+      message: t('setup.completeDesc'),
       duration: 10000,
     });
   };
@@ -3772,7 +3999,7 @@ function AppContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-teal-400 to-blue-500 flex items-center justify-center">
+    <div className="min-h-screen bg-d70 flex items-center justify-center">
       <div className="text-center">
         <div className="animate-spin rounded-full h-16 w-16 border-4 border-white border-t-transparent mx-auto mb-4"></div>
         <p className="text-white font-semibold">Routing...</p>

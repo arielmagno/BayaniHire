@@ -1,6 +1,6 @@
 import { ChevronRight, CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
 import React from 'react';
-import { cn, formatPHP } from '../../lib/utils';
+import { cn, formatJobBudget } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
 
 interface JobApplicationCardProps {
@@ -92,9 +92,9 @@ export const JobApplicationCard: React.FC<JobApplicationCardProps> = ({
           <p className="font-brand text-sm font-bold text-i0 mb-0.5">
             {jobPost?.title || 'Job Post'}
           </p>
-          {jobPost?.payRate && (
+          {jobPost?.budget && (
             <p className="font-body text-xs text-a50 font-bold">
-              {formatPHP(jobPost.payRate)}/{jobPost.payPeriod || 'hour'}
+              {formatJobBudget(jobPost.budget)}
             </p>
           )}
         </div>

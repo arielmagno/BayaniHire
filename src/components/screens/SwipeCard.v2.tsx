@@ -161,7 +161,7 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
           'absolute inset-x-3 top-36 bottom-[140px] rounded-[28px] overflow-hidden touch-none select-none',
           hasPhotos
             ? 'shadow-[0_16px_48px_rgba(0,0,0,0.28),_0_4px_12px_rgba(0,0,0,0.12)] bg-neutral-900 border border-wh/5'
-            : 'shadow-[0_12px_32px_rgba(0,0,0,0.1),_0_4px_8px_rgba(0,0,0,0.04)] bg-gradient-to-tr from-[#FAFAFA] to-[#EAEFF2] border border-neutral-200/80',
+            : 'shadow-[0_12px_32px_rgba(0,0,0,0.1),_0_4px_8px_rgba(0,0,0,0.04)] bg-bg border border-line',
           isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none',
         )}
       >
@@ -441,7 +441,7 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
             {/* Centralized card content */}
             <div className="flex-1 flex flex-col items-center justify-center text-center mt-4">
               {/* Initials badge */}
-              <div className="w-32 h-32 rounded-full bg-gradient-to-br from-d50 to-d80 flex items-center justify-center shadow-xl border-4 border-white mb-6 relative shrink-0">
+              <div className="w-32 h-32 rounded-full bg-d70 flex items-center justify-center shadow-xl border-4 border-white mb-6 relative shrink-0">
                 <span className="font-brand font-extrabold text-5xl text-wh tracking-tight drop-shadow-sm select-none">
                   {profile.initials && isMutuallyMatched
                     ? profile.initials

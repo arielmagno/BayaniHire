@@ -183,7 +183,7 @@ export async function reverseGeocode(
       headers: {
         Accept: 'application/json',
         'Accept-Language': 'en',
-        'User-Agent': 'BayaniHire/1.0',
+        'User-Agent': 'HireHero/1.0',
       },
     });
 

@@ -1,7 +1,7 @@
 /**
- * Radix UI Primitives - BayaniHire Branded
+ * Radix UI Primitives - HireHero Branded
  * 
- * Standardized Radix UI components with BayaniHire design system:
+ * Standardized Radix UI components with HireHero design system:
  * - Colors: d60 (teal primary), a50 (apoy orange), g50 (gold), pos (green), neg (red)
  * - Typography: font-brand (Bricolage Grotesque), font-body (Figtree)
  * - Animations: Framer Motion compatible

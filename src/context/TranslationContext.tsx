@@ -1,43 +1,41 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import { ReactNode } from 'react';
 
-import { translations, Language, TranslationKey } from '../locales/translations';
+import { Language, TranslationKey, translations } from '../locales/translations';
+import { useSettingsStore } from '../store';
 
-interface TranslationContextType {
+/**
+ * Global language / translation hook.
+ *
+ * The language preference lives in the persisted settings store
+ * (`useSettingsStore.language`), so changing it in Settings updates every
+ * subscribed component app-wide immediately. This hook is a thin wrapper that
+ * adds the `t()` lookup with English fallback.
+ */
+type TranslateParams = Record<string, string | number>;
+
+export function useTranslation(): {
   language: Language;
   setLanguage: (lang: Language) => void;
-  t: (key: TranslationKey) => string;
+  t: (key: TranslationKey, params?: TranslateParams) => string;
+} {
+  const language = useSettingsStore((s) => s.language);
+  const setLanguage = useSettingsStore((s) => s.setLanguage);
+
+  const t = (key: TranslationKey, params?: TranslateParams): string => {
+    const template = translations[language][key] || translations.en[key] || key;
+    if (!params) return template;
+    return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+      name in params ? String(params[name]) : match,
+    );
+  };
+
+  return { language, setLanguage, t };
 }
 
-const TranslationContext = createContext<TranslationContextType | undefined>(undefined);
-
+/**
+ * Kept for compatibility with existing mount points (main.tsx). State now
+ * lives in the settings store, so this is a passthrough.
+ */
 export function TranslationProvider({ children }: { children: ReactNode }) {
-  // Default to Cebuano, check localStorage for user preference
-  const [language, setLanguage] = useState<Language>(() => {
-    const savedLang = localStorage.getItem('appLanguage') as Language | null;
-    return savedLang && ['en', 'tl', 'ceb'].includes(savedLang) ? savedLang : 'ceb';
-  });
-
-  // Persist language choice to localStorage when it changes
-  const handleSetLanguage = (lang: Language) => {
-    setLanguage(lang);
-    localStorage.setItem('appLanguage', lang);
-  };
-
-  const t = (key: TranslationKey): string => {
-    return translations[language][key] || translations['en'][key] || key;
-  };
-
-  return (
-    <TranslationContext.Provider value={{ language, setLanguage: handleSetLanguage, t }}>
-      {children}
-    </TranslationContext.Provider>
-  );
-}
-
-export function useTranslation() {
-  const context = useContext(TranslationContext);
-  if (context === undefined) {
-    throw new Error('useTranslation must be used within a TranslationProvider');
-  }
-  return context;
+  return <>{children}</>;
 }

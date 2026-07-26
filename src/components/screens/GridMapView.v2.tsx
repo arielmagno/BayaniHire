@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   Briefcase,
+  Crown,
   Filter,
   Grid3x3,
   LayoutList,
@@ -21,7 +22,9 @@ import { Map, Marker } from 'pigeon-maps';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getSkillSuggestions } from '../../constants/skillsCatalog';
 import { useMatch } from '../../context/MatchContext';
+import { useTranslation } from '../../context/TranslationContext';
 import { profileMatchesSwipeFilters } from '../../lib/discoveryFilters';
+import { FREE_NEARBY_PROFILE_LIMIT, isNearbyPaywallActive } from '../../lib/nearbyPaywall';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
 import {
   NominatimHit,
@@ -110,6 +113,11 @@ interface GridMapViewV2Props {
   onRequireCompleteProfile?: () => void;
   /** Called when Feed View detects a mutual match. */
   onMatchDetected?: (matchedProfile: UserProfile) => void;
+  /** Guest visitors get a sign-up CTA in empty states instead of filter advice. */
+  isGuest?: boolean;
+  onGuestSignUp?: () => void;
+  /** Opens the pricing page when the free-tier nearby limit is reached. */
+  onUpgrade?: () => void;
 }
 
 export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
@@ -124,9 +132,12 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   browseOnlyMode = false,
   onRequireCompleteProfile,
   onMatchDetected,
+  isGuest = false,
+  onGuestSignUp,
+  onUpgrade,
 }) => {
   const isClient = currentUser?.accountType === 'hiring-manager';
-  const [viewMode, setViewMode] = useState<ViewMode>('map');
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   // Feed tab is experimental — users can freely toggle between all three views
   const [selectedProfile, setSelectedProfile] = useState<Profile | null>(null);
   const [center, setCenter] = useState<[number, number]>([userLocation.lat, userLocation.lng]);
@@ -134,7 +145,15 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
   const infoToast = useInfoToast();
-  const { filters, updateFilters, resetFilters } = useMatch();
+  const { filters, updateFilters, resetFilters, isPremiumUser } = useMatch();
+  const { t } = useTranslation();
+
+  const activeFilterCount = [
+    filters.verifiedOnly,
+    filters.availableNow,
+    filters.minRating != null,
+    filters.maxDistance !== 25,
+  ].filter(Boolean).length;
 
   const [locationQuery, setLocationQuery] = useState('');
   const [showLocationInput, setShowLocationInput] = useState(false);
@@ -289,7 +308,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   };
 
   // ✅ REVAMP 2026: Optimized filtering with useMemo for high volume data
-  const filteredProfiles = useMemo(() => {
+  const allMatchingProfiles = useMemo(() => {
     return computedProfiles.filter((profile) => {
       const matchesSearch =
         !searchQuery ||
@@ -319,6 +338,36 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
       return matchesSearch && matchesCategory && matchesQuickFilters;
     });
   }, [computedProfiles, profileModels, searchQuery, selectedCategory, filters, viewerForFilters]);
+
+  // Nearby paywall (Grindr model): same rule as Swipe — free users unlock the
+  // N nearest results; beyond that, blurred teasers. Premium unlocks all.
+  const paywallActive = isNearbyPaywallActive({
+    isGuest,
+    hasUser: Boolean(currentUser),
+    isPremiumUser,
+  });
+  const sortedMatchingProfiles = useMemo(
+    () => [...allMatchingProfiles].sort((a, b) => a.distance - b.distance),
+    [allMatchingProfiles],
+  );
+  const filteredProfiles = useMemo(
+    () =>
+      paywallActive
+        ? sortedMatchingProfiles.slice(0, FREE_NEARBY_PROFILE_LIMIT)
+        : sortedMatchingProfiles,
+    [sortedMatchingProfiles, paywallActive],
+  );
+  /** Up to 9 locked profiles shown blurred as upgrade motivation. */
+  const lockedPreviewProfiles = useMemo(
+    () =>
+      paywallActive
+        ? sortedMatchingProfiles.slice(FREE_NEARBY_PROFILE_LIMIT, FREE_NEARBY_PROFILE_LIMIT + 9)
+        : [],
+    [sortedMatchingProfiles, paywallActive],
+  );
+  const lockedNearbyCount = paywallActive
+    ? Math.max(0, sortedMatchingProfiles.length - FREE_NEARBY_PROFILE_LIMIT)
+    : 0;
 
   // ✅ REVAMP 2026: Count online workers for TARA! banner
   const onlineWorkers = useMemo(
@@ -441,7 +490,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   return (
     <div className="h-full min-h-0 flex flex-col bg-bg relative">
       {/* Unified Screen Header (Grab/Foodpanda inspired layout) */}
-      <div className="flex-shrink-0 bg-d80 border-b border-d90/25 shadow-sm z-[120] px-4 pt-[max(12px,env(safe-area-inset-top))] pb-2.5 flex flex-col gap-2">
+      <div className="flex-shrink-0 bg-d80 border-b border-d90/25 shadow-sm z-[120] px-4 pt-safe pb-2.5 flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2.5">
           {/* Left Side: Logo & Location Clickable Selector */}
           <div className="flex items-center gap-2.5 min-w-0">
@@ -482,43 +531,46 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
               />
             </div>
 
-            {/* Grid Tab */}
+            {/* List Tab */}
             <button
               type="button"
               onClick={() => setViewMode('grid')}
+              aria-pressed={viewMode === 'grid'}
               className={cn(
                 'relative z-10 flex-1 flex items-center justify-center gap-1.5 py-1 rounded-full font-brand font-black text-xs transition-colors duration-200 cursor-pointer min-h-0 h-full',
-                viewMode === 'grid' ? 'text-d80 font-black' : 'text-wh/80 hover:text-wh',
+                viewMode === 'grid' ? 'text-d80 font-black' : 'text-wh hover:text-wh',
               )}
             >
               <Grid3x3 className="w-3.5 h-3.5" />
-              <span>Grid</span>
+              <span>{t('discover.viewGrid')}</span>
             </button>
 
             {/* Map Tab */}
             <button
               type="button"
               onClick={() => setViewMode('map')}
+              aria-pressed={viewMode === 'map'}
               className={cn(
                 'relative z-10 flex-1 flex items-center justify-center gap-1.5 py-1 rounded-full font-brand font-black text-xs transition-colors duration-200 cursor-pointer min-h-0 h-full',
-                viewMode === 'map' ? 'text-d80 font-black' : 'text-wh/80 hover:text-wh',
+                viewMode === 'map' ? 'text-d80 font-black' : 'text-wh hover:text-wh',
               )}
             >
               <MapPin className="w-3.5 h-3.5" />
-              <span>Map</span>
+              <span>{t('discover.viewMap')}</span>
             </button>
 
-            {/* Feed Tab */}
+            {/* Jobs Tab */}
             <button
               type="button"
               onClick={() => setViewMode('feed')}
+              aria-pressed={viewMode === 'feed'}
               className={cn(
                 'relative z-10 flex-1 flex items-center justify-center gap-1.5 py-1 rounded-full font-brand font-black text-xs transition-colors duration-200 cursor-pointer min-h-0 h-full',
-                viewMode === 'feed' ? 'text-d80 font-black' : 'text-wh/80 hover:text-wh',
+                viewMode === 'feed' ? 'text-d80 font-black' : 'text-wh hover:text-wh',
               )}
             >
               <Briefcase className="w-3.5 h-3.5" />
-              <span>Feed</span>
+              <span>{t('discover.viewFeed')}</span>
             </button>
           </div>
         </div>
@@ -560,7 +612,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
               <div className="absolute top-full left-0 right-0 z-[140] bg-wh border border-line rounded-2xl shadow-xl mt-1.5 overflow-hidden text-i0">
                 {locationSuggestions.map((hit) => (
                   <button
-                    key={hit.placeId}
+                    key={`${hit.lat}-${hit.lng}`}
                     type="button"
                     onMouseDown={() => {
                       setCenter([hit.lat, hit.lng]);
@@ -669,8 +721,8 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                     <button
                       type="button"
                       onClick={onSOSClick}
-                      aria-label="SOS broadcast"
-                      className="h-12 shrink-0 px-3 rounded-2xl bg-gradient-to-br from-a50 to-a60 text-wh shadow-md hover:opacity-95 active:scale-[0.98] transition-all flex flex-col items-center justify-center min-w-[3.25rem]"
+                      aria-label={t('common.emergency')}
+                      className="h-12 shrink-0 px-3 rounded-2xl bg-a50 text-wh shadow-md hover:opacity-95 active:scale-[0.98] transition-all flex flex-col items-center justify-center min-w-[3.25rem]"
                     >
                       <Zap className="w-4.5 h-4.5 fill-white text-white" />
                       <span className="font-body font-extrabold text-[8px] leading-none mt-0.5 tracking-wide">
@@ -682,22 +734,18 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   <button
                     type="button"
                     onClick={() => setShowFilterSheet(true)}
-                    className="relative h-12 shrink-0 px-4 bg-gradient-to-r from-d60 to-d50 text-wh rounded-2xl shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center justify-center"
+                    aria-label={
+                      activeFilterCount > 0
+                        ? `${t('common.filters')} · ${t('common.filtersActive', { count: activeFilterCount })}`
+                        : t('common.filters')
+                    }
+                    className="relative h-12 shrink-0 px-4 bg-d60 text-wh rounded-2xl shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center gap-1.5 justify-center"
                   >
                     <Filter className="w-4.5 h-4.5" />
-                    {(filters.verifiedOnly ||
-                      filters.availableNow ||
-                      filters.minRating != null ||
-                      filters.maxDistance !== 25) && (
-                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-a50 text-wh text-xs font-extrabold rounded-full flex items-center justify-center">
-                        {
-                          [
-                            filters.verifiedOnly,
-                            filters.availableNow,
-                            filters.minRating != null,
-                            filters.maxDistance !== 25,
-                          ].filter(Boolean).length
-                        }
+                    <span className="font-body font-bold text-xs">{t('common.filters')}</span>
+                    {activeFilterCount > 0 && (
+                      <span className="ml-0.5 min-w-[20px] h-5 px-1.5 bg-wh text-d60 text-xs font-extrabold rounded-full flex items-center justify-center">
+                        {activeFilterCount}
                       </span>
                     )}
                   </button>
@@ -731,8 +779,8 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           'flex-shrink-0 min-h-[38px] px-4.5 py-1.5 rounded-full font-body font-semibold text-xs transition-all active:scale-95 hover:scale-[1.02]',
                           isActive
                             ? isClient
-                              ? 'bg-gradient-to-r from-a50 to-a60 text-white border-transparent shadow-sm shadow-a50/20 font-bold scale-[1.03]'
-                              : 'bg-gradient-to-r from-d80 to-d60 text-white border-transparent shadow-sm shadow-d60/20 font-bold scale-[1.03]'
+                              ? 'bg-a50 text-white border-transparent shadow-sm shadow-a50/20 font-bold scale-[1.03]'
+                              : 'bg-d70 text-white border-transparent shadow-sm shadow-d60/20 font-bold scale-[1.03]'
                             : 'bg-i0/5 hover:bg-i0/10 border border-line/35 text-i2 hover:text-i1 backdrop-blur-md',
                         )}
                       >
@@ -776,22 +824,26 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   >
                     <Search className="w-12 h-12 text-d60" />
                   </motion.div>
-                  <h3 className="font-brand text-xl font-extrabold text-i0 mb-2">No matches found</h3>
+                  <h3 className="font-brand text-xl font-extrabold text-i0 mb-2">
+                    {isGuest ? t('guest.signInToBrowse') : t('common.noMatches')}
+                  </h3>
                   <p className="font-body text-base text-i2 mb-6 leading-relaxed">
-                    Try adjusting your filters or search
-                    <br />
-                    for different skills
+                    {isGuest ? t('guest.signInToBrowseDesc') : t('common.noMatchesDesc')}
                   </p>
                   <button
                     type="button"
                     onClick={() => {
+                      if (isGuest && onGuestSignUp) {
+                        onGuestSignUp();
+                        return;
+                      }
                       setSearchQuery('');
                       setSelectedCategory('All');
                       resetFilters();
                     }}
-                    className="px-6 py-3 bg-gradient-to-r from-d60 to-d50 text-wh font-body font-bold rounded-xl shadow-md hover:shadow-lg transition-all"
+                    className="px-6 py-3 bg-d60 text-wh font-body font-bold rounded-xl shadow-md hover:shadow-lg transition-all"
                   >
-                    Reset Filters
+                    {isGuest ? t('common.signUp') : t('common.resetFilters')}
                   </button>
                 </div>
               ) : (
@@ -824,7 +876,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                               className="w-full h-full object-cover animate-fade-in"
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center text-3xl font-brand font-bold text-d60 bg-gradient-to-br from-d5 to-d10">
+                            <div className="w-full h-full flex items-center justify-center text-3xl font-brand font-bold text-d60 bg-d5">
                               {profile.initials || profile.name[0]}
                             </div>
                           )}
@@ -881,6 +933,72 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                       </motion.button>
                     );
                   })}
+
+                  {/* Locked teasers — blurred details until unlocked */}
+                  {lockedPreviewProfiles.map((profile) => {
+                    const photoUrl = profile.photo || profile.photoURL;
+                    return (
+                      <button
+                        key={`locked-${profile.id}`}
+                        type="button"
+                        onClick={onUpgrade}
+                        aria-label={t('paywall.cta')}
+                        className="relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-wh text-left premium-shadow"
+                      >
+                        <div className="relative h-36 w-full flex-shrink-0 overflow-hidden bg-d5">
+                          {photoUrl ? (
+                            <img
+                              src={photoUrl}
+                              alt=""
+                              aria-hidden
+                              draggable={false}
+                              className="h-full w-full scale-110 object-cover blur-md"
+                            />
+                          ) : (
+                            <div className="h-full w-full bg-d10" />
+                          )}
+                          <div className="absolute inset-0 bg-i0/30" />
+                          <span className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-g50 text-wh shadow-md">
+                            <Crown className="h-5 w-5" />
+                          </span>
+                        </div>
+                        <div className="p-3">
+                          <div className="h-3.5 w-24 rounded-full bg-line" />
+                          <div className="mt-2 h-3 w-16 rounded-full bg-line/70" />
+                          <div className="mt-2.5 flex items-center gap-1 border-t border-line/40 pt-2">
+                            <MapPin className="h-3.5 w-3.5 text-d60" />
+                            <span className="font-body text-xs font-bold text-i1">
+                              {profile.distance.toFixed(1)}km
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+
+                  {/* Nearby paywall — free tier saw the N nearest; rest locked */}
+                  {lockedNearbyCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={onUpgrade}
+                      className="col-span-2 flex items-center gap-4 rounded-2xl border border-g30 bg-g10 px-4 py-4 text-left transition-transform active:scale-[0.99]"
+                    >
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-g50 text-wh">
+                        <Crown className="h-6 w-6" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-brand text-base font-extrabold text-i0">
+                          {t('paywall.gridLocked', { locked: lockedNearbyCount })}
+                        </span>
+                        <span className="block font-body text-sm text-i2">
+                          {t('paywall.gridLockedDesc')}
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-a50 px-4 py-2 font-body text-xs font-bold text-wh">
+                        {t('paywall.cta')}
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -900,7 +1018,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 {/* User Location Marker */}
                 <Marker width={48} anchor={[userLocation.lat, userLocation.lng]}>
                   <div className="relative pointer-events-none">
-                    <div className="w-12 h-12 bg-gradient-to-br from-d60 to-d50 rounded-full border-[3px] border-wh shadow-xl flex items-center justify-center text-wh relative z-10">
+                    <div className="w-12 h-12 bg-d60 rounded-full border-[3px] border-wh shadow-xl flex items-center justify-center text-wh relative z-10">
                       <User className="w-6 h-6" />
                     </div>
                     <div className="absolute -inset-2 bg-d30 rounded-full animate-ping opacity-25" />
@@ -927,7 +1045,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           style={{ width: 46, height: 46 }}
                         >
                           <div className="absolute -inset-1.5 bg-d50/20 rounded-full animate-ping opacity-75 pointer-events-none" />
-                          <div className="w-full h-full rounded-full bg-gradient-to-br from-d60 to-d80 border-[3.5px] border-wh shadow-2xl flex items-center justify-center text-wh font-brand font-extrabold text-base">
+                          <div className="w-full h-full rounded-full bg-d70 border-[3.5px] border-wh shadow-2xl flex items-center justify-center text-wh font-brand font-extrabold text-base">
                             {count}
                           </div>
                         </div>
@@ -1069,7 +1187,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   <button
                     type="button"
                     onClick={onSOSClick}
-                    className="p-2.5 bg-gradient-to-br from-a50 to-a60 text-wh rounded-xl shadow-sm hover:opacity-95 active:scale-95 transition-all shrink-0 flex items-center justify-center"
+                    className="p-2.5 bg-a50 text-wh rounded-xl shadow-sm hover:opacity-95 active:scale-95 transition-all shrink-0 flex items-center justify-center"
                     title="SOS broadcast"
                   >
                     <Zap className="w-4 h-4 fill-white" />
@@ -1080,7 +1198,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 <button
                   type="button"
                   onClick={() => setShowFilterSheet(true)}
-                  className="relative p-2.5 bg-gradient-to-r from-d60 to-d50 text-wh rounded-xl shadow-sm hover:shadow-md active:scale-95 transition-all shrink-0 flex items-center justify-center"
+                  className="relative p-2.5 bg-d60 text-wh rounded-xl shadow-sm hover:shadow-md active:scale-95 transition-all shrink-0 flex items-center justify-center"
                 >
                   <Filter className="w-4 h-4" />
                   {(filters.verifiedOnly ||
@@ -1144,8 +1262,8 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         'flex-shrink-0 min-h-[38px] px-4.5 py-1.5 rounded-full font-body font-semibold text-xs transition-all active:scale-95 hover:scale-[1.02] shadow-sm',
                         isActive
                           ? isClient
-                            ? 'bg-gradient-to-r from-a50 to-a60 text-white border-transparent shadow-sm shadow-a50/20 font-bold scale-[1.03]'
-                            : 'bg-gradient-to-r from-d80 to-d60 text-white border-transparent shadow-sm shadow-d60/20 font-bold scale-[1.03]'
+                            ? 'bg-a50 text-white border-transparent shadow-sm shadow-a50/20 font-bold scale-[1.03]'
+                            : 'bg-d70 text-white border-transparent shadow-sm shadow-d60/20 font-bold scale-[1.03]'
                           : 'bg-white/70 hover:bg-white/85 border border-line/35 text-i2 hover:text-i1 backdrop-blur-md',
                       )}
                     >
@@ -1322,7 +1440,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           console.log('👁️ View full profile:', selectedProfile.id);
                           onProfileClick(selectedProfile.id);
                         }}
-                        className="w-full py-3.5 bg-gradient-to-r from-a50 to-a60 hover:from-a60 hover:to-a70 text-wh rounded-2xl font-body font-bold text-base transition-all shadow-[0_6px_16px_rgba(255,95,31,0.25)] flex items-center justify-center gap-2 border-0 cursor-pointer"
+                        className="w-full py-3.5 bg-a50 hover:from-a60 hover:to-a70 text-wh rounded-2xl font-body font-bold text-base transition-all shadow-[0_6px_16px_rgba(255,95,31,0.25)] flex items-center justify-center gap-2 border-0 cursor-pointer"
                       >
                         <span>
                           {browseOnlyMode

@@ -94,8 +94,9 @@ export interface CompanyInfo {
 
 export interface SkillRate {
   name: string;
+  /** 0 when rateUnit is 'negotiable' (price agreed per job in chat). */
   rate: number;
-  rateUnit: 'hr' | 'day' | 'project';
+  rateUnit: 'hr' | 'day' | 'project' | 'negotiable';
   yearsOfExperience: number;
 }
 
@@ -200,7 +201,7 @@ export interface UserProfile {
   contactAddress?: string; // Full contact address (more detailed than location.address)
 
   // ✅ REVAMP 2026 Phase 2.4: Referral system
-  referralCode?: string; // Human-readable code (e.g., 'BAYANI-ROLLY47')
+  referralCode?: string; // Human-readable code (e.g., 'HERO-ROLLY47')
   referredBy?: string; // User ID of referrer
   referralSignupBonus?: boolean; // Whether user received signup bonus from referral
   referralActionBonus?: boolean; // Whether referrer received action bonus (first booking/unlock)

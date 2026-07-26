@@ -85,7 +85,7 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
             className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-lg bg-wh rounded-3xl shadow-2xl z-50 max-h-[85vh] overflow-hidden flex flex-col"
           >
             {/* Header */}
-            <div className="relative bg-gradient-to-br from-d60 via-d50 to-d60 px-6 py-8 text-center">
+            <div className="relative bg-d60 px-6 py-8 text-center">
               <button
                 onClick={onClose}
                 className="absolute top-4 right-4 p-2 hover:bg-white/20 rounded-full transition-colors"

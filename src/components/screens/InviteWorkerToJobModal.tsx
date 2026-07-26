@@ -93,7 +93,7 @@ export const InviteWorkerToJobModal: React.FC<InviteWorkerToJobModalProps> = ({
           transition={{ type: 'spring', damping: 24, stiffness: 260 }}
           className="fixed inset-x-4 top-1/2 z-[51] max-h-[88vh] -translate-y-1/2 overflow-hidden rounded-3xl bg-wh shadow-2xl md:left-1/2 md:w-full md:max-w-xl md:-translate-x-1/2"
         >
-          <div className="relative bg-gradient-to-br from-d60 via-d50 to-d60 px-6 py-7 text-wh">
+          <div className="relative bg-d60 px-6 py-7 text-wh">
             <button
               type="button"
               onClick={onClose}

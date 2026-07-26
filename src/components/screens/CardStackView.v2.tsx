@@ -6,11 +6,20 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
+import { Crown } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
+import { useTranslation } from '../../context/TranslationContext';
 import { isProfileAvailableNow, profileMatchesSwipeFilters } from '../../lib/discoveryFilters';
+import {
+  FREE_NEARBY_PROFILE_LIMIT,
+  applyNearbyPaywallIds,
+  isNearbyPaywallActive,
+  sortProfileIdsByDistance,
+} from '../../lib/nearbyPaywall';
 import { cn, distanceKm, getInitials, getRandomAccentColor } from '../../lib/utils';
 import { UserProfile } from '../../types/matching';
+import { ScreenSkeleton } from '../ui';
 import { AdvancedFiltersModal } from './AdvancedFiltersModal';
 import { DailyLimitReached } from './DailyLimitReached';
 import { EmptyState } from './EmptyState';
@@ -35,6 +44,9 @@ interface CardStackViewV2Props {
   onRequireCompleteProfile?: () => void;
   allowJobApply?: boolean;
   onSOSClick?: () => void;
+  /** Guest visitors see a sign-up CTA in the empty state */
+  isGuest?: boolean;
+  onGuestSignUp?: () => void;
 }
 
 function enrichProfileForV2(profile: UserProfile, currentUser: UserProfile): UserProfile {
@@ -107,6 +119,8 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   onRequireCompleteProfile,
   allowJobApply = true,
   onSOSClick,
+  isGuest = false,
+  onGuestSignUp,
 }) => {
   const {
     cardStack,
@@ -119,7 +133,28 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
     filters,
     undoLastPass,
     canUndoPass,
+    isPremiumUser,
   } = useMatch();
+  const { t } = useTranslation();
+
+  // Nearby paywall — same rule as Discover grid: free users unlock the N
+  // nearest profiles only (distance-sorted). Guests use the signup gate.
+  const paywallActive = isNearbyPaywallActive({
+    isGuest,
+    hasUser: Boolean(currentUser?.id),
+    isPremiumUser,
+  });
+
+  const nearestOrderedIds = useMemo(() => {
+    const viewerLat = currentUser?.location?.lat ?? 14.5995;
+    const viewerLng = currentUser?.location?.lng ?? 120.9842;
+    return sortProfileIdsByDistance(cardStack, profiles, viewerLat, viewerLng);
+  }, [cardStack, profiles, currentUser?.location?.lat, currentUser?.location?.lng]);
+
+  const { unlockedIds, lockedCount: lockedProfileCount } = useMemo(
+    () => applyNearbyPaywallIds(nearestOrderedIds, paywallActive),
+    [nearestOrderedIds, paywallActive],
+  );
 
   const [showDailyLimit, setShowDailyLimit] = useState(false);
   const [matchedProfile, setMatchedProfile] = useState<UserProfile | null>(null);
@@ -128,10 +163,27 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [flashColor, setFlashColor] = useState<'green' | 'red' | null>(null);
 
-  const tailIdsWithProfiles = useMemo(
-    () => cardStack.slice(currentCardIndex).filter((id) => Boolean(profiles[id])),
-    [cardStack, currentCardIndex, profiles],
-  );
+  const tailIdsWithProfiles = useMemo(() => {
+    // Progress through the unlocked nearest set (not the raw algorithm stack).
+    const unlockedSet = new Set(unlockedIds);
+    const remainingUnlocked = unlockedIds.filter((id) => {
+      const idx = cardStack.indexOf(id);
+      // Already swiped past this card in the session stack
+      if (idx >= 0 && idx < currentCardIndex) return false;
+      return unlockedSet.has(id) && Boolean(profiles[id]);
+    });
+    // Preserve swipe order among unlocked IDs still ahead in the raw stack
+    const aheadInStack = cardStack
+      .slice(currentCardIndex)
+      .filter((id) => unlockedSet.has(id) && Boolean(profiles[id]));
+    return aheadInStack.length > 0 ? aheadInStack : remainingUnlocked;
+  }, [unlockedIds, cardStack, currentCardIndex, profiles]);
+
+  const paywallReached =
+    paywallActive &&
+    lockedProfileCount > 0 &&
+    tailIdsWithProfiles.length === 0 &&
+    !isLoadingStack;
 
   const filteredTailIds = useMemo(
     () =>
@@ -245,7 +297,8 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
     }
   };
 
-  const remainingTailCount = Math.max(0, cardStack.length - currentCardIndex);
+  const unlockedStackLength = unlockedIds.length;
+  const remainingTailCount = Math.max(0, unlockedStackLength - currentCardIndex);
   const showStackLoadingSpinner =
     isLoadingStack && tailIdsWithProfiles.length === 0 && remainingTailCount === 0;
 
@@ -279,87 +332,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   }
 
   if (showStackLoadingSpinner) {
-    return (
-      <div className="relative flex-1 min-h-0 overflow-hidden bg-d90">
-        {/* ── Filter bar skeleton (translucent overlay at top) ── */}
-        <div className="absolute top-0 inset-x-0 z-50 pointer-events-none p-4 pt-[max(16px,env(safe-area-inset-top))] flex items-center justify-between">
-          <div className="w-10 h-10 rounded-full bg-wh/10 backdrop-blur-md border border-wh/15 shadow-sm" />
-          <div className="flex gap-2">
-            <div className="w-24 h-9 rounded-full bg-wh/10 backdrop-blur-md border border-wh/15 shadow-sm" />
-            <div className="w-24 h-9 rounded-full bg-wh/10 backdrop-blur-md border border-wh/15 shadow-sm" />
-          </div>
-        </div>
-
-        {/* ── Card Stack Skeleton ── */}
-        <div className="absolute inset-0">
-          {[2, 1, 0].map((stackIndex) => {
-            const scale = [1, 0.958, 0.916][stackIndex] ?? 0.916;
-            const yOffset = stackIndex * 14;
-            return (
-              <div
-                key={stackIndex}
-                style={{
-                  transform: `translateY(${-yOffset}px) scale(${scale})`,
-                  zIndex: 10 - stackIndex,
-                }}
-                className={cn(
-                  'absolute inset-x-3 top-36 bottom-[140px] rounded-[28px] overflow-hidden bg-gradient-to-b from-i1/80 via-i0/95 to-i0 border border-wh/5 shadow-2xl flex flex-col justify-end pointer-events-none',
-                  stackIndex === 0 ? 'animate-pulse' : '',
-                )}
-              >
-                {/* Shimmer gradient overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
-
-                {/* Floating badges & photo indicators for top card */}
-                {stackIndex === 0 && (
-                  <>
-                    <div className="absolute top-10 left-3 w-16 h-6 rounded-full bg-wh/10 animate-shimmer" />
-                    <div className="absolute top-10 right-3 w-20 h-6 rounded-full bg-wh/10 animate-shimmer" />
-                    <div className="absolute top-4 inset-x-4 flex gap-1">
-                      <div className="flex-1 h-[3px] rounded-full bg-wh/20" />
-                      <div className="flex-1 h-[3px] rounded-full bg-wh/10" />
-                      <div className="flex-1 h-[3px] rounded-full bg-wh/10" />
-                    </div>
-                  </>
-                )}
-
-                {/* Content Placeholder */}
-                <div className="relative z-10 px-4 pb-6 pt-20 space-y-3">
-                  {/* Role label placeholder */}
-                  <div className="w-24 h-5 rounded-full bg-wh/20 animate-shimmer" />
-
-                  {/* Name placeholder */}
-                  <div className="w-2/3 h-8 rounded-lg bg-wh/20 animate-shimmer" />
-
-                  {/* Skill placeholder */}
-                  <div className="w-1/2 h-5 rounded-lg bg-wh/10 animate-shimmer" />
-
-                  {/* Rating / Distance placeholder */}
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-4 rounded bg-wh/15 animate-shimmer" />
-                    <div className="w-16 h-4 rounded bg-wh/15 animate-shimmer" />
-                  </div>
-
-                  {/* Chips placeholder */}
-                  <div className="flex gap-2">
-                    <div className="w-20 h-6 rounded-full bg-wh/10 animate-shimmer" />
-                    <div className="w-24 h-6 rounded-full bg-wh/10 animate-shimmer" />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* ── Action buttons skeleton at bottom ── */}
-        <div className="absolute bottom-0 inset-x-0 z-50 pointer-events-none p-5 pb-[max(20px,env(safe-area-inset-bottom))] flex items-center justify-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-wh/10 backdrop-blur-md border border-wh/15 shadow-sm" />
-          <div className="w-14 h-14 rounded-full bg-wh/10 backdrop-blur-md border border-wh/15 shadow-sm" />
-          <div className="w-14 h-14 rounded-full bg-wh/10 backdrop-blur-md border border-wh/15 shadow-sm" />
-          <div className="w-12 h-12 rounded-full bg-wh/10 backdrop-blur-md border border-wh/15 shadow-sm" />
-        </div>
-      </div>
-    );
+    return <ScreenSkeleton variant="swipe" />;
   }
 
   if (noCardsMatchFilters) {
@@ -372,11 +345,9 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
             profileCount={0}
           />
           <div className="flex flex-col items-center justify-center px-8 pt-32 pb-24 text-center">
-            <p className="font-brand text-lg font-bold text-wh mb-2">Walang tumugma sa filter</p>
+            <p className="font-brand text-lg font-bold text-wh mb-2">{t('swipe.noFilterMatch')}</p>
             <p className="font-body text-sm text-wh/70 leading-relaxed max-w-sm">
-              Subukan i-off ang <strong className="text-wh font-extrabold">Verified</strong> o{' '}
-              <strong className="text-wh font-extrabold">Available</strong>, o luwagan ang layo
-              (km).
+              {t('swipe.noFilterMatchDesc')}
             </p>
           </div>
         </div>
@@ -388,6 +359,51 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
     );
   }
 
+  // ── Nearby paywall — free tier exhausted the N nearest profiles ──────────
+  if (paywallReached && visibleProfiles.length === 0) {
+    const nextLockedId = nearestOrderedIds[FREE_NEARBY_PROFILE_LIMIT];
+    const nextLockedPhoto = nextLockedId ? profiles[nextLockedId]?.photoURL : undefined;
+    return (
+      <div className="relative flex-1 overflow-hidden bg-d90">
+        {/* Blurred teaser of the next locked profile behind the paywall */}
+        {nextLockedPhoto && (
+          <>
+            <img
+              src={nextLockedPhoto}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl"
+            />
+            <div className="absolute inset-0 bg-d90/70" />
+          </>
+        )}
+        <SwipeFilterBar
+          onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
+          profileCount={0}
+        />
+        <div className="relative flex min-h-screen flex-col items-center justify-center px-8 pb-24 text-center">
+          <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-g50">
+            <Crown className="h-12 w-12 text-wh" />
+          </div>
+          <h2 className="mb-3 font-brand text-2xl font-extrabold leading-tight text-wh">
+            {t('paywall.title', { count: FREE_NEARBY_PROFILE_LIMIT })}
+          </h2>
+          <p className="mb-8 max-w-sm font-body text-base leading-relaxed text-d10">
+            {t('paywall.desc', { locked: lockedProfileCount })}
+          </p>
+          <button
+            type="button"
+            onClick={onUpgrade}
+            className="w-full max-w-xs rounded-2xl bg-a50 py-4 font-brand text-base font-extrabold text-wh shadow-lg transition-colors hover:bg-a60 active:bg-a60"
+          >
+            {t('paywall.cta')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!isLoadingStack && visibleProfiles.length === 0) {
     return (
       <>
@@ -396,7 +412,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
             onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
             profileCount={0}
           />
-          <EmptyState />
+          <EmptyState isGuest={isGuest} onSignUp={onGuestSignUp} />
         </div>
         <AdvancedFiltersModal
           isOpen={showAdvancedFilters}
