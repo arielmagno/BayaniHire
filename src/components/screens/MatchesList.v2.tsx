@@ -1,31 +1,25 @@
 /**
- * MatchesList V2 — 2026 Flat Conversational List
+ * MatchesList V2 — Kapít conversational list
  *
- * Anti-pattern removed: Accordion expansion inside a message list.
- * Correct pattern applied: Flat, fully-tappable rows → navigate to chat.
- *
- * Secondary actions (View Profile, Pin) → swipe-to-reveal (drag gesture).
- * Discovery metadata (match %, skills, rate) → single sub-line under name.
- * Job status → inline left-edge color ribbon on the row itself.
+ * Flat, fully-tappable rows → navigate to chat.
+ * Secondary actions (Pin / Archive / Delete) → swipe-to-reveal.
  */
 
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import {
-  Calendar,
-  CheckCircle2,
   MessageCircle,
   Pin,
   Search,
   Sparkles,
   Star,
   X,
-  Zap,
   Archive,
   Trash2,
 } from 'lucide-react';
 import React, { useRef, useState, useEffect } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { cn, formatPHP } from '../../lib/utils';
-import { Avatar, BrandScreenHeader } from '../ui';
+import { Avatar, BrandScreenHeader, EmptyPanel } from '../ui';
 
 interface Match {
   id: string;
@@ -36,6 +30,8 @@ interface Match {
   lastMessageTime?: string;
   unread: number;
   skills: string[];
+  /** Short professional cue: worker skill or client hiring context */
+  roleDetail?: string;
   rating?: number;
   availability?: { availableNow: boolean };
   verified?: number;
@@ -48,16 +44,32 @@ interface Match {
 
 interface MatchesListV2Props {
   matches: Match[];
+  activeMode?: 'freelancer' | 'hiring-manager';
+  otherModeCount?: number;
+  otherModeUnread?: number;
+  otherModeLabel?: string;
+  showOtherMode?: boolean;
+  onToggleOtherMode?: () => void;
   onMatchClick: (matchId: string) => void;
   onProfileClick: (matchId: string) => void;
   onPinToggle?: (matchId: string) => void;
   onArchive?: (matchId: string) => void;
   onDelete?: (matchId: string) => void;
+  onStartSwiping?: () => void;
 }
 
 type FilterTab = 'active' | 'archived';
 
-// ─── Job status left-edge ribbon ─────────────────────────────────────────────
+const SWIPE_HINT_KEY = 'hh-matches-swipe-hint-dismissed';
+
+/** Strip leading emoji / symbols from system previews (brand: no emoji chrome). */
+function sanitizePreview(text: string): string {
+  return text
+    .replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 const JOB_STATUS_RIBBON: Record<string, string> = {
   urgent: 'bg-neg',
   ongoing: 'bg-d60',
@@ -70,7 +82,6 @@ const JOB_STATUS_LABEL: Record<string, string> = {
   completed: 'Done',
 };
 
-// ─── Swipeable row ────────────────────────────────────────────────────────────
 interface SwipeableRowProps {
   match: Match;
   onChat: () => void;
@@ -104,29 +115,31 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
 
   const jobRibbon = match.jobStatus ? JOB_STATUS_RIBBON[match.jobStatus] : null;
 
-  // Sub-line: contextual snippet — skill + rate, shown only when no last message
-  const subLine = match.lastMessage
-    ? match.lastMessage
-    : [match.skills[0], match.hourlyRate ? formatPHP(match.hourlyRate) + '/hr' : null]
-        .filter(Boolean)
-        .join(' · ');
+  const roleDetail = match.roleDetail?.trim() || match.skills[0] || '';
+  const messagePreview = match.lastMessage ? sanitizePreview(match.lastMessage) : '';
+  const fallbackContext = [roleDetail, match.hourlyRate ? formatPHP(match.hourlyRate) + '/hr' : null]
+    .filter(Boolean)
+    .join(' · ');
+  const subLine = messagePreview || fallbackContext;
 
-  const handleDragEnd = (event: any, info: any) => {
+  const handleDragEnd = (_event: unknown, info: { offset: { x: number } }) => {
     setTimeout(() => {
       isDraggingRef.current = false;
     }, 50);
 
-    const swipeThreshold = SWIPE_THRESHOLD / 2; // -78
+    const swipeThreshold = SWIPE_THRESHOLD / 2;
     if (info.offset.x < swipeThreshold || x.get() < swipeThreshold) {
-      animate(x, SWIPE_THRESHOLD, { type: 'spring', stiffness: 300, damping: 30 });
+      animate(x, SWIPE_THRESHOLD, { type: 'spring', stiffness: 400, damping: 32 });
     } else {
-      animate(x, 0, { type: 'spring', stiffness: 300, damping: 30 });
+      animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
     }
   };
 
   return (
-    <div ref={constraintsRef} className="relative overflow-hidden rounded-[28px]">
-      {/* The row itself — drags left to reveal actions */}
+    <div
+      ref={constraintsRef}
+      className="relative overflow-hidden rounded-[20px] border border-line bg-wh shadow-sm"
+    >
       <motion.button
         type="button"
         drag="x"
@@ -139,28 +152,25 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
         onTap={() => {
           if (isDraggingRef.current) return;
           if (x.get() < -10) {
-            animate(x, 0, { type: 'spring', stiffness: 300, damping: 30 });
+            animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
           } else {
             onChat();
           }
         }}
         onDragEnd={handleDragEnd}
         className={cn(
-          'relative w-full flex items-center gap-3 px-4 py-3.5 bg-wh text-left',
-          'border-b border-line active:bg-d5 transition-colors z-0',
+          'relative z-0 flex w-full items-center gap-3 bg-wh px-3.5 py-2.5 text-left',
+          'transition-colors active:bg-d5',
+          match.unread > 0 && 'bg-d5/40',
         )}
       >
-        {/* Left-edge job status ribbon */}
         {jobRibbon && (
           <div
-            className={cn(
-              'absolute left-0 top-3 bottom-3 w-1 rounded-r-full',
-              jobRibbon,
-            )}
+            className={cn('absolute bottom-3 left-0 top-3 w-1 rounded-r-full', jobRibbon)}
+            aria-hidden
           />
         )}
 
-        {/* Avatar — tap goes to profile */}
         <div
           role="button"
           tabIndex={0}
@@ -175,31 +185,30 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
           <Avatar
             src={match.photo}
             name={match.name}
-            size={48}
+            size={46}
             online={match.availability?.availableNow}
             verified={(match.verified ?? 0) >= 2}
           />
         </div>
 
-        {/* Text content */}
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex min-w-0 items-center gap-1.5">
               <span
                 className={cn(
-                  'font-brand font-bold text-base truncate',
-                  match.unread > 0 ? 'text-i0' : 'text-i0',
+                  'truncate font-brand text-[16px] font-bold tracking-tight text-i0',
+                  match.unread > 0 && 'text-d90',
                 )}
               >
                 {match.name}
               </span>
               {match.isPinned && (
-                <Pin className="h-3 w-3 flex-shrink-0 fill-d60 text-d60" />
+                <Pin className="h-3 w-3 flex-shrink-0 fill-d60 text-d60" aria-hidden />
               )}
               {match.jobStatus && (
                 <span
                   className={cn(
-                    'font-body text-xs font-bold px-1.5 py-0.5 rounded-full text-wh flex-shrink-0',
+                    'flex-shrink-0 rounded-full px-1.5 py-0.5 font-body text-[10px] font-bold text-wh',
                     JOB_STATUS_RIBBON[match.jobStatus],
                   )}
                 >
@@ -207,51 +216,60 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
                 </span>
               )}
             </div>
-            <span className="font-body text-xs text-i3 flex-shrink-0 tabular-nums">
+            <span
+              className={cn(
+                'flex-shrink-0 font-body text-xs tabular-nums',
+                match.unread > 0 ? 'font-semibold text-d60' : 'text-i3',
+              )}
+            >
               {match.lastMessageTime || 'Now'}
             </span>
           </div>
 
-          {/* Sub-line: last message OR skill context */}
-          <div className="flex items-center justify-between mt-0.5 gap-2">
-            <p
-              className={cn(
-                'font-body text-sm truncate flex-1',
-                match.unread > 0 ? 'text-i1 font-semibold' : 'text-i3',
-              )}
-            >
-              {subLine || '\u00a0'}
+          {roleDetail ? (
+            <p className="mt-0.5 truncate font-body text-[12px] font-semibold text-d60">
+              {roleDetail}
             </p>
+          ) : null}
 
-            {/* Unread badge */}
-            {match.unread > 0 && (
-              <span className="flex-shrink-0 min-w-[20px] h-5 bg-d60 rounded-full flex items-center justify-center px-1.5">
-                <span className="font-body font-bold text-xs text-wh leading-none">
-                  {match.unread > 9 ? '9+' : match.unread}
-                </span>
-              </span>
-            )}
+          {(messagePreview || match.unread > 0 || (!roleDetail && subLine)) && (
+            <div className="mt-0.5 flex items-center justify-between gap-2">
+              <p
+                className={cn(
+                  'flex-1 truncate font-body text-sm',
+                  match.unread > 0 ? 'font-semibold text-i1' : 'text-i3',
+                )}
+              >
+                {messagePreview || (!roleDetail ? subLine : '\u00a0')}
+              </p>
 
-            {/* Real worker rating — only when they actually have reviews */}
-            {match.unread === 0 &&
-              match.rating != null &&
-              match.rating > 0 &&
-              (match.reviewCount ?? 0) > 0 && (
-                <span className="flex-shrink-0 flex items-center gap-0.5 font-body text-xs font-bold text-g60">
-                  <Star className="w-3 h-3 fill-g50 text-g50" />
-                  {match.rating.toFixed(1)}
+              {match.unread > 0 && (
+                <span className="flex h-5 min-w-[20px] flex-shrink-0 items-center justify-center rounded-full bg-d60 px-1.5">
+                  <span className="font-body text-xs font-bold leading-none text-wh">
+                    {match.unread > 9 ? '9+' : match.unread}
+                  </span>
                 </span>
               )}
-          </div>
+
+              {match.unread === 0 &&
+                match.rating != null &&
+                match.rating > 0 &&
+                (match.reviewCount ?? 0) > 0 && (
+                  <span className="flex flex-shrink-0 items-center gap-0.5 font-body text-xs font-bold text-g60">
+                    <Star className="h-3 w-3 fill-g50 text-g50" aria-hidden />
+                    {match.rating.toFixed(1)}
+                  </span>
+                )}
+            </div>
+          )}
         </div>
       </motion.button>
 
-      {/* Swipe-reveal action tray — placed on top (z-10) with pointer-events selection */}
       <motion.div
         style={{ opacity: actionOpacity }}
         className={cn(
-          'absolute inset-y-0 right-0 flex items-center gap-1 pr-3 z-10 w-[156px] justify-end',
-          isRevealed ? 'pointer-events-auto' : 'pointer-events-none'
+          'absolute inset-y-0 right-0 z-10 flex w-[156px] items-center justify-end gap-1.5 pr-3',
+          isRevealed ? 'pointer-events-auto' : 'pointer-events-none',
         )}
       >
         {onPin && (
@@ -261,17 +279,15 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               onPin();
-              animate(x, 0, { type: 'spring', stiffness: 300, damping: 30 });
+              animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
             }}
             className={cn(
-              'w-12 h-12 rounded-xl flex items-center justify-center transition-colors active:scale-95',
-              match.isPinned
-                ? 'bg-d10 border border-d30'
-                : 'bg-i0/10 border border-line',
+              'flex h-11 w-11 items-center justify-center rounded-xl border transition-colors active:scale-95',
+              match.isPinned ? 'border-d30 bg-d10' : 'border-line bg-bg',
             )}
           >
             <Pin
-              className={cn('w-5 h-5', match.isPinned ? 'fill-d60 text-d60' : 'text-i1')}
+              className={cn('h-5 w-5', match.isPinned ? 'fill-d60 text-d60' : 'text-i1')}
             />
           </button>
         )}
@@ -282,16 +298,16 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               onArchive();
-              animate(x, 0, { type: 'spring', stiffness: 300, damping: 30 });
+              animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
             }}
             className={cn(
-              'w-12 h-12 rounded-xl flex items-center justify-center transition-colors active:scale-95 border',
+              'flex h-11 w-11 items-center justify-center rounded-xl border transition-colors active:scale-95',
               match.isArchived
-                ? 'bg-d10 border-d30 text-d60'
-                : 'bg-i0/5 border-line text-i1 hover:bg-i0/10'
+                ? 'border-d30 bg-d10 text-d60'
+                : 'border-line bg-bg text-i1',
             )}
           >
-            <Archive className="w-5 h-5" />
+            <Archive className="h-5 w-5" />
           </button>
         )}
         {onDelete && (
@@ -301,11 +317,11 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               onDelete();
-              animate(x, 0, { type: 'spring', stiffness: 300, damping: 30 });
+              animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
             }}
-            className="w-12 h-12 rounded-xl bg-neg-bg border border-neg/30 flex items-center justify-center hover:bg-neg/10 transition-colors active:scale-95"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-neg/30 bg-neg-bg transition-colors active:scale-95 hover:bg-neg/10"
           >
-            <Trash2 className="w-5 h-5 text-neg" />
+            <Trash2 className="h-5 w-5 text-neg" />
           </button>
         )}
       </motion.div>
@@ -313,23 +329,53 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
   );
 };
 
-// ─── Main component ───────────────────────────────────────────────────────────
 export const MatchesListV2: React.FC<MatchesListV2Props> = ({
   matches,
+  activeMode = 'freelancer',
+  otherModeCount = 0,
+  otherModeUnread = 0,
+  otherModeLabel = 'Other chats',
+  showOtherMode = false,
+  onToggleOtherMode,
   onMatchClick,
   onProfileClick,
   onPinToggle,
   onArchive,
   onDelete,
+  onStartSwiping,
 }) => {
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('active');
+  const [showSwipeHint, setShowSwipeHint] = useState(false);
+
+  useEffect(() => {
+    try {
+      setShowSwipeHint(localStorage.getItem(SWIPE_HINT_KEY) !== '1');
+    } catch {
+      setShowSwipeHint(true);
+    }
+  }, []);
+
+  const dismissSwipeHint = () => {
+    setShowSwipeHint(false);
+    try {
+      localStorage.setItem(SWIPE_HINT_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  };
 
   const filteredMatches = matches
-    .filter((m) =>
-      m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.skills.some((s) => s.toLowerCase().includes(searchQuery.toLowerCase())),
-    )
+    .filter((m) => {
+      const q = searchQuery.toLowerCase();
+      if (!q) return true;
+      return (
+        m.name.toLowerCase().includes(q) ||
+        m.skills.some((s) => s.toLowerCase().includes(q)) ||
+        (m.roleDetail?.toLowerCase().includes(q) ?? false)
+      );
+    })
     .filter((m) => {
       if (activeTab === 'archived') return m.isArchived;
       return !m.isArchived;
@@ -342,128 +388,171 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
       return 0;
     });
 
-  const activeCount = matches.filter((m) => !m.isArchived && (m.unread > 0 || m.isPinned)).length;
+  const activeCount = matches.filter(
+    (m) => !m.isArchived && (m.unread > 0 || m.isPinned),
+  ).length;
   const totalCount = matches.filter((m) => !m.isArchived).length;
 
   return (
     <div data-presence="operational" className="absolute inset-0 flex min-h-0 flex-col bg-bg font-body">
       <BrandScreenHeader
-        subtitle={`${totalCount} connection${totalCount === 1 ? '' : 's'} · Chat and schedule here`}
+        subtitle={
+          activeMode === 'hiring-manager'
+            ? `${totalCount} worker chat${totalCount === 1 ? '' : 's'} · Hire and schedule here`
+            : `${totalCount} client chat${totalCount === 1 ? '' : 's'} · Chat and schedule here`
+        }
         right={
           activeCount > 0 ? (
             <div className="flex items-center gap-1.5 rounded-full border border-d10 bg-d5 px-3 py-1">
-              <Sparkles className="h-4 w-4 text-d60" />
+              <Sparkles className="h-4 w-4 text-d60" aria-hidden />
               <span className="font-body text-sm font-bold text-d60">{activeCount}</span>
             </div>
           ) : undefined
         }
       />
 
-      {/* Filter tabs */}
-      <div className="px-5 py-3 bg-wh border-b border-line flex-shrink-0">
-        <div className="flex items-center gap-2">
+      <div className="flex-shrink-0 border-b border-line bg-wh px-5 py-3">
+        <div
+          className="flex gap-1 rounded-2xl bg-bg p-1"
+          role="tablist"
+          aria-label="Conversation filters"
+        >
           {(['active', 'archived'] as FilterTab[]).map((tab) => (
             <button
               key={tab}
               type="button"
+              role="tab"
+              aria-selected={activeTab === tab}
               onClick={() => setActiveTab(tab)}
               className={cn(
-                'flex-1 py-2.5 rounded-xl font-body font-bold text-sm transition-all active:scale-[0.98]',
+                'min-h-11 flex-1 rounded-xl font-body text-sm font-bold transition-all duration-150 active:scale-[0.98]',
                 activeTab === tab
-                  ? 'bg-d60 text-wh shadow-md'
-                  : 'bg-i0/5 text-i2 hover:bg-i0/10',
+                  ? 'bg-d60 text-wh shadow-sm'
+                  : 'bg-transparent text-i2 hover:text-i0',
               )}
             >
-              {tab === 'active' ? `Active` : 'Archived'}
+              {tab === 'active' ? 'Active' : 'Archived'}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Search */}
-      <div className="px-4 py-2.5 bg-wh border-b border-line flex-shrink-0">
-        <div className="flex items-center gap-2.5 bg-bg border border-line rounded-2xl px-4 py-2.5 focus-within:border-d60 focus-within:ring-2 focus-within:ring-d10 transition-all">
-          <Search size={16} strokeWidth={2.5} className="text-i3 flex-shrink-0" />
+      <div className="flex-shrink-0 border-b border-line bg-wh px-4 py-2.5">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-bg px-4 py-2.5 transition-all focus-within:border-d60 focus-within:ring-2 focus-within:ring-d10">
+          <Search size={16} strokeWidth={2.5} className="flex-shrink-0 text-i3" aria-hidden />
           <input
-            type="text"
+            type="search"
             placeholder="Search by name or skill..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1 bg-transparent font-body text-sm text-i0 outline-none placeholder:text-i3"
+            className="flex-1 bg-transparent font-body text-i0 outline-none placeholder:text-i3"
             style={{ fontSize: '16px' }}
+            aria-label="Search conversations"
           />
           <AnimatePresence>
             {searchQuery && (
               <motion.button
                 type="button"
-                aria-label="Clear"
+                aria-label="Clear search"
                 initial={{ opacity: 0, scale: 0.7 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.7 }}
                 transition={{ duration: 0.12 }}
                 onClick={() => setSearchQuery('')}
-                className="w-5 h-5 rounded-full bg-i3/30 flex items-center justify-center flex-shrink-0"
+                className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-i3/30"
               >
-                <X className="w-3 h-3 text-i1" />
+                <X className="h-3 w-3 text-i1" />
               </motion.button>
             )}
           </AnimatePresence>
         </div>
       </div>
 
-      {/* Swipe hint — shown once */}
-      <div className="px-4 pt-2 pb-0 flex-shrink-0">
-        <p className="font-body text-[11px] text-i3 text-right">
-          ← Swipe left for actions
-        </p>
-      </div>
+      <AnimatePresence>
+        {showSwipeHint && filteredMatches.length > 0 && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="flex-shrink-0 overflow-hidden"
+          >
+            <div className="flex items-center justify-between gap-2 px-5 pb-0.5 pt-2">
+              <p className="font-body text-[11px] text-i3">Swipe left for pin, archive, or delete</p>
+              <button
+                type="button"
+                onClick={dismissSwipeHint}
+                className="min-h-8 rounded-lg px-2 font-body text-[11px] font-semibold text-d60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+              >
+                Got it
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* Conversation list */}
-      <div className="flex-1 min-h-0 overflow-y-auto pb-nav">
+      {otherModeCount > 0 && onToggleOtherMode ? (
+        <div className="flex-shrink-0 px-4 pb-1 pt-2">
+          <button
+            type="button"
+            onClick={onToggleOtherMode}
+            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-line bg-wh px-3.5 py-2 text-left transition-colors active:bg-d5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+          >
+            <span className="font-body text-sm text-i1">
+              {showOtherMode ? 'Hide' : 'Show'} {otherModeCount} {otherModeLabel.toLowerCase()}
+            </span>
+            {otherModeUnread > 0 && !showOtherMode ? (
+              <span className="rounded-full bg-a50 px-2 py-0.5 font-body text-[11px] font-bold text-wh">
+                {otherModeUnread > 9 ? '9+' : otherModeUnread} new
+              </span>
+            ) : (
+              <span className="font-body text-xs font-semibold text-d60">
+                {showOtherMode ? 'Hide' : 'View'}
+              </span>
+            )}
+          </button>
+        </div>
+      ) : null}
+
+      <div className="min-h-0 flex-1 overflow-y-auto pb-nav">
         <AnimatePresence mode="popLayout">
           {filteredMatches.length === 0 ? (
             <motion.div
               key="empty"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center justify-center h-full px-6 text-center pt-16 pb-12"
+              className="flex h-full flex-col items-center justify-center px-5 pb-12 pt-10"
             >
-              <div className="w-20 h-20 bg-d10 rounded-full flex items-center justify-center mb-4">
-                <MessageCircle className="w-10 h-10 text-d60" />
-              </div>
-              <h3 className="font-brand font-bold text-xl text-i0 mb-2">
-                No conversations yet
-              </h3>
-              <p className="font-body text-base text-i2 leading-relaxed max-w-sm mb-6">
-                Once you connect with another member in the community on the Swipe tab, your conversation will start here.
-              </p>
-              <div className="w-full max-w-xs space-y-3 rounded-[28px] border border-line bg-wh p-5 text-left shadow-sm">
-                <h4 className="font-brand font-bold text-sm text-i0 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-d60" />
-                  How to match:
-                </h4>
-                <ol className="font-body text-xs text-i2 space-y-2 list-decimal list-inside">
-                  <li>
-                    Go to the <strong className="text-i0">Swipe tab</strong> below.
-                  </li>
-                  <li>
-                    Drag right (<strong className="text-pos">CONNECT</strong>) on members you would like to work with.
-                  </li>
-                  <li>
-                    When you both swipe right on each other, it's an instant match! Your conversation opens here.
-                  </li>
-                </ol>
-              </div>
+              <EmptyPanel
+                icon={MessageCircle}
+                title={t('empty.matchesTitle')}
+                description={t('empty.matchesDesc')}
+                actionLabel={onStartSwiping ? t('empty.matchesCta') : undefined}
+                onAction={onStartSwiping}
+                actionVariant="secondary"
+                tip={
+                  <div className="w-full rounded-[20px] border border-line bg-bg p-4">
+                    <h4 className="mb-2 flex items-center gap-1.5 font-brand text-sm font-bold text-i0">
+                      <Sparkles className="h-4 w-4 text-d60" aria-hidden />
+                      {t('empty.matchesTipTitle')}
+                    </h4>
+                    <ol className="list-inside list-decimal space-y-2 font-body text-xs text-i2">
+                      <li>{t('empty.matchesTip1')}</li>
+                      <li>{t('empty.matchesTip2')}</li>
+                      <li>{t('empty.matchesTip3')}</li>
+                    </ol>
+                  </div>
+                }
+              />
             </motion.div>
           ) : (
-            <motion.div key="list" className="divide-y divide-line">
+            <motion.div key="list" className="space-y-1 px-4 py-2">
               {filteredMatches.map((match, i) => (
                 <motion.div
                   key={match.id}
-                  initial={{ opacity: 0, y: 6 }}
+                  initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: -40 }}
-                  transition={{ delay: i * 0.03, duration: 0.18, ease: 'easeOut' }}
+                  transition={{ delay: Math.min(i, 8) * 0.03, duration: 0.2, ease: 'easeOut' }}
                 >
                   <SwipeableRow
                     match={match}

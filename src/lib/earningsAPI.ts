@@ -415,3 +415,100 @@ export async function getTransaction(transactionId: string): Promise<Transaction
     throw error;
   }
 }
+
+/**
+ * Manual earning / spend report tied to a completed booking.
+ * Either party may create; counterparty verifies.
+ */
+export async function createUserReportedEarning(args: {
+  booking: import('./bookingAPI').BookingRecord;
+  amount: number;
+  reporterUserId: string;
+}): Promise<string> {
+  const { booking, amount, reporterUserId } = args;
+  if (!booking.id) throw new Error('BOOKING_REQUIRED');
+  if (!(amount > 0)) throw new Error('INVALID_AMOUNT');
+  if (booking.status !== 'completed') throw new Error('BOOKING_NOT_COMPLETED');
+  if (reporterUserId !== booking.clientId && reporterUserId !== booking.workerId) {
+    throw new Error('NOT_PARTY');
+  }
+
+  const existing = await getDocs(
+    query(
+      collection(db, 'transactions'),
+      where('bookingId', '==', booking.id),
+      where('source', '==', 'user_reported'),
+    ),
+  );
+  if (!existing.empty) {
+    throw new Error('ALREADY_REPORTED');
+  }
+
+  const [hirer, freelancer] = await Promise.all([
+    getUserProfile(booking.clientId),
+    getUserProfile(booking.workerId),
+  ]);
+  if (!hirer || !freelancer) throw new Error('USER_NOT_FOUND');
+
+  const reportedBy: 'hirer' | 'freelancer' =
+    reporterUserId === booking.clientId ? 'hirer' : 'freelancer';
+  const desc = (booking.description || '').trim();
+  const jobTitle =
+    desc.length > 80 ? `${desc.slice(0, 77)}…` : desc.length > 0 ? desc : 'Completed booking';
+
+  const docRef = await addDoc(collection(db, 'transactions'), {
+    jobId: booking.id,
+    jobTitle,
+    hirerId: booking.clientId,
+    hirerName: hirer.name,
+    hirerPhoto: hirer.photoURL || null,
+    freelancerId: booking.workerId,
+    freelancerName: freelancer.name,
+    freelancerPhoto: freelancer.photoURL || null,
+    amount: Math.round(amount),
+    currency: 'PHP',
+    paymentMethod: 'cash',
+    status: 'pending',
+    initiatedAt: serverTimestamp(),
+    isCashPayment: true,
+    source: 'user_reported',
+    bookingId: booking.id,
+    reportedBy,
+    reportedByUserId: reporterUserId,
+    verificationStatus: 'user_reported',
+  });
+
+  return docRef.id;
+}
+
+/** Counterparty confirms the reported amount matches their agreement. */
+export async function verifyUserReportedEarning(args: {
+  transactionId: string;
+  verifierUserId: string;
+}): Promise<void> {
+  const transactionRef = doc(db, 'transactions', args.transactionId);
+  const snap = await getDoc(transactionRef);
+  if (!snap.exists()) throw new Error('NOT_FOUND');
+  const data = snap.data();
+
+  if (data.source !== 'user_reported') throw new Error('NOT_USER_REPORTED');
+  if (data.status !== 'pending') throw new Error('NOT_PENDING');
+  if (data.reportedByUserId === args.verifierUserId) throw new Error('CANNOT_SELF_VERIFY');
+  if (
+    args.verifierUserId !== data.hirerId &&
+    args.verifierUserId !== data.freelancerId
+  ) {
+    throw new Error('NOT_PARTY');
+  }
+
+  await updateDoc(transactionRef, {
+    status: 'confirmed',
+    confirmedAt: serverTimestamp(),
+    verificationStatus: 'counterparty_verified',
+    verifiedByUserId: args.verifierUserId,
+    verifiedAt: serverTimestamp(),
+  });
+
+  await updateTotalEarnings(data.freelancerId, data.amount);
+}
+

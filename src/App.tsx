@@ -15,6 +15,7 @@ import { InstallPWA } from './components/InstallPWA';
 import { LocationPreviewModal } from './components/LocationPreviewModal';
 import { PortfolioListModal } from './components/PortfolioListModal';
 import { SchedulePickerModal } from './components/SchedulePickerModal';
+import type { HomeShortcutId } from './components/home';
 import {
   BottomNavV2,
   CardStackViewV2,
@@ -206,6 +207,7 @@ const WorkerBookingRequestsScreen = React.lazy(() =>
 import type { UserMode } from './components/screens/ModeToggle';
 import {
   BrandScreenHeader,
+  EmptyPanel,
   GlobalLoader,
   LogoBadge,
   ScreenSkeleton,
@@ -378,55 +380,6 @@ function skeletonVariantForScreen(screen: Screen): ScreenSkeletonVariant {
     default:
       return 'generic';
   }
-}
-
-type ScreenPresence = 'immersive' | 'operational' | 'focused' | 'value' | 'trust';
-
-function screenPresenceFor(screen: Screen): ScreenPresence {
-  const immersiveScreens: Screen[] = [
-    'splash',
-    'onboarding-carousel',
-    'card-stack',
-    'trabaho-tracker',
-    'empty-state',
-    'daily-limit',
-  ];
-  const focusedScreens: Screen[] = [
-    'auth-modal',
-    'role-selection',
-    'profile-setup',
-    'mode-selector',
-    'onboarding-purpose',
-    'onboarding-skills',
-    'onboarding-location',
-    'tutorial',
-    'profile-detail',
-    'match-notification',
-    'chat',
-    'voice-input',
-    'worker-detail',
-    'booking',
-    'booking-requests',
-    'manage-availability',
-    'job-invitations',
-    'past-jobs',
-    'post-job',
-    'skill-offer-wizard',
-    'skill-interest-inbox',
-    'edit-job',
-    'job-detail',
-    'sent-invitations',
-    'service-offering-detail',
-    'worker-job-detail',
-  ];
-  const valueScreens: Screen[] = ['pricing', 'earnings'];
-  const trustScreens: Screen[] = ['verification', 'qr-checkin'];
-
-  if (immersiveScreens.includes(screen)) return 'immersive';
-  if (focusedScreens.includes(screen)) return 'focused';
-  if (valueScreens.includes(screen)) return 'value';
-  if (trustScreens.includes(screen)) return 'trust';
-  return 'operational';
 }
 
 const ROUTE_MANAGED_SCREENS: Screen[] = [
@@ -1125,6 +1078,115 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       navigateTo('skill-offer-wizard');
     }
   }, [isGuest, isBrowseOnly, accountType, navigateTo]);
+
+  const handleHomeShortcut = useCallback(
+    (id: HomeShortcutId) => {
+      if (isGuest) {
+        if (id === 'messages') {
+          handleGuestMessage();
+          return;
+        }
+        if (id === 'post') {
+          handleGuestPostJob();
+          return;
+        }
+        handleGuestViewProfile();
+        return;
+      }
+
+      const needsProfile = [
+        'messages',
+        'post',
+        'all-jobs',
+        'invitations',
+        'sent-invitations',
+        'booking-requests',
+        'availability',
+        'skill-inbox',
+        'pasabog',
+        'earnings',
+        'past-jobs',
+        'qr-checkin',
+        'trabaho-tracker',
+      ].includes(id);
+
+      if (isBrowseOnly && needsProfile) {
+        setShowCompleteProfilePrompt(true);
+        return;
+      }
+
+      switch (id) {
+        case 'browse':
+          navigateTo('grid-map');
+          break;
+        case 'swipe':
+          navigateTo('card-stack');
+          break;
+        case 'komunidad':
+          navigateTo('komunidad');
+          break;
+        case 'post':
+          handleBottomCenterMagPost();
+          break;
+        case 'all-jobs':
+          navigateTo('all-jobs');
+          break;
+        case 'past-jobs':
+          navigateTo('past-jobs');
+          break;
+        case 'messages':
+          navigateTo('matches-list');
+          break;
+        case 'invitations':
+          navigateTo('job-invitations');
+          break;
+        case 'sent-invitations':
+          navigateTo('sent-invitations');
+          break;
+        case 'booking-requests':
+          navigateTo('booking-requests');
+          break;
+        case 'availability':
+          navigateTo('manage-availability');
+          break;
+        case 'skill-inbox':
+          navigateTo('skill-interest-inbox');
+          break;
+        case 'pasabog':
+          navigateTo('pasabog-broadcast');
+          break;
+        case 'qr-checkin':
+          navigateTo('qr-checkin');
+          break;
+        case 'trabaho-tracker':
+          navigateTo('trabaho-tracker');
+          break;
+        case 'verification':
+          navigateTo('verification');
+          break;
+        case 'earnings':
+          navigateTo('earnings');
+          break;
+        case 'pricing':
+          navigateTo('pricing');
+          break;
+        case 'settings':
+          navigateTo('settings');
+          break;
+        default:
+          break;
+      }
+    },
+    [
+      handleBottomCenterMagPost,
+      handleGuestMessage,
+      handleGuestPostJob,
+      handleGuestViewProfile,
+      isBrowseOnly,
+      isGuest,
+      navigateTo,
+    ],
+  );
 
   const handleNavNavigate = useCallback(
     (tab: Tab) => {
@@ -1964,6 +2026,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         return (
           <div className="h-screen flex flex-col relative">
             <MatchesListWrapperV2
+              activeMode={accountType}
+              onStartSwiping={() => navigateTo('card-stack')}
               onMatchClick={async (conversationId) => {
                 if (isBrowseOnly) {
                   setShowCompleteProfilePrompt(true);
@@ -2090,6 +2154,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         ) : (
           <div data-presence="focused" className="absolute inset-0 bg-wh flex items-center justify-center font-body">
             <div className="text-center">
+              <LogoBadge size={40} className="mx-auto mb-4" />
               <p className="text-i2">Loading chat...</p>
             </div>
           </div>
@@ -2729,6 +2794,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               profiles={browseProfiles}
               accountType={accountType}
               unreadMessages={conversationCount}
+              isGuest={isGuest}
               onOpenNotifications={() => {
                 if (isGuest) {
                   handleGuestViewProfile();
@@ -2788,6 +2854,38 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   return;
                 }
                 navigateTo('matches-list');
+              }}
+              onShortcut={handleHomeShortcut}
+              onCompletionAction={(action) => {
+                if (isGuest) {
+                  handleGuestViewProfile();
+                  return;
+                }
+                if (isBrowseOnly && action !== 'edit-profile') {
+                  setShowCompleteProfilePrompt(true);
+                  return;
+                }
+                switch (action) {
+                  case 'edit-profile':
+                  case 'portfolio':
+                    navigateTo('user-profile');
+                    break;
+                  case 'offering':
+                    setSkillOfferingEdit(null);
+                    navigateTo('skill-offer-wizard');
+                    break;
+                  case 'post-job':
+                    navigateTo('post-job');
+                    break;
+                  case 'verification':
+                    navigateTo('verification');
+                    break;
+                  case 'availability':
+                    navigateTo('manage-availability');
+                    break;
+                  default:
+                    break;
+                }
               }}
             />
           </div>
@@ -3106,7 +3204,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         return (
           <div className="min-h-dvh flex flex-col pb-nav" data-presence="operational">
             <BrandScreenHeader subtitle="Accessibility" onBack={goBack} />
-            <AccessibilitySettings />
+            <div className="flex-1 overflow-y-auto">
+              <AccessibilitySettings embedded />
+            </div>
           </div>
         );
 
@@ -3119,6 +3219,17 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             onOpenManageAvailability={() => navigateTo('manage-availability')}
             onOpenVerification={() => navigateTo('verification')}
             onOpenNotifications={() => setDrawerOpen(true)}
+            activeMode={accountType}
+            onSwitchMode={(mode) => {
+              setAccountType(mode);
+              successToast(
+                t('settings.modeSwitchedTitle'),
+                mode === 'hiring-manager'
+                  ? t('settings.modeClientDesc')
+                  : t('settings.modeWorkerDesc'),
+              );
+              navigateTo('home-dashboard', { replace: true, clearHistory: true });
+            }}
           />
         );
 
@@ -3307,7 +3418,6 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={currentScreen}
-          data-presence={screenPresenceFor(currentScreen)}
           variants={screenFade}
           initial="initial"
           animate="animate"
@@ -3402,17 +3512,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
               <div className="flex-1 overflow-y-auto bg-wh">
                 {groupedNotificationSections.length === 0 ? (
-                  <div className="flex h-full flex-col items-center justify-center px-8 py-20 text-center">
-                    <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-line bg-wh text-i3 shadow-sm">
-                      <Bell className="h-8 w-8" />
-                    </div>
-                    <h3 className="mb-1 font-brand text-lg font-bold text-i0">
-                      No notifications yet
-                    </h3>
-                    <p className="max-w-[280px] font-body text-sm leading-relaxed text-i2">
-                      We will keep important updates here, without flooding you for every single
-                      message.
-                    </p>
+                  <div className="flex h-full flex-col items-center justify-center px-5 py-16">
+                    <EmptyPanel
+                      icon={Bell}
+                      title={t('empty.notificationsTitle')}
+                      description={t('empty.notificationsDesc')}
+                      compact
+                    />
                   </div>
                 ) : (
                   <div className="space-y-6 px-3 py-4">

@@ -33,6 +33,8 @@ import type { Message, UserPresence } from '../../types/messaging';
 import type { ActiveWorkSummary } from '../../types/workThread';
 import { useErrorToast, useSuccessToast } from '../ui';
 import { ActiveWorkBanner } from '../ui/ActiveWorkBanner';
+import { LogoBadge } from '../ui/Logo';
+import { DeleteConversationModal } from '../modals/DeleteConversationModal';
 import {
   PendingApplicationsBanner,
   type PendingApplication,
@@ -228,6 +230,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   // Pinned/Archived state management
   const [isPinned, setIsPinned] = useState(false);
   const [isArchived, setIsArchived] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   useEffect(() => {
     if (!conversationId || !otherUserId) return;
@@ -296,26 +299,25 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   }, [conversationId]);
 
   const handleDeleteConversation = useCallback(() => {
-    if (
-      window.confirm(
-        'Are you sure you want to delete this conversation? This will hide it from your messages list.',
-      )
-    ) {
-      const deleted = localStorage.getItem('deletedConversations');
-      let deletedList: string[] = [];
-      if (deleted) {
-        try {
-          deletedList = JSON.parse(deleted);
-        } catch (e) {
-          console.error(e);
-        }
+    setShowDeleteConfirm(true);
+  }, []);
+
+  const confirmDeleteConversation = useCallback(() => {
+    const deleted = localStorage.getItem('deletedConversations');
+    let deletedList: string[] = [];
+    if (deleted) {
+      try {
+        deletedList = JSON.parse(deleted);
+      } catch (e) {
+        console.error(e);
       }
-      if (!deletedList.includes(conversationId)) {
-        deletedList.push(conversationId);
-        localStorage.setItem('deletedConversations', JSON.stringify(deletedList));
-      }
-      onBack();
     }
+    if (!deletedList.includes(conversationId)) {
+      deletedList.push(conversationId);
+      localStorage.setItem('deletedConversations', JSON.stringify(deletedList));
+    }
+    setShowDeleteConfirm(false);
+    onBack();
   }, [conversationId, onBack]);
 
   const handleSendMessage = useCallback(
@@ -609,6 +611,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     return (
       <div data-presence="focused" className="absolute inset-0 flex items-center justify-center bg-bg font-body">
         <div className="text-center">
+          <LogoBadge size={40} className="mx-auto mb-4" />
           <Loader2 className="w-12 h-12 text-d60 animate-spin mx-auto mb-3" />
           <p className="font-body text-base text-i2">Loading chat...</p>
         </div>
@@ -674,6 +677,12 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         onUnmatch={handleUnmatch}
         isUnmatched={isUnmatched}
         unmatchedByMe={unmatchedByMe}
+      />
+      <DeleteConversationModal
+        isOpen={showDeleteConfirm}
+        otherUserName={otherUserProfile?.name?.trim() || 'User'}
+        onConfirm={confirmDeleteConversation}
+        onClose={() => setShowDeleteConfirm(false)}
       />
     </>
   );

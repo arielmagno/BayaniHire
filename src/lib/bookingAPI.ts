@@ -83,7 +83,7 @@ export interface BookingCompletionPayload {
   completionPhotoURLs?: string[];
 }
 
-function parseBookingRecord(id: string, raw: Record<string, unknown>): BookingRecord | null {
+export function parseBookingRecord(id: string, raw: Record<string, unknown>): BookingRecord | null {
   const clientId = raw.clientId;
   const workerId = raw.workerId;
   if (typeof clientId !== 'string' || typeof workerId !== 'string') return null;
@@ -351,6 +351,25 @@ export async function fetchWorkerCompletedBookingsForEarnings(
   workerId: string,
 ): Promise<BookingRecord[]> {
   const qRef = query(collection(db, COLLECTIONS.BOOKINGS), where('workerId', '==', workerId));
+  const snap = await getDocs(qRef);
+  const rows: BookingRecord[] = [];
+  snap.forEach((d) => {
+    const rec = parseBookingRecord(d.id, d.data() as Record<string, unknown>);
+    if (rec?.status === 'completed') rows.push(rec);
+  });
+  rows.sort((a, b) => {
+    const tb = (b.jobCompletedAt ?? b.updatedAt)?.toMillis?.() ?? 0;
+    const ta = (a.jobCompletedAt ?? a.updatedAt)?.toMillis?.() ?? 0;
+    return tb - ta;
+  });
+  return rows;
+}
+
+/** Completed bookings where the user was the client (for manual spend / verify). */
+export async function fetchClientCompletedBookingsForEarnings(
+  clientId: string,
+): Promise<BookingRecord[]> {
+  const qRef = query(collection(db, COLLECTIONS.BOOKINGS), where('clientId', '==', clientId));
   const snap = await getDocs(qRef);
   const rows: BookingRecord[] = [];
   snap.forEach((d) => {

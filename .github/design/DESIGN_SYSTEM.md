@@ -31,15 +31,17 @@ Primary interactive: `d60` `#0D8073`. Primary CTA: `a50` `#E54D0D`. Immersive sh
 - Use only `Logo` / `LogoBadge` or approved SVGs in `public/brand/`. No handshake PNG, no redrawn marks, no raster chrome.
 
 ## Screen presence
-Every screen root declares exactly one:
+Every **screen root** declares exactly one `data-presence`. Screens own presence — do not set it on the App route wrapper, BottomNav, or nested tabs/sidebars inside an already-present screen. Full-screen overlays (drawers, modals, load/error shells) may declare their own.
 
 | Presence | Canvas | Accent | Screens |
 |---|---|---|---|
 | `immersive` | d90 | a40 | Splash, Onboarding, CardStack (Para Sa Iyo), Trabaho Tracker, EmptyState, immersive skeletons |
-| `operational` | bg | a50 | Home, Matches, All Jobs, Komunidad, Settings, Applications, discovery |
+| `operational` | bg | a50 | Home, Matches, All Jobs, Komunidad, Settings, Applications, discovery, invitations, past jobs |
 | `focused` | wh / task canvas | a50 | Post a job, wizards, profile edit, job/chat detail, modals |
 | `value` | g10 | g50 | Earnings, Wallet, Upgrade, Pricing |
 | `trust` | d5 | d60 | QR check-in, Verification, Payment confirmation |
+
+**CTA:** One Apoy conversion CTA per screen. BottomNav Mag-Post is the shared global Apoy for operational nav screens — avoid a second Apoy on those views.
 
 Use `var(--presence-surface)`, `var(--presence-ink-muted)`, `var(--presence-accent)`.  
 Header: `immersive` → `<BrandScreenHeader dark />`; otherwise light.
@@ -62,6 +64,7 @@ Header: `immersive` → `<BrandScreenHeader dark />`; otherwise light.
 | `Input` | label i1, 56px height, `border-2 border-line`, focus ring d60, 16px value. |
 | `Card` / `Badge` | 28px cards; pill badges with semantic variants. |
 | `Logo` / `BrandScreenHeader` | Required brand signature on screen chrome. |
+| `EmptyPanel` / `ErrorPanel` | Shared empty-list and load-failure panels (`src/components/ui/`). Prefer these over one-off dashed boxes. Tone: `operational` (default), `value`, or `immersive`. Error panels use Dagat Retry + optional ghost Back — keep Apoy for the screen’s real conversion CTA. |
 | Lucide icons | Consistent stroke; never emoji in system chrome. |
 
 ## Motion
@@ -79,6 +82,7 @@ Header: `immersive` → `<BrandScreenHeader dark />`; otherwise light.
 ## Governance
 - Shared UI primitives update before screens. Screens compose; they do not redefine button/card/badge/type/logo.
 - No raw hex, generic Tailwind palettes, unapproved gradients, or new tokens without updating this file + `tokens.css` + the HTML toolkit.
+- Screens own `data-presence` (not App shell / BottomNav / nested tabs). Full-screen overlays may declare their own.
 - Delete unused legacy only after zero imports and no active routes.
 - Before merge: `npm run lint:brand` and the review checklist below.
 

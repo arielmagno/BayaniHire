@@ -45,7 +45,6 @@ const presenceRequired = [
   'JobDetailScreen.v2.tsx',
   'SkillOfferingWizardScreen.v2.tsx',
   'ServiceOfferingDetailScreen.tsx',
-  'BottomNavigation.v2.tsx',
 ];
 
 async function collectFiles(directory) {

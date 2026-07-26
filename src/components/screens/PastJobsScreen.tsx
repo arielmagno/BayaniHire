@@ -10,9 +10,10 @@ import {
   Star,
 } from 'lucide-react';
 import React, { useState } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { formatPHP } from '../../lib/utils';
 import { PastHire } from '../../types/matching';
-import { Badge, Button } from '../ui';
+import { Badge, Button, EmptyPanel } from '../ui';
 import { LogoBadge } from '../ui/Logo';
 
 interface PastJobsScreenProps {
@@ -30,6 +31,7 @@ export const PastJobsScreen: React.FC<PastJobsScreenProps> = ({
   onContactClient,
   onRateJob,
 }) => {
+  const { t } = useTranslation();
   const [sortBy, setSortBy] = useState<'recent' | 'highest-paid' | 'highest-rated'>('recent');
   const [showFilters, setShowFilters] = useState(false);
 
@@ -167,11 +169,12 @@ export const PastJobsScreen: React.FC<PastJobsScreenProps> = ({
 
         {/* Jobs List */}
         {sortedJobs.length === 0 ? (
-          <div className="text-center py-16 bg-wh rounded-[28px] border border-line">
-            <Briefcase className="w-16 h-16 text-i3 mx-auto mb-4" />
-            <p className="text-i2 mb-1 font-medium">No past jobs yet</p>
-            <p className="text-sm text-i3">Completed jobs will appear here</p>
-          </div>
+          <EmptyPanel
+            icon={Briefcase}
+            title={t('empty.pastJobsTitle')}
+            description={t('empty.pastJobsDesc')}
+            compact
+          />
         ) : (
           <div className="space-y-4">
             {sortedJobs.map((job) => (

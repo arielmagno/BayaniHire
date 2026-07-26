@@ -9,6 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getJobPosting, updateJobPosting } from '../../lib/jobAPI';
 import { JobPosting } from '../../types/matching';
+import { ErrorPanel } from '../ui/ErrorPanel';
 import { LogoBadge } from '../ui/Logo';
 import { PostJobScreen } from './PostJobScreen.v2';
 import type { JobFormData } from './PostJobScreen.v2';
@@ -132,18 +133,12 @@ export const EditJobScreenWrapper: React.FC<EditJobScreenWrapperProps> = ({ jobI
   if (error || !job) {
     return (
       <div data-presence="focused" className="absolute inset-0 bg-wh flex items-center justify-center p-6 font-body">
-        <div className="text-center max-w-sm">
-          <LogoBadge size={40} className="mx-auto mb-4" />
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-neg-bg text-neg" aria-hidden="true">!</div>
-          <h3 className="font-brand text-xl text-i0 mb-2">Failed to Load Job</h3>
-          <p className="text-i2 font-body mb-4">{error || 'Job not found'}</p>
-          <button
-            onClick={onBack}
-            className="min-h-11 px-6 py-2 bg-a50 hover:bg-a60 text-wh rounded-2xl font-body font-semibold shadow-apoy active:scale-[0.98]"
-          >
-            Go Back
-          </button>
-        </div>
+        <ErrorPanel
+          showBrand
+          title="Failed to Load Job"
+          description={error || 'Job not found'}
+          onBack={onBack}
+        />
       </div>
     );
   }

@@ -19,6 +19,7 @@ import {
   Flame,
   MapPin,
   MessageCircle,
+  PanelRight,
   Plus,
   Search,
   Sparkles,
@@ -36,19 +37,32 @@ import {
 } from '../../lib/bookingAPI';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
 import { EASE_OUT, fadeUp, SPRING_SNAPPY } from '../../lib/motion';
+import { getProfileCompletion } from '../../lib/profileCompletion';
 import { formatPublicDisplayName } from '../../lib/profileDisplayName';
 import { recordDailyOpen, type StreakState } from '../../lib/streak';
 import type { TranslationKey } from '../../locales/translations';
 import type { UserProfile } from '../../types/matching';
+import {
+  HomeEmptyFillers,
+  HomeQuickLinks,
+  HomeShortcutsSidebar,
+  ProfileCompletionCard,
+  type HomeShortcutId,
+} from '../home';
 import { CountUp } from '../ui/CountUp';
 import { Logo } from '../ui/Logo';
 import { ScreenSkeleton } from '../ui/ScreenSkeleton';
+
+type ProfileCompletionAction = NonNullable<
+  ReturnType<typeof getProfileCompletion>['items'][number]['action']
+>;
 
 interface HomeDashboardProps {
   currentUser: UserProfile | null;
   profiles: UserProfile[];
   accountType: 'freelancer' | 'hiring-manager';
   unreadMessages?: number;
+  isGuest?: boolean;
   onPrimaryPost: () => void; // Post a Job (hirer) / Offer a Service (worker)
   onFindWork: () => void; // Browse discovery
   onOpenSearch: () => void;
@@ -57,6 +71,9 @@ interface HomeDashboardProps {
   onOpenBooking: (booking: BookingRecord) => void;
   onOpenMessages: () => void;
   onOpenNotifications: () => void;
+  onShortcut: (id: HomeShortcutId) => void;
+  /** Open own profile / edit / offering / post from completion checklist */
+  onCompletionAction?: (action: ProfileCompletionAction) => void;
 }
 
 const STATUS_TONE: Record<string, string> = {
@@ -103,6 +120,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   profiles,
   accountType,
   unreadMessages = 0,
+  isGuest = false,
   onPrimaryPost,
   onFindWork,
   onOpenSearch,
@@ -111,14 +129,26 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onOpenBooking,
   onOpenMessages,
   onOpenNotifications,
+  onShortcut,
+  onCompletionAction,
 }) => {
   const { t } = useTranslation();
   const [activeBookings, setActiveBookings] = useState<BookingRecord[]>([]);
   const [streak, setStreak] = useState<StreakState | null>(null);
   const [ready, setReady] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const isHirer = accountType === 'hiring-manager';
   const firstName = (currentUser?.name || 'Hero').trim().split(/\s+/)[0];
+
+  const profileCompletion = useMemo(() => {
+    if (!currentUser || currentUser.id === 'guest' || isGuest) return null;
+    return getProfileCompletion(currentUser, accountType, {
+      hasJobPost:
+        (currentUser.totalJobsPosted ?? 0) > 0 || (currentUser.activeJobsCount ?? 0) > 0,
+      hasServiceOffering: (currentUser.skillsWithRates?.length ?? 0) > 0,
+    });
+  }, [currentUser, accountType, isGuest]);
 
   // Time-of-day greeting keeps the landing feeling personal and alive.
   const greetingKey: TranslationKey = useMemo(() => {
@@ -190,6 +220,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   );
 
   const showStreak = !!streak && streak.current >= 1 && !!currentUser && currentUser.id !== 'guest';
+  const isFirstSession = isGuest || !streak || streak.longest <= 1;
+  const showFillers =
+    isGuest || isFirstSession || profiles.length < 5 || nearbyWorkers.length === 0;
 
   if (!ready) {
     return <ScreenSkeleton variant="home" />;
@@ -233,11 +266,23 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 type="button"
                 initial={{ opacity: 0, scale: 0.85 }}
                 animate={{ opacity: 1, scale: 1 }}
+                transition={{ ...SPRING_SNAPPY, delay: 0.12 }}
+                whileTap={{ scale: 0.94 }}
+                onClick={() => setShortcutsOpen(true)}
+                aria-label={t('home.shortcuts.sidebarTitle')}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-wh text-d70 shadow-sm transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:ring-offset-d70"
+              >
+                <PanelRight className="h-5 w-5" />
+              </motion.button>
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
                 transition={{ ...SPRING_SNAPPY, delay: 0.16 }}
                 whileTap={{ scale: 0.94 }}
                 onClick={onOpenNotifications}
                 aria-label={t('home.messages')}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-wh text-d70 shadow-sm transition-colors hover:bg-d5"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-wh text-d70 shadow-sm transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:ring-offset-d70"
               >
                 <Bell className="h-5 w-5" />
               </motion.button>
@@ -267,9 +312,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               transition={{ duration: 0.4, delay: 0.18, ease: EASE_OUT }}
               className="mt-1 font-body text-[13px] leading-snug text-d10"
             >
-              {availableCount > 0
-                ? t('home.availableToday', { count: availableCount })
-                : t('home.availableTodayEmpty')}
+              {isHirer
+                ? availableCount > 0
+                  ? t('home.availableToday', { count: availableCount })
+                  : t('home.availableTodayEmpty')
+                : availableCount > 0
+                  ? t('home.availableTodayWorker', { count: availableCount })
+                  : t('home.availableTodayEmptyWorker')}
             </motion.p>
           </div>
 
@@ -305,7 +354,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 {isHirer ? <Plus className="h-5 w-5" /> : <Wrench className="h-5 w-5" />}
               </span>
               <span className="font-brand text-[15px] font-bold leading-tight">
-                {isHirer ? t('home.postJob') : t('home.offerService')}
+                {isHirer ? t('home.lookingFor') : t('home.offerService')}
               </span>
             </motion.button>
             <motion.button
@@ -318,10 +367,29 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 {isHirer ? <Users className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
               </span>
               <span className="font-brand text-[15px] font-bold leading-tight text-i0">
-                {isHirer ? t('home.browseWorkers') : t('home.findWork')}
+                {isHirer ? t('home.findAWorker') : t('home.findWork')}
               </span>
             </motion.button>
           </motion.div>
+
+          <HomeQuickLinks
+            isHirer={isHirer}
+            onOpenAll={() => setShortcutsOpen(true)}
+            onSelect={onShortcut}
+          />
+
+          {profileCompletion && onCompletionAction && (
+            <ProfileCompletionCard
+              completion={profileCompletion}
+              compact
+              onContinue={() => onCompletionAction('edit-profile')}
+              onItemAction={onCompletionAction}
+            />
+          )}
+
+          {showFillers && (
+            <HomeEmptyFillers isHirer={isHirer} isGuest={isGuest} onAction={onShortcut} />
+          )}
 
           {/* ── Messages shortcut when there are unread ── */}
           {unreadMessages > 0 && (
@@ -345,18 +413,24 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </motion.button>
           )}
 
-          {/* ── Active work ── */}
+          {/* ── Active work / jobs ── */}
           <motion.section variants={fadeUp}>
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="font-brand text-base font-bold text-i0">{t('home.activeJob')}</h2>
+              <h2 className="font-brand text-base font-bold text-i0">
+                {isHirer ? t('home.activeJobs') : t('home.activeJob')}
+              </h2>
             </div>
             {activeBookings.length === 0 ? (
               <div className="rounded-[28px] border border-dashed border-line bg-wh px-4 py-6 text-center">
                 <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-d5 text-d60">
                   <Briefcase className="h-5 w-5" />
                 </div>
-                <p className="font-body text-sm font-semibold text-i1">{t('home.noActiveJobs')}</p>
-                <p className="mt-0.5 font-body text-xs text-i2">{t('home.noActiveJobsDesc')}</p>
+                <p className="font-body text-sm font-semibold text-i1">
+                  {isHirer ? t('home.noActiveJobsClient') : t('home.noActiveJobs')}
+                </p>
+                <p className="mt-0.5 font-body text-xs text-i2">
+                  {isHirer ? t('home.noActiveJobsClientDesc') : t('home.noActiveJobsDesc')}
+                </p>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -408,7 +482,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="flex items-center gap-1.5 font-brand text-base font-bold text-i0">
                   <Sparkles className="h-4 w-4 text-d60" />
-                  {t('home.pickedForYou')}
+                  {isHirer ? t('home.pickedForYouClient') : t('home.pickedForYouWorker')}
                 </h2>
                 <button
                   type="button"
@@ -514,12 +588,19 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </p>
               <p className="font-body text-sm font-semibold text-i0">
                 <CountUp value={communityCount} className="font-bold text-i0" />{' '}
-                {t('home.communityWorkers')}
+                {isHirer ? t('home.communityWorkers') : t('home.communityMembers')}
               </p>
             </div>
             <ChevronRight className="h-5 w-5 text-i3" />
           </motion.button>
         </motion.div>
+
+        <HomeShortcutsSidebar
+          open={shortcutsOpen}
+          isHirer={isHirer}
+          onClose={() => setShortcutsOpen(false)}
+          onSelect={onShortcut}
+        />
       </div>
     </MotionConfig>
   );

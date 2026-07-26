@@ -6,12 +6,14 @@ import {
   ChevronRight,
   Clock,
   MapPin,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import React, { useState } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { formatPHP, formatRelativeTime } from '../../lib/utils';
 import { JobInvitation } from '../../types/matching';
-import { Badge, Button } from '../ui';
+import { Badge, Button, EmptyPanel, ErrorPanel } from '../ui';
 import { BrandScreenHeader } from '../ui/BrandScreenHeader';
 
 interface JobInvitationsProps {
@@ -21,6 +23,9 @@ interface JobInvitationsProps {
   onDecline: (invitationId: string) => void;
   onViewDetails: (invitationId: string) => void;
   highlightInvitationId?: string | null;
+  loading?: boolean;
+  loadError?: boolean;
+  onRetry?: () => void;
 }
 
 export const JobInvitations: React.FC<JobInvitationsProps> = ({
@@ -30,7 +35,11 @@ export const JobInvitations: React.FC<JobInvitationsProps> = ({
   onDecline,
   onViewDetails,
   highlightInvitationId,
+  loading = false,
+  loadError = false,
+  onRetry,
 }) => {
+  const { t } = useTranslation();
   const [filter, setFilter] = useState<'all' | 'pending' | 'accepted' | 'declined'>('all');
 
   const filteredInvitations = invitations.filter((inv) => {
@@ -93,14 +102,26 @@ export const JobInvitations: React.FC<JobInvitationsProps> = ({
 
       {/* Content */}
       <div className="px-5 py-5">
-        {filteredInvitations.length === 0 ? (
-          <div className="text-center py-16">
-            <Briefcase className="w-16 h-16 text-i3 mx-auto mb-4" />
-            <p className="text-i2 mb-1 font-medium">
-              No {filter !== 'all' ? filter : ''} invitations
-            </p>
-            <p className="text-sm text-i3">Job invitations from hiring managers will appear here</p>
+        {loading ? (
+          <div className="py-16 text-center">
+            <RefreshCw className="mx-auto mb-4 h-10 w-10 animate-spin text-d60" aria-hidden />
+            <p className="font-body font-medium text-i2">{t('inv.loadingLabel')}</p>
           </div>
+        ) : loadError ? (
+          <ErrorPanel
+            title={t('inv.emptyLoadTitle')}
+            description={t('inv.emptyLoadDesc')}
+            retryLabel={t('inv.retry')}
+            onRetry={onRetry}
+            compact
+          />
+        ) : filteredInvitations.length === 0 ? (
+          <EmptyPanel
+            icon={Briefcase}
+            title={t('empty.invitationsTitle')}
+            description={t('empty.invitationsDesc')}
+            compact
+          />
         ) : (
           <div className="space-y-3">
             <AnimatePresence>

@@ -23,6 +23,8 @@ import { JobApplication, JobPosting } from '../../types/matching';
 import { ApplicantJobPostingScreen } from './ApplicantJobPostingScreen';
 import { JobDetailScreenV2 } from './JobDetailScreen.v2';
 import { useErrorToast, useSuccessToast } from '../ui';
+import { ErrorPanel } from '../ui/ErrorPanel';
+import { LogoBadge } from '../ui/Logo';
 import {
   Dialog,
   DialogContent,
@@ -229,6 +231,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
     return (
       <div data-presence="focused" className="absolute inset-0 flex items-center justify-center bg-bg font-body">
         <div className="text-center">
+          <LogoBadge size={40} className="mx-auto mb-4" />
           <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-d60 border-t-transparent"></div>
           <p className="font-body text-i2">Loading job details...</p>
         </div>
@@ -239,20 +242,13 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   if (error || !job) {
     return (
       <div data-presence="focused" className="absolute inset-0 flex items-center justify-center bg-bg p-6 font-body">
-        <div className="max-w-sm text-center">
-          <div className="mb-4 flex justify-center text-neg" aria-hidden>
-            <AlertTriangle className="h-10 w-10" />
-          </div>
-          <h3 className="mb-2 font-brand text-xl text-i0">Unable to load job posting</h3>
-          <p className="mb-4 font-body text-i2">{error || 'Job posting not found.'}</p>
-          <button
-            type="button"
-            onClick={onBack}
-            className="min-h-11 rounded-full bg-d60 px-6 py-2.5 font-body font-semibold text-wh focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-          >
-            Back
-          </button>
-        </div>
+        <ErrorPanel
+          showBrand
+          title="Unable to load job posting"
+          description={error || 'Job posting not found.'}
+          onBack={onBack}
+          backLabel="Back"
+        />
       </div>
     );
   }

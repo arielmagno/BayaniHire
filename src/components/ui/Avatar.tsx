@@ -7,7 +7,7 @@
  */
 
 import type { FC } from 'react';
-import { CheckCircle2, User } from 'lucide-react';
+import { Award, CheckCircle2, User } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 interface AvatarProps {
@@ -21,8 +21,10 @@ interface AvatarProps {
   alt?: string;
   /** Shows a green online dot */
   online?: boolean;
-  /** Shows a Dagat verified check badge */
+  /** Shows a Dagat verified check badge (identity verification) */
   verified?: boolean;
+  /** Shows 100% profile-complete badge (Araw accent) — distinct from identity verified */
+  profileComplete?: boolean;
 }
 
 function getInitials(name?: string): string | undefined {
@@ -46,6 +48,7 @@ export const Avatar: FC<AvatarProps> = ({
   alt,
   online,
   verified,
+  profileComplete,
 }) => {
   const s = `${size}px`;
   const fs = `${Math.round(size * 0.34)}px`;
@@ -80,8 +83,7 @@ export const Avatar: FC<AvatarProps> = ({
     </div>
   );
 
-  if (!online && !verified) {
-    // Simple case — no wrapper needed
+  if (!online && !verified && !profileComplete) {
     return (
       <div
         className={cn('rounded-full flex-shrink-0 overflow-hidden', className)}
@@ -96,8 +98,7 @@ export const Avatar: FC<AvatarProps> = ({
     <div className="relative flex-shrink-0" style={{ width: s, height: s }}>
       <div className="rounded-full overflow-hidden w-full h-full">{inner}</div>
 
-      {/* Online dot — bottom-right */}
-      {online && !verified && (
+      {online && !verified && !profileComplete && (
         <span
           className="absolute bottom-0 right-0 rounded-full bg-pos border-wh"
           style={{
@@ -108,7 +109,26 @@ export const Avatar: FC<AvatarProps> = ({
         />
       )}
 
-      {/* Verified badge — top-right */}
+      {/* Profile complete (100%) — Araw badge, bottom-right */}
+      {profileComplete && (
+        <span
+          className="absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-wh bg-g50"
+          style={{
+            width: badgeSize + 2,
+            height: badgeSize + 2,
+            borderWidth: badgeBorder,
+          }}
+          title="100% profile"
+        >
+          <Award
+            style={{ width: badgeSize * 0.65, height: badgeSize * 0.65 }}
+            className="text-wh"
+            strokeWidth={2.5}
+          />
+        </span>
+      )}
+
+      {/* Identity verified — Dagat badge, top-right */}
       {verified && (
         <span
           className="absolute -top-0.5 -right-0.5 rounded-full bg-d60 border-wh flex items-center justify-center"

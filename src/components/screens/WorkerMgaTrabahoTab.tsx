@@ -559,7 +559,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
   };
 
   return (
-    <div data-presence="operational" className="-mx-5 w-[calc(100%+2.5rem)] px-5 pb-10 font-body text-i0">
+    <div className="-mx-5 w-[calc(100%+2.5rem)] px-5 pb-10 font-body text-i0">
       <p className="mb-3 font-body text-[13px] leading-snug text-i2">
         <span className="font-semibold text-i0">My Jobs</span> — tap a card to open full details.
       </p>

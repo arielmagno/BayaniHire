@@ -301,7 +301,10 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
         return prev.filter((s) => s !== skill);
       }
       if (prev.length >= skillLimit) return prev;
-      setSkillsWithRates((rows) => [...rows, { name: skill, rate: 0, rateUnit: 'day', yearsOfExperience: 0 }]);
+      setSkillsWithRates((rows) => [
+        ...rows,
+        { name: skill, rate: 0, rateUnit: 'negotiable', yearsOfExperience: 0 },
+      ]);
       setExpandedSkillRows([skill]);
       return [...prev, skill];
     });
@@ -312,7 +315,10 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
     if (t && !selectedSkills.includes(t)) {
       if (selectedSkills.length >= skillLimit) return;
       setSelectedSkills((prev) => [...prev, t]);
-      setSkillsWithRates((rows) => [...rows, { name: t, rate: 0, rateUnit: 'day', yearsOfExperience: 0 }]);
+      setSkillsWithRates((rows) => [
+        ...rows,
+        { name: t, rate: 0, rateUnit: 'negotiable', yearsOfExperience: 0 },
+      ]);
       setExpandedSkillRows([t]);
     }
     setSkillSearch('');

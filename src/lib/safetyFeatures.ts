@@ -188,11 +188,20 @@ export async function updateReputationMetrics(userId: string): Promise<void> {
       lastUpdated: new Date(),
     };
     
-    // Note: averageResponseTime should be calculated from message data separately
+    // Note: averageResponseTime from active match/booking chat replies
+    let averageResponseTime = 2;
+    try {
+      const { computeUserResponseTimeHours } = await import('./responseTime');
+      const rt = await computeUserResponseTimeHours(userId);
+      if (rt.hours != null) averageResponseTime = rt.hours;
+    } catch {
+      /* keep fallback */
+    }
+
     await setDoc(doc(db, 'reputationMetrics', userId), {
       userId,
       ...metrics,
-      averageResponseTime: 2, // Placeholder, should be calculated from messages
+      averageResponseTime,
     });
     
     console.log('Reputation metrics updated for user:', userId);

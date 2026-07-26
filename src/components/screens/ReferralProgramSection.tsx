@@ -36,8 +36,7 @@ export const ReferralProgramSection: React.FC<ReferralProgramSectionProps> = ({
     <motion.section
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      data-presence="value"
-      className={`bg-g10 border border-g50 rounded-card p-5 shadow-premium font-body text-i0 ${className ?? ''}`}
+      className={`rounded-[28px] border border-g50 bg-g10 p-5 font-body text-i0 shadow-premium ${className ?? ''}`}
     >
       <div className="flex items-center gap-2 mb-3">
         <Gift className="w-5 h-5 text-g50" />

@@ -112,8 +112,43 @@ export async function getJobInvitations(
   freelancerId: string,
   statusFilter?: JobInvitation['status'],
 ): Promise<JobInvitation[]> {
+  const invitationsRef = collection(db, 'jobInvitations');
+
+  const mapDocs = (querySnapshot: Awaited<ReturnType<typeof getDocs>>): JobInvitation[] => {
+    const invitations: JobInvitation[] = [];
+    querySnapshot.forEach((docSnap) => {
+      const data = docSnap.data() as Record<string, unknown> & {
+        invitedAt?: Timestamp | string | Date;
+        respondedAt?: Timestamp | string | Date;
+        startDate?: Timestamp | string | Date;
+      };
+      invitations.push({
+        id: docSnap.id,
+        ...(data as object),
+        invitedAt:
+          data.invitedAt instanceof Timestamp
+            ? data.invitedAt.toDate()
+            : data.invitedAt
+              ? new Date(data.invitedAt as string | Date)
+              : new Date(),
+        respondedAt:
+          data.respondedAt instanceof Timestamp
+            ? data.respondedAt.toDate()
+            : data.respondedAt
+              ? new Date(data.respondedAt as string | Date)
+              : undefined,
+        startDate:
+          data.startDate instanceof Timestamp
+            ? data.startDate.toDate()
+            : data.startDate
+              ? new Date(data.startDate as string | Date)
+              : undefined,
+      } as JobInvitation);
+    });
+    return invitations.sort((a, b) => b.invitedAt.getTime() - a.invitedAt.getTime());
+  };
+
   try {
-    const invitationsRef = collection(db, 'jobInvitations');
     let q = query(
       invitationsRef,
       where('freelancerId', '==', freelancerId),
@@ -129,35 +164,23 @@ export async function getJobInvitations(
       );
     }
 
-    const querySnapshot = await getDocs(q);
-    const invitations: JobInvitation[] = [];
-
-    querySnapshot.forEach((doc) => {
-      const data = doc.data();
-      invitations.push({
-        id: doc.id,
-        ...data,
-        invitedAt:
-          data.invitedAt instanceof Timestamp ? data.invitedAt.toDate() : new Date(data.invitedAt),
-        respondedAt:
-          data.respondedAt instanceof Timestamp
-            ? data.respondedAt.toDate()
-            : data.respondedAt
-              ? new Date(data.respondedAt)
-              : undefined,
-        startDate:
-          data.startDate instanceof Timestamp
-            ? data.startDate.toDate()
-            : data.startDate
-              ? new Date(data.startDate)
-              : undefined,
-      } as JobInvitation);
-    });
-
-    return invitations;
+    return mapDocs(await getDocs(q));
   } catch (error) {
-    console.error('Error fetching job invitations:', error);
-    throw error;
+    // Missing composite index: fall back to equality-only query + client sort.
+    console.warn('Ordered invitations query failed; falling back without orderBy:', error);
+    try {
+      const fallbackConstraints = statusFilter
+        ? [
+            where('freelancerId', '==', freelancerId),
+            where('status', '==', statusFilter),
+          ]
+        : [where('freelancerId', '==', freelancerId)];
+      const fallbackQuery = query(invitationsRef, ...fallbackConstraints);
+      return mapDocs(await getDocs(fallbackQuery));
+    } catch (fallbackError) {
+      console.error('Error fetching job invitations:', fallbackError);
+      throw fallbackError;
+    }
   }
 }
 

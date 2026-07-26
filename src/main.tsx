@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import './index.css';
 
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { BiometricLockGate } from './components/ui/BiometricLockGate';
 import { ToastProvider } from './components/ui';
 import { TranslationProvider } from './context/TranslationContext';
 import { firebaseBootstrap } from './lib/firebase';
@@ -109,7 +110,9 @@ void firebaseBootstrap.then(async () => {
     <ErrorBoundary fallback={crashFallback}>
       <TranslationProvider>
         <ToastProvider>
-          <App />
+          <BiometricLockGate>
+            <App />
+          </BiometricLockGate>
         </ToastProvider>
       </TranslationProvider>
     </ErrorBoundary>,

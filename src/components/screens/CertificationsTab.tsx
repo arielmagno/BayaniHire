@@ -27,7 +27,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
   });
 
   return (
-    <div data-presence="operational" className="space-y-3 font-body text-i0">
+    <div className="space-y-3 font-body text-i0">
       {certifications.length === 0 ? (
         <div className="flex flex-col items-center py-14 text-center">
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-d5 border border-line">

@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Calendar, DollarSign, User, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, DollarSign, FolderOpen, User, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useTranslation } from '../../context/TranslationContext';
 import { PortfolioItem } from '../../types/matching';
-import { Badge } from '../ui';
+import { Badge, EmptyPanel } from '../ui';
 
 interface PortfolioTabProps {
   items: PortfolioItem[];
   skills: string[];
+  onAddProject?: () => void;
 }
 
-export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => {
+export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills, onAddProject }) => {
+  const { t } = useTranslation();
   const [selectedSkill, setSelectedSkill] = useState<string>('all');
   const [selectedItem, setSelectedItem] = useState<PortfolioItem | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
@@ -29,7 +32,6 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
         initial={{ opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: -20 }}
-        data-presence="operational"
         className="space-y-4 font-body text-i0"
       >
         <button
@@ -119,7 +121,7 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
   }
 
   return (
-    <div data-presence="operational" className="space-y-4 font-body text-i0">
+    <div className="space-y-4 font-body text-i0">
       {/* Filter by Skill */}
       <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-none">
         <button
@@ -153,9 +155,15 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
 
       {/* Portfolio Grid */}
       {filteredItems.length === 0 ? (
-        <div className="text-center py-14 bg-wh border border-line rounded-card">
-          <p className="font-body text-base text-i3">No portfolio items yet</p>
-        </div>
+        <EmptyPanel
+          icon={FolderOpen}
+          title={t('empty.portfolioTitle')}
+          description={t('empty.portfolioDesc')}
+          actionLabel={onAddProject ? t('empty.portfolioCta') : undefined}
+          onAction={onAddProject}
+          actionVariant="secondary"
+          compact
+        />
       ) : (
         <div className="grid grid-cols-2 gap-3">
           {filteredItems.map((item) => (

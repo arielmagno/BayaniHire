@@ -85,6 +85,8 @@ export function completedBookingToSyntheticTransaction(args: {
     initiatedAt: b.createdAt.toDate(),
     confirmedAt: completedAt,
     isCashPayment: true,
+    source: 'booking_snapshot',
+    bookingId: b.id,
   };
   return tx;
 }
@@ -101,7 +103,14 @@ export function buildFreelancerEarningsFromBookingsAndLegacyTransactions(args: {
   const { completedBookings, freelancerId, freelancerName, freelancerPhoto } = args;
 
   const bookingTxns: Transaction[] = [];
+  const reportedBookingIds = new Set(
+    args.freelancerLegacyTransactions
+      .filter((t) => t.source === 'user_reported' && t.bookingId)
+      .map((t) => t.bookingId as string),
+  );
+
   for (const b of completedBookings) {
+    if (b.id && reportedBookingIds.has(b.id)) continue; // prefer user-reported row
     const h = args.hirerProfiles[b.clientId];
     const syn = completedBookingToSyntheticTransaction({
       booking: b,
@@ -141,6 +150,7 @@ export function buildFreelancerEarningsFromBookingsAndLegacyTransactions(args: {
   let thisWeek = 0;
 
   for (const b of completedBookings) {
+    if (b.id && reportedBookingIds.has(b.id)) continue;
     const d = bookingCompletionDate(b);
     const amt = Number.isFinite(b.totalSnapshot) ? b.totalSnapshot : 0;
     if (d >= startOfMonth) thisMonth += amt;
@@ -163,6 +173,7 @@ export function buildFreelancerEarningsFromBookingsAndLegacyTransactions(args: {
     let monthEarnings = 0;
 
     for (const b of completedBookings) {
+      if (b.id && reportedBookingIds.has(b.id)) continue;
       const dt = bookingCompletionDate(b);
       if (dt >= monthDate && dt <= monthEnd) {
         monthEarnings += Number.isFinite(b.totalSnapshot) ? b.totalSnapshot : 0;
@@ -182,6 +193,7 @@ export function buildFreelancerEarningsFromBookingsAndLegacyTransactions(args: {
   const skillMap = new Map<string, { earnings: number; jobCount: number }>();
 
   for (const b of completedBookings) {
+    if (b.id && reportedBookingIds.has(b.id)) continue;
     const amt = Number.isFinite(b.totalSnapshot) ? b.totalSnapshot : 0;
     addSkillAgg(skillMap, pricingModeLabel(b.pricingMode), amt);
   }

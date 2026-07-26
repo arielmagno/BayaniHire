@@ -131,7 +131,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   };
 
   return (
-    <div data-presence="operational" className="space-y-5 pb-6 font-body text-i0">
+    <div className="space-y-5 pb-6 font-body text-i0">
       {/* Filter Pills - Elder-Friendly with Large Tap Targets */}
       <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
         <motion.button

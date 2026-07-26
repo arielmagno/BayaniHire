@@ -22,3 +22,6 @@ export { MicDictationButton } from './MicDictationButton';
 export { VerificationBadge, VerificationCheckmark, VerificationLevel } from './VerificationBadge';
 export { GlobalLoader } from './GlobalLoader';
 export { ScreenSkeleton, type ScreenSkeletonVariant } from './ScreenSkeleton';
+export { EmptyPanel, type EmptyPanelProps, type EmptyPanelTone } from './EmptyPanel';
+export { ErrorPanel, type ErrorPanelProps } from './ErrorPanel';
+export { BiometricLockGate } from './BiometricLockGate';

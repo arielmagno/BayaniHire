@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
 type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -31,24 +31,37 @@ export const useToast = () => {
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  const showToast = (toast: Omit<Toast, 'id'>) => {
-    const id = Math.random().toString(36).substring(7);
-    const newToast = { ...toast, id };
-    setToasts((prev) => [...prev, newToast]);
-
-    // Auto dismiss after duration
-    const duration = toast.duration || 5000;
-    setTimeout(() => {
-      hideToast(id);
-    }, duration);
-  };
-
-  const hideToast = (id: string) => {
+  const hideToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, []);
+
+  const showToast = useCallback((toast: Omit<Toast, 'id'>) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    setToasts((prev) => {
+      // Prevent identical toast spam (e.g. effect/fetch loops).
+      const duplicate = prev.some(
+        (existing) =>
+          existing.type === toast.type &&
+          existing.title === toast.title &&
+          existing.message === toast.message,
+      );
+      if (duplicate) return prev;
+      return [...prev, { ...toast, id }];
+    });
+
+    const duration = toast.duration || 5000;
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, duration);
+  }, []);
+
+  const value = useMemo(
+    () => ({ toasts, showToast, hideToast }),
+    [toasts, showToast, hideToast],
+  );
 
   return (
-    <ToastContext.Provider value={{ toasts, showToast, hideToast }}>
+    <ToastContext.Provider value={value}>
       {children}
       <ToastContainer toasts={toasts} onClose={hideToast} />
     </ToastContext.Provider>
@@ -155,23 +168,35 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
   );
 };
 
-// Convenience hooks
+// Convenience hooks — stable refs so effects depending on them do not re-fire.
 export const useSuccessToast = () => {
   const { showToast } = useToast();
-  return (title: string, message?: string) => showToast({ type: 'success', title, message });
+  return useCallback(
+    (title: string, message?: string) => showToast({ type: 'success', title, message }),
+    [showToast],
+  );
 };
 
 export const useErrorToast = () => {
   const { showToast } = useToast();
-  return (title: string, message?: string) => showToast({ type: 'error', title, message });
+  return useCallback(
+    (title: string, message?: string) => showToast({ type: 'error', title, message }),
+    [showToast],
+  );
 };
 
 export const useWarningToast = () => {
   const { showToast } = useToast();
-  return (title: string, message?: string) => showToast({ type: 'warning', title, message });
+  return useCallback(
+    (title: string, message?: string) => showToast({ type: 'warning', title, message }),
+    [showToast],
+  );
 };
 
 export const useInfoToast = () => {
   const { showToast } = useToast();
-  return (title: string, message?: string) => showToast({ type: 'info', title, message });
+  return useCallback(
+    (title: string, message?: string) => showToast({ type: 'info', title, message }),
+    [showToast],
+  );
 };

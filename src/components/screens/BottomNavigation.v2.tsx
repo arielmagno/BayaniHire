@@ -52,7 +52,6 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
 
   return (
     <nav
-      data-presence="operational"
       aria-label="HireHero primary navigation"
       className={cn(
         'fixed bottom-0 left-0 right-0 z-50',

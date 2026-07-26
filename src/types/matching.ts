@@ -317,7 +317,7 @@ export interface JobPosting {
     min: number;
     max: number;
     currency: 'PHP';
-    type: 'hourly' | 'fixed' | 'daily';
+    type: 'hourly' | 'fixed' | 'daily' | 'negotiable';
   };
 
   // Requirements (optional)
@@ -385,7 +385,7 @@ export interface JobApplication {
   budget: {
     min: number;
     max: number;
-    type: 'hourly' | 'fixed' | 'daily';
+    type: 'hourly' | 'fixed' | 'daily' | 'negotiable';
   };
   skillsRequired?: string[];
 
@@ -450,7 +450,7 @@ export interface JobInvitation {
     min: number;
     max: number;
     currency: 'PHP';
-    type: 'hourly' | 'fixed' | 'daily';
+    type: 'hourly' | 'fixed' | 'daily' | 'negotiable';
   };
   duration?: string;
   startDate?: Date;
@@ -500,6 +500,16 @@ export interface Transaction {
 
   // For cash payments
   isCashPayment: boolean;
+
+  /** Ledger origin — user_reported = manual amount tied to a completed booking */
+  source?: 'job_post' | 'booking_snapshot' | 'user_reported';
+  /** Linked Firestore booking id (when source is booking_snapshot or user_reported) */
+  bookingId?: string;
+  reportedBy?: 'hirer' | 'freelancer';
+  reportedByUserId?: string;
+  verificationStatus?: 'user_reported' | 'counterparty_verified' | 'disputed';
+  verifiedByUserId?: string;
+  verifiedAt?: Date;
 }
 
 // Earnings Summary for Freelancer

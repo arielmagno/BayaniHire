@@ -6,11 +6,12 @@
  * - Polls every 30 seconds for updates
  */
 
-import { AlertTriangle } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getMyJobPostings } from '../../lib/jobAPI';
 import { JobPosting } from '../../types/matching';
+import { ErrorPanel } from '../ui/ErrorPanel';
+import { LogoBadge } from '../ui/Logo';
 import { AllJobsScreen } from './AllJobsScreen';
 
 interface AllJobsScreenWrapperProps {
@@ -75,6 +76,7 @@ export const AllJobsScreenWrapper: React.FC<AllJobsScreenWrapperProps> = ({
     return (
       <div data-presence="operational" className="absolute inset-0 bg-bg flex items-center justify-center font-body">
         <div className="text-center">
+          <LogoBadge size={40} className="mx-auto mb-4" />
           <div className="animate-spin rounded-full h-12 w-12 border-4 border-d60 border-t-transparent mx-auto mb-4"></div>
           <p className="text-i2 font-body">Loading your jobs...</p>
         </div>
@@ -86,19 +88,14 @@ export const AllJobsScreenWrapper: React.FC<AllJobsScreenWrapperProps> = ({
   if (error) {
     return (
       <div data-presence="operational" className="absolute inset-0 bg-bg flex items-center justify-center p-6 font-body">
-        <div className="text-center max-w-sm">
-          <div className="mb-4 flex justify-center text-neg" aria-hidden>
-            <AlertTriangle className="h-10 w-10" />
-          </div>
-          <h3 className="font-brand text-xl text-i0 mb-2">Failed to Load Jobs</h3>
-          <p className="text-i2 font-body mb-4">{error}</p>
-          <button
-            onClick={fetchJobs}
-            className="min-h-11 px-6 py-2.5 bg-d60 text-wh rounded-full font-body font-semibold focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-          >
-            Try Again
-          </button>
-        </div>
+        <ErrorPanel
+          showBrand
+          title="Failed to Load Jobs"
+          description={error}
+          retryLabel="Try Again"
+          onRetry={fetchJobs}
+          onBack={onBack}
+        />
       </div>
     );
   }

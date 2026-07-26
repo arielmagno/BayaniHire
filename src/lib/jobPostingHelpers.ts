@@ -218,9 +218,12 @@ export function generateJobSummary(formData: {
   location: { address: string; city: string };
   budgetMin: number;
   budgetMax: number;
-  budgetType: 'hourly' | 'fixed' | 'daily';
+  budgetType: 'hourly' | 'fixed' | 'daily' | 'negotiable';
 }): string {
   const skills = formData.skillsRequired.slice(0, 2).join(' & ');
+  if (formData.budgetType === 'negotiable') {
+    return `Looking for ${skills} to "${formData.title}" in ${formData.location.city} — budget negotiable`;
+  }
   const budget =
     formData.budgetType === 'fixed' || formData.budgetMin === formData.budgetMax
       ? `₱${formData.budgetMin.toLocaleString()}`

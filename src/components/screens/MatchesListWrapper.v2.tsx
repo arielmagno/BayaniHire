@@ -1,31 +1,88 @@
 /**
  * MatchesListWrapper V2
  *
- * Enhanced wrapper with community features
- * - Pin/unpin matches
- * - Match quality scores
- * - Portfolio update tracking
+ * Conversations filtered by active mode (client ↔ workers, worker ↔ clients).
+ * Soft toggle reveals cross-mode chats so nothing is permanently lost.
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../context/TranslationContext';
 import { subscribeToConversations } from '../../lib/messagingAPI';
 import { subscribeToMultipleUsersPresence } from '../../lib/presenceAPI';
 import { getUserProfile } from '../../lib/userAPI';
-import type { UserProfile } from '../../types/matching';
+import type { AccountType, UserProfile } from '../../types/matching';
 import type { Conversation, UserPresence } from '../../types/messaging';
-import { ScreenSkeleton } from '../ui';
+import { DeleteConversationModal } from '../modals/DeleteConversationModal';
+import { ErrorPanel, ScreenSkeleton } from '../ui';
 import { MatchesListV2 } from './MatchesList.v2';
 
+type CounterpartRole = AccountType | 'unknown';
+
 interface MatchesListWrapperV2Props {
+  /** App mode toggle — drives which counterpart chats are primary */
+  activeMode?: AccountType;
   onMatchClick: (matchId: string) => void;
   onProfileClick: (matchId: string) => void;
+  onStartSwiping?: () => void;
+}
+
+function resolveCounterpartRole(profile: UserProfile): CounterpartRole {
+  if (profile.accountType === 'hiring-manager' || profile.type === 'client') {
+    return 'hiring-manager';
+  }
+  if (profile.accountType === 'freelancer' || profile.type === 'worker') {
+    return 'freelancer';
+  }
+  if (profile.companyInfo?.companyName || (profile.totalJobsPosted ?? 0) > 0) {
+    return 'hiring-manager';
+  }
+  if ((profile.skills?.length ?? 0) > 0 || profile.skill) {
+    return 'freelancer';
+  }
+  return 'unknown';
+}
+
+/** Short professional cue for the row preview (skill / hiring context). */
+function buildRoleDetail(profile: UserProfile, role: CounterpartRole): string {
+  if (role === 'freelancer') {
+    const skill =
+      profile.skill?.trim() ||
+      profile.skillsWithRates?.[0]?.name?.trim() ||
+      profile.skills?.[0]?.trim() ||
+      profile.tagline?.trim();
+    return skill || 'Worker';
+  }
+  if (role === 'hiring-manager') {
+    const company = profile.companyInfo?.companyName?.trim();
+    if (company) return company;
+    const lookingFor =
+      profile.skills?.[0]?.trim() || profile.skillsWithRates?.[0]?.name?.trim();
+    if (lookingFor) return `Looking for ${lookingFor}`;
+    return 'Client';
+  }
+  return (
+    profile.skill?.trim() ||
+    profile.skills?.[0]?.trim() ||
+    profile.companyInfo?.companyName?.trim() ||
+    ''
+  );
+}
+
+function matchesActiveMode(role: CounterpartRole, activeMode: AccountType): boolean {
+  if (role === 'unknown') return true;
+  // Client mode → workers you hire; worker mode → clients hiring you
+  if (activeMode === 'hiring-manager') return role === 'freelancer';
+  return role === 'hiring-manager';
 }
 
 export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
+  activeMode = 'freelancer',
   onMatchClick,
   onProfileClick,
+  onStartSwiping,
 }) => {
+  const { t } = useTranslation();
   const { user, loading: authLoading } = useAuth();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [presenceMap, setPresenceMap] = useState<Map<string, UserPresence>>(new Map());
@@ -33,11 +90,17 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
   const [pinnedMatches, setPinnedMatches] = useState<Set<string>>(new Set());
   const [archivedConversations, setArchivedConversations] = useState<Set<string>>(new Set());
   const [deletedConversations, setDeletedConversations] = useState<Set<string>>(new Set());
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
+  const [showOtherMode, setShowOtherMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [initialProfilesLoaded, setInitialProfilesLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Subscribe to conversations (real-time messages)
+  // Reset cross-mode expand when the user switches Client ↔ Worker
+  useEffect(() => {
+    setShowOtherMode(false);
+  }, [activeMode]);
+
   useEffect(() => {
     if (!user) {
       setLoading(false);
@@ -45,9 +108,7 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
       return;
     }
 
-    console.log('💬 Subscribing to conversations for user:', user.uid);
     const unsubscribe = subscribeToConversations(user.uid, (updatedConversations) => {
-      console.log('📩 Conversations updated:', updatedConversations.length);
       setConversations(updatedConversations);
       setLoading(false);
     });
@@ -55,7 +116,6 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
     return unsubscribe;
   }, [user]);
 
-  // Get all other user IDs from conversations
   const otherUserIds = useMemo(() => {
     if (!user) return [];
     return conversations
@@ -63,7 +123,6 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
       .filter((id): id is string => Boolean(id) && typeof id === 'string');
   }, [conversations, user]);
 
-  // Fetch profiles for all other users
   useEffect(() => {
     async function fetchProfiles() {
       if (otherUserIds.length === 0) {
@@ -79,7 +138,7 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
             const profile = await getUserProfile(uid);
             return profile ? ([uid, profile] as [string, UserProfile]) : null;
           } catch (error) {
-            console.warn(`⚠️ Failed to fetch profile for ${uid}:`, error);
+            console.warn(`Failed to fetch profile for ${uid}:`, error);
             return null;
           }
         }),
@@ -88,26 +147,19 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
       const validProfiles = profileResults.filter((p): p is [string, UserProfile] => p !== null);
       setProfilesMap(new Map(validProfiles));
       setInitialProfilesLoaded(true);
-      console.log('✅ Fetched profiles:', validProfiles.length);
     }
 
     fetchProfiles();
   }, [otherUserIds]);
 
-  // Subscribe to presence for all users
   useEffect(() => {
     if (otherUserIds.length === 0) return;
-
-    console.log('👁️ Subscribing to presence for:', otherUserIds.length, 'users');
-
     const unsubscribe = subscribeToMultipleUsersPresence(otherUserIds, (updatedMap) => {
       setPresenceMap(updatedMap);
     });
-
     return unsubscribe;
   }, [otherUserIds]);
 
-  // Handle pin toggle
   const handlePinToggle = (matchId: string) => {
     setPinnedMatches((prev) => {
       const newSet = new Set(prev);
@@ -121,7 +173,6 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
     });
   };
 
-  // Handle archive toggle
   const handleArchiveToggle = (conversationId: string) => {
     setArchivedConversations((prev) => {
       const newSet = new Set(prev);
@@ -135,23 +186,94 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
     });
   };
 
-  // Handle delete conversation
-  const handleDeleteConversation = (conversationId: string) => {
-    if (
-      window.confirm(
-        'Are you sure you want to delete this conversation? This will hide it from your messages list.'
-      )
-    ) {
-      setDeletedConversations((prev) => {
-        const newSet = new Set(prev);
-        newSet.add(conversationId);
-        localStorage.setItem('deletedConversations', JSON.stringify([...newSet]));
-        return newSet;
-      });
+  const allMatches = useMemo(() => {
+    if (!user) return [];
+
+    return conversations
+      .filter((conversation) => !deletedConversations.has(conversation.id))
+      .map((conversation) => {
+        const otherUserId = conversation.participants.find((id) => id !== user.uid);
+        if (!otherUserId) return null;
+
+        const profile = profilesMap.get(otherUserId);
+        if (!profile) return null;
+
+        const presence = presenceMap.get(otherUserId);
+        const counterpartRole = resolveCounterpartRole(profile);
+        const roleDetail = buildRoleDetail(profile, counterpartRole);
+
+        return {
+          id: conversation.id,
+          userId: otherUserId,
+          name: profile.name || 'Unknown User',
+          photo: profile.photoURL || '',
+          lastMessage: conversation.lastMessage?.text,
+          lastMessageTime: conversation.lastMessage?.timestamp
+            ? formatRelativeTime(conversation.lastMessage.timestamp)
+            : undefined,
+          unread: conversation.unreadCount?.[user.uid] || 0,
+          skills: profile.skills || [],
+          roleDetail,
+          counterpartRole,
+          rating: profile.rating,
+          availability: { availableNow: presence?.online || false },
+          verified: profile.verificationTier || 0,
+          isPinned: pinnedMatches.has(otherUserId),
+          isArchived: archivedConversations.has(conversation.id),
+          reviewCount: profile.reviewCount || 0,
+          hourlyRate: profile.hourlyRate,
+        };
+      })
+      .filter((match): match is NonNullable<typeof match> => match !== null);
+  }, [
+    conversations,
+    presenceMap,
+    profilesMap,
+    pinnedMatches,
+    archivedConversations,
+    deletedConversations,
+    user,
+  ]);
+
+  const { visibleMatches, otherModeCount, otherModeUnread } = useMemo(() => {
+    const inMode: typeof allMatches = [];
+    const otherMode: typeof allMatches = [];
+
+    for (const match of allMatches) {
+      if (matchesActiveMode(match.counterpartRole, activeMode)) {
+        inMode.push(match);
+      } else {
+        otherMode.push(match);
+      }
     }
+
+    return {
+      visibleMatches: showOtherMode ? [...inMode, ...otherMode] : inMode,
+      otherModeCount: otherMode.length,
+      otherModeUnread: otherMode.reduce((sum, m) => sum + (m.unread || 0), 0),
+    };
+  }, [allMatches, activeMode, showOtherMode]);
+
+  const requestDeleteConversation = (conversationId: string) => {
+    const match = allMatches.find((m) => m.id === conversationId);
+    setPendingDelete({
+      id: conversationId,
+      name: match?.name ?? 'this chat',
+    });
   };
 
-  // Load pinned, archived, and deleted conversations/matches from storage
+  const confirmDeleteConversation = () => {
+    if (!pendingDelete) return;
+    const conversationId = pendingDelete.id;
+    setDeletedConversations((prev) => {
+      const newSet = new Set(prev);
+      newSet.add(conversationId);
+      localStorage.setItem('deletedConversations', JSON.stringify([...newSet]));
+      return newSet;
+    });
+    setPendingDelete(null);
+  };
+
   useEffect(() => {
     const storedPinned = localStorage.getItem('pinnedMatches');
     if (storedPinned) {
@@ -179,91 +301,57 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
     }
   }, []);
 
-  // Transform data for MatchesList V2
-  const transformedMatches = useMemo(() => {
-    if (!user) return [];
-
-    return conversations
-      .filter((conversation) => !deletedConversations.has(conversation.id))
-      .map((conversation) => {
-        const otherUserId = conversation.participants.find((id) => id !== user.uid);
-        if (!otherUserId) return null;
-
-        const profile = profilesMap.get(otherUserId);
-        if (!profile) return null; // Skip if profile not loaded yet
-
-        const presence = presenceMap.get(otherUserId);
-
-        return {
-          id: conversation.id, // Use conversationId for navigation
-          userId: otherUserId, // Separate userId for profile viewing
-          name: profile.name || 'Unknown User',
-          photo: profile.photoURL || '',
-          lastMessage: conversation.lastMessage?.text,
-          lastMessageTime: conversation.lastMessage?.timestamp
-            ? formatRelativeTime(conversation.lastMessage.timestamp)
-            : undefined,
-          unread: conversation.unreadCount?.[user.uid] || 0,
-          matchedAt: conversation.createdAt
-            ? new Date(conversation.createdAt).toISOString()
-            : new Date().toISOString(),
-          skills: profile.skills || [],
-          rating: profile.rating,
-          distance: undefined, // TODO: Calculate from user's location
-          availability: { availableNow: presence?.online || false },
-          verified: profile.verificationTier || 0,
-          isPinned: pinnedMatches.has(otherUserId),
-          isArchived: archivedConversations.has(conversation.id),
-          // Real rating only — shown when the worker actually has reviews.
-          reviewCount: profile.reviewCount || 0,
-          hourlyRate: profile.hourlyRate,
-          portfolioUpdatedAt: undefined, // TODO: Track portfolio updates
-        };
-      })
-      .filter((match): match is NonNullable<typeof match> => match !== null);
-  }, [
-    conversations,
-    presenceMap,
-    profilesMap,
-    pinnedMatches,
-    archivedConversations,
-    deletedConversations,
-    user,
-  ]);
-
   if (authLoading || loading || !initialProfilesLoaded) {
     return <ScreenSkeleton variant="messages" />;
   }
 
   if (error) {
     return (
-      <div data-presence="operational" className="absolute inset-0 flex items-center justify-center bg-bg px-6 font-body">
-        <div className="text-center">
-          <p className="font-body text-base text-neg mb-4">{error}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="min-h-11 bg-d60 text-wh rounded-xl px-6 py-3 font-body font-bold text-base focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-          >
-            Retry
-          </button>
-        </div>
+      <div
+        data-presence="operational"
+        className="absolute inset-0 flex items-center justify-center bg-bg px-6 font-body"
+      >
+        <ErrorPanel
+          showBrand
+          title={t('empty.loadFailTitle')}
+          description={error}
+          retryLabel={t('empty.retry')}
+          onRetry={() => window.location.reload()}
+        />
       </div>
     );
   }
 
+  const otherModeLabel =
+    activeMode === 'hiring-manager' ? 'Worker chats' : 'Client chats';
+
   return (
-    <MatchesListV2
-      matches={transformedMatches}
-      onMatchClick={onMatchClick}
-      onProfileClick={onProfileClick}
-      onPinToggle={handlePinToggle}
-      onArchive={handleArchiveToggle}
-      onDelete={handleDeleteConversation}
-    />
+    <>
+      <MatchesListV2
+        matches={visibleMatches}
+        activeMode={activeMode}
+        otherModeCount={otherModeCount}
+        otherModeUnread={otherModeUnread}
+        otherModeLabel={otherModeLabel}
+        showOtherMode={showOtherMode}
+        onToggleOtherMode={() => setShowOtherMode((v) => !v)}
+        onMatchClick={onMatchClick}
+        onProfileClick={onProfileClick}
+        onPinToggle={handlePinToggle}
+        onArchive={handleArchiveToggle}
+        onDelete={requestDeleteConversation}
+        onStartSwiping={onStartSwiping}
+      />
+      <DeleteConversationModal
+        isOpen={pendingDelete !== null}
+        otherUserName={pendingDelete?.name}
+        onConfirm={confirmDeleteConversation}
+        onClose={() => setPendingDelete(null)}
+      />
+    </>
   );
 };
 
-// Helper to format relative time
 function formatRelativeTime(timestamp: Date | string): string {
   const date = timestamp instanceof Date ? timestamp : new Date(timestamp);
   const now = new Date();

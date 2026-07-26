@@ -94,7 +94,7 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
   };
 
   return (
-    <div data-presence="operational" className="space-y-4 font-body">
+    <div className="space-y-4 font-body">
       {/* Categorized Skills */}
       {groupedSkills
         .filter(category => category.userSkills.length > 0)

@@ -163,12 +163,27 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       }
 
       const baseSkills = targetUser.skills ?? [];
-      return baseSkills.map((name) => ({
-        name,
-        rate: Math.max(0, Math.round(targetUser.dailyRate || targetUser.hourlyRate || 0)),
-        rateUnit: targetUser.dailyRate ? 'day' : 'hr',
-        yearsOfExperience: Math.max(0, Math.round(targetUser.yearsOfExperience || 0)),
-      }));
+      return baseSkills.map((name) => {
+        const numeric = Math.max(
+          0,
+          Math.round(targetUser.dailyRate || targetUser.hourlyRate || 0),
+        );
+        // Default to negotiable unless the user already set a positive rate.
+        if (numeric > 0) {
+          return {
+            name,
+            rate: numeric,
+            rateUnit: (targetUser.dailyRate ? 'day' : 'hr') as SkillRate['rateUnit'],
+            yearsOfExperience: Math.max(0, Math.round(targetUser.yearsOfExperience || 0)),
+          };
+        }
+        return {
+          name,
+          rate: 0,
+          rateUnit: 'negotiable' as const,
+          yearsOfExperience: Math.max(0, Math.round(targetUser.yearsOfExperience || 0)),
+        };
+      });
     },
     [],
   );
@@ -405,7 +420,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     setSkillSaveError(null);
     handleChange('skillsWithRates', [
       ...formData.skillsWithRates,
-      { name, rate: 0, rateUnit: 'day', yearsOfExperience: 0 },
+      { name, rate: 0, rateUnit: 'negotiable', yearsOfExperience: 0 },
     ]);
     setExpandedSkills((prev) => (prev.includes(name) ? prev : [...prev, name]));
     setSkillLookup('');
@@ -523,8 +538,15 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
           return;
         }
 
-        if (cleanedSkillRates.some((entry) => entry.rate <= 0)) {
-          errorToast('Incomplete rates', 'Set a rate greater than zero for each skill.');
+        if (
+          cleanedSkillRates.some(
+            (entry) => entry.rateUnit !== 'negotiable' && entry.rate <= 0,
+          )
+        ) {
+          errorToast(
+            'Incomplete rates',
+            'Set a rate greater than zero, or mark the skill as Negotiable.',
+          );
           setSectionOpen((prev) => ({ ...prev, skills: true }));
           setIsSaving(false);
           return;

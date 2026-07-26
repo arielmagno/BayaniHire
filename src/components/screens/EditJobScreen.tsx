@@ -35,7 +35,7 @@ export interface JobFormData {
   };
   budgetMin: number;
   budgetMax: number;
-  budgetType: 'hourly' | 'fixed' | 'daily';
+  budgetType: 'hourly' | 'fixed' | 'daily' | 'negotiable';
   startDate?: string;
   duration?: string;
   yearsOfExperienceRequired?: number;
@@ -599,17 +599,25 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
 
               <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line mb-4">
                 <p className="text-sm font-semibold text-i2 mb-3">Payment Type</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['fixed', 'hourly', 'daily'] as const).map((type) => (
+                <div className="grid grid-cols-2 gap-2">
+                  {(['negotiable', 'fixed', 'hourly', 'daily'] as const).map((type) => (
                     <button
                       key={type}
-                      onClick={() => setFormData({ ...formData, budgetType: type })}
-                      className={`py-3 rounded-xl font-medium text-sm transition-all ${
+                      type="button"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          budgetType: type,
+                          ...(type === 'negotiable' ? { budgetMin: 0, budgetMax: 0 } : {}),
+                        })
+                      }
+                      className={`py-3 rounded-xl font-medium text-sm transition-all min-h-[44px] ${
                         formData.budgetType === type
                           ? 'bg-d60 text-wh shadow-sm'
                           : 'bg-wh text-i2 border border-line hover:bg-d5'
                       }`}
                     >
+                      {type === 'negotiable' && 'Negotiable'}
                       {type === 'fixed' && 'Fixed'}
                       {type === 'hourly' && 'Hourly'}
                       {type === 'daily' && 'Daily'}
@@ -618,6 +626,11 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                 </div>
               </div>
 
+              {formData.budgetType === 'negotiable' ? (
+                <p className="rounded-[28px] border border-line bg-d5 px-4 py-4 font-body text-sm text-d60">
+                  Budget is open — agree on the amount with the worker in chat.
+                </p>
+              ) : (
               <div className="space-y-3">
                 <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line">
                   <label className="text-sm font-semibold text-i2 mb-2 block">Minimum</label>
@@ -651,6 +664,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                   </div>
                 </div>
               </div>
+              )}
             </motion.div>
           )}
 

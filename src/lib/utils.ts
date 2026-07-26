@@ -52,9 +52,11 @@ export function formatPHP(amount: number, period?: 'hr' | 'day' | 'project'): st
 export function formatJobBudget(budget?: {
   min: number;
   max: number;
-  type: 'hourly' | 'fixed' | 'daily';
+  type: 'hourly' | 'fixed' | 'daily' | 'negotiable';
 }): string {
-  if (!budget) return 'Rate negotiable';
+  if (!budget || budget.type === 'negotiable' || (budget.min <= 0 && budget.max <= 0)) {
+    return 'Rate negotiable';
+  }
   const range =
     budget.min === budget.max || budget.max === 0
       ? formatPHP(budget.min)

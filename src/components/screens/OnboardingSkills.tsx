@@ -77,7 +77,7 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
         style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}
       >
         <div className="flex items-center justify-between mb-3">
-          {onBack && (
+          {onBack ? (
             <button
               type="button"
               onClick={onBack}
@@ -86,24 +86,26 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
             >
               <ArrowLeft className="h-5 w-5 text-wh" />
             </button>
+          ) : (
+            <span className="w-11" aria-hidden />
           )}
-          {!onBack && <LogoBadge size={36} variant="white" />}
-          <div className="flex gap-1.5 mx-auto">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className={cn(
-                  'rounded-full transition-all',
-                  i === 1
-                    ? 'w-6 h-2.5 bg-a40'
-                    : i < 1
-                      ? 'w-2.5 h-2.5 bg-a40'
-                      : 'w-2.5 h-2.5 bg-wh/25',
-                )}
-              />
-            ))}
-          </div>
-          <p className="font-body text-xs text-wh/65 w-9 text-right">2 / 3</p>
+          <LogoBadge size={36} variant="white" />
+          <p className="font-body text-xs text-wh/65 w-11 text-right">2 / 3</p>
+        </div>
+        <div className="mb-3 flex justify-center gap-1.5">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className={cn(
+                'rounded-full transition-all',
+                i === 1
+                  ? 'w-6 h-2.5 bg-a40'
+                  : i < 1
+                    ? 'w-2.5 h-2.5 bg-a40'
+                    : 'w-2.5 h-2.5 bg-wh/25',
+              )}
+            />
+          ))}
         </div>
         {/* Progress bar */}
         <div className="w-full h-1.5 bg-wh/15 rounded-full overflow-hidden">

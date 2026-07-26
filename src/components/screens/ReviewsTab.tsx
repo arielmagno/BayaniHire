@@ -61,7 +61,7 @@ export const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, overallRat
   };
 
   return (
-    <div data-presence="operational" className="space-y-4 font-body text-i0">
+    <div className="space-y-4 font-body text-i0">
       {/* Rating Summary */}
       <div className="bg-wh border border-line rounded-card p-5 shadow-sm">
         <div className="flex items-start gap-6">

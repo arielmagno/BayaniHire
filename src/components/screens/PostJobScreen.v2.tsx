@@ -125,7 +125,7 @@ export interface JobFormData {
   };
   budgetMin: number;
   budgetMax: number;
-  budgetType: 'hourly' | 'fixed' | 'daily';
+  budgetType: 'hourly' | 'fixed' | 'daily' | 'negotiable';
   startDate?: string;
   duration?: string;
 }
@@ -150,7 +150,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
     },
     budgetMin: initialData?.budgetMin || 0,
     budgetMax: initialData?.budgetMax || 0,
-    budgetType: initialData?.budgetType || 'fixed',
+    budgetType: initialData?.budgetType || 'negotiable',
     startDate: initialData?.startDate,
     duration: initialData?.duration,
   });
@@ -228,7 +228,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
     const hasTitle = formData.title.trim().length >= 5;
     const hasSkills = formData.skillsRequired.length >= 1;
     const hasLocation = formData.location.address.trim().length >= 5 && locationValidated;
-    const hasBudget = formData.budgetMin > 0;
+    const hasBudget = formData.budgetType === 'negotiable' || formData.budgetMin > 0;
     return hasTitle && hasSkills && hasLocation && hasBudget;
   }, [formData, locationValidated]);
 
@@ -294,8 +294,12 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
     }));
     setSkillSearchQuery('');
 
-    // Auto-suggest budget if first skill
-    if (formData.skillsRequired.length === 0 && formData.budgetMin === 0) {
+    // Auto-suggest budget if first skill (skip when negotiable)
+    if (
+      formData.skillsRequired.length === 0 &&
+      formData.budgetMin === 0 &&
+      formData.budgetType !== 'negotiable'
+    ) {
       const suggestion = getBudgetSuggestion([trimmed]);
       setFormData((prev) => ({
         ...prev,
@@ -791,21 +795,26 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
               value={formData.budgetType}
               onValueChange={(v) =>
                 v &&
-                setFormData((prev) => ({ ...prev, budgetType: v as 'fixed' | 'hourly' | 'daily' }))
+                setFormData((prev) => ({
+                  ...prev,
+                  budgetType: v as 'fixed' | 'hourly' | 'daily' | 'negotiable',
+                  ...(v === 'negotiable' ? { budgetMin: 0, budgetMax: 0 } : {}),
+                }))
               }
-              className="flex gap-1 rounded-xl bg-bg p-1"
+              className="flex flex-wrap gap-1 rounded-xl bg-bg p-1"
             >
-              {(['fixed', 'hourly', 'daily'] as const).map((type) => (
+              {(['negotiable', 'fixed', 'hourly', 'daily'] as const).map((type) => (
                 <ToggleGroup.Item
                   key={type}
                   value={type}
                   className={cn(
-                    'flex-1 py-3 px-4 rounded-lg font-body font-semibold text-base transition-all min-h-[44px]',
+                    'flex-1 min-w-[30%] py-3 px-3 rounded-lg font-body font-semibold text-sm transition-all min-h-[44px]',
                     formData.budgetType === type
                       ? 'bg-g50 text-wh shadow-md'
                       : 'text-i2 hover:bg-g10',
                   )}
                 >
+                  {type === 'negotiable' && 'Negotiable'}
                   {type === 'fixed' && 'Fixed'}
                   {type === 'hourly' && 'Per Hour'}
                   {type === 'daily' && 'Per Day'}
@@ -814,6 +823,11 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
             </ToggleGroup.Root>
 
             {/* Budget Input */}
+            {formData.budgetType === 'negotiable' ? (
+              <p className="rounded-xl bg-d5 px-3 py-3 font-body text-sm text-d60">
+                Budget is open — you and the worker will agree on the amount in chat.
+              </p>
+            ) : (
             <div className="flex items-center gap-3">
               <span className="text-2xl font-bold text-i2">₱</span>
               <input
@@ -852,9 +866,12 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                 </>
               )}
             </div>
+            )}
 
             {/* Budget Suggestion */}
-            {formData.skillsRequired.length > 0 && formData.budgetMin === 0 && (
+            {formData.skillsRequired.length > 0 &&
+              formData.budgetType !== 'negotiable' &&
+              formData.budgetMin === 0 && (
               <button
                 onClick={() => {
                   setFormData((prev) => ({
@@ -1033,7 +1050,11 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
             <p className="font-body text-xs leading-snug text-i2">
               Hiring for <span className="font-bold text-d60">{formData.skillsRequired[0]}</span> in{' '}
               <span className="font-bold text-d60">{formData.location.city}</span> ·{' '}
-              <span className="font-bold text-g60">₱{formData.budgetMin.toLocaleString()}</span>
+              <span className="font-bold text-g60">
+                {formData.budgetType === 'negotiable'
+                  ? 'Negotiable'
+                  : `₱${formData.budgetMin.toLocaleString()}`}
+              </span>
             </p>
           </motion.div>
         )}
@@ -1047,7 +1068,9 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
               <span className="text-[11px] text-neg">Add a skill</span>
             )}
             {!locationValidated && <span className="text-[11px] text-neg">Select location</span>}
-            {formData.budgetMin === 0 && <span className="text-[11px] text-neg">Set budget</span>}
+            {formData.budgetType !== 'negotiable' && formData.budgetMin === 0 && (
+              <span className="text-[11px] text-neg">Set budget</span>
+            )}
           </div>
         )}
 

@@ -1,0 +1,290 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  Briefcase,
+  CalendarClock,
+  ClipboardList,
+  Compass,
+  CreditCard,
+  LayoutGrid,
+  MapPin,
+  MessageCircle,
+  Plus,
+  QrCode,
+  Radio,
+  Send,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Timer,
+  Users,
+  Wallet,
+  Wrench,
+} from 'lucide-react';
+import { FEATURE_FLAGS } from '../../lib/featureFlags';
+import type { TranslationKey } from '../../locales/translations';
+
+export type HomeShortcutId =
+  | 'browse'
+  | 'swipe'
+  | 'komunidad'
+  | 'post'
+  | 'all-jobs'
+  | 'messages'
+  | 'invitations'
+  | 'sent-invitations'
+  | 'booking-requests'
+  | 'availability'
+  | 'verification'
+  | 'earnings'
+  | 'pricing'
+  | 'pasabog'
+  | 'qr-checkin'
+  | 'trabaho-tracker'
+  | 'skill-inbox'
+  | 'settings'
+  | 'past-jobs';
+
+export type HomeShortcutGroup = 'discover' | 'work' | 'trust' | 'growth';
+export type HomeShortcutRole = 'hirer' | 'worker' | 'both';
+
+export interface HomeShortcutDef {
+  id: HomeShortcutId;
+  group: HomeShortcutGroup;
+  icon: LucideIcon;
+  labelKey: TranslationKey;
+  /** Optional role-specific label override */
+  labelKeyHirer?: TranslationKey;
+  labelKeyWorker?: TranslationKey;
+  descKey: TranslationKey;
+  descKeyHirer?: TranslationKey;
+  descKeyWorker?: TranslationKey;
+  /** Prefer showing in the compact home grid */
+  pin?: boolean;
+  /** Visibility: both, or only one role */
+  prefer: HomeShortcutRole;
+  enabled?: boolean;
+}
+
+export const HOME_SHORTCUT_GROUP_KEYS: Record<HomeShortcutGroup, TranslationKey> = {
+  discover: 'home.shortcuts.groupDiscover',
+  work: 'home.shortcuts.groupWork',
+  trust: 'home.shortcuts.groupTrust',
+  growth: 'home.shortcuts.groupGrowth',
+};
+
+export const HOME_SHORTCUTS: HomeShortcutDef[] = [
+  {
+    id: 'browse',
+    group: 'discover',
+    icon: Compass,
+    labelKey: 'home.shortcuts.browse',
+    labelKeyHirer: 'home.shortcuts.browseWorkers',
+    labelKeyWorker: 'home.shortcuts.browseJobs',
+    descKey: 'home.shortcuts.browseDesc',
+    descKeyHirer: 'home.shortcuts.browseWorkersDesc',
+    descKeyWorker: 'home.shortcuts.browseJobsDesc',
+    pin: true,
+    prefer: 'both',
+  },
+  {
+    id: 'swipe',
+    group: 'discover',
+    icon: Sparkles,
+    labelKey: 'home.shortcuts.swipe',
+    descKey: 'home.shortcuts.swipeDesc',
+    pin: true,
+    prefer: 'both',
+  },
+  {
+    id: 'komunidad',
+    group: 'discover',
+    icon: Users,
+    labelKey: 'home.shortcuts.komunidad',
+    descKey: 'home.shortcuts.komunidadDesc',
+    prefer: 'both',
+  },
+  {
+    id: 'post',
+    group: 'work',
+    icon: Plus,
+    labelKey: 'home.shortcuts.post',
+    labelKeyHirer: 'home.lookingFor',
+    labelKeyWorker: 'home.offerService',
+    descKey: 'home.shortcuts.postDesc',
+    descKeyHirer: 'home.shortcuts.postJobDesc',
+    descKeyWorker: 'home.shortcuts.offerServiceDesc',
+    pin: true,
+    prefer: 'both',
+  },
+  {
+    id: 'all-jobs',
+    group: 'work',
+    icon: Briefcase,
+    labelKey: 'home.shortcuts.allJobs',
+    descKey: 'home.shortcuts.allJobsDesc',
+    pin: true,
+    prefer: 'hirer',
+  },
+  {
+    id: 'sent-invitations',
+    group: 'work',
+    icon: Send,
+    labelKey: 'home.shortcuts.sentInvitations',
+    descKey: 'home.shortcuts.sentInvitationsDesc',
+    pin: true,
+    prefer: 'hirer',
+  },
+  {
+    id: 'pasabog',
+    group: 'work',
+    icon: Radio,
+    labelKey: 'home.shortcuts.pasabog',
+    descKey: 'home.shortcuts.pasabogDesc',
+    pin: true,
+    prefer: 'hirer',
+    enabled: FEATURE_FLAGS.ENABLE_PASABOG_BROADCAST,
+  },
+  {
+    id: 'invitations',
+    group: 'work',
+    icon: Send,
+    labelKey: 'home.shortcuts.invitations',
+    descKey: 'home.shortcuts.invitationsDesc',
+    pin: true,
+    prefer: 'worker',
+  },
+  {
+    id: 'booking-requests',
+    group: 'work',
+    icon: CalendarClock,
+    labelKey: 'home.shortcuts.bookingRequests',
+    descKey: 'home.shortcuts.bookingRequestsDesc',
+    pin: true,
+    prefer: 'worker',
+  },
+  {
+    id: 'availability',
+    group: 'work',
+    icon: LayoutGrid,
+    labelKey: 'home.shortcuts.availability',
+    descKey: 'home.shortcuts.availabilityDesc',
+    pin: true,
+    prefer: 'worker',
+  },
+  {
+    id: 'skill-inbox',
+    group: 'work',
+    icon: MapPin,
+    labelKey: 'home.shortcuts.skillInbox',
+    descKey: 'home.shortcuts.skillInboxDesc',
+    prefer: 'worker',
+  },
+  {
+    id: 'messages',
+    group: 'work',
+    icon: MessageCircle,
+    labelKey: 'home.shortcuts.messages',
+    descKey: 'home.shortcuts.messagesDesc',
+    pin: true,
+    prefer: 'both',
+  },
+  {
+    id: 'past-jobs',
+    group: 'work',
+    icon: ClipboardList,
+    labelKey: 'home.shortcuts.pastJobs',
+    descKey: 'home.shortcuts.pastJobsDesc',
+    prefer: 'both',
+  },
+  {
+    id: 'qr-checkin',
+    group: 'trust',
+    icon: QrCode,
+    labelKey: 'home.shortcuts.qrCheckin',
+    descKey: 'home.shortcuts.qrCheckinDesc',
+    prefer: 'both',
+    enabled: FEATURE_FLAGS.ENABLE_QR_CHECKIN,
+  },
+  {
+    id: 'trabaho-tracker',
+    group: 'trust',
+    icon: Timer,
+    labelKey: 'home.shortcuts.trabahoTracker',
+    descKey: 'home.shortcuts.trabahoTrackerDesc',
+    prefer: 'both',
+    enabled: FEATURE_FLAGS.ENABLE_TRABAHO_TRACKER,
+  },
+  {
+    id: 'verification',
+    group: 'trust',
+    icon: ShieldCheck,
+    labelKey: 'home.shortcuts.verification',
+    descKey: 'home.shortcuts.verificationDesc',
+    pin: true,
+    prefer: 'both',
+  },
+  {
+    id: 'earnings',
+    group: 'growth',
+    icon: Wallet,
+    labelKey: 'home.shortcuts.earnings',
+    descKey: 'home.shortcuts.earningsDesc',
+    pin: true,
+    prefer: 'worker',
+  },
+  {
+    id: 'pricing',
+    group: 'growth',
+    icon: CreditCard,
+    labelKey: 'home.shortcuts.pricing',
+    descKey: 'home.shortcuts.pricingDesc',
+    prefer: 'both',
+    enabled: FEATURE_FLAGS.SHOW_PRICING_PAGE,
+  },
+  {
+    id: 'settings',
+    group: 'growth',
+    icon: Settings,
+    labelKey: 'home.shortcuts.settings',
+    descKey: 'home.shortcuts.settingsDesc',
+    prefer: 'both',
+  },
+];
+
+function visibleForRole(prefer: HomeShortcutRole, isHirer: boolean): boolean {
+  if (prefer === 'both') return true;
+  return isHirer ? prefer === 'hirer' : prefer === 'worker';
+}
+
+export function getEnabledShortcuts(): HomeShortcutDef[] {
+  return HOME_SHORTCUTS.filter((s) => s.enabled !== false);
+}
+
+/** Role-filtered shortcuts (client vs worker). */
+export function getShortcutsForRole(isHirer: boolean): HomeShortcutDef[] {
+  return getEnabledShortcuts().filter((s) => visibleForRole(s.prefer, isHirer));
+}
+
+export function getPinnedShortcuts(isHirer: boolean): HomeShortcutDef[] {
+  return getShortcutsForRole(isHirer)
+    .filter((s) => s.pin)
+    .slice(0, 8);
+}
+
+export function shortcutLabelKey(item: HomeShortcutDef, isHirer: boolean): TranslationKey {
+  if (isHirer && item.labelKeyHirer) return item.labelKeyHirer;
+  if (!isHirer && item.labelKeyWorker) return item.labelKeyWorker;
+  return item.labelKey;
+}
+
+export function shortcutDescKey(item: HomeShortcutDef, isHirer: boolean): TranslationKey {
+  if (isHirer && item.descKeyHirer) return item.descKeyHirer;
+  if (!isHirer && item.descKeyWorker) return item.descKeyWorker;
+  return item.descKey;
+}
+
+/** Resolve icon for post by role */
+export function shortcutIcon(item: HomeShortcutDef, isHirer: boolean): LucideIcon {
+  if (item.id === 'post') return isHirer ? Plus : Wrench;
+  return item.icon;
+}

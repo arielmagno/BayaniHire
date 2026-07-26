@@ -13,7 +13,6 @@ export const ProfileSetupDeferredBanner: FC<ProfileSetupDeferredBannerProps> = (
 }) => {
   return (
     <button
-      data-presence="operational"
       type="button"
       onClick={onPress}
       className={`min-h-11 w-full text-left px-4 py-3 bg-wh border-b border-line flex items-center gap-2 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-inset ${className}`}

@@ -926,7 +926,9 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                           <div className="flex items-center justify-center gap-1 mb-1">
                             <Clock className="w-4 h-4 text-d60" />
                             <span className="font-brand text-4xl font-extrabold text-d60">
-                              {profile.responseTime}h
+                              {profile.responseTime < 1
+                                ? `${Math.max(1, Math.round(profile.responseTime * 60))}m`
+                                : `${profile.responseTime}h`}
                             </span>
                           </div>
                           <p className="font-body text-sm font-semibold text-i2">Response</p>

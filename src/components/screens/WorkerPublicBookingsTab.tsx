@@ -57,7 +57,7 @@ function previewDateLine(s: BookingPublicSnapshot): string {
 function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onBack: () => void }) {
   const sp = statusPresentation(s);
   return (
-    <div data-presence="operational" className="flex min-h-[50vh] flex-col font-body">
+    <div className="flex min-h-[50vh] flex-col font-body">
       <div className="sticky top-0 z-[1] flex items-center gap-2 border-b border-line bg-wh py-3 pl-2 pr-2">
         <button
           type="button"
@@ -216,7 +216,7 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
 
   if (loading) {
     return (
-      <div data-presence="operational" className="flex justify-center py-16 font-body">
+      <div className="flex justify-center py-16 font-body">
         <Loader2 className="size-10 animate-spin text-d60" aria-hidden />
       </div>
     );
@@ -227,7 +227,7 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
   }
 
   return (
-    <div data-presence="operational" className="pb-10 font-body">
+    <div className="pb-10 font-body">
       {!visitorUpworkStyle ? (
         <div className="mb-5 rounded-[28px] border border-line border-l-4 border-l-d60 bg-d5 px-4 py-3 shadow-sm">
           <div className="flex items-center gap-2">

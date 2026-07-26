@@ -10,14 +10,14 @@ import {
   Filter,
   MapPin,
   Plus,
-  Sparkles,
   TrendingUp,
   Users,
 } from 'lucide-react';
 import React, { useState } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { formatPHP } from '../../lib/utils';
 import { JobPosting } from '../../types/matching';
-import { Badge } from '../ui';
+import { Badge, EmptyPanel } from '../ui';
 import { LogoBadge } from '../ui/Logo';
 
 interface AllJobsScreenProps {
@@ -35,6 +35,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
   onPostJob,
   onViewJob,
 }) => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'active' | 'past'>('active');
   const [sortBy, setSortBy] = useState<'recent' | 'most-applicants' | 'most-viewed'>('recent');
 
@@ -182,37 +183,27 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
           {displayedJobs.length === 0 ? (
             <motion.div
               key="empty"
-              initial={{ opacity: 0, scale: 0.9 }}
+              initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="text-center py-16 px-6"
+              exit={{ opacity: 0, scale: 0.96 }}
+              className="py-8"
             >
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', delay: 0.2 }}
-                className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-[28px] bg-d60 shadow-card"
-              >
-                <Briefcase className="w-12 h-12 text-wh" />
-              </motion.div>
-              <h3 className="font-brand text-2xl font-bold text-i0 mb-3">
-                {activeTab === 'active' ? 'Wala pang jobs' : 'Walang past jobs'}
-              </h3>
-              <p className="text-base text-i2 mb-6 leading-relaxed max-w-sm mx-auto">
-                {activeTab === 'active'
-                  ? 'Post your first job para makahanap ng skilled workers!'
-                  : 'Completed and cancelled jobs will show up here'}
-              </p>
-              {activeTab === 'active' && (
-                <motion.button
-                  whileTap={{ scale: 0.95 }}
-                  onClick={onPostJob}
-                  className="mx-auto flex min-h-11 items-center gap-2 rounded-2xl bg-a50 px-8 py-4 font-body text-base font-extrabold text-wh shadow-apoy transition-colors hover:bg-a60"
-                >
-                  <Sparkles className="w-5 h-5" />
-                  Post Your First Job
-                </motion.button>
-              )}
+              <EmptyPanel
+                icon={Briefcase}
+                title={
+                  activeTab === 'active'
+                    ? t('empty.allJobsActiveTitle')
+                    : t('empty.allJobsPastTitle')
+                }
+                description={
+                  activeTab === 'active'
+                    ? t('empty.allJobsActiveDesc')
+                    : t('empty.allJobsPastDesc')
+                }
+                actionLabel={activeTab === 'active' ? t('empty.allJobsCta') : undefined}
+                onAction={activeTab === 'active' ? onPostJob : undefined}
+                actionVariant="primary"
+              />
             </motion.div>
           ) : (
             <motion.div

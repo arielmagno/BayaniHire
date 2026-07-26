@@ -106,18 +106,22 @@ function mapUserDocument(userSnap: DocumentSnapshot): UserProfile | null {
           const name =
             typeof row.name === 'string' && row.name.trim().length > 0 ? row.name.trim() : null;
           const rate = typeof row.rate === 'number' ? row.rate : Number(row.rate);
-          const rateUnit =
-            row.rateUnit === 'hr' || row.rateUnit === 'day' || row.rateUnit === 'project'
+          const rateUnit: SkillRate['rateUnit'] =
+            row.rateUnit === 'hr' ||
+            row.rateUnit === 'day' ||
+            row.rateUnit === 'project' ||
+            row.rateUnit === 'negotiable'
               ? row.rateUnit
-              : 'day';
+              : 'negotiable';
           const yearsOfExperience =
             typeof row.yearsOfExperience === 'number'
               ? row.yearsOfExperience
               : Number(row.yearsOfExperience ?? 0);
-          if (!name || Number.isNaN(rate) || rate <= 0) return null;
+          if (!name || Number.isNaN(rate)) return null;
+          if (rateUnit !== 'negotiable' && rate <= 0) return null;
           return {
             name,
-            rate,
+            rate: rateUnit === 'negotiable' ? 0 : rate,
             rateUnit,
             yearsOfExperience: Number.isNaN(yearsOfExperience)
               ? 0

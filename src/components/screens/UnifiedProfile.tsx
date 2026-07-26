@@ -41,7 +41,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationsContext';
-import { calculateProfileCompletion } from '../../lib/authGuards';
+import { calculateProfileCompletion, getProfileCompletion } from '../../lib/authGuards';
 import {
   applyToggleToCalendar,
   defaultAvailabilityCalendar,
@@ -56,6 +56,10 @@ import { db } from '../../lib/firebase';
 import { getSentInvitations } from '../../lib/invitationAPI';
 import { subscribeToMatches } from '../../lib/matchingAPI';
 import { formatPublicDisplayName } from '../../lib/profileDisplayName';
+import {
+  formatResponseTimeLabel,
+  refreshUserResponseTime,
+} from '../../lib/responseTime';
 import {
   countSkillOfferingInterestsForWorker,
   deleteSkillOffering,
@@ -89,6 +93,7 @@ import {
 import { Avatar, Badge, useErrorToast, useSuccessToast } from '../ui';
 import { StatsCard } from '../ui/GrabUI';
 import { LogoBadge } from '../ui/Logo';
+import { ProfileCompletionCard } from '../home/ProfileCompletionCard';
 import { CertificationFormModal } from './CertificationFormModal';
 import { DashboardTab } from './DashboardTab';
 import { EditProfileModal } from './EditProfileModal';
@@ -692,7 +697,6 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     ? new Date(profile.memberSince).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : 'Recently joined';
 
-  const completion = calculateProfileCompletion(profile);
   const isFreelancer = currentRole === 'freelancer';
   const hirerOwnProfile =
     isOwnProfile &&
@@ -789,9 +793,13 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     }
 
     // Completion comparison
-    if (completion > benchmark.avgCompletion) {
+    const completionPct = calculateProfileCompletion(
+      profile,
+      isFreelancer ? 'freelancer' : 'hiring-manager',
+    );
+    if (completionPct > benchmark.avgCompletion) {
       const percentHigher = Math.round(
-        ((completion - benchmark.avgCompletion) / benchmark.avgCompletion) * 100,
+        ((completionPct - benchmark.avgCompletion) / benchmark.avgCompletion) * 100,
       );
       comparisons.push({
         metric: 'completion',
@@ -814,6 +822,22 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   const [skillOfferings, setSkillOfferings] = useState<SkillOffering[]>([]);
   const [skillOfferingInterest, setSkillOfferingInterest] = useState<Record<string, number>>({});
   const [skillOfferingsLoading, setSkillOfferingsLoading] = useState(false);
+  const [liveResponseHours, setLiveResponseHours] = useState<number | null>(
+    profile.responseTime ?? null,
+  );
+
+  const completionResult = useMemo(
+    () =>
+      getProfileCompletion(profile, isFreelancer ? 'freelancer' : 'hiring-manager', {
+        hasServiceOffering: skillOfferings.length > 0,
+        hasJobPost:
+          myJobs.length > 0 ||
+          (typeof profile.totalJobsPosted === 'number' && profile.totalJobsPosted > 0) ||
+          (typeof profile.activeJobsCount === 'number' && profile.activeJobsCount > 0),
+      }),
+    [profile, isFreelancer, skillOfferings.length, myJobs.length],
+  );
+  const completion = completionResult.percent;
   const [hirerInterestByOfferingId, setHirerInterestByOfferingId] = useState<
     Record<string, boolean>
   >({});
@@ -968,6 +992,22 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     });
     return () => unsub();
   }, [isFreelancer, isOwnProfile, profile.id]);
+
+  useEffect(() => {
+    if (!profile.id || profile.id === 'guest') return;
+    let cancelled = false;
+    setLiveResponseHours(profile.responseTime ?? null);
+    void refreshUserResponseTime(profile.id)
+      .then((result) => {
+        if (!cancelled) setLiveResponseHours(result.hours);
+      })
+      .catch(() => {
+        /* keep cached profile.responseTime */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile.id, profile.responseTime]);
 
   useEffect(() => {
     if (!isFreelancer || !profile.id) {
@@ -1419,6 +1459,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   const calculateMonthlyStats = () => {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const responseHours = liveResponseHours ?? profile.responseTime;
 
     if (currentRole === 'freelancer') {
       const thisMonth = applications.filter((app) => {
@@ -1436,7 +1477,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
         jobsApplied: thisMonth.length,
         hired: hired.length,
         successRate: thisMonth.length > 0 ? Math.round((hired.length / thisMonth.length) * 100) : 0,
-        avgResponse: 3, // TODO: Calculate from actual response times
+        avgResponse: responseHours ?? undefined,
         totalEarned: hired.reduce((sum, app) => sum + (app.proposedRate || 0), 0),
       };
     } else {
@@ -1481,118 +1522,42 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
 
   const reviewRequestMessage = `Hello! Our work together on HireHero is complete. Would you mind leaving a review on my profile? Thank you! — ${profile.name}`;
 
-  const profileDashboardCompletion =
-    isOwnProfile && completion < 100 ? (
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-d5 border border-d30 rounded-lg p-4 mt-4"
-      >
-        <div className="flex items-center justify-between mb-2">
-          <span className="font-body font-semibold text-base text-i0">Complete your profile</span>
-          <span className="font-brand font-bold text-xl text-d60">{completion}%</span>
-        </div>
+  const handleCompletionItemAction = (
+    action: NonNullable<(typeof completionResult.items)[number]['action']>,
+  ) => {
+    switch (action) {
+      case 'edit-profile':
+        setShowEditProfile(true);
+        break;
+      case 'portfolio':
+        setActiveTab('portfolio');
+        break;
+      case 'offering':
+        onCreateSkillOffering?.();
+        break;
+      case 'post-job':
+        onPostJob?.();
+        break;
+      case 'verification':
+        onManageVerification?.();
+        break;
+      case 'availability':
+        onManageAvailability?.();
+        break;
+      default:
+        break;
+    }
+  };
 
-        <div className="w-full h-3 bg-wh rounded-full overflow-hidden mb-3">
-          <motion.div
-            className="h-full bg-d60"
-            initial={{ width: 0 }}
-            animate={{ width: `${completion}%` }}
-            transition={{ duration: 0.6, ease: 'easeOut' }}
-          />
-        </div>
-
-        <div className="space-y-2">
-          {isFreelancer ? (
-            <>
-              {!profile.photoURL && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span className="font-body">Upload a photo → +20% (3× more messages)</span>
-                </div>
-              )}
-              {(!profile.bio || profile.bio.length < 20) && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Expand your bio (About) — minimum 20 characters → +20%</span>
-                </div>
-              )}
-              {(!profile.skills || profile.skills.length < 1) && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Add a skill in profile setup → +15%</span>
-                </div>
-              )}
-              {!profile.dailyRate && !(profile.hourlyRate != null && profile.hourlyRate > 0) && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Set your daily or hourly rate → +15%</span>
-                </div>
-              )}
-              {(!profile.portfolioItems || profile.portfolioItems.length === 0) && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Add a portfolio item (even one project) → +15%</span>
-                </div>
-              )}
-              {(!profile.verificationTier || profile.verificationTier < 2) &&
-                profile.identityVerificationStatus !== 'pending_review' && (
-                  <div className="flex items-center gap-2 text-sm text-i2">
-                    <CheckCircle2 className="h-4 w-4 text-i3" />
-                    <span>Verify your ID for a trust badge — optional</span>
-                  </div>
-                )}
-              {profile.identityVerificationStatus === 'pending_review' &&
-                (!profile.verificationTier || profile.verificationTier < 2) && (
-                  <div className="flex items-center gap-2 text-sm text-i2">
-                    <CheckCircle2 className="h-4 w-4 text-a50" />
-                    <span>ID submitted — awaiting admin review</span>
-                  </div>
-                )}
-            </>
-          ) : (
-            <>
-              {!profile.photoURL?.trim() && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Upload a photo → builds trust</span>
-                </div>
-              )}
-              {(!profile.bio || profile.bio.length < 10) && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Describe your business in About (min. 10 characters) → +25%</span>
-                </div>
-              )}
-              {(!profile.phone || !profile.phone.trim()) && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Add a mobile number → +15%</span>
-                </div>
-              )}
-              {!profile.preferredPaymentMethod && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Set a preferred payment method → +10%</span>
-                </div>
-              )}
-              {(!profile.contactAddress || !profile.contactAddress.trim()) && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>Add a contact / billing address → +10%</span>
-                </div>
-              )}
-              {profile.bio && profile.bio.length >= 10 && profile.bio.length < 30 && (
-                <div className="flex items-center gap-2 text-sm text-i2">
-                  <CheckCircle2 className="h-4 w-4 text-i3" />
-                  <span>More detailed About (30+ characters) → +5%</span>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </motion.div>
-    ) : null;
+  const profileDashboardCompletion = isOwnProfile ? (
+    <div className="mt-4">
+      <ProfileCompletionCard
+        completion={completionResult}
+        onContinue={() => handleCompletionItemAction('edit-profile')}
+        onItemAction={handleCompletionItemAction}
+      />
+    </div>
+  ) : null;
 
   // ── Computed verification nudge (rendered inside DashboardTab) ───────────────
   const verificationBannerNode =
@@ -1801,30 +1766,21 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
           {/* Avatar + Floating Info Card Container */}
           <div className="relative px-5 -mt-16 z-20 flex flex-col items-start">
             {/* Circular Avatar Photo */}
-            <div className="relative w-28 h-28 rounded-full border-4 border-wh bg-bg shadow-xl overflow-hidden flex-shrink-0">
-              {images.length > 0 ? (
-                <img
-                  src={images[photoIndex]}
-                  alt={heroName}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    console.error('Failed to load photo:', images[photoIndex]);
-                    e.currentTarget.style.display = 'none';
-                  }}
-                  draggable={false}
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-d70 text-wh font-brand font-bold text-3xl">
-                  {heroName.slice(0, 2).toUpperCase()}
-                </div>
-              )}
+            <div className="relative flex-shrink-0 rounded-full border-4 border-wh bg-bg shadow-xl">
+              <Avatar
+                src={images.length > 0 ? images[photoIndex] : undefined}
+                name={heroName}
+                size={104}
+                verified={identityVerifiedByTier}
+                profileComplete={isOwnProfile && completionResult.isComplete}
+              />
 
               {/* Camera icon floating directly on avatar for own profile upload */}
               {isOwnProfile && (
                 <button
                   type="button"
                   onClick={() => setShowPhotoUpload(true)}
-                  className="absolute inset-0 bg-i0 flex items-center justify-center hover:opacity-100 opacity-0 transition-opacity"
+                  className="absolute inset-0 z-10 rounded-full bg-i0/60 flex items-center justify-center opacity-0 transition-opacity hover:opacity-100 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-d60"
                   aria-label="Change photo"
                 >
                   <Camera className="w-6 h-6 text-wh" />
@@ -2183,8 +2139,16 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                   },
                   {
                     label: 'Response',
-                    value: '1 hr',
-                    sublabel: 'avg time',
+                    value:
+                      liveResponseHours != null
+                        ? liveResponseHours < 1
+                          ? `${Math.max(1, Math.round(liveResponseHours * 60))}m`
+                          : `${liveResponseHours}h`
+                        : '—',
+                    sublabel:
+                      liveResponseHours != null
+                        ? formatResponseTimeLabel(liveResponseHours).replace(/^Usually replies in ~/, '')
+                        : 'No data yet',
                   },
                 ]}
                 className={!isOwnProfile ? 'mb-5' : 'mb-6'}

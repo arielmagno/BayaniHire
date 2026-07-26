@@ -745,15 +745,42 @@ service cloud.firestore {
         isAdmin()
       );
       
-      // Hiring manager creates transaction after job completion
+      // Hiring manager creates job-post transaction, OR either party reports a booking amount
       allow create: if isSignedIn() && isEmailVerified()
-        && incoming().hirerId == request.auth.uid
-        && incoming().status == 'pending';
+        && incoming().status == 'pending'
+        && (
+          (
+            incoming().hirerId == request.auth.uid
+            && (!('source' in incoming()) || incoming().source == 'job_post')
+          )
+          || (
+            incoming().source == 'user_reported'
+            && incoming().reportedByUserId == request.auth.uid
+            && (
+              incoming().hirerId == request.auth.uid
+              || incoming().freelancerId == request.auth.uid
+            )
+            && incoming().verificationStatus == 'user_reported'
+          )
+        );
       
-      // Hirer can mark as paid, freelancer can confirm
+      // Hirer can mark as paid / dispute; freelancer can confirm;
+      // Counterparty can verify a user_reported amount (pending → confirmed)
       allow update: if isSignedIn() && (
         (resource.data.hirerId == request.auth.uid && incoming().status in ['paid', 'disputed']) ||
         (resource.data.freelancerId == request.auth.uid && incoming().status in ['confirmed', 'disputed']) ||
+        (
+          resource.data.source == 'user_reported'
+          && resource.data.status == 'pending'
+          && incoming().status == 'confirmed'
+          && incoming().verificationStatus == 'counterparty_verified'
+          && incoming().amount == resource.data.amount
+          && request.auth.uid != resource.data.reportedByUserId
+          && (
+            request.auth.uid == resource.data.hirerId
+            || request.auth.uid == resource.data.freelancerId
+          )
+        ) ||
         isAdmin()
       );
       

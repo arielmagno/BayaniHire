@@ -50,6 +50,10 @@ interface SettingsState {
 
   soundEnabled: boolean;
   setSoundEnabled: (value: boolean) => void;
+
+  /** Native biometric app lock (Capacitor only) */
+  biometricLockEnabled: boolean;
+  setBiometricLockEnabled: (value: boolean) => void;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -62,6 +66,7 @@ export const useSettingsStore = create<SettingsState>()(
       fontSize: 'normal',
       notificationsEnabled: true,
       soundEnabled: true,
+      biometricLockEnabled: false,
 
       // Actions
       setLanguage: (language) => set({ language: normalizeLanguage(language) }),
@@ -70,13 +75,18 @@ export const useSettingsStore = create<SettingsState>()(
       setFontSize: (fontSize) => set({ fontSize }),
       setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),
       setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
+      setBiometricLockEnabled: (biometricLockEnabled) => set({ biometricLockEnabled }),
     }),
     {
       name: 'bayanihire-settings', // localStorage key
-      version: 1,
+      version: 2,
       migrate: (persisted) => {
         const state = persisted as Partial<SettingsState>;
-        return { ...state, language: normalizeLanguage(state.language) } as SettingsState;
+        return {
+          ...state,
+          language: normalizeLanguage(state.language),
+          biometricLockEnabled: Boolean(state.biometricLockEnabled),
+        } as SettingsState;
       },
     },
   ),

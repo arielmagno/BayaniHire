@@ -83,9 +83,18 @@ export const FEATURE_FLAGS = {
 
   /**
    * UNIFIED_DUAL_ROLE_PROFILE_ENABLED
-   * When true: one account may be Worker + Employer ("Both")
+   * When true: one account may be Worker + Employer ("Both").
+   * Default ON. Set VITE_UNIFIED_DUAL_ROLE_PROFILE_ENABLED=false to disable.
    */
-  UNIFIED_DUAL_ROLE_PROFILE_ENABLED: import.meta.env.VITE_UNIFIED_DUAL_ROLE_PROFILE_ENABLED === 'false',
+  UNIFIED_DUAL_ROLE_PROFILE_ENABLED:
+    import.meta.env.VITE_UNIFIED_DUAL_ROLE_PROFILE_ENABLED !== 'false',
+
+  /**
+   * SHOW_HOME_DEMO_SAMPLES
+   * Optional cold-start sample cards on Home (clearly labeled demos, not real peers).
+   * Enable with VITE_SHOW_HOME_DEMO_SAMPLES=true.
+   */
+  SHOW_HOME_DEMO_SAMPLES: import.meta.env.VITE_SHOW_HOME_DEMO_SAMPLES === 'true',
 } as const;
 
 /**
