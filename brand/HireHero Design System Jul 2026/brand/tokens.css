@@ -1,0 +1,152 @@
+/**
+ * HireHero brand tokens — canonical reference
+ * Mirrors the @theme block in src/index.css. Values here are authoritative;
+ * if index.css and this file disagree, index.css is wrong.
+ *
+ * Nothing new is invented below except the SCREEN PRESENCE layer at the
+ * bottom, which formalises conventions already used across the screens
+ * (bg-d90 immersive shells vs bg-bg operational shells).
+ */
+
+@theme {
+  /* ── Type ─────────────────────────────────────────────── */
+  --font-brand: 'Bricolage Grotesque', sans-serif;  /* headings, prices, wordmark */
+  --font-body:  'Figtree', sans-serif;              /* body, labels, buttons, forms */
+
+  /* ── Dagat (Sea) · primary, trust, identity ───────────── */
+  --color-d5:  #ebf9f7;
+  --color-d10: #c4ede9;
+  --color-d30: #6dd4c9;
+  --color-d40: #3bcab9;
+  --color-d50: #22bfb0;
+  --color-d60: #0d8073;   /* primary interactive */
+  --color-d70: #0a6b5f;
+  --color-d80: #08574d;
+  --color-d90: #042e29;   /* immersive shell */
+
+  /* ── Apoy (Fire) · conversion, urgency ────────────────── */
+  --color-a10: #ffe8dc;
+  --color-a20: #ffd4c2;
+  --color-a30: #ffaa82;
+  --color-a40: #ff7a45;   /* accent on dark */
+  --color-a50: #e54d0d;   /* primary CTA */
+  --color-a60: #c43f0a;   /* CTA hover */
+
+  /* ── Araw (Sun) · premium, wallet, reward ─────────────── */
+  --color-g10: #fef4e0;
+  --color-g30: #f5d480;
+  --color-g50: #b87800;
+  --color-g60: #9a6500;
+
+  /* ── Status ───────────────────────────────────────────── */
+  --color-pos: #128a4a;
+  --color-pos-light: #16a057;
+  --color-pos-bg: #e3f6ed;
+  --color-neg: #d93025;
+  --color-neg-light: #e63629;
+  --color-neg-bg: #fcecea;
+
+  /* ── Neutral, warm-tinted ─────────────────────────────── */
+  --color-bg:   #f5f2ee;  /* operational canvas */
+  --color-wh:   #ffffff;  /* cards, modals, sheets */
+  --color-i0:   #1a1209;  /* primary ink */
+  --color-i1:   #36291a;  /* secondary ink, form labels */
+  --color-i2:   #7a6e63;  /* supporting copy */
+  --color-i3:   #b5afa8;  /* placeholders, inactive icons */
+  --color-line: #e2ddd8;  /* hairlines, input borders */
+
+  /* ── Brand mark ink (Kapít) ───────────────────────────── */
+  --brand-mark-worker: var(--color-d60);
+  --brand-mark-client: var(--color-a50);
+  --brand-mark-worker-dark: var(--color-wh);
+  --brand-mark-client-dark: var(--color-a40);
+
+  /* ── Space ────────────────────────────────────────────── */
+  --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --spacing-safe-top: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
+  --spacing-nav: 68px;
+  --spacing-card: 852px;
+
+  /* ── Radius ───────────────────────────────────────────── */
+  --radius-card:  28px;   /* cards, sheets, swipe cards */
+  --radius-modal: 20px;   /* modals, toasts */
+  /* controls: rounded-xl (12px) · lg buttons: rounded-2xl (16px) · pills: full */
+
+  /* ── Elevation ────────────────────────────────────────── */
+  --shadow-card:   0 12px 40px rgba(8, 87, 77, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
+  --shadow-button: 0 6px 22px rgba(12, 168, 152, 0.4);
+  --shadow-apoy:   0 6px 20px rgba(255, 95, 31, 0.4);
+  --shadow-premium: 0 8px 32px rgba(8, 87, 77, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --shadow-nav:    0 -4px 24px rgba(8, 87, 77, 0.07);
+  --shadow-toast:  0 8px 28px rgba(26, 18, 9, 0.18);
+
+  /* ── Motion ───────────────────────────────────────────── */
+  --ease-brand: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --dur-tap: 150ms;
+  --dur-ui: 200ms;
+  --dur-sheet: 320ms;
+}
+
+/**
+ * SCREEN PRESENCE
+ * Every screen belongs to exactly one presence. Set it on the screen root;
+ * children inherit the canvas + accent and must not override them.
+ *
+ *   <div data-presence="immersive"> … </div>
+ */
+[data-presence] { background-color: var(--presence-canvas); color: var(--presence-ink); }
+
+/* Immersive — full-bleed media, swipe, splash, onboarding, tracker, empty states */
+[data-presence='immersive'] {
+  --presence-canvas: var(--color-d90);
+  --presence-ink: var(--color-wh);
+  --presence-ink-muted: rgba(255, 255, 255, 0.65);
+  --presence-surface: rgba(255, 255, 255, 0.08);
+  --presence-line: rgba(255, 255, 255, 0.14);
+  --presence-accent: var(--color-a40);
+  --presence-brand: var(--color-d30);
+}
+
+/* Operational — lists, dashboards, matches, settings. The default. */
+[data-presence='operational'] {
+  --presence-canvas: var(--color-bg);
+  --presence-ink: var(--color-i0);
+  --presence-ink-muted: var(--color-i2);
+  --presence-surface: var(--color-wh);
+  --presence-line: var(--color-line);
+  --presence-accent: var(--color-a50);
+  --presence-brand: var(--color-d60);
+}
+
+/* Focused — single-task forms, wizards, detail pages, modals */
+[data-presence='focused'] {
+  --presence-canvas: var(--color-wh);
+  --presence-ink: var(--color-i0);
+  --presence-ink-muted: var(--color-i2);
+  --presence-surface: var(--color-bg);
+  --presence-line: var(--color-line);
+  --presence-accent: var(--color-a50);
+  --presence-brand: var(--color-d60);
+}
+
+/* Value — wallet, earnings, upgrade, premium. Araw-accented. */
+[data-presence='value'] {
+  --presence-canvas: var(--color-g10);
+  --presence-ink: var(--color-i0);
+  --presence-ink-muted: var(--color-i2);
+  --presence-surface: var(--color-wh);
+  --presence-line: #f0e2c4;
+  --presence-accent: var(--color-g50);
+  --presence-brand: var(--color-d60);
+}
+
+/* Trust — verification, QR check-in, payment confirmation. Dagat-tinted. */
+[data-presence='trust'] {
+  --presence-canvas: var(--color-d5);
+  --presence-ink: var(--color-i0);
+  --presence-ink-muted: var(--color-i2);
+  --presence-surface: var(--color-wh);
+  --presence-line: var(--color-d10);
+  --presence-accent: var(--color-d60);
+  --presence-brand: var(--color-d60);
+}

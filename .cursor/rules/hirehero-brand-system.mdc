@@ -1,0 +1,42 @@
+---
+description: Enforce the July 2026 HireHero Kapít brand and frontend toolkit on every UI change
+globs: "{src/**/*.{ts,tsx,css},public/brand/**,.github/design/**,brand/**}"
+alwaysApply: true
+---
+
+# HireHero Brand System (July 2026 — Kapít)
+
+Canonical sources (in order):
+1. `.github/design/DESIGN_SYSTEM.md`
+2. `src/styles/tokens.css`
+3. `brand/HireHero Design System Jul 2026/HireHero Design Toolkit.dc.html`
+4. `brand/HireHero Design System Jul 2026/HireHero Brand Kit.dc.html`
+
+This overrides all prior HireHero / BayaniHire visual systems.
+
+## Hard rules
+- Use only Bricolage Grotesque (`font-brand`) for headings, prices, KPIs, and the wordmark; Figtree (`font-body`) everywhere else.
+- Semantic tokens only: Dagat = trust/nav, Apoy = single conversion CTA, Araw = money/reward, `pos`/`neg` = outcomes.
+- Never add raw hex, generic Tailwind color families, unapproved gradients, emoji chrome, raster logos in app chrome, or new visual tokens without updating the canonical toolkit + `tokens.css` + DESIGN_SYSTEM.md.
+- Every screen root declares exactly one `data-presence`: `immersive` | `operational` | `focused` | `value` | `trust`.
+- Brand signature required: `Logo`, `LogoBadge`, or `BrandScreenHeader`. Never redraw or substitute the Kapít mark. App chrome uses SVG/`Logo*` only; HD PNG in the brand kit is reference, not UI.
+- Radius: cards/sheets 28px, modals/toasts 20px, controls 12px, large buttons 16px, badges full.
+- One Apoy primary CTA per screen. Secondary actions use Dagat, outline, soft, or ghost.
+- Touch targets ≥ 44px, inputs ≥ 16px, visible focus rings (`ring-d60`), icon-button labels, WCAG AA.
+- Lucide icons at consistent stroke. Color never sole status indicator.
+- Motion: 150ms taps, 200ms UI, 320ms sheets, transform/opacity only, reduced-motion support.
+- Overlays: opaque `bg-wh` over dark scrim. Privacy-lock contact and exact address until consent.
+- Update shared primitives in `src/components/ui/` before one-off screen styling. Prefer `Button`, `Input`, `Card`, `Badge`, `Avatar`, `Logo`, `BrandScreenHeader`.
+- Do not delete legacy screens/components until imports and routes are zero.
+
+## Presence map (default)
+- `immersive`: Splash, Onboarding*, CardStack, Trabaho Tracker, EmptyState
+- `operational`: Home, Matches, discovery/list, Settings, Applications
+- `focused`: Post job, wizards, chat/job detail, profile edit, modals
+- `value`: Earnings, Upgrade, Pricing
+- `trust`: QR check-in, Verification, payment confirmation
+
+## Before finishing UI work
+1. Search edited files for raw hex, generic palette classes, missing `data-presence`, emoji chrome, and `*.png` logo references.
+2. Run `npm run lint:brand`.
+3. Confirm one Apoy CTA and brand signature on each touched screen.
