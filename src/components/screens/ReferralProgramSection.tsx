@@ -36,7 +36,8 @@ export const ReferralProgramSection: React.FC<ReferralProgramSectionProps> = ({
     <motion.section
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`bg-g10 border border-g50 rounded-2xl p-5 shadow-md ${className ?? ''}`}
+      data-presence="value"
+      className={`bg-g10 border border-g50 rounded-card p-5 shadow-premium font-body text-i0 ${className ?? ''}`}
     >
       <div className="flex items-center gap-2 mb-3">
         <Gift className="w-5 h-5 text-g50" />
@@ -56,12 +57,12 @@ export const ReferralProgramSection: React.FC<ReferralProgramSectionProps> = ({
           type="text"
           value={referralCode}
           readOnly
-          className="w-full px-4 py-3.5 bg-wh border-2 border-g50 rounded-xl font-mono font-bold text-center text-lg text-i0 focus:outline-none focus:ring-2 focus:ring-g50"
+          className="w-full px-4 py-3.5 bg-wh border border-g50 rounded-xl font-body font-bold tracking-[0.14em] text-center text-lg text-i0 focus:outline-none focus:ring-2 focus:ring-g50"
         />
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-g50 hover:bg-g60 text-wh rounded-lg transition-colors"
+          className="absolute right-2 top-1/2 -translate-y-1/2 min-h-11 min-w-11 inline-flex items-center justify-center bg-g50 hover:bg-g60 text-wh rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
           aria-label="Kopyahin ang referral code"
         >
           <Copy className="w-4 h-4" />

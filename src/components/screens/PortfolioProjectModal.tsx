@@ -200,7 +200,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[1000] bg-i0/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+        className="fixed inset-0 z-[1000] bg-i0/65 flex items-end sm:items-center justify-center p-4"
         onClick={handleModalClose}
       >
         <motion.div
@@ -208,17 +208,18 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
           transition={{ type: 'spring', damping: 28 }}
-          className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto"
+          data-presence="focused"
+          className="w-full max-w-lg bg-wh rounded-t-[28px] sm:rounded-[20px] shadow-toast max-h-[92vh] overflow-y-auto font-body"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="sticky top-0 bg-white border-b border-line px-5 py-4 flex items-center justify-between z-[1]">
+          <div className="sticky top-0 bg-wh border-b border-line px-5 py-4 flex items-center justify-between z-[1]">
             <h2 className="font-brand font-bold text-xl text-i0">
               {initial ? t('pf.editTitle') : t('pf.newTitle')}
             </h2>
             <button
               type="button"
               onClick={handleModalClose}
-              className="p-2 rounded-full hover:bg-bg text-i2"
+              className="min-h-11 min-w-11 p-2 rounded-full hover:bg-bg text-i2 flex items-center justify-center"
               aria-label={t('settings.close')}
             >
               <X className="w-6 h-6" />
@@ -235,7 +236,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('pf.titlePlaceholder')}
-                className="w-full px-4 py-3.5 bg-white border-2 border-line rounded-xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
+                className="w-full min-h-11 px-4 py-3.5 bg-wh border border-line rounded-xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:outline-none"
               />
             </div>
 
@@ -246,7 +247,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
               <select
                 value={skillCategory}
                 onChange={(e) => setSkillCategory(e.target.value)}
-                className="w-full px-4 py-3.5 bg-white border-2 border-line rounded-xl font-body text-base text-i0 focus:border-d60 focus:outline-none"
+                className="w-full min-h-11 px-4 py-3.5 bg-wh border border-line rounded-xl font-body text-base text-i0 focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:outline-none"
               >
                 <option value="">…</option>
                 {skills.map((s) => (
@@ -276,7 +277,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                   return (
                     <div
                       key={idx}
-                      className="rounded-xl border border-line bg-d5 p-3 flex gap-3 items-start"
+                      className="rounded-[28px] border border-line bg-d5 p-3 flex gap-3 items-start"
                     >
                       <div className="w-20 h-20 rounded-lg overflow-hidden shrink-0 bg-d10 flex items-center justify-center border border-line">
                         {thumb ? (
@@ -311,14 +312,14 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                           }
                           disabled={slot.kind === 'local' || slot.kind === 'remote'}
                           placeholder="https://…"
-                          className="w-full px-3 py-2.5 bg-white border border-line rounded-lg text-base font-body disabled:opacity-55"
+                          className="w-full min-h-11 px-3 py-2.5 bg-wh border border-line rounded-xl text-base font-body disabled:opacity-55"
                         />
                       </div>
                       {slots.length > 1 ? (
                         <button
                           type="button"
                           onClick={() => removeSlot(idx)}
-                          className="p-2 text-neg hover:bg-neg/10 rounded-lg shrink-0"
+                          className="min-h-11 min-w-11 p-2 text-neg hover:bg-neg-bg rounded-xl shrink-0 flex items-center justify-center"
                           aria-label={t('pf.removeSlot')}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -335,7 +336,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                 <button
                   type="button"
                   onClick={addSlotRow}
-                  className="mt-2 text-base font-semibold text-d60 hover:text-d70 font-body"
+                  className="mt-2 min-h-11 text-base font-semibold text-d60 hover:text-d70 font-body"
                 >
                   {t('pf.addPhoto', { count: slots.length, max: MAX_PHOTO_SLOTS })}
                 </button>
@@ -351,7 +352,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
                 placeholder={t('pf.descriptionPlaceholder')}
-                className="w-full px-4 py-3.5 bg-white border-2 border-line rounded-xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none resize-none"
+                className="w-full px-4 py-3.5 bg-wh border border-line rounded-xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:outline-none resize-none"
               />
             </div>
 
@@ -365,16 +366,16 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
                 value={projectLocation}
                 onChange={(e) => setProjectLocation(e.target.value)}
                 placeholder={t('pf.locationPlaceholder')}
-                className="w-full px-4 py-3.5 bg-white border-2 border-line rounded-xl font-body text-base text-i0 focus:border-d60 focus:outline-none"
+                className="w-full min-h-11 px-4 py-3.5 bg-wh border border-line rounded-xl font-body text-base text-i0 focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="p-5 pt-0 flex gap-3 pb-8 bg-white">
+          <div className="p-5 pt-0 flex gap-3 pb-8 bg-wh">
             <button
               type="button"
               onClick={handleModalClose}
-              className="flex-1 py-3.5 rounded-xl bg-bg hover:bg-d5 font-body font-semibold text-i0"
+              className="flex-1 min-h-11 py-3.5 rounded-2xl bg-bg hover:bg-d5 font-body font-semibold text-i0"
             >
               {t('pf.cancel')}
             </button>
@@ -382,7 +383,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
               type="button"
               disabled={!canSave || saving}
               onClick={() => void handleSave()}
-              className="flex-1 py-3.5 rounded-xl bg-d60 hover:bg-d70 disabled:opacity-50 disabled:cursor-not-allowed text-wh font-body font-bold"
+              className="flex-1 min-h-11 py-3.5 rounded-2xl bg-a50 hover:bg-a60 shadow-apoy disabled:opacity-50 disabled:cursor-not-allowed text-wh font-body font-bold"
             >
               {saving ? t('pf.uploading') : initial ? t('pf.save') : t('pf.add')}
             </button>

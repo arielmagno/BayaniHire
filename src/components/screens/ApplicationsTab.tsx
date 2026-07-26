@@ -131,16 +131,16 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   };
 
   return (
-    <div className="space-y-5 pb-6">
+    <div data-presence="operational" className="space-y-5 pb-6 font-body text-i0">
       {/* Filter Pills - Elder-Friendly with Large Tap Targets */}
       <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
         <motion.button
           whileTap={{ scale: 0.95 }}
           onClick={() => setFilter('all')}
-          className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
+          className={`min-h-[44px] px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'all'
-              ? 'bg-d60 text-white'
-              : 'bg-white text-i2 border-2 border-line hover:border-d60'
+              ? 'bg-d60 text-wh'
+              : 'bg-wh text-i2 border border-line hover:border-d60'
           }`}
         >
           All ({applications.length})
@@ -149,10 +149,10 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         <motion.button
           whileTap={{ scale: 0.95 }}
           onClick={() => setFilter('pending')}
-          className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
+          className={`min-h-[44px] px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'pending'
-              ? 'bg-d60 text-white'
-              : 'bg-white text-i2 border-2 border-line hover:border-d60'
+              ? 'bg-d60 text-wh'
+              : 'bg-wh text-i2 border border-line hover:border-d60'
           }`}
         >
           Applied {counts.pending > 0 && `(${counts.pending})`}
@@ -161,10 +161,10 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         <motion.button
           whileTap={{ scale: 0.95 }}
           onClick={() => setFilter('viewed')}
-          className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
+          className={`min-h-[44px] px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'viewed'
-              ? 'bg-d60 text-white'
-              : 'bg-white text-i2 border-2 border-line hover:border-d60'
+              ? 'bg-d60 text-wh'
+              : 'bg-wh text-i2 border border-line hover:border-d60'
           }`}
         >
           Viewed {counts.viewed > 0 && `(${counts.viewed})`}
@@ -173,10 +173,10 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         <motion.button
           whileTap={{ scale: 0.95 }}
           onClick={() => setFilter('shortlisted')}
-          className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
+          className={`min-h-[44px] px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'shortlisted'
-              ? 'bg-d60 text-white'
-              : 'bg-white text-i2 border-2 border-line hover:border-d60'
+              ? 'bg-d60 text-wh'
+              : 'bg-wh text-i2 border border-line hover:border-d60'
           }`}
         >
           Shortlisted {counts.shortlisted > 0 && `(${counts.shortlisted})`}
@@ -185,10 +185,10 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         <motion.button
           whileTap={{ scale: 0.95 }}
           onClick={() => setFilter('accepted')}
-          className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
+          className={`min-h-[44px] px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'accepted'
-              ? 'bg-pos text-white'
-              : 'bg-white text-i2 border-2 border-line hover:border-pos'
+              ? 'bg-pos text-wh'
+              : 'bg-wh text-i2 border border-line hover:border-pos'
           }`}
         >
           Accepted {counts.accepted > 0 && `(${counts.accepted})`}
@@ -197,10 +197,10 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         <motion.button
           whileTap={{ scale: 0.95 }}
           onClick={() => setFilter('rejected')}
-          className={`px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
+          className={`min-h-[44px] px-5 py-3 rounded-xl font-bold text-base whitespace-nowrap transition-all shadow-sm ${
             filter === 'rejected'
-              ? 'bg-neg text-white'
-              : 'bg-white text-i2 border-2 border-line hover:border-neg'
+              ? 'bg-neg text-wh'
+              : 'bg-wh text-i2 border border-line hover:border-neg'
           }`}
         >
           Declined {counts.rejected > 0 && `(${counts.rejected})`}
@@ -212,7 +212,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="bg-white rounded-2xl p-12 text-center border-2 border-dashed border-line"
+          className="bg-wh rounded-card p-12 text-center border border-dashed border-line"
         >
           <Users className="w-16 h-16 text-i3 mx-auto mb-4" />
           <h3 className="text-xl font-brand font-bold text-i0 mb-2">
@@ -236,7 +236,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -20 }}
                   transition={{ delay: index * 0.05 }}
-                  className="bg-white rounded-2xl p-6 shadow-lg border-2 border-line hover:border-d60/30 transition-colors"
+                  className="bg-wh rounded-card p-6 shadow-sm border border-line hover:border-d60/30 transition-colors"
                 >
                   {/* Status Badge + Time - PROMINENT */}
                   <div className="flex items-center justify-between mb-4">
@@ -251,7 +251,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                     {app.unreadMessages && app.unreadMessages > 0 && (
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 bg-a50 rounded-full flex items-center justify-center animate-pulse">
-                          <span className="text-sm font-bold text-white">{app.unreadMessages}</span>
+                          <span className="text-sm font-bold text-wh">{app.unreadMessages}</span>
                         </div>
                         <span className="text-sm font-bold text-a50">new!</span>
                       </div>
@@ -273,7 +273,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                       />
                     ) : (
                       <div className="w-12 h-12 rounded-full bg-d60 flex items-center justify-center border-2 border-d60">
-                        <span className="text-lg font-bold text-white">
+                        <span className="text-lg font-bold text-wh">
                           {(app.employerName?.trim() || '?').charAt(0)}
                         </span>
                       </div>
@@ -334,7 +334,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                         <motion.button
                           whileTap={{ scale: 0.95 }}
                           onClick={() => onViewJob(app.jobId)}
-                          className="col-span-2 py-4 bg-white border-2 border-line text-i1 rounded-xl font-extrabold text-base flex items-center justify-center gap-2"
+                          className="col-span-2 min-h-[44px] py-4 bg-wh border border-line text-i1 rounded-xl font-extrabold text-base flex items-center justify-center gap-2"
                         >
                           <MapPin className="w-5 h-5" />
                           Review Job Details
@@ -347,7 +347,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                           <motion.button
                             whileTap={{ scale: 0.95 }}
                             onClick={() => onCall && onCall(app.employerPhone!)}
-                            className="py-5 bg-d60 text-white rounded-xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-lg"
+                            className="min-h-[44px] py-5 bg-d60 text-wh rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-button"
                           >
                             <Phone className="w-6 h-6" />
                             Call Now
@@ -355,12 +355,12 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                           <motion.button
                             whileTap={{ scale: 0.95 }}
                             onClick={() => onMessage && onMessage(app.employerId)}
-                            className="py-5 bg-white border-2 border-d60 text-d60 rounded-xl font-extrabold text-lg flex items-center justify-center gap-2 relative"
+                            className="min-h-[44px] py-5 bg-wh border border-d60 text-d60 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2 relative"
                           >
                             <MessageSquare className="w-6 h-6" />
                             Message
                             {app.unreadMessages && app.unreadMessages > 0 && (
-                              <span className="absolute -top-2 -right-2 w-7 h-7 bg-a50 text-white rounded-full flex items-center justify-center text-sm font-bold">
+                              <span className="absolute -top-2 -right-2 w-7 h-7 bg-a50 text-wh rounded-full flex items-center justify-center text-sm font-bold">
                                 {app.unreadMessages}
                               </span>
                             )}
@@ -370,12 +370,12 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                         <motion.button
                           whileTap={{ scale: 0.95 }}
                           onClick={() => onMessage && onMessage(app.employerId)}
-                          className={`${app.status === 'accepted' ? 'col-span-1' : 'col-span-2'} py-5 bg-d60 text-white rounded-xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-lg relative`}
+                          className={`${app.status === 'accepted' ? 'col-span-1' : 'col-span-2'} min-h-[44px] py-5 bg-d60 text-wh rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2 shadow-button relative`}
                         >
                           <MessageSquare className="w-6 h-6" />
                           Message Employer
                           {app.unreadMessages && app.unreadMessages > 0 && (
-                            <span className="ml-2 px-3 py-1 bg-white text-d60 rounded-full text-base font-bold">
+                              <span className="ml-2 px-3 py-1 bg-wh text-d60 rounded-full text-base font-bold">
                               {app.unreadMessages} new
                             </span>
                           )}

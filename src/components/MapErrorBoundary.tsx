@@ -31,7 +31,7 @@ class MapErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="w-full h-full flex items-center justify-center bg-bg">
+        <div data-presence="operational" className="w-full h-full flex items-center justify-center bg-bg font-body">
           <div className="text-center p-6 max-w-md">
             <div className="w-20 h-20 bg-a10 rounded-full flex items-center justify-center mx-auto mb-4">
               <MapIcon className="w-10 h-10 text-a50" />
@@ -42,7 +42,7 @@ class MapErrorBoundary extends Component<Props, State> {
             </p>
             <button
               onClick={this.handleRetry}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-d40 text-white rounded-lg font-semibold text-sm hover:bg-d50 transition-colors"
+              className="inline-flex min-h-11 items-center gap-2 px-4 py-2 bg-d60 text-wh rounded-xl font-semibold text-sm hover:bg-d70 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
             >
               <RefreshCw className="w-4 h-4" />
               Retry Loading Map

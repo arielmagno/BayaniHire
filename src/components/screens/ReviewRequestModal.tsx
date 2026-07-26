@@ -146,7 +146,7 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[1000] bg-i0/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+        className="fixed inset-0 z-[1000] bg-i0/65 flex items-end sm:items-center justify-center p-4"
         onClick={onClose}
       >
         <motion.div
@@ -154,10 +154,11 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
           transition={{ type: 'spring', damping: 28 }}
-          className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[90vh] overflow-hidden flex flex-col border border-line"
+          data-presence="focused"
+          className="w-full max-w-md bg-wh rounded-t-[28px] sm:rounded-[20px] shadow-toast max-h-[90vh] overflow-hidden flex flex-col border border-line font-body"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-5 py-4 border-b border-line flex items-center justify-between shrink-0 bg-white">
+          <div className="px-5 py-4 border-b border-line flex items-center justify-between shrink-0 bg-wh">
             <div className="flex items-center gap-2 min-w-0">
               <MessageSquare className="w-6 h-6 text-d60 shrink-0" />
               <div className="min-w-0">
@@ -168,14 +169,14 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-full hover:bg-bg text-i2"
+              className="min-h-11 min-w-11 p-2 rounded-full hover:bg-bg text-i2 flex items-center justify-center"
               aria-label="Isara"
             >
               <X className="w-6 h-6" />
             </button>
           </div>
 
-          <div className="p-5 flex-1 overflow-y-auto space-y-4 bg-white">
+          <div className="p-5 flex-1 overflow-y-auto space-y-4 bg-wh">
             <p className="text-base text-i2 font-body leading-relaxed">
               Piliin ang kliyente kung saan <strong className="text-i0">natapos na</strong> ang booking.
               Puwede mong baguhin ang text bago ipadala sa HireHero chat.
@@ -204,7 +205,7 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
                         type="button"
                         onClick={() => setSelectedClientId(c.clientId)}
                         className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-colors ${
-                          active ? 'border-d60 bg-d5' : 'border-line bg-white hover:bg-bg'
+                          active ? 'border-d60 bg-d5' : 'border-line bg-wh hover:bg-bg'
                         }`}
                       >
                         <Avatar
@@ -232,27 +233,27 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 rows={5}
-                className="w-full px-4 py-3.5 bg-white border-2 border-line rounded-xl text-base text-i0 font-body focus:outline-none focus:ring-2 focus:ring-d60 resize-none"
+                className="w-full px-4 py-3.5 bg-wh border border-line rounded-xl text-base text-i0 font-body focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 resize-none"
               />
             </div>
           </div>
 
-          <div className="px-5 pb-2 bg-white">
+          <div className="px-5 pb-2 bg-wh">
             <button
               type="button"
               onClick={() => void copyDraftOnly()}
-              className="w-full py-3 rounded-xl border-2 border-line font-body text-base font-semibold text-i0 hover:bg-bg flex items-center justify-center gap-2"
+              className="w-full min-h-11 py-3 rounded-xl border border-line font-body text-base font-semibold text-i0 hover:bg-bg flex items-center justify-center gap-2"
             >
               <Copy className="w-4 h-4 text-d60" />
               Kopyahin lang ang draft
             </button>
           </div>
 
-          <div className="p-5 pt-0 flex gap-2 pb-8 bg-white border-t border-line">
+          <div className="p-5 pt-0 flex gap-2 pb-8 bg-wh border-t border-line">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-3.5 rounded-xl bg-bg font-body font-semibold text-base text-i0 hover:bg-d5"
+              className="flex-1 min-h-11 py-3.5 rounded-2xl bg-bg font-body font-semibold text-base text-i0 hover:bg-d5"
             >
               Kanselahin
             </button>
@@ -260,7 +261,7 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
               type="button"
               disabled={sending || !selectedClientId || items.length === 0}
               onClick={() => void handleSend()}
-              className="flex-1 py-3.5 rounded-xl bg-d60 text-wh font-body font-bold text-base hover:bg-d70 disabled:opacity-50 flex items-center justify-center gap-2"
+              className="flex-1 min-h-11 py-3.5 rounded-2xl bg-a50 text-wh font-body font-bold text-base hover:bg-a60 shadow-apoy disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {sending ? (
                 <Loader2 className="w-5 h-5 animate-spin" />

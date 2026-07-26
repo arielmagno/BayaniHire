@@ -14,6 +14,7 @@ import type { JobApplication, JobPosting } from '../../types/matching';
 import { formatPHP } from '../../lib/utils';
 import { db } from '../../lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
+import { LogoBadge } from '../ui/Logo';
 
 type JobDetailType = 'booking' | 'application';
 
@@ -134,7 +135,7 @@ export const WorkerJobDetailScreen: React.FC<WorkerJobDetailScreenProps> = ({
 
   if (isApp && loadingJob) {
     return (
-      <div className="flex h-screen items-center justify-center bg-bg">
+      <div data-presence="focused" className="flex h-screen items-center justify-center bg-wh">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-d60" />
           <p className="font-body text-sm font-semibold text-i2">Loading details...</p>
@@ -178,17 +179,18 @@ export const WorkerJobDetailScreen: React.FC<WorkerJobDetailScreenProps> = ({
       : '';
 
   return (
-    <div className="flex flex-col min-h-screen bg-bg">
+    <div data-presence="focused" className="flex flex-col min-h-screen bg-wh font-body text-i0">
       {/* Sleek sticky header */}
       <div className="sticky top-0 z-50 flex items-center gap-3 border-b border-line/60 bg-wh px-4 py-3.5 shadow-sm">
         <button
           type="button"
           onClick={onBack}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-wh text-i1 hover:bg-d5 active:scale-95 transition-all"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-wh text-i1 hover:bg-d5 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
           aria-label="Back"
         >
           <ArrowLeft className="size-5" />
         </button>
+        <LogoBadge size={28} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-brand text-lg font-black text-i0 leading-none">
             {titleText}
@@ -202,7 +204,7 @@ export const WorkerJobDetailScreen: React.FC<WorkerJobDetailScreenProps> = ({
       {/* Body Area */}
       <div className="flex-1 overflow-y-auto px-5 py-6 space-y-6">
         {/* Top summary card */}
-        <div className={`bg-gradient-to-br ${bgGradient} rounded-3xl border border-line p-6 shadow-sm space-y-4`}>
+        <div className={`bg-gradient-to-br ${bgGradient} rounded-[28px] border border-line p-6 shadow-sm space-y-4`}>
           <div className="flex items-center justify-between gap-3">
             <span className={`rounded-full border px-3 py-1 font-brand text-[10px] font-black uppercase tracking-wider ${statusPillClass}`}>
               {statusLabel}
@@ -375,7 +377,7 @@ export const WorkerJobDetailScreen: React.FC<WorkerJobDetailScreenProps> = ({
               <ImageIcon className="size-4 shrink-0" />
               Photo from Client
             </p>
-            <div className="overflow-hidden bg-neutral-900 flex justify-center">
+            <div className="overflow-hidden bg-i0 flex justify-center">
               <img src={booking!.attachmentPhotoURL} alt="" className="max-h-72 w-full object-contain" />
             </div>
           </div>
@@ -413,7 +415,7 @@ export const WorkerJobDetailScreen: React.FC<WorkerJobDetailScreenProps> = ({
                   {Array.from({ length: 5 }, (_, i) => (
                     <Star
                       key={i}
-                      className={`size-5 ${i < booking!.completionRating! ? 'fill-g50 text-g50' : 'fill-transparent text-i4'}`}
+                      className={`size-5 ${i < booking!.completionRating! ? 'fill-g50 text-g50' : 'fill-transparent text-i3'}`}
                     />
                   ))}
                 </div>

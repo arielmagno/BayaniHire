@@ -78,8 +78,8 @@ export function BookingFinalizeStep(props: BookingFinalizeStepProps) {
       : `${count} selected day${count === 1 ? '' : 's'} (${pricingModeLabelEng(pricingMode)})`;
 
   return (
-    <section className="space-y-5 pb-28">
-      <div className="rounded-2xl border border-line bg-wh p-5 shadow-sm">
+    <section className="space-y-5 pb-28 font-body">
+      <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
         <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">
           Final Review · Step 3 / 3
         </p>
@@ -107,7 +107,7 @@ export function BookingFinalizeStep(props: BookingFinalizeStepProps) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-d60/40 bg-d5 p-4">
+      <div className="flex flex-wrap items-center gap-4 rounded-[28px] border border-d60/40 bg-d5 p-4">
         <CalendarDays className="size-11 text-d70" />
         <div className="min-w-[140px] flex-1">
           <p className="font-body text-sm font-bold uppercase text-i3">Dates</p>
@@ -120,18 +120,18 @@ export function BookingFinalizeStep(props: BookingFinalizeStepProps) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-a50/35 bg-a10 p-5 shadow-sm ring-2 ring-wh">
+      <div className="rounded-[28px] border border-g30 bg-g10 p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">Estimated total</p>
-            <p className="font-brand text-2xl font-extrabold tracking-tight text-a50">{formatPHP(estimatedTotal)}</p>
+            <p className="font-brand text-2xl font-extrabold tracking-tight text-g60">{formatPHP(estimatedTotal)}</p>
             <p className="font-body text-sm text-i2">{pricingSubtitle}</p>
           </div>
-          <Briefcase className="size-11 shrink-0 text-a50 opacity-95" aria-hidden />
+          <Briefcase className="size-11 shrink-0 text-g50" aria-hidden />
         </div>
       </div>
 
-      <div className="divide-y divide-line overflow-hidden rounded-2xl border-2 border-d60/45 bg-wh shadow-md">
+      <div className="divide-y divide-line overflow-hidden rounded-[28px] border border-line bg-wh shadow-sm">
         <div className="grid grid-cols-[7.75rem,minmax(0,1fr)] gap-3 px-4 py-3 sm:grid-cols-[9rem,minmax(0,1fr)]">
           <span className="font-body text-sm font-bold uppercase tracking-wide text-i3">Location</span>
           <span className="font-body text-base font-semibold text-i0">
@@ -153,7 +153,7 @@ export function BookingFinalizeStep(props: BookingFinalizeStepProps) {
       </div>
 
       {photoPreviewUrl ? (
-        <div className="rounded-2xl border border-line bg-bg p-5">
+        <div className="rounded-[28px] border border-line bg-bg p-5">
           <p className="mb-2 font-body text-sm font-bold uppercase text-i3">Job Photo</p>
           <img src={photoPreviewUrl} alt="" className="h-40 w-full rounded-xl border border-line object-cover" />
         </div>
@@ -164,7 +164,7 @@ export function BookingFinalizeStep(props: BookingFinalizeStepProps) {
           type="button"
           disabled={submitting}
           onClick={onConfirm}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-a50 py-3.5 font-body text-base font-bold text-wh shadow-[0_10px_34px_-6px_rgba(255,95,31,0.55)] hover:bg-a60 disabled:bg-i3 disabled:opacity-55 min-h-[52px]"
+          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-a50 py-3.5 font-body text-base font-bold text-wh shadow-apoy hover:bg-a60 disabled:bg-i3 disabled:opacity-55"
         >
           {submitting ? <Loader2 className="size-5 animate-spin" /> : <CheckCircle2 className="size-5" />}
           Send request to worker · {formatPHP(estimatedTotal)}

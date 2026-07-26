@@ -1,26 +1,33 @@
-import { type FC, useState, useCallback, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+/**
+ * PasabogBroadcast — Emergency Help nearby worker alert
+ * Presence: trust (Dagat-tinted SOS surface). One Apoy CTA when form is valid.
+ */
+
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Radio,
-  MapPin,
+  Activity,
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
   Clock,
   DollarSign,
-  Users,
-  Send,
-  Zap,
-  CheckCircle2,
-  ArrowLeft,
-  AlertCircle,
-  Activity,
-  ChevronDown,
-  Wrench,
   Loader,
+  MapPin,
+  Radio,
+  Send,
+  Users,
+  X,
+  Zap,
 } from 'lucide-react';
+import { type FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
+import type { TranslationKey } from '../../locales/translations';
+import type { PlaceSuggestion } from '../../lib/phLocationSearch';
+import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
 import { cn, formatPHP } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
 import { LocationMapPreview } from '../ui/LocationMapPreview';
-import type { PlaceSuggestion } from '../../lib/phLocationSearch';
-import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
+import { LogoBadge } from '../ui/Logo';
 
 interface PasabogBroadcastProps {
   currentUser: UserProfile;
@@ -28,65 +35,36 @@ interface PasabogBroadcastProps {
   onBroadcastComplete?: (broadcastId: string) => void;
 }
 
+type Urgency = 'normal' | 'urgent' | 'emergency';
+
 interface BroadcastConfig {
-  radius: number; // in km
+  radius: number;
   description: string;
-  urgency: 'normal' | 'urgent' | 'emergency';
+  urgency: Urgency;
   budget: number;
-  duration: string;
   requiredSkills: string[];
   location: string;
   mapLat: number;
   mapLng: number;
 }
 
-const SKILL_OPTIONS = [
-  'Plumbing',
-  'Electrical',
-  'Carpentry',
-  'Cleaning',
-  'Aircon Tech',
-  'Appliance Repair',
-  'Pest Control',
-  'Masonry',
-  'General Helper',
-];
-
-const URGENCY_CONFIG = {
-  normal: {
-    label: 'Normal',
-    desc: 'Pag may time',
-    icon: Clock,
-    colorClass: 'text-i1',
-    bgClass: 'bg-bg border-line hover:border-d30',
-    activeClass: 'bg-wh border-d60 ring-1 ring-d60',
-    iconColor: 'text-d60',
-  },
-  urgent: {
-    label: 'Urgent',
-    desc: 'Kailangan ngayon',
-    icon: Zap,
-    colorClass: 'text-a50',
-    bgClass: 'bg-bg border-line hover:border-a30',
-    activeClass: 'bg-a50/10 border-a50 ring-1 ring-a50',
-    iconColor: 'text-a50',
-  },
-  emergency: {
-    label: 'Emergency',
-    desc: 'ASAP / Critical',
-    icon: AlertCircle,
-    colorClass: 'text-neg',
-    bgClass: 'bg-bg border-line hover:border-neg/40',
-    activeClass: 'bg-neg/10 border-neg ring-1 ring-neg',
-    iconColor: 'text-neg',
-  },
-};
+const SKILL_KEYS = [
+  'pasabog.skill.plumbing',
+  'pasabog.skill.electrical',
+  'pasabog.skill.carpentry',
+  'pasabog.skill.cleaning',
+  'pasabog.skill.aircon',
+  'pasabog.skill.appliance',
+  'pasabog.skill.pest',
+  'pasabog.skill.masonry',
+  'pasabog.skill.helper',
+] as const satisfies readonly TranslationKey[];
 
 const RADIUS_OPTIONS = [
-  { value: 1, label: '1 km', workers: '~5-10 workers', iconSize: 16 },
-  { value: 3, label: '3 km', workers: '~15-25 workers', iconSize: 20 },
-  { value: 5, label: '5 km', workers: '~30-50 workers', iconSize: 24 },
-  { value: 10, label: '10 km', workers: '~80+ workers', iconSize: 28 },
+  { value: 1, label: '1 km', workerEstimate: 8 },
+  { value: 3, label: '3 km', workerEstimate: 20 },
+  { value: 5, label: '5 km', workerEstimate: 40 },
+  { value: 10, label: '10 km', workerEstimate: 80 },
 ];
 
 export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
@@ -94,15 +72,15 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
   onClose,
   onBroadcastComplete,
 }) => {
+  const { t } = useTranslation();
   const [phase, setPhase] = useState<'config' | 'broadcasting' | 'complete'>('config');
   const [config, setConfig] = useState<BroadcastConfig>({
     radius: 3,
     description: '',
-    urgency: 'urgent',
-    budget: 500,
-    duration: '2 hours',
+    urgency: 'emergency',
+    budget: 700,
     requiredSkills: [],
-    location: currentUser?.location?.city || '',
+    location: currentUser?.location?.city || currentUser?.location?.address || '',
     mapLat: currentUser?.location?.lat ?? 10.3157,
     mapLng: currentUser?.location?.lng ?? 123.8854,
   });
@@ -115,6 +93,40 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
   const [locationFieldFocused, setLocationFieldFocused] = useState(false);
   const [reverseGeocodeBusy, setReverseGeocodeBusy] = useState(false);
 
+  const urgencyOptions = useMemo(
+    () =>
+      [
+        {
+          key: 'normal' as const,
+          label: t('pasabog.urgency.normal'),
+          desc: t('pasabog.urgency.normalDesc'),
+          icon: Clock,
+          idle: 'bg-wh border-line text-i0 hover:border-d30',
+          active: 'bg-d5 border-d60 ring-2 ring-d60/30 text-d80',
+          iconWrap: 'bg-d10 text-d60',
+        },
+        {
+          key: 'urgent' as const,
+          label: t('pasabog.urgency.urgent'),
+          desc: t('pasabog.urgency.urgentDesc'),
+          icon: Zap,
+          idle: 'bg-wh border-line text-i0 hover:border-a30',
+          active: 'bg-a10 border-a50 ring-2 ring-a50/30 text-a60',
+          iconWrap: 'bg-a10 text-a50',
+        },
+        {
+          key: 'emergency' as const,
+          label: t('pasabog.urgency.emergency'),
+          desc: t('pasabog.urgency.emergencyDesc'),
+          icon: AlertCircle,
+          idle: 'bg-wh border-line text-i0 hover:border-neg/40',
+          active: 'bg-neg-bg border-neg ring-2 ring-neg/25 text-neg',
+          iconWrap: 'bg-neg-bg text-neg',
+        },
+      ] as const,
+    [t],
+  );
+
   useEffect(() => {
     const q = config.location.trim();
     if (!locationFieldFocused || q.length < 2) {
@@ -124,8 +136,7 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
     const id = window.setTimeout(async () => {
       setLocationSuggestBusy(true);
       try {
-        const rows = await searchPhilippinePlaces(q);
-        setLocationSuggestions(rows);
+        setLocationSuggestions(await searchPhilippinePlaces(q));
       } catch {
         setLocationSuggestions([]);
       } finally {
@@ -156,12 +167,34 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
         setConfig((prev) => ({ ...prev, mapLat: lat, mapLng: lng, location: label }));
       }
     } catch {
+      /* keep pin; address optional until reverse succeeds */
     } finally {
       setReverseGeocodeBusy(false);
     }
   };
 
+  const addSkill = (skill: string) => {
+    const val = skill.trim();
+    if (!val || config.requiredSkills.length >= 3 || config.requiredSkills.includes(val)) return;
+    setConfig((prev) => ({ ...prev, requiredSkills: [...prev.requiredSkills, val] }));
+    setSkillInput('');
+  };
+
+  const canBroadcast =
+    config.requiredSkills.length > 0 &&
+    config.location.trim().length > 0 &&
+    config.description.trim().length >= 8;
+
+  const ctaHint = !config.requiredSkills.length
+    ? t('pasabog.ctaNeedSkills')
+    : !config.location.trim()
+      ? t('pasabog.ctaNeedLocation')
+      : config.description.trim().length < 8
+        ? t('pasabog.ctaNeedDetails')
+        : null;
+
   const handleBroadcast = useCallback(() => {
+    if (!canBroadcast) return;
     setPhase('broadcasting');
 
     let responses = 0;
@@ -174,19 +207,12 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
         setTimeout(() => {
           setPhase('complete');
           setTimeout(() => {
-            onBroadcastComplete?.('broadcast_' + Date.now());
+            onBroadcastComplete?.(`broadcast_${Date.now()}`);
           }, 3500);
         }, 1000);
       }
     }, 450);
-  }, [estimatedWorkers, onBroadcastComplete]);
-
-  // Dynamic header color based on urgency
-  const getHeaderColor = () => {
-    if (config.urgency === 'emergency') return 'bg-neg text-wh';
-    if (config.urgency === 'urgent') return 'bg-a50 text-wh';
-    return 'bg-wh border-b border-line text-i0';
-  };
+  }, [canBroadcast, estimatedWorkers, onBroadcastComplete]);
 
   return (
     <motion.div
@@ -194,94 +220,120 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
       animate={{ y: 0 }}
       exit={{ y: '100%' }}
       transition={{ type: 'spring', stiffness: 350, damping: 35 }}
-      className="fixed inset-0 bg-bg z-50 flex flex-col"
+      data-presence="trust"
+      className="fixed inset-0 z-50 flex flex-col bg-d5 font-body text-i0"
     >
-      {/* Header */}
-      <div className={cn("flex-shrink-0 flex items-center justify-between px-4 py-4 transition-colors duration-300", getHeaderColor())}>
+      {/* Dark brand header — force light ink so presence tokens cannot wash out titles */}
+      <header className="flex flex-shrink-0 items-center gap-3 border-b border-wh/15 bg-d90 px-4 pb-3.5 pt-safe">
         <button
+          type="button"
           onClick={onClose}
-          className={cn(
-            "w-10 h-10 rounded-full flex items-center justify-center transition-colors",
-            config.urgency === 'normal' ? 'bg-bg hover:bg-d5 text-i0' : 'bg-wh/20 hover:bg-wh/30 text-wh'
-          )}
+          aria-label={t('pasabog.close')}
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-wh/20 bg-wh/15 text-wh transition-colors hover:bg-wh/25"
         >
-          <ArrowLeft size={20} />
+          <ArrowLeft size={20} strokeWidth={2.2} />
         </button>
-        <div className="flex flex-col items-center">
-          <h1 className="font-brand font-bold text-lg leading-tight flex items-center gap-2">
-            Pasabog Broadcast <Activity className="w-4 h-4 animate-pulse" />
+
+        <LogoBadge size={32} variant="white" className="flex-shrink-0" />
+
+        <div className="min-w-0 flex-1">
+          <h1 className="flex items-center gap-2 font-brand text-lg font-bold leading-tight text-wh">
+            <span className="truncate">{t('pasabog.title')}</span>
+            <Activity className="h-4 w-4 flex-shrink-0 text-a40" aria-hidden />
           </h1>
-          <p className={cn("font-body text-xs", config.urgency === 'normal' ? 'text-i2' : 'text-wh/80')}>
-            Nearby SOS Alert
-          </p>
+          <p className="truncate font-body text-xs font-medium text-wh/70">{t('pasabog.subtitle')}</p>
         </div>
-        <div className="w-10" /> {/* Spacer */}
-      </div>
+
+        {config.urgency === 'emergency' ? (
+          <span className="flex-shrink-0 rounded-full bg-neg px-2.5 py-1 font-body text-[10px] font-bold uppercase tracking-wide text-wh">
+            {t('pasabog.badge')}
+          </span>
+        ) : null}
+      </header>
 
       <div className="flex-1 overflow-y-auto">
         <AnimatePresence mode="wait">
           {phase === 'config' && (
-            <motion.div 
+            <motion.div
               key="config"
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="p-5 space-y-8 pb-32"
+              exit={{ opacity: 0, y: -12 }}
+              className="space-y-6 p-5 pb-36"
             >
-              {/* Urgency Level */}
-              <div className="space-y-3">
-                <label className="font-brand font-bold text-i0 text-base flex items-center gap-2">
-                  <Zap className="w-5 h-5 text-d60" />
-                  Urgency Level
+              {/* Urgency */}
+              <section className="space-y-3">
+                <label className="flex items-center gap-2 font-brand text-base font-bold text-i0">
+                  <Zap className="h-5 w-5 text-d60" aria-hidden />
+                  {t('pasabog.urgency')}
                 </label>
-                <div className="grid grid-cols-3 gap-3">
-                  {(Object.keys(URGENCY_CONFIG) as Array<keyof typeof URGENCY_CONFIG>).map((key) => {
-                    const urg = URGENCY_CONFIG[key];
+                <div className="grid grid-cols-3 gap-2.5">
+                  {urgencyOptions.map((urg) => {
                     const Icon = urg.icon;
-                    const isActive = config.urgency === key;
+                    const isActive = config.urgency === urg.key;
                     return (
                       <button
-                        key={key}
-                        onClick={() => setConfig({ ...config, urgency: key })}
+                        key={urg.key}
+                        type="button"
+                        onClick={() => setConfig({ ...config, urgency: urg.key })}
                         className={cn(
-                          'p-3 rounded-2xl border-2 transition-all text-center flex flex-col items-center gap-2',
-                          isActive ? urg.activeClass : urg.bgClass
+                          'flex min-h-11 flex-col items-center gap-2 rounded-2xl border-2 p-3 text-center transition-all duration-150 active:scale-[0.98]',
+                          isActive ? urg.active : urg.idle,
                         )}
                       >
-                        <div className={cn("w-10 h-10 rounded-full flex items-center justify-center bg-wh shadow-sm", urg.iconColor)}>
-                          <Icon size={20} />
+                        <div
+                          className={cn(
+                            'flex h-10 w-10 items-center justify-center rounded-full',
+                            urg.iconWrap,
+                          )}
+                        >
+                          <Icon size={20} strokeWidth={2.2} />
                         </div>
                         <div>
-                          <p className={cn("font-brand font-bold text-sm leading-tight", isActive ? urg.colorClass : 'text-i1')}>{urg.label}</p>
-                          <p className="font-body text-[10px] text-i3 mt-0.5">{urg.desc}</p>
+                          <p className="font-brand text-sm font-bold leading-tight">{urg.label}</p>
+                          <p className="mt-0.5 font-body text-[10px] leading-snug text-i2">
+                            {urg.desc}
+                          </p>
                         </div>
                       </button>
                     );
                   })}
                 </div>
-              </div>
+              </section>
 
-              {/* Job Details */}
-              <div className="space-y-4 bg-wh p-5 rounded-3xl border border-line shadow-sm">
+              {/* Skills + location + details */}
+              <section className="space-y-5 rounded-[28px] border border-line bg-wh p-5 shadow-sm">
                 <div>
-                  <label className="font-brand font-bold text-i0 text-sm mb-2 block">Anong kailangan mo? (Pumili ng hanggang 3)</label>
-                  
-                  {config.requiredSkills.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mb-3">
-                      {config.requiredSkills.map(skill => (
-                        <span key={skill} className="px-3 py-1.5 bg-d60 text-white rounded-full text-sm font-body flex items-center gap-1 shadow-sm">
+                  <div className="mb-1 flex items-baseline justify-between gap-2">
+                    <label className="font-brand text-sm font-bold text-i0">{t('pasabog.skills')}</label>
+                    <span className="font-body text-xs text-i2">{t('pasabog.skillsHint')}</span>
+                  </div>
+
+                  {config.requiredSkills.length > 0 ? (
+                    <div className="mb-3 flex flex-wrap gap-2">
+                      {config.requiredSkills.map((skill) => (
+                        <span
+                          key={skill}
+                          className="inline-flex min-h-11 items-center gap-1 rounded-full bg-d60 px-3 py-1.5 font-body text-sm font-semibold text-wh"
+                        >
                           {skill}
-                          <button 
-                            type="button" 
-                            onClick={() => setConfig({...config, requiredSkills: config.requiredSkills.filter(s => s !== skill)})}
-                            className="ml-1 hover:text-white/80 transition-colors"
+                          <button
+                            type="button"
+                            aria-label={`${t('common.cancel')}: ${skill}`}
+                            onClick={() =>
+                              setConfig({
+                                ...config,
+                                requiredSkills: config.requiredSkills.filter((s) => s !== skill),
+                              })
+                            }
+                            className="ml-0.5 flex h-8 w-8 items-center justify-center rounded-full hover:bg-wh/15"
                           >
-                            &times;
+                            <X className="h-3.5 w-3.5" />
                           </button>
                         </span>
                       ))}
                     </div>
-                  )}
+                  ) : null}
 
                   <input
                     type="text"
@@ -290,35 +342,42 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ',') {
                         e.preventDefault();
-                        const val = skillInput.replace(',', '').trim();
-                        if (val && config.requiredSkills.length < 3 && !config.requiredSkills.includes(val)) {
-                          setConfig({...config, requiredSkills: [...config.requiredSkills, val]});
-                          setSkillInput('');
-                        }
+                        addSkill(skillInput.replace(',', ''));
                       }
                     }}
-                    placeholder={config.requiredSkills.length >= 3 ? "Maximum of 3 skills reached" : "I-type at i-press ang Enter..."}
+                    placeholder={
+                      config.requiredSkills.length >= 3
+                        ? t('pasabog.skillsMax')
+                        : t('pasabog.skillsPlaceholder')
+                    }
                     disabled={config.requiredSkills.length >= 3}
-                    className="w-full px-4 py-3 rounded-xl bg-bg border border-line text-i0 placeholder-i3 font-body focus:outline-none focus:border-d60 focus:ring-1 focus:ring-d60 transition-all disabled:opacity-50"
+                    className="w-full rounded-xl border-2 border-line bg-bg px-4 py-3 font-body text-base text-i0 placeholder:text-i3 transition-all focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 disabled:opacity-50"
                   />
-                  
-                  {config.requiredSkills.length < 3 && skillInput.length === 0 && (
-                    <div className="flex flex-wrap gap-2 mt-3">
-                      {SKILL_OPTIONS.filter(s => !config.requiredSkills.includes(s)).map((skill) => (
-                        <button
-                          key={skill}
-                          type="button"
-                          onClick={() => setConfig({ ...config, requiredSkills: [...config.requiredSkills, skill] })}
-                          className="px-3 py-1.5 bg-d5 hover:bg-d10 text-d60 border border-d30 rounded-full text-xs font-body transition-colors"
-                        >
-                          + {skill}
-                        </button>
-                      ))}
+
+                  {config.requiredSkills.length < 3 && skillInput.length === 0 ? (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {SKILL_KEYS.map((key) => {
+                        const label = t(key);
+                        if (config.requiredSkills.includes(label)) return null;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => addSkill(label)}
+                            className="min-h-11 rounded-full border border-d30 bg-d5 px-3 py-1.5 font-body text-xs font-semibold text-d60 transition-colors hover:bg-d10"
+                          >
+                            + {label}
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
+                  ) : null}
                 </div>
+
                 <div>
-                  <label className="font-brand font-bold text-i0 text-sm mb-2 block">Saan Gagawin?</label>
+                  <label className="mb-2 block font-brand text-sm font-bold text-i0">
+                    {t('pasabog.location')}
+                  </label>
                   <div className="relative">
                     <input
                       type="text"
@@ -327,18 +386,18 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
                       onChange={(e) => setConfig({ ...config, location: e.target.value })}
                       onFocus={() => setLocationFieldFocused(true)}
                       onBlur={() => window.setTimeout(() => setLocationFieldFocused(false), 200)}
-                      placeholder="Hal. Barangay Lahug, Cebu City"
-                      className="w-full pl-10 pr-4 py-3 rounded-xl bg-bg border border-line text-i0 placeholder-i3 font-body focus:outline-none focus:border-d60 focus:ring-1 focus:ring-d60 transition-all"
+                      placeholder={t('pasabog.locationPlaceholder')}
+                      className="w-full rounded-xl border-2 border-line bg-bg py-3 pl-10 pr-4 font-body text-base text-i0 placeholder:text-i3 transition-all focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
                     />
-                    <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 text-i2 w-4 h-4 pointer-events-none" />
-                    
-                    {/* Location Autocomplete Suggestions */}
-                    {(locationSuggestBusy || locationSuggestions.length > 0) && locationFieldFocused && (
-                      <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-48 overflow-auto rounded-xl border border-line bg-white shadow-xl">
+                    <MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-i2" />
+
+                    {(locationSuggestBusy || locationSuggestions.length > 0) &&
+                    locationFieldFocused ? (
+                      <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-48 overflow-auto rounded-[20px] border border-line bg-wh shadow-toast">
                         {locationSuggestBusy ? (
                           <div className="flex items-center gap-2 px-3 py-3 font-body text-sm text-i2">
                             <Loader className="h-4 w-4 animate-spin text-d60" />
-                            Hinahanap...
+                            {t('pasabog.locationSearching')}
                           </div>
                         ) : (
                           <ul className="py-1">
@@ -346,7 +405,7 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
                               <li key={`${s.lat},${s.lng}-${s.label}`}>
                                 <button
                                   type="button"
-                                  className="w-full px-4 py-2.5 text-left font-body text-sm text-i0 hover:bg-d5 transition-colors"
+                                  className="w-full px-4 py-2.5 text-left font-body text-sm text-i0 transition-colors hover:bg-d5"
                                   onMouseDown={(e) => e.preventDefault()}
                                   onClick={() => applyPlaceSuggestion(s)}
                                 >
@@ -357,17 +416,16 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
                           </ul>
                         )}
                       </div>
-                    )}
+                    ) : null}
                   </div>
-                  
-                  {/* Map Preview */}
-                  <div className="mt-3 relative rounded-xl overflow-hidden border border-line">
-                    {reverseGeocodeBusy && (
-                      <div className="absolute top-2 left-2 z-10 bg-wh/90 backdrop-blur-sm px-3 py-1.5 rounded-full shadow-sm flex items-center gap-2 font-body text-xs text-i0 border border-line">
+
+                  <div className="relative mt-3 overflow-hidden rounded-[20px] border border-line">
+                    {reverseGeocodeBusy ? (
+                      <div className="absolute left-2 top-2 z-10 flex items-center gap-2 rounded-full border border-line bg-wh px-3 py-1.5 font-body text-xs text-i0 shadow-sm">
                         <Loader className="h-3 w-3 animate-spin text-d60" />
-                        Kinukuha ang address...
+                        {t('pasabog.locationResolving')}
                       </div>
-                    )}
+                    ) : null}
                     <LocationMapPreview
                       lat={config.mapLat}
                       lng={config.mapLng}
@@ -375,24 +433,31 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
                       onPositionChange={(lat, lng) => void handleMapPositionChange(lat, lng)}
                     />
                   </div>
+                  <p className="mt-2 font-body text-xs leading-relaxed text-i2">{t('pasabog.mapHint')}</p>
                 </div>
+
                 <div>
-                  <label className="font-brand font-bold text-i0 text-sm mb-2 block">Detalye (Optional)</label>
+                  <div className="mb-2 flex items-baseline justify-between gap-2">
+                    <label className="font-brand text-sm font-bold text-i0">{t('pasabog.details')}</label>
+                    <span className="font-body text-xs font-semibold text-neg">
+                      {t('pasabog.detailsRequired')}
+                    </span>
+                  </div>
                   <textarea
                     value={config.description}
                     onChange={(e) => setConfig({ ...config, description: e.target.value })}
-                    placeholder="Sabihin ang sitwasyon para handa ang pupunta..."
+                    placeholder={t('pasabog.detailsPlaceholder')}
                     rows={3}
-                    className="w-full px-4 py-3 rounded-xl bg-bg border border-line text-i0 placeholder-i3 font-body resize-none focus:outline-none focus:border-d60 focus:ring-1 focus:ring-d60 transition-all"
+                    className="w-full resize-none rounded-xl border-2 border-line bg-bg px-4 py-3 font-body text-base text-i0 placeholder:text-i3 transition-all focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
                   />
                 </div>
-              </div>
+              </section>
 
               {/* Radius */}
-              <div className="space-y-3">
-                <label className="font-brand font-bold text-i0 text-base flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-d60" />
-                  Lawak ng Broadcast (Radius)
+              <section className="space-y-3">
+                <label className="flex items-center gap-2 font-brand text-base font-bold text-i0">
+                  <MapPin className="h-5 w-5 text-d60" aria-hidden />
+                  {t('pasabog.radius')}
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   {RADIUS_OPTIONS.map((option) => {
@@ -400,136 +465,154 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
                     return (
                       <button
                         key={option.value}
+                        type="button"
                         onClick={() => {
                           setConfig({ ...config, radius: option.value });
-                          setEstimatedWorkers(parseInt(option.workers.match(/\d+/)?.[0] || '30'));
+                          setEstimatedWorkers(option.workerEstimate);
                         }}
                         className={cn(
-                          'p-4 rounded-2xl border-2 transition-all flex items-center justify-between',
+                          'flex min-h-11 items-center justify-between rounded-2xl border-2 p-4 transition-all duration-150 active:scale-[0.98]',
                           isActive
-                            ? 'bg-d60/5 border-d60 ring-1 ring-d60'
-                            : 'bg-wh border-line hover:border-d30'
+                            ? 'border-d60 bg-d5 ring-2 ring-d60/25'
+                            : 'border-line bg-wh hover:border-d30',
                         )}
                       >
                         <div className="flex flex-col items-start">
-                          <span className={cn("font-brand font-bold text-lg", isActive ? 'text-d60' : 'text-i0')}>
+                          <span
+                            className={cn(
+                              'font-brand text-lg font-bold',
+                              isActive ? 'text-d60' : 'text-i0',
+                            )}
+                          >
                             {option.label}
                           </span>
-                          <span className="font-body text-xs text-i2">{option.workers}</span>
+                          <span className="font-body text-xs text-i2">
+                            {t('pasabog.radiusWorkers', { count: option.workerEstimate })}
+                          </span>
                         </div>
-                        <Radio size={option.iconSize} className={isActive ? 'text-d60' : 'text-i3'} />
+                        <Radio size={20} className={isActive ? 'text-d60' : 'text-i3'} />
                       </button>
                     );
                   })}
                 </div>
-              </div>
+              </section>
 
               {/* Budget */}
-              <div className="space-y-3 bg-wh p-5 rounded-3xl border border-line shadow-sm">
-                <label className="font-brand font-bold text-i0 text-sm flex items-center gap-2">
-                  <DollarSign className="w-4 h-4 text-d60" />
-                  Budget Limit
+              <section className="space-y-3 rounded-[28px] border border-line bg-wh p-5 shadow-sm">
+                <label className="flex items-center gap-2 font-brand text-sm font-bold text-i0">
+                  <DollarSign className="h-4 w-4 text-d60" aria-hidden />
+                  {t('pasabog.budget')}
                 </label>
                 <div className="flex items-center gap-4">
                   <input
                     type="range"
-                    min="100"
-                    max="5000"
-                    step="50"
+                    min={200}
+                    max={5000}
+                    step={50}
                     value={config.budget}
-                    onChange={(e) => setConfig({ ...config, budget: parseInt(e.target.value) })}
-                    className="flex-1 accent-d60"
+                    onChange={(e) => setConfig({ ...config, budget: parseInt(e.target.value, 10) })}
+                    className="min-h-11 flex-1 accent-d60"
+                    aria-label={t('pasabog.budget')}
                   />
-                  <div className="font-brand font-extrabold text-i0 text-xl bg-bg px-4 py-2 rounded-xl min-w-[120px] text-center border border-line">
+                  <div className="min-w-[120px] rounded-xl border border-line bg-bg px-4 py-2 text-center font-brand text-xl font-extrabold text-i0">
                     {formatPHP(config.budget)}
                   </div>
                 </div>
-                <p className="font-body text-[11px] text-i2 text-center mt-2">
-                  Mas mataas na budget, mas mabilis ang response rate.
-                </p>
-              </div>
+                <p className="text-center font-body text-[11px] text-i2">{t('pasabog.budgetHint')}</p>
+              </section>
             </motion.div>
           )}
 
           {phase === 'broadcasting' && (
-            <motion.div 
+            <motion.div
               key="broadcasting"
-              initial={{ opacity: 0, scale: 0.95 }}
+              initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="flex flex-col items-center justify-center h-full min-h-[60vh] px-6"
+              className="flex min-h-[60vh] flex-col items-center justify-center px-6"
             >
-              {/* Radar Animation */}
-              <div className="relative w-48 h-48 mb-8 flex items-center justify-center">
+              <div className="relative mb-8 flex h-48 w-48 items-center justify-center">
                 <motion.div
                   animate={{ scale: [1, 2.5], opacity: [0.8, 0] }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "easeOut" }}
-                  className={cn("absolute inset-0 rounded-full", 
-                    config.urgency === 'emergency' ? 'bg-neg' : 
-                    config.urgency === 'urgent' ? 'bg-a50' : 'bg-d60'
+                  transition={{ duration: 2, repeat: Infinity, ease: 'easeOut' }}
+                  className={cn(
+                    'absolute inset-0 rounded-full',
+                    config.urgency === 'emergency'
+                      ? 'bg-neg'
+                      : config.urgency === 'urgent'
+                        ? 'bg-a50'
+                        : 'bg-d60',
                   )}
                 />
                 <motion.div
                   animate={{ scale: [1, 1.8], opacity: [0.8, 0] }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "easeOut", delay: 0.5 }}
-                  className={cn("absolute inset-0 rounded-full", 
-                    config.urgency === 'emergency' ? 'bg-neg' : 
-                    config.urgency === 'urgent' ? 'bg-a50' : 'bg-d60'
+                  transition={{ duration: 2, repeat: Infinity, ease: 'easeOut', delay: 0.5 }}
+                  className={cn(
+                    'absolute inset-0 rounded-full',
+                    config.urgency === 'emergency'
+                      ? 'bg-neg'
+                      : config.urgency === 'urgent'
+                        ? 'bg-a50'
+                        : 'bg-d60',
                   )}
                 />
-                <div className={cn("relative z-10 w-20 h-20 rounded-full flex items-center justify-center shadow-2xl",
-                   config.urgency === 'emergency' ? 'bg-neg text-wh' : 
-                   config.urgency === 'urgent' ? 'bg-a50 text-wh' : 'bg-d60 text-wh'
-                )}>
+                <div
+                  className={cn(
+                    'relative z-10 flex h-20 w-20 items-center justify-center rounded-full text-wh shadow-apoy',
+                    config.urgency === 'emergency'
+                      ? 'bg-neg'
+                      : config.urgency === 'urgent'
+                        ? 'bg-a50'
+                        : 'bg-d60',
+                  )}
+                >
                   <Radio size={36} className="animate-pulse" />
                 </div>
               </div>
 
-              <h2 className="font-brand font-extrabold text-i0 text-3xl mb-3 text-center">Naghahanap...</h2>
-              <p className="font-body text-i1 text-base text-center max-w-[280px] mb-8">
-                Pinapadala ang alert sa mga workers sa loob ng {config.radius}km radius.
+              <h2 className="mb-3 text-center font-brand text-3xl font-extrabold text-i0">
+                {t('pasabog.searching')}
+              </h2>
+              <p className="mb-8 max-w-[280px] text-center font-body text-base text-i2">
+                {t('pasabog.searchingDesc', { radius: config.radius })}
               </p>
 
-              <div className="bg-wh rounded-2xl p-6 w-full shadow-lg border border-line flex flex-col items-center">
-                <div className="flex items-center gap-3 mb-2">
+              <div className="flex w-full flex-col items-center rounded-[28px] border border-line bg-wh p-6 shadow-sm">
+                <div className="mb-2 flex items-center gap-3">
                   <Users size={28} className="text-d60" />
-                  <span className="font-brand font-bold text-i0 text-4xl">
-                    {responsesReceived}
-                  </span>
+                  <span className="font-brand text-4xl font-bold text-i0">{responsesReceived}</span>
                 </div>
-                <p className="font-body text-i2 text-sm font-semibold uppercase tracking-wider">
-                  Workers Notified
+                <p className="font-body text-sm font-semibold uppercase tracking-wider text-i2">
+                  {t('pasabog.workersNotified')}
                 </p>
               </div>
             </motion.div>
           )}
 
           {phase === 'complete' && (
-            <motion.div 
+            <motion.div
               key="complete"
-              initial={{ opacity: 0, scale: 0.9 }}
+              initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="flex flex-col items-center justify-center h-full min-h-[60vh] px-6 text-center"
+              className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center"
             >
               <motion.div
                 initial={{ scale: 0, rotate: -180 }}
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-                className="w-28 h-28 mx-auto mb-6 rounded-full bg-pos/15 flex items-center justify-center border-4 border-pos"
+                className="mx-auto mb-6 flex h-28 w-28 items-center justify-center rounded-full border-4 border-pos bg-pos-bg"
               >
                 <CheckCircle2 size={56} className="text-pos" strokeWidth={2.5} />
               </motion.div>
 
-              <h2 className="font-brand font-extrabold text-i0 text-3xl mb-3">Signal Sent!</h2>
-              <p className="font-body text-i1 text-base mb-8 max-w-[280px]">
-                Matagumpay na naipadala ang alert sa <strong className="text-i0">{responsesReceived} workers</strong> sa inyong lugar.
+              <h2 className="mb-3 font-brand text-3xl font-extrabold text-i0">{t('pasabog.sentTitle')}</h2>
+              <p className="mb-8 max-w-[300px] font-body text-base text-i2">
+                {t('pasabog.sentDesc', { count: responsesReceived })}
               </p>
 
-              <div className="bg-bg rounded-2xl p-5 border border-line w-full">
-                <div className="flex items-start gap-3 text-left">
-                  <Activity className="w-5 h-5 text-d60 flex-shrink-0 mt-0.5" />
-                  <p className="font-body text-sm text-i1 leading-relaxed">
-                    Hintayin ang response nila sa iyong <strong className="text-i0">Matches tab</strong>. Makakapag-chat sila sayo nang direkta kapag tinanggap nila ang job.
-                  </p>
+              <div className="w-full rounded-[28px] border border-d10 bg-wh p-5 text-left shadow-sm">
+                <div className="flex items-start gap-3">
+                  <Activity className="mt-0.5 h-5 w-5 flex-shrink-0 text-d60" />
+                  <p className="font-body text-sm leading-relaxed text-i1">{t('pasabog.sentNext')}</p>
                 </div>
               </div>
             </motion.div>
@@ -537,32 +620,34 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
         </AnimatePresence>
       </div>
 
-      {/* Fixed Bottom CTA for Config Phase */}
       <AnimatePresence>
-        {phase === 'config' && (
-          <motion.div 
+        {phase === 'config' ? (
+          <motion.div
             initial={{ y: 100 }}
             animate={{ y: 0 }}
             exit={{ y: 100 }}
-            className="p-5 bg-wh border-t border-line"
+            className="border-t border-line bg-wh p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
           >
+            {ctaHint ? (
+              <p className="mb-2 text-center font-body text-xs font-semibold text-i2">{ctaHint}</p>
+            ) : null}
             <motion.button
-              whileTap={{ scale: 0.98 }}
+              type="button"
+              whileTap={canBroadcast ? { scale: 0.97 } : undefined}
               onClick={handleBroadcast}
-              disabled={config.requiredSkills.length === 0 || !config.location}
+              disabled={!canBroadcast}
               className={cn(
-                'w-full py-4 rounded-2xl font-brand font-bold text-wh text-lg shadow-lg flex items-center justify-center gap-2 transition-all',
-                (config.requiredSkills.length === 0 || !config.location) ? 'bg-line text-i2 shadow-none cursor-not-allowed' :
-                config.urgency === 'emergency' ? 'bg-neg hover:bg-neg/90 shadow-neg/30' :
-                config.urgency === 'urgent' ? 'bg-a50 hover:bg-a60 shadow-a50/30' :
-                'bg-d60 hover:bg-d70 shadow-d60/30'
+                'flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 font-body text-lg font-bold transition-all duration-150',
+                canBroadcast
+                  ? 'border-a50 bg-a50 text-wh shadow-apoy hover:border-a60 hover:bg-a60'
+                  : 'cursor-not-allowed border-line bg-bg text-i3',
               )}
             >
               <Send size={20} strokeWidth={2.5} />
-              I-Broadcast na
+              {t('pasabog.cta')}
             </motion.button>
           </motion.div>
-        )}
+        ) : null}
       </AnimatePresence>
     </motion.div>
   );

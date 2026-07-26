@@ -7,6 +7,7 @@ import { ArrowLeft, Briefcase, CalendarDays, ChevronRight, Loader2, Star } from 
 import React, { useEffect, useMemo, useState } from 'react';
 import type { BookingPublicSnapshot } from '../../lib/bookingPublicSnapshot';
 import { formatPHP } from '../../lib/utils';
+import { LogoBadge } from '../ui/Logo';
 
 type PublicBookingBucket = 'scheduled' | 'ongoing' | 'done';
 
@@ -56,7 +57,7 @@ function previewDateLine(s: BookingPublicSnapshot): string {
 function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onBack: () => void }) {
   const sp = statusPresentation(s);
   return (
-    <div className="flex min-h-[50vh] flex-col">
+    <div data-presence="operational" className="flex min-h-[50vh] flex-col font-body">
       <div className="sticky top-0 z-[1] flex items-center gap-2 border-b border-line bg-wh py-3 pl-2 pr-2">
         <button
           type="button"
@@ -66,6 +67,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
         >
           <ArrowLeft className="size-6" aria-hidden />
         </button>
+        <LogoBadge size={28} />
         <div className="min-w-0 flex-1">
           <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
             Profile · Bookings · Details
@@ -77,7 +79,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
       </div>
 
       <div className="flex-1 space-y-5 px-1 py-6">
-        <div className="rounded-3xl border-2 border-line bg-wh p-5 shadow-sm">
+        <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`rounded-full border px-3 py-1.5 font-body text-sm font-bold uppercase tracking-wide ${sp.pill}`}
@@ -99,7 +101,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
           </p>
         </div>
 
-        <div className="rounded-3xl border-2 border-line bg-wh p-5 shadow-sm">
+        <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
           <h4 className="font-brand text-xl font-bold text-i0">Schedule</h4>
           <div className="mt-4 flex gap-3 font-body text-base text-i1">
             <CalendarDays className="mt-0.5 size-5 shrink-0 text-d60" aria-hidden />
@@ -116,7 +118,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
         </div>
 
         {s.bookingStatus === 'completed' && s.completionRating != null ? (
-          <div className="rounded-3xl border-2 border-pos bg-pos-bg/80 p-5">
+          <div className="rounded-[28px] border border-pos bg-pos-bg/80 p-5">
             <p className="font-brand text-sm font-bold uppercase tracking-wide text-pos">
               Employer rating · public
             </p>
@@ -125,7 +127,7 @@ function PublicBookingDetailPanel({ s, onBack }: { s: BookingPublicSnapshot; onB
                 {Array.from({ length: 5 }, (_, i) => (
                   <Star
                     key={i}
-                    className={`size-7 ${i < s.completionRating! ? 'fill-g50 text-g50' : 'fill-transparent text-i4'}`}
+                    className={`size-7 ${i < s.completionRating! ? 'fill-g50 text-g50' : 'fill-transparent text-i3'}`}
                   />
                 ))}
               </div>
@@ -214,7 +216,7 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
 
   if (loading) {
     return (
-      <div className="flex justify-center py-16">
+      <div data-presence="operational" className="flex justify-center py-16 font-body">
         <Loader2 className="size-10 animate-spin text-d60" aria-hidden />
       </div>
     );
@@ -225,16 +227,24 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
   }
 
   return (
-    <div className="pb-10">
+    <div data-presence="operational" className="pb-10 font-body">
       {!visitorUpworkStyle ? (
-        <div className="mb-5 rounded-[14px] border-l-4 border-d60 bg-d5 px-4 py-3 shadow-sm">
-          <p className="font-brand text-base font-semibold text-d60">Work History on HireHero</p>
+        <div className="mb-5 rounded-[28px] border border-line border-l-4 border-l-d60 bg-d5 px-4 py-3 shadow-sm">
+          <div className="flex items-center gap-2">
+            <LogoBadge size={24} />
+            <p className="font-brand text-base font-semibold text-d60">Work History on HireHero</p>
+          </div>
           <p className="mt-1 font-body text-sm leading-relaxed text-i2">
             Bookings accepted by the worker that are <strong>scheduled</strong>, currently{' '}
             <strong>in progress</strong>, or <strong>completed</strong>.
           </p>
         </div>
-      ) : null}
+      ) : (
+        <div className="mb-4 flex items-center gap-2">
+          <LogoBadge size={24} />
+          <p className="font-brand text-sm font-bold text-i0">Work history</p>
+        </div>
+      )}
 
       <div className="scrollbar-hide mb-6 flex gap-2 overflow-x-auto pb-2">
         {filterChips.map((c) => {
@@ -269,7 +279,7 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
               <button
                 type="button"
                 onClick={() => setDetailId(s.bookingId)}
-                className="card-grab flex w-full min-h-[96px] items-stretch gap-4 rounded-[14px] border-2 border-line bg-wh p-5 text-left shadow-sm transition-colors hover:border-d60/40 active:border-d60 focus-visible:outline focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
+                className="card-grab flex w-full min-h-[96px] items-stretch gap-4 rounded-[28px] border border-line bg-wh p-5 text-left shadow-sm transition-colors hover:border-d60/40 active:border-d60 focus-visible:outline focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
               >
                 <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-d60/12 text-d70">
                   <Briefcase className="size-6" aria-hidden />
@@ -312,7 +322,7 @@ export const WorkerPublicBookingsTab: React.FC<WorkerPublicBookingsTabProps> = (
       </ul>
 
       {filteredRows.length === 0 ? (
-        <div className="mt-10 rounded-[14px] border-2 border-dashed border-line bg-bg px-6 py-12 text-center">
+        <div className="mt-10 rounded-[28px] border-2 border-dashed border-line bg-bg px-6 py-12 text-center">
           <Briefcase className="mx-auto size-14 text-i3 opacity-70" aria-hidden />
           <p className="mt-4 font-brand text-xl font-bold text-i0 leading-snug">
             {visitorUpworkStyle ? 'No active or completed work shown yet' : 'No public work history here yet'}

@@ -33,6 +33,7 @@ import { LocationMapPreview } from '../ui/LocationMapPreview';
 import type { AccountType, SkillRate, UserProfile } from '../../types/matching';
 import { cn } from '../../lib/utils';
 import { publishSharedSkillLabel } from '../../lib/sharedSkills';
+import { LogoBadge } from '../ui/Logo';
 
 interface ProfileSetupWizardProps {
   accountType: AccountType | 'both';
@@ -328,7 +329,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
     : PRESET_SKILLS;
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col">
+    <div data-presence="focused" className="min-h-screen bg-wh flex flex-col font-body">
       {/* ── Header progress bar ────────────────────────────────────── */}
       <div
         className="bg-wh border-b border-line px-5 py-4 flex-shrink-0"
@@ -339,7 +340,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
             <button
               type="button"
               onClick={handleBack}
-              className="w-9 h-9 rounded-full bg-bg border border-line flex items-center justify-center hover:bg-d5 transition-colors"
+              className="w-11 h-11 rounded-full bg-bg border border-line flex items-center justify-center hover:bg-d5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
               aria-label="Go back"
             >
               <ArrowLeft size={18} className="text-i0" />
@@ -348,13 +349,13 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
             <button
               type="button"
               onClick={onBackToRoleSelection}
-              className="w-9 h-9 rounded-full bg-bg border border-line flex items-center justify-center hover:bg-d5 transition-colors"
+              className="w-11 h-11 rounded-full bg-bg border border-line flex items-center justify-center hover:bg-d5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
               aria-label="Back to Role Selection"
             >
               <ArrowLeft size={18} className="text-i0" />
             </button>
           ) : (
-            <div className="w-9" />
+            <LogoBadge size={36} />
           )}
 
           <div className="flex items-center gap-2">
@@ -385,7 +386,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
             })}
           </div>
 
-          <div className="w-9" />
+          <LogoBadge size={32} className="opacity-0" />
         </div>
 
         {/* Progress bar */}
@@ -481,7 +482,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
           className={cn(
             'w-full flex items-center justify-center gap-2 rounded-2xl py-4 font-body font-bold text-base transition-all',
             canProceed() && !loading
-              ? 'bg-a50 text-wh shadow-[0_6px_20px_rgba(255,95,31,0.38)] active:scale-[0.98]'
+              ? 'bg-a50 text-wh shadow-apoy active:scale-[0.98] hover:bg-a60'
               : 'bg-line text-i3 cursor-not-allowed',
           )}
         >
@@ -508,7 +509,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
             type="button"
             onClick={() => void handleDefer()}
             disabled={deferLoading || loading}
-            className="w-full text-center font-body text-sm text-i2 hover:text-d60 transition-colors py-2 disabled:opacity-50"
+            className="min-h-11 w-full text-center font-body text-sm text-i2 hover:text-d60 transition-colors py-2 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
           >
             {deferLoading ? 'Opening...' : 'Skip for now — finish in profile later'}
           </button>
@@ -596,7 +597,7 @@ const IdentityStep: React.FC<{
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
-            className="absolute bottom-0 right-0 w-11 h-11 bg-a50 rounded-full flex items-center justify-center border-2 border-wh shadow-lg disabled:opacity-60 active:scale-95 transition-all"
+            className="absolute bottom-0 right-0 w-11 h-11 bg-d60 rounded-full flex items-center justify-center border-2 border-wh shadow-card disabled:opacity-60 active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
             aria-label="Pumili ng litrato"
           >
             {uploading ? (
@@ -756,7 +757,7 @@ const SkillsStep: React.FC<{
               <button
                 type="button"
                 onClick={() => toggleSkill(skill)}
-                className="hover:opacity-70 transition-opacity"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full hover:bg-d70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
                 aria-label={`Remove ${skill}`}
               >
                 <X className="w-3.5 h-3.5" strokeWidth={3} />
@@ -839,7 +840,7 @@ const SkillsStep: React.FC<{
                 type="button"
                 onClick={() => toggleSkill(skill)}
                 className={cn(
-                  'rounded-full border px-3 py-2 text-sm font-semibold transition-colors',
+                  'min-h-11 rounded-full border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60',
                   isSelected
                     ? 'border-d60 bg-d60 text-wh'
                     : 'border-line bg-wh text-i1 hover:border-d30 hover:bg-d5/60',
@@ -908,7 +909,7 @@ const SkillsStep: React.FC<{
                       e.stopPropagation();
                       toggleSkill(entry.name);
                     }}
-                    className="inline-flex h-7.5 w-7.5 items-center justify-center rounded-full border border-line text-i2 transition-colors hover:bg-wh"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line text-i2 transition-colors hover:bg-wh focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
                     aria-label={`Remove ${entry.name}`}
                   >
                     ×
@@ -953,7 +954,7 @@ const SkillsStep: React.FC<{
                               )
                             }
                             className={cn(
-                              'rounded-xl px-2 py-2 text-sm font-semibold transition-colors',
+                              'min-h-11 rounded-xl px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60',
                               entry.rateUnit === unit
                                 ? 'bg-d60 text-wh shadow-sm'
                                 : 'bg-transparent text-i2 hover:bg-bg',
@@ -1045,7 +1046,7 @@ const SkillsStep: React.FC<{
           placeholder="e.g. Need a painter for exterior house walls. Lunch provided..."
           rows={3}
           maxLength={300}
-          className="w-full px-4 py-3 bg-wh border-2 border-line rounded-2xl font-body text-sm text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm transition-colors resize-none"
+          className="w-full px-4 py-3 bg-wh border-2 border-line rounded-2xl font-body text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm transition-colors resize-none"
         />
         <div className="flex justify-between mt-1 px-1">
           <span className="text-xs text-i3">Min. 1 character</span>

@@ -13,8 +13,9 @@ import {
   DollarSign,
   Zap,
 } from 'lucide-react';
-import { GrabTopBar, GrabBtn, StatsCard } from '../ui/GrabUI';
+import { GrabBtn, StatsCard } from '../ui/GrabUI';
 import { Avatar, VerificationBadge } from '../ui';
+import { BrandScreenHeader } from '../ui/BrandScreenHeader';
 import { UserProfile } from '../../types/matching';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
 import { resolveBrowseRole, browseRoleLabel } from '../../lib/browseProfileRole';
@@ -204,16 +205,17 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
     searchQuery.length > 0;
 
   return (
-    <div className="h-screen flex flex-col bg-bg">
+    <div data-presence="operational" className="h-screen flex flex-col bg-bg font-body text-i0">
       {/* Header */}
-      <GrabTopBar
-        title="Komunidad"
-        sub={`${filteredProfiles.length} sa paligid — Workers · Clients`}
+      <BrandScreenHeader
+        subtitle={`Komunidad · ${filteredProfiles.length} sa paligid`}
         onBack={onBack}
         right={
           <button
+            type="button"
             onClick={() => setShowFilters(!showFilters)}
-            className="relative p-2 hover:bg-d5 rounded-full transition-colors"
+            aria-label="Toggle filters"
+            className="relative min-h-11 min-w-11 p-2 hover:bg-d5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
           >
             <SlidersHorizontal className="w-5 h-5 text-i1" />
             {hasActiveFilters && (
@@ -232,12 +234,12 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by name or skill..."
-            className="w-full pl-10 pr-4 py-2.5 bg-bg border border-line rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-d60"
+            className="w-full min-h-11 pl-10 pr-11 py-2.5 bg-bg border border-line rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-d5 rounded-full"
+              className="absolute right-1 top-1/2 min-h-11 min-w-11 -translate-y-1/2 p-1 hover:bg-d5 rounded-full flex items-center justify-center"
             >
               <X className="w-4 h-4 text-i2" />
             </button>
@@ -248,7 +250,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
         <div className="flex gap-2 p-1 bg-bg rounded-xl mt-3">
           <button
             onClick={() => setViewMode('grid')}
-            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+            className={`flex-1 min-h-11 flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-medium text-sm transition-colors ${
               viewMode === 'grid' ? 'bg-wh text-i0 shadow-sm' : 'text-i2 hover:bg-d5'
             }`}
           >
@@ -257,7 +259,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
           </button>
           <button
             onClick={() => setViewMode('map')}
-            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
+            className={`flex-1 min-h-11 flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-medium text-sm transition-colors ${
               viewMode === 'map' ? 'bg-wh text-i0 shadow-sm' : 'text-i2 hover:bg-d5'
             }`}
           >
@@ -435,7 +437,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
                 <motion.button
                   key={profile.id}
                   onClick={() => openProfile(profile.id)}
-                  className="card-grab overflow-hidden text-left"
+                    className="card-grab overflow-hidden text-left rounded-[28px] border border-line bg-wh shadow-sm"
                   whileTap={{ scale: 0.97 }}
                 >
                   <div className="aspect-[3/4] bg-d5 relative">
@@ -468,8 +470,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
                       </div>
                     )}
 
-                    {/* Gradient Overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-transparent to-i0/60" />
+                    <div className="absolute inset-0 bg-i0/35" />
 
                     {/* Distance */}
                     <div className="absolute bottom-2 left-2 flex items-center gap-1 text-wh text-xs font-medium">
@@ -496,7 +497,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
                       {profile.hourlyRate && (
                         <>
                           <span>•</span>
-                          <span className="font-semibold text-d60">
+                          <span className="font-brand font-bold text-d60">
                             {formatPHP(profile.hourlyRate)}/hr
                           </span>
                         </>
@@ -526,7 +527,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
                 <p className="text-i1 font-medium mb-2">Walang profile sa filter na ito</p>
                 <p className="text-sm text-i2 mb-4">Try adjusting your filters</p>
                 {hasActiveFilters && (
-                  <GrabBtn label="Clear Filters" onClick={clearFilters} color="#16A696" />
+                  <GrabBtn label="Clear Filters" onClick={clearFilters} color="var(--color-a50)" />
                 )}
               </div>
             )}
@@ -562,13 +563,14 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
               className="fixed bottom-0 left-0 right-0 z-[100] pointer-events-none"
             >
               <div
-                className="pointer-events-auto mx-4 mb-4 p-5 rounded-2xl shadow-2xl border border-line bg-wh/95 backdrop-blur-sm relative"
+                data-presence="focused"
+                className="pointer-events-auto mx-4 mb-4 p-5 rounded-[28px] shadow-premium border border-line bg-wh relative font-body"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
                   type="button"
                   onClick={() => setQuickViewProfile(null)}
-                  className="absolute top-4 right-4 w-8 h-8 rounded-full bg-d5 hover:bg-d10 flex items-center justify-center text-i1 transition-colors z-10"
+                  className="absolute top-3 right-3 min-h-11 min-w-11 rounded-full bg-d5 hover:bg-d10 flex items-center justify-center text-i1 transition-colors z-10"
                   aria-label="Close"
                 >
                   ×
@@ -610,7 +612,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
                     </div>
 
                     {quickViewProfile.hourlyRate ? (
-                      <div className="flex items-center gap-1 text-d60 font-bold text-sm">
+                      <div className="flex items-center gap-1 text-d60 font-brand font-bold text-sm">
                         <DollarSign className="w-4 h-4" />
                         <span>{formatPHP(quickViewProfile.hourlyRate)}/hr</span>
                       </div>
@@ -641,7 +643,7 @@ export const CommunityDashboardV2: React.FC<CommunityDashboardV2Props> = ({
                   onClick={() => {
                     onRequireCompleteProfile?.();
                   }}
-                  className="w-full py-3 bg-d60 hover:bg-d70 text-wh rounded-xl font-semibold text-sm transition-colors shadow-sm active:scale-[0.98]"
+                  className="w-full min-h-11 py-3 bg-a50 hover:bg-a60 text-wh rounded-2xl font-semibold text-sm transition-colors shadow-apoy active:scale-[0.98]"
                 >
                   Kumpletuhin ang profile para sa buong detalye
                 </button>

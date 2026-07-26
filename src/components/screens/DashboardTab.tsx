@@ -102,7 +102,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     myJobs.length > 0;
 
   return (
-    <div className="space-y-6 pb-6">
+    <div data-presence="operational" className="space-y-6 pb-6 font-body text-i0">
       {verificationBannerNode}
       <div className="grid grid-cols-2 gap-3">
         <motion.button

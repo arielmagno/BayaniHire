@@ -52,11 +52,14 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
 
   return (
     <nav
+      data-presence="operational"
+      aria-label="HireHero primary navigation"
       className={cn(
         'fixed bottom-0 left-0 right-0 z-50',
-        'bg-white/90 backdrop-blur-xl border-t border-line/60',
+        'bg-wh border-t border-line',
         'flex items-center',
-        'shadow-[0_-4px_24px_rgba(8,87,77,0.07)]',
+        'shadow-nav',
+        'font-body',
         className,
       )}
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', minHeight: '68px' }}
@@ -85,11 +88,11 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
                   'w-14 h-14 rounded-full',
                   'flex items-center justify-center',
                   'bg-a50',
-                  'border-[3px] border-white',
-                  'shadow-[0_6px_20px_rgba(255,95,31,0.40)]',
+                  'border-[3px] border-wh',
+                  'shadow-apoy',
                 )}
               >
-                <Icon size={26} strokeWidth={2.8} className="text-white" />
+                <Icon size={26} strokeWidth={2.8} className="text-wh" />
               </motion.div>
               <span className="font-body font-bold text-[9.5px] text-a50 mt-1 tracking-wide">
                 {label}
@@ -168,8 +171,8 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 className="absolute top-2 right-[calc(50%-18px)]
-                           min-w-[16px] h-4 rounded-full bg-neg border-2 border-white
-                           text-white font-body font-bold text-[9px]
+                           min-w-[16px] h-4 rounded-full bg-neg border-2 border-wh
+                           text-wh font-body font-bold text-[9.5px]
                            flex items-center justify-center px-1"
               >
                 {messageCount > 9 ? '9+' : messageCount}

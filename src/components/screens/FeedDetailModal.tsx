@@ -4,13 +4,13 @@ import {
   MapPin,
   Star,
   Briefcase,
-  DollarSign,
   CheckCircle2,
   Lock,
 } from 'lucide-react';
 import React from 'react';
-import { cn, formatPHP } from '../../lib/utils';
+import { formatPHP } from '../../lib/utils';
 import { Avatar, VerificationBadge } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 
 export interface FeedItemData {
   id: string;
@@ -93,7 +93,7 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[150] flex items-center justify-center p-4">
+      <div data-presence="focused" className="fixed inset-0 z-[150] flex items-center justify-center p-4 font-body">
         {/* Backdrop overlay */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -109,11 +109,12 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
           transition={{ type: 'spring', stiffness: 350, damping: 28 }}
-          className="relative max-w-md w-full bg-bg rounded-[32px] overflow-hidden shadow-2xl flex flex-col max-h-[85vh] z-10 border border-line"
+          className="relative max-w-md w-full bg-wh rounded-[20px] overflow-hidden shadow-2xl flex flex-col max-h-[85vh] z-10 border border-line"
         >
           {/* Header */}
           <div className="sticky top-0 bg-wh px-6 py-5 border-b border-line flex items-center justify-between z-10 flex-shrink-0">
-            <div>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <LogoBadge size={28} />
               <span className="font-brand font-black text-xs uppercase tracking-wider text-d60 bg-d10/60 px-2.5 py-1 rounded-full">
                 {isClientView ? 'Skill Offering' : 'Job Posting'}
               </span>
@@ -121,7 +122,7 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
             <button
               onClick={onClose}
               type="button"
-              className="w-9 h-9 rounded-full bg-d5 hover:bg-d10 text-i1 flex items-center justify-center transition-colors active:scale-90"
+              className="w-11 h-11 rounded-full bg-d5 hover:bg-d10 text-i1 flex items-center justify-center transition-colors active:scale-90"
               aria-label="Close details"
             >
               <X size={18} strokeWidth={2.5} />
@@ -131,7 +132,7 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
           {/* Body Content */}
           <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
             {/* Poster Card Section */}
-            <div className="flex items-center gap-3.5 bg-wh border border-line rounded-3xl p-4 shadow-sm">
+            <div className="flex items-center gap-3.5 bg-wh border border-line rounded-[28px] p-4 shadow-sm">
               <Avatar
                 src={item.posterPhoto}
                 name={item.posterName}
@@ -223,7 +224,7 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
           <div className="sticky bottom-0 bg-wh border-t border-line px-6 py-4 flex items-center justify-between z-10 flex-shrink-0">
             {hasExpressedInterest ? (
               <div className="w-full flex items-center justify-center gap-2 bg-pos/15 border border-pos/30 text-pos rounded-2xl py-3.5 font-body font-bold text-base shadow-inner">
-                <CheckCircle2 className="w-5 h-5 fill-pos text-white" />
+                <CheckCircle2 className="w-5 h-5 fill-pos text-wh" />
                 <span>{isClientView ? 'Interest Sent' : 'Applied'}</span>
               </div>
             ) : (
@@ -232,12 +233,7 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
                 whileTap={{ scale: 0.98 }}
                 onClick={onAction}
                 disabled={isActionLoading}
-                className={cn(
-                  'w-full py-4 rounded-2xl font-brand font-extrabold text-base text-wh transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer',
-                  isClientView
-                    ? 'bg-a50 shadow-a50/20'
-                    : 'bg-d60 shadow-d60/20'
-                )}
+                className="w-full py-4 rounded-2xl font-brand font-extrabold text-base text-wh transition-all flex items-center justify-center gap-2 shadow-apoy cursor-pointer bg-a50 hover:bg-a60 disabled:opacity-60"
               >
                 {isActionLoading ? (
                   <div className="w-5 h-5 border-2 border-wh border-t-transparent rounded-full animate-spin" />

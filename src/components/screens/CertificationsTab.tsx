@@ -27,7 +27,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
   });
 
   return (
-    <div className="space-y-3">
+    <div data-presence="operational" className="space-y-3 font-body text-i0">
       {certifications.length === 0 ? (
         <div className="flex flex-col items-center py-14 text-center">
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-d5 border border-line">
@@ -116,7 +116,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                     </span>
                   )}
                   {cert.credentialId && (
-                    <span className="font-mono text-sm text-i3 truncate max-w-[120px]">
+                    <span className="font-body text-sm font-semibold text-i3 truncate max-w-[120px]">
                       #{cert.credentialId}
                     </span>
                   )}
@@ -214,7 +214,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                     return (
                       <div key={r.label} className="flex items-center justify-between gap-4 py-2 border-b border-line/60 last:border-0">
                         <span className="font-body text-base text-i2 flex-shrink-0">{r.label}</span>
-                        <span className={`font-body text-base font-semibold text-right ${r.highlight ?? 'text-i0'} ${r.mono ? 'font-mono text-sm' : ''}`}>
+                        <span className={`font-body text-base font-semibold text-right ${r.highlight ?? 'text-i0'} ${r.mono ? 'text-sm tracking-wide' : ''}`}>
                           {r.value}
                         </span>
                       </div>

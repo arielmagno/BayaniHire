@@ -4,7 +4,7 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Briefcase, Calendar, DollarSign, Image as ImageIcon, X } from 'lucide-react';
+import { Briefcase, Calendar, DollarSign, Image as ImageIcon, Timer, X } from 'lucide-react';
 import React from 'react';
 import type { PortfolioItem } from '../types/matching';
 
@@ -25,22 +25,23 @@ export const PortfolioListModal: React.FC<PortfolioListModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center">
-        {/* Backdrop */}
+      <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center font-body">
+        {/* Backdrop — dark scrim */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="absolute inset-0 bg-i0/60 backdrop-blur-sm"
+          className="absolute inset-0 bg-d90/80"
         />
 
         {/* Modal */}
         <motion.div
+          data-presence="focused"
           initial={{ opacity: 0, y: 100 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 100 }}
-          className="relative bg-white w-full max-w-2xl bg-wh rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden z-10 max-h-[90vh] flex flex-col"
+          className="relative w-full max-w-2xl bg-wh rounded-t-[28px] sm:rounded-[20px] shadow-toast overflow-hidden z-10 max-h-[90vh] flex flex-col"
         >
           {/* Header */}
           <div className="px-5 py-4 border-b border-line bg-wh sticky top-0 z-10">
@@ -56,7 +57,8 @@ export const PortfolioListModal: React.FC<PortfolioListModalProps> = ({
               </div>
               <button
                 onClick={onClose}
-                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-i0/5 transition-colors"
+                className="min-w-11 min-h-11 flex items-center justify-center rounded-full hover:bg-d5 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
+                aria-label="Close portfolio"
               >
                 <X className="w-5 h-5 text-i1" />
               </button>
@@ -82,7 +84,7 @@ export const PortfolioListModal: React.FC<PortfolioListModalProps> = ({
                     key={item.id}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="bg-bg rounded-2xl overflow-hidden border border-line hover:border-d30 transition-colors"
+                    className="bg-wh rounded-[28px] overflow-hidden border border-line shadow-sm hover:border-d60 transition-colors"
                   >
                     {/* Images */}
                     {item.images && item.images.length > 0 && (
@@ -97,7 +99,7 @@ export const PortfolioListModal: React.FC<PortfolioListModalProps> = ({
                           }}
                         />
                         {item.images.length > 1 && (
-                          <div className="absolute top-3 right-3 bg-i0/80 backdrop-blur-sm rounded-lg px-2 py-1 flex items-center gap-1">
+                          <div className="absolute top-3 right-3 bg-d90 rounded-xl px-2 py-1 flex items-center gap-1 shadow-sm">
                             <ImageIcon className="w-3 h-3 text-wh" />
                             <span className="font-body font-bold text-xs text-wh">
                               +{item.images.length - 1}
@@ -115,7 +117,7 @@ export const PortfolioListModal: React.FC<PortfolioListModalProps> = ({
                           <h3 className="font-brand font-bold text-base text-i0 flex-1">
                             {item.title}
                           </h3>
-                          <span className="bg-d10 text-d60 rounded-lg px-2 py-1 font-body font-bold text-xs whitespace-nowrap">
+                          <span className="bg-d10 text-d60 rounded-full px-2 py-1 font-body font-bold text-xs whitespace-nowrap">
                             {item.skillCategory}
                           </span>
                         </div>
@@ -139,7 +141,8 @@ export const PortfolioListModal: React.FC<PortfolioListModalProps> = ({
                         )}
                         {item.projectDuration && (
                           <div className="flex items-center gap-1">
-                            <span className="font-body text-xs">⏱️ {item.projectDuration}</span>
+                            <Timer className="w-3.5 h-3.5" />
+                            <span className="font-body text-xs">{item.projectDuration}</span>
                           </div>
                         )}
                         {item.budgetRange && (
@@ -169,7 +172,7 @@ export const PortfolioListModal: React.FC<PortfolioListModalProps> = ({
           <div className="px-5 py-4 bg-wh border-t border-line sticky bottom-0">
             <button
               onClick={onClose}
-              className="w-full bg-d60 hover:bg-d60/90 text-wh rounded-xl py-3 font-body font-bold text-sm transition-colors"
+              className="w-full min-h-11 bg-d60 hover:bg-d70 text-wh rounded-xl py-3 font-body font-bold text-sm transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
             >
               Close
             </button>

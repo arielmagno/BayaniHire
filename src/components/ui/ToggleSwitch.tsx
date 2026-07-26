@@ -46,26 +46,31 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
       disabled={disabled}
       onClick={() => !disabled && onChange(!checked)}
       className={cn(
-        'relative inline-flex items-center rounded-full transition-all duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-d60 shadow-inner',
-        track,
-        checked ? 'bg-gradient-to-r from-pos to-[#51CF66]' : 'bg-i3',
+        'group relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl transition-transform duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-d60 active:scale-[0.98]',
         disabled && 'opacity-50 cursor-not-allowed',
-        !disabled && 'hover:shadow-md',
       )}
     >
-      <motion.span
-        layout
-        transition={{
-          type: 'spring',
-          stiffness: 700,
-          damping: 35,
-        }}
+      <span
         className={cn(
-          'inline-block rounded-full bg-wh shadow-xl ring-1',
-          thumb,
-          checked ? `${translate} ring-pos/20` : 'translate-x-0.5 ring-i3/20',
+          'relative inline-flex items-center rounded-full transition-colors duration-200',
+          track,
+          checked ? 'bg-pos group-hover:bg-pos-light' : 'bg-i3',
         )}
-      />
+      >
+        <motion.span
+          layout
+          transition={{
+            type: 'spring',
+            stiffness: 700,
+            damping: 35,
+          }}
+          className={cn(
+            'inline-block rounded-full bg-wh shadow-sm ring-1',
+            thumb,
+            checked ? `${translate} ring-pos/20` : 'translate-x-0.5 ring-i3/20',
+          )}
+        />
+      </span>
     </button>
   );
 };

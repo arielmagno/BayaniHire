@@ -3,8 +3,8 @@ import { MapPin } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import type { PlaceSuggestion } from '../../lib/phLocationSearch';
 import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
-import { Button } from '../ui';
 import { LocationMapPreview } from '../ui/LocationMapPreview';
+import { LogoBadge } from '../ui/Logo';
 
 interface OnboardingLocationProps {
   onFinish: (location: { latitude: number; longitude: number; address: string }) => void;
@@ -85,14 +85,15 @@ export const OnboardingLocation: React.FC<OnboardingLocationProps> = ({ onFinish
   const canContinue = query.trim().length > 0;
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col p-5 pb-28">
+    <div data-presence="immersive" className="min-h-screen bg-d90 flex flex-col p-5 pb-28 font-body">
+      <LogoBadge size={36} variant="white" className="mx-auto mb-4" />
       <div className="mb-5">
         <div className="flex items-center justify-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-d60" />
-          <div className="w-2 h-2 rounded-full bg-d60" />
-          <div className="w-2 h-2 rounded-full bg-d60" />
+          <div className="w-2 h-2 rounded-full bg-a40" />
+          <div className="w-2 h-2 rounded-full bg-a40" />
+          <div className="w-6 h-2 rounded-full bg-a40" />
         </div>
-        <p className="text-center text-sm text-i3 font-body mt-2">Step 3 of 3</p>
+        <p className="text-center text-sm text-wh/65 font-body mt-2">Step 3 of 3</p>
       </div>
 
       <motion.div
@@ -100,18 +101,18 @@ export const OnboardingLocation: React.FC<OnboardingLocationProps> = ({ onFinish
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <h1 className="font-brand text-2xl font-extrabold text-i0 mb-1">
+        <h1 className="font-brand text-2xl font-extrabold tracking-[-0.02em] text-wh mb-1">
           Where is your job / where are you located?
         </h1>
-        <p className="font-body text-sm text-i2">
+        <p className="font-body text-sm text-wh/70">
           Choose on the map or type — the pin and text field should match.
         </p>
       </motion.div>
 
       <div className="max-w-md mx-auto w-full flex-1 flex flex-col gap-5">
-        <div className="relative">
-          <label className="block font-body text-sm font-bold text-i0 mb-2">
-            Location * <span className="font-normal text-i3">(auto from map / GPS)</span>
+        <div className="relative rounded-[28px] border border-wh/15 bg-[var(--presence-surface)] p-4">
+          <label className="block font-body text-sm font-bold text-wh mb-2">
+            Location * <span className="font-normal text-wh/55">(auto from map / GPS)</span>
           </label>
           <input
             type="text"
@@ -126,29 +127,29 @@ export const OnboardingLocation: React.FC<OnboardingLocationProps> = ({ onFinish
               blurTimer.current = window.setTimeout(() => setOpen(false), 180);
             }}
             placeholder="e.g. Lahug, Cebu City — with auto-complete"
-            className="w-full px-4 py-3.5 bg-wh border-2 border-line rounded-2xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm"
+            className="w-full px-4 py-3.5 min-h-14 bg-wh border-2 border-line rounded-xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none focus-visible:ring-2 focus-visible:ring-d60"
           />
           {reverseBusy ? (
-            <p className="text-xs text-d60 font-body font-semibold mt-1">
+            <p className="text-xs text-d30 font-body font-semibold mt-1">
               Getting location from pin...
             </p>
           ) : searching ? (
-            <p className="text-xs text-i3 font-body mt-1">Searching...</p>
+            <p className="text-xs text-wh/55 font-body mt-1">Searching...</p>
           ) : (
             suggestions.length === 0 &&
             query.trim().length >= 2 && (
-              <p className="text-xs text-i3 font-body mt-1">
+              <p className="text-xs text-wh/55 font-body mt-1">
                 No matches found — try a different spelling.
               </p>
             )
           )}
           {open && suggestions.length > 0 ? (
-            <ul className="absolute z-30 left-0 right-0 mt-2 max-h-56 overflow-y-auto bg-wh border-2 border-line rounded-xl shadow-xl">
+            <ul className="absolute z-30 left-4 right-4 mt-2 max-h-56 overflow-y-auto bg-wh border-2 border-line rounded-[20px] shadow-toast">
               {suggestions.map((s, idx) => (
                 <li key={`${s.label}-${idx}-${s.lat}-${s.lng}`}>
                   <button
                     type="button"
-                    className="w-full text-left px-4 py-3 text-sm font-body text-i0 hover:bg-d5 border-b border-line last:border-b-0"
+                    className="w-full min-h-11 text-left px-4 py-3 text-sm font-body text-i0 hover:bg-d5 border-b border-line last:border-b-0"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => selectPlace(s)}
                   >
@@ -160,18 +161,25 @@ export const OnboardingLocation: React.FC<OnboardingLocationProps> = ({ onFinish
           ) : null}
         </div>
 
-        <LocationMapPreview lat={lat} lng={lng} height={220} onPositionChange={applyMapCoordinates} />
+        <div className="overflow-hidden rounded-[28px] border border-wh/15">
+          <LocationMapPreview lat={lat} lng={lng} height={220} onPositionChange={applyMapCoordinates} />
+        </div>
 
-        <p className="font-body text-xs text-i2 leading-relaxed -mt-2">
-          <MapPin className="w-3.5 h-3.5 text-d60 inline-block mr-1 align-text-bottom" />
+        <p className="font-body text-xs text-wh/65 leading-relaxed -mt-2">
+          <MapPin className="w-3.5 h-3.5 text-d30 inline-block mr-1 align-text-bottom" />
           Dragging or tapping the map updates your position. Make sure your browser location permission is enabled for GPS auto-detection.
         </p>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 p-5 bg-bg/95 backdrop-blur border-t border-line max-w-lg mx-auto w-full">
-        <Button size="lg" fullWidth onClick={handleContinue} disabled={!canContinue}>
+      <div className="fixed bottom-0 left-0 right-0 p-5 bg-d90/95 border-t border-wh/15 max-w-lg mx-auto w-full backdrop-blur-sm">
+        <button
+          type="button"
+          onClick={handleContinue}
+          disabled={!canContinue}
+          className="min-h-14 w-full rounded-2xl bg-a50 px-5 py-3 font-body text-base font-bold text-wh shadow-apoy transition-colors hover:bg-a60 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-wh/15 disabled:text-wh/40 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d30"
+        >
           Continue
-        </Button>
+        </button>
       </div>
     </div>
   );

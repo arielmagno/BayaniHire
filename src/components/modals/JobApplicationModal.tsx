@@ -59,7 +59,7 @@ export const JobApplicationModal: FC<JobApplicationModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent variant="sheet" className="bg-a50">
+      <DialogContent data-presence="focused" variant="sheet" className="bg-wh font-body">
         {/* Header */}
         <DialogHeader className="bg-a50">
           <DialogTitle>Apply to Job</DialogTitle>
@@ -67,13 +67,13 @@ export const JobApplicationModal: FC<JobApplicationModalProps> = ({
         </DialogHeader>
 
         {/* Job Summary */}
-        <div className="bg-gray-50 border-b border-gray-200 px-6 py-4">
+        <div className="bg-bg border-b border-line px-6 py-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-a50/10 flex items-center justify-center flex-shrink-0">
               <Briefcase size={20} className="text-a50" />
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="font-brand font-bold text-gray-900 text-[16px] leading-tight mb-1">
+              <h3 className="font-brand font-bold text-i0 text-[16px] leading-tight mb-1">
                 {job.title}
               </h3>
               <p className="font-body text-g50 font-bold text-[14px]">{budgetDisplay}</p>
@@ -84,10 +84,10 @@ export const JobApplicationModal: FC<JobApplicationModalProps> = ({
         {/* Message Input */}
         <div className="p-6 bg-wh">
           <label className="block mb-2">
-            <span className="font-brand font-bold text-gray-900 text-[14px]">
+            <span className="font-brand font-bold text-i0 text-[14px]">
               Message (Optional)
             </span>
-            <span className="font-body text-gray-500 text-[12px] ml-2">
+            <span className="font-body text-i2 text-[12px] ml-2">
               Introduce yourself or negotiate terms
             </span>
           </label>
@@ -98,14 +98,14 @@ export const JobApplicationModal: FC<JobApplicationModalProps> = ({
             maxLength={500}
             rows={4}
             className={cn(
-              'w-full px-4 py-3 rounded-xl border-2 border-gray-200',
-              'font-body text-[14px] text-gray-900 placeholder:text-gray-400',
-              'focus:outline-none focus:border-a50 transition-colors',
+              'w-full px-4 py-3 rounded-xl border-2 border-line bg-wh',
+              'font-body text-[16px] text-i0 placeholder:text-i3',
+              'focus:outline-none focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 transition-colors duration-150',
               'resize-none',
             )}
           />
           <div className="flex items-center justify-between mt-2">
-            <span className="font-body text-[11px] text-gray-400">
+            <span className="font-body text-[11px] text-i3">
               {message.length}/500 characters
             </span>
           </div>
@@ -115,8 +115,8 @@ export const JobApplicationModal: FC<JobApplicationModalProps> = ({
         <DialogFooter className="bg-wh">
           <button
             onClick={onClose}
-            className="flex-1 bg-white border-2 border-gray-300 text-gray-700 font-brand font-bold text-[14px]
-                       py-3 rounded-xl hover:bg-gray-50 transition-colors"
+            className="flex-1 min-h-11 bg-wh border-2 border-line text-i1 font-brand font-bold text-[14px]
+                       py-3 rounded-xl hover:bg-bg transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.97]"
           >
             Cancel
           </button>
@@ -124,11 +124,11 @@ export const JobApplicationModal: FC<JobApplicationModalProps> = ({
             onClick={handleSubmit}
             disabled={isSubmitting}
             className={cn(
-              'flex-1 font-brand font-bold text-[14px] py-3 rounded-xl transition-colors',
+              'flex-1 min-h-11 border-2 font-brand font-bold text-[14px] py-3 rounded-xl transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.97]',
               'flex items-center justify-center gap-2',
               isSubmitting
-                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-a50 text-white hover:bg-a50/90',
+                ? 'border-line bg-bg text-i3 cursor-not-allowed'
+                : 'border-a50 bg-a50 text-wh hover:bg-a60 hover:border-a60 shadow-apoy',
             )}
           >
             {isSubmitting ? (

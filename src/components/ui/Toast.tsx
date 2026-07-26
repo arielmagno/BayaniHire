@@ -84,7 +84,7 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
     error: {
       icon: XCircle,
       surface: 'bg-neg',
-      iconBg: 'bg-[#B0271C]',
+      iconBg: 'bg-neg',
       iconColor: 'text-wh',
     },
     warning: {
@@ -117,7 +117,7 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
       className="pointer-events-auto"
     >
       <div
-        className={`relative ${surface} shadow-[0_8px_28px_rgba(26,18,9,0.18)] rounded-2xl p-4 pr-12 w-full`}
+        className={`relative ${surface} shadow-toast rounded-[20px] p-4 pr-12 w-full font-body`}
       >
         {/* Progress Bar */}
         <motion.div
@@ -144,7 +144,8 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
           {/* Close Button */}
           <button
             onClick={() => onClose(toast.id)}
-            className="absolute top-3 right-3 w-6 h-6 flex items-center justify-center rounded-lg bg-wh/10 hover:bg-wh/20 transition-colors"
+            className="absolute top-2 right-2 min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-wh/10 hover:bg-wh/20 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-wh focus:ring-offset-2 focus:ring-offset-transparent active:scale-[0.98]"
+            aria-label="Dismiss notification"
           >
             <X className="w-4 h-4 text-wh" />
           </button>

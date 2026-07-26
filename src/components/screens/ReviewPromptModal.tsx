@@ -101,7 +101,7 @@ export const ReviewPromptModal: React.FC<ReviewPromptModalProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-i0/60 backdrop-blur-sm z-50"
+            className="fixed inset-0 bg-i0/65 z-50"
           />
 
           {/* Modal */}
@@ -110,13 +110,14 @@ export const ReviewPromptModal: React.FC<ReviewPromptModalProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 max-w-md mx-auto bg-wh rounded-2xl shadow-2xl z-50 overflow-hidden"
+            data-presence="focused"
+            className="fixed inset-x-4 top-1/2 -translate-y-1/2 max-w-md mx-auto bg-wh rounded-[20px] shadow-toast z-50 overflow-hidden font-body"
           >
             {/* Header */}
             <div className="relative bg-d70 p-6 text-wh">
               <button
                 onClick={onClose}
-                className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-wh/20 hover:bg-wh/30 transition-colors"
+                className="absolute top-3 right-3 min-w-11 min-h-11 flex items-center justify-center rounded-full bg-wh/15 hover:bg-wh/25 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -152,13 +153,13 @@ export const ReviewPromptModal: React.FC<ReviewPromptModalProps> = ({
                       onClick={() => setRating(star)}
                       onMouseEnter={() => setHoveredRating(star)}
                       onMouseLeave={() => setHoveredRating(0)}
-                      className="transform transition-all hover:scale-110 focus:outline-none focus:ring-2 focus:ring-g50 focus:ring-offset-2 rounded-full"
+                      className="min-h-11 min-w-11 transform transition-all hover:scale-110 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 rounded-full"
                     >
                       <Star
                         className={`w-12 h-12 transition-all ${
                           star <= (hoveredRating || rating)
                             ? 'fill-g50 text-g50 scale-110'
-                            : 'text-i4 scale-100'
+                            : 'text-i3 scale-100'
                         }`}
                       />
                     </button>
@@ -192,10 +193,10 @@ export const ReviewPromptModal: React.FC<ReviewPromptModalProps> = ({
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="bg-d5 border border-d30 rounded-lg p-3"
+                  className="bg-d5 border border-d30 rounded-xl p-3"
                 >
                   <p className="text-sm text-i1">
-                    ⭐ Ang iyong positive review ay tumutulong kay {workerName.split(' ')[0]} na
+                    Ang iyong positive review ay tumutulong kay {workerName.split(' ')[0]} na
                     makakuha ng mas maraming clients!
                   </p>
                 </motion.div>
@@ -205,17 +206,17 @@ export const ReviewPromptModal: React.FC<ReviewPromptModalProps> = ({
               <div className="space-y-3 pt-2">
                 <GrabBtn
                   icon={Star}
-                  color="#12A898"
+                  color="var(--color-a50)"
                   onClick={handleSubmit}
                   disabled={rating === 0 || isSubmitting}
-                  className="w-full"
+                  className="w-full min-h-11 shadow-apoy"
                   label={isSubmitting ? 'Sinusubmit...' : 'I-submit ang Review'}
                 />
 
                 <button
                   onClick={handleSkip}
                   disabled={isSubmitting}
-                  className="w-full py-3 text-i2 hover:text-i1 font-medium text-sm transition-colors disabled:opacity-50"
+                  className="w-full min-h-11 py-3 text-i2 hover:text-i1 font-medium text-sm transition-colors disabled:opacity-50"
                 >
                   I-skip muna (gawin mamaya)
                 </button>

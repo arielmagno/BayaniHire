@@ -9,6 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getJobPosting, updateJobPosting } from '../../lib/jobAPI';
 import { JobPosting } from '../../types/matching';
+import { LogoBadge } from '../ui/Logo';
 import { PostJobScreen } from './PostJobScreen.v2';
 import type { JobFormData } from './PostJobScreen.v2';
 
@@ -57,7 +58,7 @@ export const EditJobScreenWrapper: React.FC<EditJobScreenWrapperProps> = ({ jobI
   const handleSubmit = async (formData: JobFormData) => {
     try {
       // Prepare update payload
-      const updates: any = {
+      const updates: Parameters<typeof updateJobPosting>[1] = {
         title: formData.title,
         description: formData.description || '',
         skillsRequired: formData.skillsRequired,
@@ -117,10 +118,11 @@ export const EditJobScreenWrapper: React.FC<EditJobScreenWrapperProps> = ({ jobI
   // Loading state
   if (isLoading) {
     return (
-      <div className="absolute inset-0 bg-[#F5F2EE] flex items-center justify-center">
+      <div data-presence="focused" className="absolute inset-0 bg-wh flex items-center justify-center font-body">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#12A898] border-t-transparent mx-auto mb-4"></div>
-          <p className="text-[#7A6E63] font-body">Loading job details...</p>
+          <LogoBadge size={40} className="mx-auto mb-4" />
+          <div className="animate-spin rounded-full h-12 w-12 border-4 border-d60 border-t-transparent mx-auto mb-4"></div>
+          <p className="text-i2 font-body">Loading job details...</p>
         </div>
       </div>
     );
@@ -129,14 +131,15 @@ export const EditJobScreenWrapper: React.FC<EditJobScreenWrapperProps> = ({ jobI
   // Error state
   if (error || !job) {
     return (
-      <div className="absolute inset-0 bg-[#F5F2EE] flex items-center justify-center p-6">
+      <div data-presence="focused" className="absolute inset-0 bg-wh flex items-center justify-center p-6 font-body">
         <div className="text-center max-w-sm">
-          <div className="text-red-500 text-4xl mb-4">⚠️</div>
-          <h3 className="font-brand text-xl text-[#1A1209] mb-2">Failed to Load Job</h3>
-          <p className="text-[#7A6E63] font-body mb-4">{error || 'Job not found'}</p>
+          <LogoBadge size={40} className="mx-auto mb-4" />
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-neg-bg text-neg" aria-hidden="true">!</div>
+          <h3 className="font-brand text-xl text-i0 mb-2">Failed to Load Job</h3>
+          <p className="text-i2 font-body mb-4">{error || 'Job not found'}</p>
           <button
             onClick={onBack}
-            className="px-6 py-2 bg-[#12A898] text-white rounded-full font-body font-semibold"
+            className="min-h-11 px-6 py-2 bg-a50 hover:bg-a60 text-wh rounded-2xl font-body font-semibold shadow-apoy active:scale-[0.98]"
           >
             Go Back
           </button>

@@ -10,6 +10,7 @@ import {
   type SkillOfferingInterestInboxItem,
 } from '../../lib/skillOfferingAPI';
 import { Button } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 
 export interface SkillInterestInboxScreenProps {
   workerId: string;
@@ -76,16 +77,17 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
   });
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-wh/95 px-4 py-3 backdrop-blur-md">
+    <div data-presence="operational" className="flex min-h-screen flex-col bg-bg font-body text-i0">
+      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-wh px-4 py-3">
         <button
           type="button"
           onClick={onBack}
-          className="flex size-10 items-center justify-center rounded-xl text-d60 hover:bg-d10 active:scale-[0.98] transition-transform"
+          className="flex size-11 items-center justify-center rounded-xl text-d60 hover:bg-d10 active:scale-[0.98] transition-transform focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
           aria-label="Back"
         >
           <ArrowLeft className="size-6" />
         </button>
+        <LogoBadge size={28} />
         <div className="min-w-0 flex-1">
           <h1 className="font-brand text-lg font-extrabold text-i0">Clients Interested</h1>
           <p className="font-body text-xs text-i2">Clients who expressed interest in your service offerings</p>
@@ -96,7 +98,7 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
         {loading ? (
           <p className="py-8 text-center font-body text-sm text-i2">Loading...</p>
         ) : error ? (
-          <div className="rounded-2xl border border-neg/30 bg-wh px-4 py-6 text-center shadow-sm">
+          <div className="rounded-[20px] border border-neg/30 bg-wh px-4 py-6 text-center shadow-sm">
             <p className="font-body text-sm text-neg">{error}</p>
             <Button variant="outline" className="mt-4 border-2" onClick={() => void load()}>
               Try again
@@ -106,7 +108,7 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-line bg-wh px-6 py-12 text-center shadow-sm"
+            className="flex flex-col items-center justify-center rounded-[28px] border-2 border-dashed border-line bg-wh px-6 py-12 text-center shadow-sm"
           >
             <Heart className="mb-3 size-12 text-a50/30" strokeWidth={1.5} />
             <p className="font-brand text-base font-bold text-i0">
@@ -129,7 +131,7 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
               <motion.li
                 key={`${row.offeringId}-${row.hirerId}`}
                 layout
-                className={`rounded-[24px] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-md transition-all flex flex-col gap-3.5 ${
+                className={`rounded-[28px] p-5 shadow-sm hover:shadow-premium transition-all flex flex-col gap-3.5 ${
                   isHighlighted
                     ? 'bg-a10/40 border-2 border-a50/35'
                     : 'bg-wh border border-line'
@@ -150,7 +152,7 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
                     type="button"
                     onClick={() => void handleMsg(row.hirerId)}
                     disabled={msgBusyId === row.hirerId}
-                    className="flex shrink-0 items-center gap-2 rounded-xl bg-a50 hover:bg-a60 text-wh font-body text-sm font-bold px-4 py-2.5 shadow-md transition-all active:scale-[0.98] disabled:opacity-60 min-h-[44px]"
+                    className="flex shrink-0 items-center gap-2 rounded-2xl bg-a50 hover:bg-a60 text-wh font-body text-sm font-bold px-4 py-2.5 shadow-apoy transition-all active:scale-[0.98] disabled:opacity-60 min-h-[44px]"
                   >
                     <MessageCircle className="size-4" />
                     {msgBusyId === row.hirerId ? '…' : 'Message'}

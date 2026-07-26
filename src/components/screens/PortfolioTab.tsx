@@ -29,7 +29,8 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
         initial={{ opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: -20 }}
-        className="space-y-4"
+        data-presence="operational"
+        className="space-y-4 font-body text-i0"
       >
         <button
           onClick={() => setSelectedItem(null)}
@@ -40,7 +41,7 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
         </button>
 
         {/* Image Gallery */}
-        <div className="relative h-64 bg-d5 border border-line/40 rounded-2xl overflow-hidden">
+        <div className="relative h-64 bg-d5 border border-line rounded-card overflow-hidden">
           <img
             src={selectedItem.images[currentImageIndex]}
             alt={selectedItem.title}
@@ -54,7 +55,7 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
                   <div
                     key={index}
                     className={`flex-1 h-1 rounded-full ${
-                      index === currentImageIndex ? 'bg-white' : 'bg-white/30'
+                      index === currentImageIndex ? 'bg-wh' : 'bg-wh/30'
                     }`}
                   />
                 ))}
@@ -76,7 +77,7 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
         </div>
 
         {/* Project Details */}
-        <div className="bg-wh border border-line/60 rounded-2xl p-5 space-y-3.5 shadow-sm">
+        <div className="bg-wh border border-line rounded-card p-5 space-y-3.5 shadow-sm">
           <div>
             <span className="inline-block px-3 py-1 bg-d5 text-d70 rounded-full font-body text-sm font-semibold border border-d30/15 mb-2.5">
               {selectedItem.skillCategory}
@@ -118,7 +119,7 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
   }
 
   return (
-    <div className="space-y-4">
+    <div data-presence="operational" className="space-y-4 font-body text-i0">
       {/* Filter by Skill */}
       <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-none">
         <button
@@ -152,7 +153,7 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
 
       {/* Portfolio Grid */}
       {filteredItems.length === 0 ? (
-        <div className="text-center py-14 bg-wh border border-line/60 rounded-2xl">
+        <div className="text-center py-14 bg-wh border border-line rounded-card">
           <p className="font-body text-base text-i3">No portfolio items yet</p>
         </div>
       ) : (
@@ -161,7 +162,7 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
             <motion.button
               key={item.id}
               onClick={() => handleItemClick(item)}
-              className="relative aspect-square rounded-2xl overflow-hidden bg-d5 border border-line/40 shadow-xs"
+              className="relative aspect-square rounded-card overflow-hidden bg-d5 border border-line shadow-sm"
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
             >
@@ -172,8 +173,8 @@ export const PortfolioTab: React.FC<PortfolioTabProps> = ({ items, skills }) => 
               />
               <div className="absolute inset-0 bg-gradient-to-t from-i0/80 via-i0/20 to-transparent flex items-end p-3.5" />
               <div className="absolute bottom-3.5 left-3.5 right-3.5 z-10 text-left">
-                <p className="font-brand text-white font-bold text-base leading-snug line-clamp-1">{item.title}</p>
-                <p className="font-body text-white/80 text-xs uppercase font-extrabold tracking-wide mt-0.5">{item.skillCategory}</p>
+                <p className="font-brand text-wh font-bold text-base leading-snug line-clamp-1">{item.title}</p>
+                <p className="font-body text-wh/80 text-xs uppercase font-extrabold tracking-wide mt-0.5">{item.skillCategory}</p>
               </div>
             </motion.button>
           ))}

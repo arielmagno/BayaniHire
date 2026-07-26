@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ArrowRight } from 'lucide-react';
-import { Button } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 
 interface TutorialStep {
   id: string;
@@ -111,12 +111,12 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
   };
   
   return (
-    <div className="fixed inset-0 z-50">
+    <div data-presence="focused" className="fixed inset-0 z-50 font-body">
       <div className="absolute inset-0">
         <svg className="w-full h-full">
           <defs>
             <mask id="tutorial-mask">
-              <rect x="0" y="0" width="100%" height="100%" fill="white" />
+              <rect x="0" y="0" width="100%" height="100%" fill="var(--color-wh)" />
               {currentStep.highlightArea && (
                 <rect
                   x={currentStep.highlightArea.left}
@@ -124,7 +124,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
                   width={currentStep.highlightArea.width}
                   height={currentStep.highlightArea.height}
                   rx="20"
-                  fill="black"
+                  fill="var(--color-d90)"
                 />
               )}
             </mask>
@@ -134,8 +134,8 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
             y="0"
             width="100%"
             height="100%"
-            fill="black"
-            opacity="0.8"
+            fill="var(--color-d90)"
+            opacity="1"
             mask="url(#tutorial-mask)"
           />
         </svg>
@@ -143,7 +143,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
       
       {currentStep.highlightArea && (
         <motion.div
-          className="absolute border-4 border-white rounded-3xl pointer-events-none"
+          className="absolute border-2 border-a40 rounded-[20px] pointer-events-none"
           style={{
             top: currentStep.highlightArea.top,
             left: currentStep.highlightArea.left,
@@ -169,7 +169,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.9 }}
           transition={{ duration: 0.3 }}
-          className="absolute max-w-sm w-[calc(100%-48px)] bg-white rounded-2xl p-6 shadow-2xl"
+          className="absolute max-w-sm w-[calc(100%-48px)] bg-wh rounded-[20px] border border-line p-6 shadow-toast"
           style={{
             top: currentStep.position.top,
             bottom: currentStep.position.bottom,
@@ -184,7 +184,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
           }}
         >
           <div
-            className="absolute w-4 h-4 bg-white rotate-45"
+            className="absolute w-4 h-4 bg-wh rotate-45"
             style={{
               top:
                 currentStep.pointerPosition === 'top'
@@ -209,14 +209,16 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
           
           <button
             onClick={onSkip}
-            className="absolute top-4 right-4 p-1 hover:bg-gray-100 rounded-full"
+            className="absolute top-3 right-3 inline-flex h-11 w-11 items-center justify-center hover:bg-bg rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+            aria-label="Close tutorial"
           >
-            <X className="w-5 h-5 text-gray-600" />
+            <X className="w-5 h-5 text-i2" />
           </button>
           
           <div className="pr-8">
-            <h3 className="text-xl font-bold text-gray-900 mb-2">{currentStep.title}</h3>
-            <p className="text-gray-600 mb-4">{currentStep.description}</p>
+            <LogoBadge size={32} className="mb-4" />
+            <h3 className="font-brand text-xl font-bold tracking-[-0.02em] text-i0 mb-2">{currentStep.title}</h3>
+            <p className="font-body text-i2 mb-4">{currentStep.description}</p>
             
             <div className="flex items-center justify-between">
               <div className="flex gap-1">
@@ -224,19 +226,20 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
                   <div
                     key={index}
                     className={`w-2 h-2 rounded-full ${
-                      index === currentStepIndex ? 'bg-[#16A696] w-6' : 'bg-gray-300'
+                      index === currentStepIndex ? 'bg-d60 w-6' : 'bg-line'
                     }`}
                   />
                 ))}
               </div>
               
-              <Button
-                size="sm"
+              <button
+                type="button"
                 onClick={handleNext}
-                icon={!isLastStep ? <ArrowRight className="w-4 h-4" /> : undefined}
+                className="min-h-11 inline-flex items-center gap-2 rounded-xl bg-a50 px-4 py-2 font-body text-sm font-bold text-wh shadow-apoy transition-colors hover:bg-a60 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
               >
                 {isLastStep ? 'Got it!' : 'Next'}
-              </Button>
+                {!isLastStep && <ArrowRight className="w-4 h-4" />}
+              </button>
             </div>
           </div>
         </motion.div>
@@ -244,7 +247,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({ onComplete, on
       
       <button
         onClick={onSkip}
-        className="absolute bottom-8 left-1/2 -translate-x-1/2 px-6 py-2 text-white hover:text-white/80 font-medium underline"
+        className="absolute bottom-8 left-1/2 min-h-11 -translate-x-1/2 px-6 py-2 font-body text-wh hover:text-wh/80 font-semibold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
       >
         Skip Tutorial
       </button>

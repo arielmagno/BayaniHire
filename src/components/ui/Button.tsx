@@ -30,26 +30,26 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-body font-semibold rounded-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed border-2';
+      'inline-flex items-center justify-center font-body font-semibold rounded-xl transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed border-2';
 
     const variantStyles = {
-      // Radix Style: Solid primary CTA (WCAG AA compliant)
-      primary: 'bg-a50 border-a50 hover:bg-a60 hover:border-a60 text-white shadow-sm active:scale-[0.98]',
-      
-      // Radix Style: Solid secondary button (WCAG AA compliant)
-      secondary: 'bg-d60 border-d60 hover:bg-d70 hover:border-d70 text-white shadow-sm active:scale-[0.98]',
-      
-      // Radix Style: Outline with border emphasis
-      outline: 'bg-white border-d60 hover:bg-d5 text-d60 active:scale-[0.98]',
-      
-      // Radix Style: Ghost (minimal, text only)
+      // Primary CTA — Apoy
+      primary: 'bg-a50 border-a50 hover:bg-a60 hover:border-a60 text-wh shadow-sm',
+
+      // Secondary — Dagat
+      secondary: 'bg-d60 border-d60 hover:bg-d70 hover:border-d70 text-wh shadow-sm',
+
+      // Outline with border emphasis
+      outline: 'bg-wh border-d60 hover:bg-d5 text-d60',
+
+      // Ghost (minimal, text only)
       ghost: 'bg-transparent border-transparent hover:bg-d5 text-d60 font-semibold',
-      
-      // Radix Style: Soft (tinted background + colored text)
+
+      // Soft (tinted background + colored text)
       soft: 'bg-d5 border-d10 hover:bg-d10 hover:border-d30 text-d60 font-semibold',
-      
-      // Danger: Solid red for destructive actions (WCAG AA compliant)
-      danger: 'bg-neg border-neg hover:bg-neg/90 hover:border-neg/90 text-white shadow-sm active:scale-[0.98]',
+
+      // Danger — destructive outcome
+      danger: 'bg-neg border-neg hover:bg-neg-light hover:border-neg-light text-wh shadow-sm',
     };
 
     const sizeStyles = {
@@ -63,7 +63,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <motion.button
         ref={ref}
-        whileTap={{ scale: disabled ? 1 : 0.97 }}
+        whileTap={{ scale: disabled || loading ? 1 : 0.97 }}
+        transition={{ duration: 0.15 }}
         className={`${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${widthStyle} ${className}`}
         disabled={disabled || loading}
         {...props}

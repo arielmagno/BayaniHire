@@ -24,16 +24,13 @@ import {
   Clock,
   Loader2,
   Locate,
-  MapPin,
   Plus,
   Search,
   Sparkles,
   X,
-  Zap,
 } from 'lucide-react';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ALL_SKILLS,
   getSkillSuggestions,
   SKILLS_DATABASE,
   type SkillCategory,
@@ -56,8 +53,57 @@ import {
 } from '../ui';
 import { Confetti } from '../ui/Confetti';
 import { JobPostSuccessModal } from '../ui/JobPostSuccessModal';
+import { LogoBadge } from '../ui/Logo';
 
 const DESCRIPTION_MAX_LEN = 8000;
+const MAX_JOB_SKILLS = 5;
+
+/** Same popular trades as Offer your skill — clients hire the same community. */
+const POPULAR_SKILL_CHIPS = [
+  'Cleaner',
+  'Electrician',
+  'Plumber',
+  'Carpenter',
+  'Painter',
+  'A/C Repair',
+  'Driver / Rider',
+  'Handyman',
+  'Cook',
+  'Beautician / Nail Tech',
+] as const;
+
+const QUICK_SKILL_CHIPS = [
+  ...POPULAR_SKILL_CHIPS,
+  'Mason',
+  'Welder',
+  'Appliance Repair',
+  'Auto Mechanic',
+  'Cabinet Maker',
+  'Tile Setter',
+  'Roofing',
+  'CCTV Installation',
+  'Delivery & Logistics',
+  'Moving & Relocation',
+  'Laundry Service',
+  'Barber / Haircut',
+  'Massage Therapist',
+  'Nanny / Housekeeper',
+  'Elderly Care',
+  'Gardening',
+  'Landscaper',
+  'Pest Control',
+  'Seamstress / Tailor',
+  'Baker',
+  'Tutor',
+  'Security Guard',
+] as const;
+
+const chipBase =
+  'min-h-11 px-3 py-1.5 rounded-xl border text-sm font-body font-semibold transition-colors active:scale-[0.98]';
+/** Visible overflow so skill/location suggestion lists are not clipped. */
+const sectionCard =
+  'rounded-[28px] border border-d10 bg-wh premium-shadow';
+const sectionPad = 'px-3.5 py-3 space-y-2.5';
 
 interface PostJobScreenProps {
   onBack: () => void;
@@ -132,8 +178,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [skillSearchQuery, setSkillSearchQuery] = useState('');
-  const [skillSearchFocused, setSkillSearchFocused] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [showAllSkills, setShowAllSkills] = useState(false);
   const [locSuggestions, setLocSuggestions] = useState<NominatimHit[]>([]);
   const [locationValidated, setLocationValidated] = useState(
     !!initialData?.location?.address && initialData.location.address.length > 0
@@ -145,7 +191,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
 
   // Skill search suggestions
   const searchSuggestions = useMemo(() => {
-    return getSkillSuggestions(skillSearchQuery);
+    return getSkillSuggestions(skillSearchQuery).slice(0, 8);
   }, [skillSearchQuery]);
 
   // Budget suggestion based on skills
@@ -163,18 +209,6 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
     if (!selectedCategory) return [];
     return SKILLS_DATABASE[selectedCategory as SkillCategory] || [];
   }, [selectedCategory]);
-
-  // Filter skills based on search
-  const filteredSkills = useMemo(() => {
-    if (!skillSearchQuery.trim()) {
-      return selectedCategory ? categorySkills : [];
-    }
-    const query = skillSearchQuery.toLowerCase();
-    if (selectedCategory) {
-      return categorySkills.filter((skill) => skill.toLowerCase().includes(query));
-    }
-    return ALL_SKILLS.filter((skill) => skill.toLowerCase().includes(query));
-  }, [skillSearchQuery, selectedCategory, categorySkills]);
 
   // Location autocomplete
   useEffect(() => {
@@ -249,7 +283,11 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
     const trimmed = skill.trim();
     if (!trimmed) return;
     if (formData.skillsRequired.includes(trimmed)) return;
-    
+    if (formData.skillsRequired.length >= MAX_JOB_SKILLS) {
+      errorToast('Maximum skills reached', `You can select up to ${MAX_JOB_SKILLS} skills for this hire.`);
+      return;
+    }
+
     setFormData((prev) => ({
       ...prev,
       skillsRequired: [...prev.skillsRequired, trimmed],
@@ -308,7 +346,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
       if (skipSuccessCelebration) return;
       setShowConfetti(true);
       setShowSuccessModal(true);
-      successToast('Job Posted! 🎉', 'Workers can see it now!');
+      successToast('Job Posted!', 'Workers can see it now!');
     } catch {
       errorToast('Post failed', 'Please try again');
     } finally {
@@ -331,7 +369,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
   }, [showSuccessModal]);
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col">
+    <div data-presence="focused" className="flex min-h-screen flex-col bg-d5 font-body">
       {/* Confetti */}
       <Confetti active={showConfetti} onComplete={() => setShowConfetti(false)} />
 
@@ -343,48 +381,52 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
         onSwipe={handleSuccessClose}
       />
 
-      {/* Header */}
-      <header className="bg-d60 px-4 py-4 sticky top-0 z-20 shadow-lg">
-        <div className="flex items-center gap-3">
+      {/* Header — mirrors Offer your skill chrome */}
+      <header className="sticky top-0 z-50 bg-d70 px-4 pb-3 pt-safe shadow-md">
+        <div className="flex items-center gap-2.5 pt-2">
           <button
+            type="button"
             onClick={onBack}
-            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-wh/20 transition-colors"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-d90 transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+            aria-label="Back"
           >
-            <ArrowLeft className="w-5 h-5 text-wh" />
+            <ArrowLeft className="h-4 w-4 text-wh" />
           </button>
-          <div className="flex-1">
-            <h1 className="text-2xl font-brand font-bold text-wh">
-              {isEditMode ? 'Edit Job' : 'Post a Job'}
+          <LogoBadge size={28} variant="white" />
+          <div className="min-w-0 flex-1">
+            <h1 className="font-brand text-lg font-bold leading-tight text-wh">
+              {isEditMode ? 'Edit your hire request' : 'Hire from the community'}
             </h1>
-            <p className="text-base text-wh/70">Tell workers what you need</p>
+            <p className="font-body text-xs leading-snug text-wh/85">
+              {isEditMode
+                ? 'Update what you need so nearby workers can respond'
+                : "You're posting as a client — tell skilled neighbors what to do."}
+            </p>
           </div>
         </div>
 
-        {/* Quick / Full Mode Toggle */}
         <Tabs.Root
           value={mode}
           onValueChange={(v) => setMode(v as 'quick' | 'full')}
           className="mt-3"
         >
-          <Tabs.List className="flex bg-wh/10 rounded-xl p-1 gap-1">
+          <Tabs.List className="flex gap-1 rounded-xl bg-d90 p-0.5">
             <Tabs.Trigger
               value="quick"
               className={cn(
-                'flex-1 py-3 px-4 rounded-lg font-body font-semibold text-base transition-all min-h-[44px]',
-                mode === 'quick' ? 'bg-wh text-d60 shadow-md' : 'text-wh/80 hover:bg-wh/10',
+                'min-h-[44px] flex-1 rounded-xl px-3 py-2 font-body text-sm font-bold transition-all',
+                mode === 'quick' ? 'bg-wh text-d60 shadow-sm' : 'text-wh/85 hover:bg-d60',
               )}
             >
-              <Zap className="w-5 h-5 inline mr-1.5" />
-              Quick Post
+              Quick
             </Tabs.Trigger>
             <Tabs.Trigger
               value="full"
               className={cn(
-                'flex-1 py-3 px-4 rounded-lg font-body font-semibold text-base transition-all min-h-[44px]',
-                mode === 'full' ? 'bg-wh text-d60 shadow-md' : 'text-wh/80 hover:bg-wh/10',
+                'min-h-[44px] flex-1 rounded-xl px-3 py-2 font-body text-sm font-bold transition-all',
+                mode === 'full' ? 'bg-wh text-d60 shadow-sm' : 'text-wh/85 hover:bg-d60',
               )}
             >
-              <Sparkles className="w-5 h-5 inline mr-1.5" />
               Full Details
             </Tabs.Trigger>
           </Tabs.List>
@@ -393,204 +435,276 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
 
       {/* Main Content */}
       <main
-        className="flex-1 overflow-y-auto px-5 py-6 space-y-6"
-        style={{ paddingBottom: footerHeight + 24 }}
+        className="flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3"
+        style={{ paddingBottom: footerHeight + 16 }}
       >
-        {/* Conversational Intro */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center py-2"
-        >
-          <p className="font-body text-i1 text-lg">
-            <span className="text-d60 font-bold">Tell us your story</span> — what do you need done?
+        {/* Client role cue */}
+        <div className="flex items-start gap-2.5 rounded-[20px] border border-d30 bg-wh px-3.5 py-2.5 shadow-sm">
+          <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-d60" aria-hidden />
+          <p className="font-body text-xs leading-snug text-i1">
+            <span className="font-bold text-d80">Hiring mode.</span> Post what you need done.
+            Nearby workers in your barangay can message you, negotiate, and take the job.
           </p>
-        </motion.div>
+        </div>
 
         {/* Section 1: What do you need? (Title) */}
-        <section className="bg-wh rounded-2xl shadow-sm border border-line">
-          <div className="px-5 py-4 border-b border-line bg-d5 rounded-t-2xl">
-            <label className="font-body text-base font-bold text-i0 flex items-center gap-2">
-              <Briefcase className="w-5 h-5 text-d60" />
-              What do you need done?
-            </label>
-          </div>
-          <div className="p-5">
+        <section className={sectionCard}>
+          <div className={sectionPad}>
+            <div>
+              <p className="font-brand text-sm font-bold text-i0">What do you need done?</p>
+              <p className="mt-0.5 font-body text-xs text-i2">
+                Write it like you would in a community group chat.
+              </p>
+            </div>
             <input
               type="text"
               value={formData.title}
               onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
               placeholder='e.g., "Fix my leaking kitchen sink"'
               maxLength={60}
-              className="w-full text-xl font-brand font-semibold px-0 py-3 border-0 border-b-2 border-d60/20 focus:border-d60 focus:outline-none bg-transparent placeholder:text-i3 text-i0 min-h-[44px]"
+              className="min-h-[44px] w-full border-0 border-b-2 border-d60/20 bg-transparent px-0 py-2 font-brand text-lg font-semibold text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
             />
-            <div className="flex items-center justify-between mt-3">
-              <p className="text-sm text-i3">
-                {formData.title.length < 5 ? 'Be specific (5+ chars)' : '✓ Great!'}
+            <div className="flex items-center justify-between">
+              <p className="font-body text-xs text-i3">
+                {formData.title.length < 5 ? 'Be specific (5+ chars)' : 'Looks good'}
               </p>
-              <p className="text-sm font-medium text-d60">{formData.title.length}/60</p>
+              <p className="font-body text-xs font-medium text-d60">{formData.title.length}/60</p>
             </div>
           </div>
         </section>
 
-        {/* Section 2: Skills */}
-        <section className="bg-wh rounded-2xl shadow-sm border border-line">
-          <div className="px-5 py-4 border-b border-line bg-a10 rounded-t-2xl">
-            <label className="font-body text-base font-bold text-i0 flex items-center gap-2">
-              <Zap className="w-5 h-5 text-a50" />
-              Which skills would help?
-            </label>
-          </div>
-          <div className="p-5 space-y-4 relative">
-            {/* Selected Skills */}
-            {formData.skillsRequired.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {formData.skillsRequired.map((skill) => (
-                  <motion.button
-                    key={skill}
-                    layout
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => removeSkill(skill)}
-                    className="px-4 py-2.5 bg-a50 text-wh text-base font-bold rounded-xl flex items-center gap-2 shadow-sm hover:bg-a60 transition-colors min-h-[44px]"
-                  >
-                    {skill}
-                    <X className="w-4 h-4" />
-                  </motion.button>
-                ))}
-              </div>
-            )}
-
-            {/* Search Input */}
-            <div className="relative">
-              <div className="flex items-center gap-3 px-4 py-3 bg-bg rounded-xl border border-line focus-within:border-a50 transition-colors min-h-[48px]">
-                <Search className="w-5 h-5 text-i3" />
-                <input
-                  type="text"
-                  value={skillSearchQuery}
-                  onChange={(e) => setSkillSearchQuery(e.target.value)}
-                  onKeyDown={handleSkillKeyDown}
-                  onFocus={() => setSkillSearchFocused(true)}
-                  onBlur={() => setTimeout(() => setSkillSearchFocused(false), 200)}
-                  placeholder="Search or type a skill..."
-                  className="flex-1 bg-transparent border-0 focus:outline-none text-base text-i0 placeholder:text-i3"
-                />
-                {skillSearchQuery && searchSuggestions.length === 0 && (
-                  <button
-                    onClick={addCustomSkill}
-                    className="px-3 py-2.5 bg-a50 text-wh text-sm font-bold rounded-lg hover:bg-a60 transition-colors flex items-center gap-1 min-h-[44px]"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Add
-                  </button>
-                )}
-                {skillSearchQuery && (
-                  <button onClick={() => setSkillSearchQuery('')} className="p-2">
-                    <X className="w-5 h-5 text-i3 hover:text-i1" />
-                  </button>
-                )}
-              </div>
-
-              {/* Autocomplete Dropdown */}
-              {skillSearchFocused && searchSuggestions.length > 0 && (
-                <div className="absolute top-full left-0 right-0 z-30 mt-1 bg-wh border border-line rounded-xl shadow-lg max-h-48 overflow-y-auto">
-                  {searchSuggestions.map((s) => (
-                    <button
-                      key={s}
-                      onMouseDown={() => addSkill(s)}
-                      className="w-full text-left px-4 py-3 hover:bg-d5 text-base text-i0 flex items-center gap-3 border-b border-line/50 last:border-0 min-h-[44px]"
-                    >
-                      <Plus className="w-4 h-4 text-a50" />
-                      {s}
-                    </button>
-                  ))}
-                  <button
-                    onMouseDown={addCustomSkill}
-                    className="w-full px-4 py-3 text-left text-base font-body text-a50 hover:bg-d5 border-t-2 border-line transition-colors min-h-[44px] flex items-center gap-2 font-medium"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Add "{skillSearchQuery.slice(0, 30)}{skillSearchQuery.length > 30 ? '...' : ''}" as custom skill
-                  </button>
-                </div>
-              )}
+        {/* Section 2: Skills — same picker pattern as Offer your skill */}
+        <section className={sectionCard}>
+          <div className={sectionPad}>
+            <div>
+              <p className="font-brand text-sm font-bold text-i0">Which skills should they have?</p>
+              <p className="mt-0.5 font-body text-xs text-i2">
+                Tap the trades that fit this hire — up to {MAX_JOB_SKILLS}. Don&apos;t see yours?
+                Type it in.
+              </p>
             </div>
 
-            {/* Popular Categories (when not searching) */}
-            {!skillSearchQuery && !selectedCategory && (
-              <div className="flex flex-wrap gap-2 pt-2">
-                {categories.slice(0, 6).map((cat) => (
+            {formData.skillsRequired.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {formData.skillsRequired.map((skill) => (
                   <button
-                    key={cat}
-                    onClick={() => setSelectedCategory(cat)}
-                    className="px-4 py-2.5 bg-bg text-i1 text-sm font-medium rounded-lg border border-line hover:border-a50 hover:text-a50 transition-colors min-h-[44px]"
+                    key={skill}
+                    type="button"
+                    onClick={() => removeSkill(skill)}
+                    className={cn(chipBase, 'border-d60 bg-d60 text-wh')}
                   >
-                    {cat}
+                    {skill}
+                    <X className="ml-1 inline h-3 w-3 opacity-90" />
                   </button>
                 ))}
               </div>
             )}
 
-            {/* Category Skills */}
-            {selectedCategory && !skillSearchQuery && (
+            {formData.skillsRequired.length < MAX_JOB_SKILLS && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-bold text-i2">{selectedCategory}</p>
-                  <button
-                    onClick={() => setSelectedCategory(null)}
-                    className="text-base text-a50 font-medium hover:underline px-2 min-h-[44px]"
+                <div className="flex items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2 transition-colors focus-within:border-d60 focus-within:ring-2 focus-within:ring-d60/20">
+                  <Search className="h-4 w-4 shrink-0 text-i3" />
+                  <input
+                    type="text"
+                    value={skillSearchQuery}
+                    onChange={(e) => setSkillSearchQuery(e.target.value)}
+                    onKeyDown={handleSkillKeyDown}
+                    placeholder="Search or type a skill..."
+                    className="min-h-[44px] flex-1 bg-transparent font-body text-base text-i0 placeholder:text-i3 focus:outline-none"
+                    aria-expanded={Boolean(skillSearchQuery.trim())}
+                    aria-controls="job-skill-suggestions"
+                  />
+                  {skillSearchQuery && searchSuggestions.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={addCustomSkill}
+                      className="flex items-center gap-0.5 rounded-md bg-d60 px-2 py-1 text-xs font-bold text-wh transition-colors hover:bg-d70"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add
+                    </button>
+                  )}
+                  {skillSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSkillSearchQuery('')}
+                      className="rounded-full p-0.5 hover:bg-line"
+                      aria-label="Clear skill search"
+                    >
+                      <X className="h-3.5 w-3.5 text-i3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* In-flow list — absolute + overflow-hidden parents was clipping this */}
+                {skillSearchQuery.trim().length > 0 && (
+                  <div
+                    id="job-skill-suggestions"
+                    role="listbox"
+                    className="max-h-48 overflow-y-auto rounded-xl border border-d10 bg-bg shadow-md"
                   >
-                    ← Back
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto">
-                  {categorySkills.map((skill) => {
-                    const isSelected = formData.skillsRequired.includes(skill);
-                    return (
+                    {searchSuggestions.length > 0 ? (
+                      searchSuggestions.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          role="option"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            addSkill(s);
+                          }}
+                          className="w-full border-b border-line px-3 py-2.5 text-left font-body text-sm text-i1 last:border-0 hover:bg-d5"
+                        >
+                          {s}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="px-3 py-2.5 font-body text-xs text-i3">No catalog match — add it below.</p>
+                    )}
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        addCustomSkill();
+                      }}
+                      className="flex w-full items-center gap-1.5 border-t border-d10 bg-wh px-3 py-2.5 text-left font-body text-sm font-medium text-d60 hover:bg-d5"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add &quot;{skillSearchQuery.slice(0, 28)}
+                      {skillSearchQuery.length > 28 ? '...' : ''}&quot;
+                    </button>
+                  </div>
+                )}
+
+                {!selectedCategory && !skillSearchQuery && (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-i3">
+                        {showAllSkills ? 'All trades' : 'Popular trades'}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(showAllSkills ? QUICK_SKILL_CHIPS : POPULAR_SKILL_CHIPS).map((skill) => {
+                          const isSelected = formData.skillsRequired.includes(skill);
+                          return (
+                            <button
+                              key={skill}
+                              type="button"
+                              onClick={() => (isSelected ? removeSkill(skill) : addSkill(skill))}
+                              aria-pressed={isSelected}
+                              className={cn(
+                                chipBase,
+                                isSelected
+                                  ? 'border-d60 bg-d60 text-wh'
+                                  : 'border-line bg-bg text-i1 hover:border-d50 hover:bg-d5/40',
+                              )}
+                            >
+                              {isSelected && <Check className="-mt-0.5 mr-1 inline h-3 w-3" />}
+                              {skill}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => setShowAllSkills((v) => !v)}
+                          className={cn(chipBase, 'border-line bg-wh font-bold text-d60')}
+                        >
+                          {showAllSkills
+                            ? 'Show less'
+                            : `+${QUICK_SKILL_CHIPS.length - POPULAR_SKILL_CHIPS.length} more`}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-i3">
+                        Or browse by category
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {categories.map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setSelectedCategory(cat)}
+                            className={cn(
+                              chipBase,
+                              'inline-flex items-center gap-1 border-d10 bg-wh text-d70 hover:border-d50 hover:bg-d5/40',
+                            )}
+                          >
+                            <Search className="h-3 w-3" />
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {selectedCategory && !skillSearchQuery && (
+                  <div className="space-y-2 rounded-xl border border-d10 bg-d5/40 p-2.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-i2">{selectedCategory}</p>
                       <button
-                        key={skill}
-                        onClick={() => (isSelected ? removeSkill(skill) : addSkill(skill))}
-                        className={cn(
-                          'px-4 py-2.5 text-sm font-medium rounded-lg border transition-all min-h-[44px]',
-                          isSelected
-                            ? 'bg-a50 text-wh border-a50'
-                            : 'bg-wh text-i1 border-line hover:border-a50',
-                        )}
+                        type="button"
+                        onClick={() => setSelectedCategory(null)}
+                        className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-d60"
                       >
-                        {skill} {isSelected && <Check className="w-4 h-4 inline ml-1" />}
+                        <ArrowLeft className="h-3 w-3" /> Back
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {categorySkills.map((skill) => {
+                        const isSelected = formData.skillsRequired.includes(skill);
+                        return (
+                          <button
+                            key={skill}
+                            type="button"
+                            onClick={() => (isSelected ? removeSkill(skill) : addSkill(skill))}
+                            aria-pressed={isSelected}
+                            className={cn(
+                              chipBase,
+                              isSelected
+                                ? 'border-d60 bg-d60 text-wh'
+                                : 'border-line bg-wh text-i1 hover:border-d50',
+                            )}
+                          >
+                            {isSelected && <Check className="-mt-0.5 mr-1 inline h-3 w-3" />}
+                            {skill}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
         </section>
 
         {/* Section 3: Location */}
-        <section className="bg-wh rounded-2xl shadow-sm border border-line">
-          <div className="px-5 py-4 border-b border-line bg-g10 rounded-t-2xl">
-            <label className="font-body text-base font-bold text-i0 flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-g50" />
-              Where's the work?
-            </label>
-          </div>
-          <div className="p-5 space-y-4 relative">
+        <section className={sectionCard}>
+          <div className={sectionPad}>
+            <div>
+              <p className="font-brand text-sm font-bold text-i0">Where should they go?</p>
+              <p className="mt-0.5 font-body text-xs text-i2">
+                Barangay or area is enough — exact street stays private until you hire.
+              </p>
+            </div>
             {/* GPS Button + Address Input */}
-            <div className="flex gap-2">
+            <div className="relative flex gap-2">
               <button
+                type="button"
                 onClick={handleGPSLocation}
                 disabled={gpsLoading}
-                className="flex items-center justify-center gap-2 px-4 py-3 bg-g50 text-wh text-base font-bold rounded-xl hover:bg-g60 transition-colors disabled:opacity-50 shrink-0 min-h-[48px]"
+                className="flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-xl bg-d60 px-4 py-3 text-sm font-bold text-wh transition-colors hover:bg-d70 disabled:opacity-50"
               >
                 {gpsLoading ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
-                  <Locate className="w-5 h-5" />
+                  <Locate className="h-5 w-5" />
                 )}
-                <span className="hidden sm:inline">Use GPS</span>
+                <span className="hidden sm:inline">GPS</span>
               </button>
-              <div className="flex-1 relative">
+              <div className="relative flex-1">
                 <input
                   type="search"
                   autoComplete="off"
@@ -602,8 +716,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                       location: { ...prev.location, address: e.target.value },
                     }));
                   }}
-                  placeholder="Search address..."
-                  className="w-full px-4 py-3 bg-bg rounded-xl border border-line focus:border-g50 focus:outline-none text-base text-i0 placeholder:text-i3 min-h-[48px]"
+                  placeholder="e.g. Brgy. Lahug, Cebu City"
+                  className="min-h-[48px] w-full rounded-xl border border-line bg-bg px-4 py-3 font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
                 />
               </div>
             </div>
@@ -644,10 +758,9 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
               </motion.div>
             )}
 
-            {/* Status */}
-            <p className="text-sm text-i3">
+            <p className="font-body text-xs text-i3">
               {locationValidated ? (
-                <span className="text-pos font-medium">✓ {formData.location.city}</span>
+                <span className="font-medium text-pos">{formData.location.city}</span>
               ) : (
                 'Select from suggestions or use GPS'
               )}
@@ -656,21 +769,22 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
         </section>
 
         {/* Section 4: Budget */}
-        <section className="bg-wh rounded-2xl shadow-sm border border-line">
-          <div className="px-5 py-4 border-b border-line bg-pos/10 rounded-t-2xl">
-            <div className="flex items-center justify-between">
-              <label className="font-body text-base font-bold text-i0 flex items-center gap-2">
-                <span className="text-pos">₱</span>
-                What's your budget?
-              </label>
+        <section className={sectionCard}>
+          <div className={sectionPad}>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="font-brand text-sm font-bold text-i0">What&apos;s your budget?</p>
+                <p className="mt-0.5 font-body text-xs text-i2">
+                  Workers can still negotiate with you in chat.
+                </p>
+              </div>
               {budgetHint && (
-                <span className="text-sm text-pos font-medium">
+                <span className="shrink-0 font-body text-xs font-medium text-g60">
                   {budgetHint.split('typically')[0]}
                 </span>
               )}
             </div>
-          </div>
-          <div className="p-5 space-y-5">
+            <div className="space-y-4">
             {/* Budget Type Toggle */}
             <ToggleGroup.Root
               type="single"
@@ -679,7 +793,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                 v &&
                 setFormData((prev) => ({ ...prev, budgetType: v as 'fixed' | 'hourly' | 'daily' }))
               }
-              className="flex bg-bg rounded-xl p-1 gap-1"
+              className="flex gap-1 rounded-xl bg-bg p-1"
             >
               {(['fixed', 'hourly', 'daily'] as const).map((type) => (
                 <ToggleGroup.Item
@@ -688,8 +802,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                   className={cn(
                     'flex-1 py-3 px-4 rounded-lg font-body font-semibold text-base transition-all min-h-[44px]',
                     formData.budgetType === type
-                      ? 'bg-pos text-wh shadow-md'
-                      : 'text-i2 hover:bg-pos/10',
+                      ? 'bg-g50 text-wh shadow-md'
+                      : 'text-i2 hover:bg-g10',
                   )}
                 >
                   {type === 'fixed' && 'Fixed'}
@@ -717,7 +831,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                   }));
                 }}
                 placeholder="0"
-                className="flex-1 text-3xl font-brand font-extrabold text-pos bg-transparent border-0 border-b-2 border-pos/30 focus:border-pos focus:outline-none text-center"
+                className="flex-1 border-0 border-b-2 border-g30 bg-transparent text-center font-brand text-3xl font-extrabold text-g60 focus:border-g50 focus:outline-none"
               />
               {formData.budgetType !== 'fixed' && (
                 <>
@@ -733,7 +847,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                       setFormData((prev) => ({ ...prev, budgetMax: val }));
                     }}
                     placeholder="0"
-                    className="flex-1 text-3xl font-brand font-extrabold text-pos bg-transparent border-0 border-b-2 border-pos/30 focus:border-pos focus:outline-none text-center"
+                    className="flex-1 border-0 border-b-2 border-g30 bg-transparent text-center font-brand text-3xl font-extrabold text-g60 focus:border-g50 focus:outline-none"
                   />
                 </>
               )}
@@ -749,12 +863,13 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                     budgetMax: budgetSuggestion.avg,
                   }));
                 }}
-                className="w-full py-3 px-4 bg-pos/10 text-pos text-base font-medium rounded-xl border border-pos/20 hover:bg-pos/20 transition-colors flex items-center justify-center gap-2 min-h-[44px]"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-g30 bg-g10 px-4 py-3 text-base font-medium text-g60 transition-colors hover:bg-g30/30"
               >
                 <Sparkles className="w-5 h-5" />
                 Use suggested: ₱{budgetSuggestion.avg.toLocaleString()}
               </button>
             )}
+            </div>
           </div>
         </section>
 
@@ -764,12 +879,12 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
             type="multiple"
             value={accordionValue}
             onValueChange={setAccordionValue}
-            className="space-y-3"
+            className="space-y-2"
           >
             {/* Description */}
             <Accordion.Item
               value="description"
-              className="bg-wh rounded-2xl shadow-sm border border-line overflow-hidden"
+              className={sectionCard}
             >
               <Accordion.Header>
                 <Accordion.Trigger className="w-full px-5 py-4 flex items-center justify-between hover:bg-d5 transition-colors group min-h-[44px]">
@@ -818,12 +933,12 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
             {/* Timeline */}
             <Accordion.Item
               value="timeline"
-              className="bg-wh rounded-2xl shadow-sm border border-line overflow-hidden"
+              className={sectionCard}
             >
               <Accordion.Header>
                 <Accordion.Trigger className="w-full px-5 py-4 flex items-center justify-between hover:bg-d5 transition-colors group min-h-[44px]">
                   <span className="font-body text-base font-bold text-i0 flex items-center gap-2">
-                    <Calendar className="w-5 h-5 text-a50" />
+                    <Calendar className="w-5 h-5 text-d60" />
                     When do you need this?
                     <span className="text-i3 font-normal">(optional)</span>
                   </span>
@@ -856,8 +971,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                             new Date(Date.now() + preset.days * 86400000)
                               .toISOString()
                               .split('T')[0]
-                            ? 'bg-a50 text-wh border-a50'
-                            : 'bg-wh text-i1 border-line hover:border-a50',
+                            ? 'bg-d60 text-wh border-d60'
+                            : 'bg-wh text-i1 border-line hover:border-d60',
                         )}
                       >
                         {preset.label}
@@ -871,7 +986,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                     onChange={(e) =>
                       setFormData((prev) => ({ ...prev, startDate: e.target.value }))
                     }
-                    className="w-full px-4 py-3 bg-bg rounded-xl border border-line focus:border-a50 focus:outline-none text-base text-i0 min-h-[44px]"
+                    className="min-h-[44px] w-full rounded-xl border border-line bg-bg px-4 py-3 text-base text-i0 focus:border-d60 focus:outline-none"
                   />
 
                   <div className="flex items-center gap-2">
@@ -883,7 +998,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                         setFormData((prev) => ({ ...prev, duration: e.target.value }))
                       }
                       placeholder="Expected duration (e.g., 4 hours, 2 days)"
-                      className="flex-1 px-4 py-3 bg-bg rounded-xl border border-line focus:border-a50 focus:outline-none text-base text-i0 placeholder:text-i3 min-h-[44px]"
+                      className="min-h-[44px] flex-1 rounded-xl border border-line bg-bg px-4 py-3 text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -892,67 +1007,66 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
           </Accordion.Root>
         )}
 
-        {/* Quick Mode: Simple link to expand */}
         {mode === 'quick' && (
           <button
+            type="button"
             onClick={() => setMode('full')}
-            className="w-full py-3 text-center text-base text-d60 font-medium hover:underline min-h-[44px]"
+            className="min-h-[44px] w-full py-2 text-center font-body text-sm font-medium text-d60 hover:underline"
           >
             + Add description, timeline & more details
           </button>
         )}
       </main>
 
-      {/* Footer: Always-visible Post Button */}
+      {/* Footer */}
       <footer
         ref={footerRef}
-        className="fixed bottom-0 left-0 right-0 bg-wh border-t-2 border-line px-5 pt-5 shadow-2xl z-20"
-        style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}
+        className="fixed bottom-0 left-0 right-0 z-20 border-t border-d10 bg-wh px-3.5 pt-3 shadow-nav"
+        style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
       >
-        {/* Inline Summary */}
         {isValid && (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-3 px-4 py-2.5 bg-d5 rounded-xl"
+            className="mb-2 rounded-lg border border-line bg-wh px-2.5 py-1.5 text-center"
           >
-            <p className="text-sm text-i1 text-center font-body">
-              <span className="font-bold text-d60">{formData.skillsRequired[0]}</span> in{' '}
-              <span className="font-bold">{formData.location.city}</span> for{' '}
-              <span className="font-bold text-pos">₱{formData.budgetMin.toLocaleString()}</span>
+            <p className="font-body text-xs leading-snug text-i2">
+              Hiring for <span className="font-bold text-d60">{formData.skillsRequired[0]}</span> in{' '}
+              <span className="font-bold text-d60">{formData.location.city}</span> ·{' '}
+              <span className="font-bold text-g60">₱{formData.budgetMin.toLocaleString()}</span>
             </p>
           </motion.div>
+        )}
+
+        {!isValid && (
+          <div className="mb-2 flex flex-wrap justify-center gap-x-2 gap-y-0.5">
+            {formData.title.length < 5 && (
+              <span className="text-[11px] text-neg">Title needed</span>
+            )}
+            {formData.skillsRequired.length === 0 && (
+              <span className="text-[11px] text-neg">Add a skill</span>
+            )}
+            {!locationValidated && <span className="text-[11px] text-neg">Select location</span>}
+            {formData.budgetMin === 0 && <span className="text-[11px] text-neg">Set budget</span>}
+          </div>
         )}
 
         <Button
           onClick={handleSubmit}
           disabled={!isValid || submitting}
-          className="w-full h-14 text-base font-body font-bold bg-a50 hover:from-a60 hover:to-a50 text-wh rounded-xl shadow-lg disabled:opacity-50 disabled:grayscale transition-all active:scale-[0.98]"
+          variant="primary"
+          size="lg"
+          fullWidth
+          loading={submitting}
         >
-          {submitting ? (
-            <span className="flex items-center gap-2">
-              <Loader2 className="w-5 h-5 animate-spin" />
-              {isEditMode ? 'Updating...' : 'Posting...'}
-            </span>
-          ) : (
-            <span className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5" />
-              {isEditMode ? 'Update Job' : 'Post Job Now'}
-            </span>
-          )}
+          {submitting
+            ? isEditMode
+              ? 'Updating...'
+              : 'Posting...'
+            : isEditMode
+              ? 'Update hire request'
+              : 'Post hire request to the community'}
         </Button>
-
-        {/* Validation Hints */}
-        {!isValid && (
-          <div className="mt-3 flex flex-wrap gap-2 justify-center">
-            {formData.title.length < 5 && <span className="text-sm text-neg">Title needed</span>}
-            {formData.skillsRequired.length === 0 && (
-              <span className="text-sm text-neg">Add a skill</span>
-            )}
-            {!locationValidated && <span className="text-sm text-neg">Select location</span>}
-            {formData.budgetMin === 0 && <span className="text-sm text-neg">Set budget</span>}
-          </div>
-        )}
       </footer>
     </div>
   );

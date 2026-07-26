@@ -23,6 +23,7 @@ import {
 import { completeWorkerBookingResponse } from '../../lib/bookingChatNotifications';
 import { formatPHP } from '../../lib/utils';
 import { getUserProfile } from '../../lib/userAPI';
+import { LogoBadge } from '../ui/Logo';
 
 interface WorkerBookingRequestsScreenProps {
   onBack: () => void;
@@ -105,16 +106,17 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
   }
 
   return (
-    <div className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-bg">
+    <div data-presence="operational" className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-bg font-body text-i0">
       <header className="flex shrink-0 items-center gap-3 border-b border-line bg-wh px-5 py-4">
         <button
           type="button"
           onClick={onBack}
-          className="flex size-11 items-center justify-center rounded-2xl border border-line text-i0"
+          className="flex size-11 items-center justify-center rounded-xl border border-line text-i0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
           aria-label="Back"
         >
           <ArrowLeft className="size-5" />
         </button>
+        <LogoBadge size={28} />
         <div>
           <h1 className="font-brand text-2xl font-bold text-i0">Incoming Bookings</h1>
           <p className="font-body text-base text-i2">View and respond to pending booking requests.</p>
@@ -127,7 +129,7 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
             <Loader2 className="size-8 animate-spin text-d60" />
           </div>
         ) : rows.length === 0 ? (
-          <p className="rounded-2xl border border-line bg-wh p-6 text-center font-body text-base text-i2">
+          <p className="rounded-[28px] border border-line bg-wh p-6 text-center font-body text-base text-i2">
             No pending booking requests at the moment.
           </p>
         ) : (
@@ -169,7 +171,7 @@ export function WorkerBookingRequestsScreen({ onBack }: WorkerBookingRequestsScr
           role="dialog"
           aria-modal
         >
-          <div className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-3xl bg-wh p-5 shadow-2xl">
+          <div className="max-h-[88vh] w-full max-w-md overflow-y-auto rounded-modal bg-wh p-5 shadow-toast">
             <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">
               Booking Request
             </p>

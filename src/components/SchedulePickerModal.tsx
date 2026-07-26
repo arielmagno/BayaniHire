@@ -87,22 +87,23 @@ export const SchedulePickerModal: React.FC<SchedulePickerModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center">
-        {/* Backdrop */}
+      <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center font-body">
+        {/* Backdrop — dark scrim */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="absolute inset-0 bg-i0/60 backdrop-blur-sm"
+          className="absolute inset-0 bg-d90/80"
         />
 
         {/* Modal */}
         <motion.div
+          data-presence="focused"
           initial={{ opacity: 0, y: 100 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 100 }}
-          className="relative bg-white w-full max-w-md bg-wh rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden z-10 max-h-[90vh] flex flex-col"
+          className="relative w-full max-w-md bg-wh rounded-t-[28px] sm:rounded-[20px] shadow-toast overflow-hidden z-10 max-h-[90vh] flex flex-col"
         >
           {/* Header */}
           <div className="px-5 py-4 border-b border-line bg-wh sticky top-0 z-10">
@@ -118,7 +119,8 @@ export const SchedulePickerModal: React.FC<SchedulePickerModalProps> = ({
               </div>
               <button
                 onClick={onClose}
-                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-i0/5 transition-colors"
+                className="min-w-11 min-h-11 flex items-center justify-center rounded-full hover:bg-d5 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
+                aria-label="Close schedule picker"
               >
                 <X className="w-5 h-5 text-i1" />
               </button>
@@ -154,7 +156,7 @@ export const SchedulePickerModal: React.FC<SchedulePickerModalProps> = ({
                         setSelectedTimeSlot(null);
                       }}
                       className={cn(
-                        'aspect-square rounded-xl border-2 flex flex-col items-center justify-center p-1 transition-all',
+                        'aspect-square min-h-11 rounded-xl border flex flex-col items-center justify-center p-1 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]',
                         isSelected
                           ? 'bg-d60 border-d60 text-wh'
                           : isToday
@@ -203,7 +205,7 @@ export const SchedulePickerModal: React.FC<SchedulePickerModalProps> = ({
                           key={index}
                           onClick={() => setSelectedTimeSlot(slot)}
                           className={cn(
-                            'rounded-xl border-2 px-4 py-3 transition-all text-center',
+                            'min-h-11 rounded-xl border px-4 py-3 transition-all duration-150 text-center focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]',
                             isSelected
                               ? 'bg-d60 border-d60 text-wh'
                               : 'bg-wh border-line text-i0 hover:border-d30',
@@ -230,7 +232,7 @@ export const SchedulePickerModal: React.FC<SchedulePickerModalProps> = ({
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Enter address or location"
-                className="w-full bg-bg border-2 border-line focus:border-d60 rounded-xl px-4 py-3 font-body text-sm text-i0 placeholder:text-i3 transition-colors outline-none"
+                className="w-full bg-bg border border-line focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 rounded-xl px-4 py-3 font-body text-[16px] text-i0 placeholder:text-i3 transition-colors outline-none"
               />
             </div>
 
@@ -244,7 +246,7 @@ export const SchedulePickerModal: React.FC<SchedulePickerModalProps> = ({
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Any specific requirements or details..."
                 rows={3}
-                className="w-full bg-bg border-2 border-line focus:border-d60 rounded-xl px-4 py-3 font-body text-sm text-i0 placeholder:text-i3 transition-colors outline-none resize-none"
+                className="w-full bg-bg border border-line focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 rounded-xl px-4 py-3 font-body text-[16px] text-i0 placeholder:text-i3 transition-colors outline-none resize-none"
               />
             </div>
 
@@ -292,7 +294,7 @@ export const SchedulePickerModal: React.FC<SchedulePickerModalProps> = ({
             <div className="flex gap-3">
               <button
                 onClick={onClose}
-                className="flex-1 bg-i0/10 hover:bg-i0/20 text-i0 rounded-xl py-3 font-body font-bold text-sm transition-colors"
+                className="flex-1 min-h-11 bg-bg hover:bg-d5 text-i0 border border-line rounded-xl py-3 font-body font-bold text-sm transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
               >
                 Cancel
               </button>
@@ -300,10 +302,10 @@ export const SchedulePickerModal: React.FC<SchedulePickerModalProps> = ({
                 onClick={handleSchedule}
                 disabled={!selectedDate || !selectedTimeSlot || !location.trim()}
                 className={cn(
-                  'flex-1 rounded-xl py-3 font-body font-bold text-sm transition-colors flex items-center justify-center gap-2',
+                  'flex-1 min-h-11 rounded-xl py-3 font-body font-bold text-sm transition-colors duration-150 flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]',
                   selectedDate && selectedTimeSlot && location.trim()
-                    ? 'bg-d60 hover:bg-d60/90 text-wh'
-                    : 'bg-i0/10 text-i3 cursor-not-allowed',
+                    ? 'bg-a50 hover:bg-a60 text-wh shadow-apoy'
+                    : 'bg-bg text-i3 cursor-not-allowed shadow-none',
                 )}
               >
                 <Send className="w-4 h-4" />

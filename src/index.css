@@ -1,84 +1,7 @@
-/* ✅ REVAMP 2026: Two fonts only (Bricolage Grotesque + Figtree) */
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
+@import './styles/tokens.css';
 @import 'leaflet/dist/leaflet.css';
-
-/* ❌ REVAMP 2026: Removed Sora @font-face declaration */
-
-@theme {
-  /* ✅ REVAMP 2026: Only 2 fonts - Bricolage Grotesque (headings) + Figtree (body) */
-  --font-brand:
-    'Bricolage Grotesque', sans-serif;
-  /* Headings, hero, prices, card titles (800/700/600) */
-  --font-body: 'Figtree', sans-serif;
-  /* Body text, labels, buttons, forms (400/500/600/700) */
-  /* ❌ Removed: --font-sans (was Sora) */
-  /* ❌ Removed: --font-display (was Sora) */
-
-  /* V1 Colors (Original) */
-  --color-bayanihan-teal: #008080;
-  --color-bayanihan-teal-light: #009696;
-  --color-mango-yellow: #ffb100;
-  --color-mango-yellow-dark: #e69f00;
-
-  /* V2 Colors (Redesign) - Dagat (Sea) Primary */
-  --color-d5: #ebf9f7;
-  --color-d10: #c4ede9;
-  --color-d30: #6dd4c9;
-  --color-d40: #3bcab9;
-  --color-d50: #22bfb0;
-  --color-d60: #0d8073;
-  --color-d70: #0a6b5f;
-  --color-d80: #08574d;
-  --color-d90: #042e29;
-
-  /* V2 Colors - Apoy (Fire) Urgency/Accent */
-  --color-a10: #ffe8dc;
-  --color-a20: #ffd4c2;
-  --color-a30: #ffaa82;
-  --color-a40: #ff7a45;
-  --color-a50: #e54d0d;
-  --color-a60: #c43f0a;
-
-  /* V2 Colors - Araw (Sun) Premium/Gold */
-  --color-g10: #fef4e0;
-  --color-g30: #f5d480;
-  --color-g50: #b87800;
-  --color-g60: #9a6500;
-
-  /* V2 Colors - Status */
-  --color-pos: #128a4a;
-  --color-pos-light: #16a057;
-  --color-pos-bg: #e3f6ed;
-  --color-neg: #d93025;
-  --color-neg-light: #e63629;
-  --color-neg-bg: #fcecea;
-
-  /* V2 Colors - Neutral (warm-tinted) */
-  --color-bg: #f5f2ee;
-  /* Cards & modals (maps to Tailwind bg-wh / text-wh) */
-  --color-wh: #ffffff;
-  --color-i0: #1a1209;
-  --color-i1: #36291a;
-  --color-i2: #7a6e63;
-  --color-i3: #b5afa8;
-  --color-line: #e2ddd8;
-
-  /* V2 Spacing */
-  --spacing-safe-bottom: env(safe-area-inset-bottom, 0px);
-  --spacing-safe-top: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
-  --spacing-nav: 68px;
-  --spacing-card: 852px;
-
-  /* V2 Border Radius */
-  --radius-card: 28px;
-  --radius-modal: 20px;
-
-  /* V2 Shadows */
-  --shadow-card: 0 12px 40px rgba(8, 87, 77, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
-  --shadow-button: 0 6px 22px rgba(12, 168, 152, 0.4);
-  --shadow-apoy: 0 6px 20px rgba(255, 95, 31, 0.4);
-}
 
 @layer base {
   html {
@@ -100,6 +23,11 @@
     overscroll-behavior-y: none; /* Prevent iOS bouncy scroll on body */
   }
 
+  #root {
+    min-height: 100dvh;
+    background: var(--color-bg);
+  }
+
   /* Brand-optimized Heading Hierarchy */
   h1,
   h2,
@@ -107,7 +35,7 @@
   h4,
   h5,
   h6 {
-    @apply font-brand text-gray-900;
+    @apply font-brand text-i0;
   }
 
   h1 {
@@ -127,7 +55,14 @@
   /* Emphasis & Highlights */
   strong,
   b {
-    @apply font-bold text-gray-900;
+    @apply font-bold text-i0;
+  }
+
+  input,
+  textarea,
+  select {
+    @apply font-body text-i0;
+    font-size: 16px;
   }
 
   /* Focus rings for accessibility */
@@ -136,36 +71,13 @@
   }
 }
 
-/* Premium Utilities */
-.glass-effect {
-  @apply bg-white/80 backdrop-blur-md border border-white/40 shadow-sm;
-}
-
 .premium-shadow {
-  box-shadow: 0 8px 32px rgba(8, 87, 77, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-premium);
 }
 
 .tappable {
-  @apply active:scale-[0.98] transition-transform duration-150 ease-out;
-}
-
-.kb-card-shadow {
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
-}
-
-.kb-card-hover {
-  transition:
-    transform 0.2s cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1);
-}
-
-.kb-card-hover:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 20px rgba(0, 0, 0, 0.16);
-}
-
-.airbnb-gradient {
-  background: linear-gradient(to right, #e61e4d 0%, #e31c5f 50%, #d70466 100%);
+  transition: transform var(--dur-tap) var(--ease-brand);
+  @apply active:scale-[0.98];
 }
 
 .blurred-content {
@@ -565,6 +477,47 @@ html.capacitor-native .safe-top {
 .v2-ui textarea,
 .v2-ui select {
   font-size: 16px;
+}
+
+/* Canonical July 2026 screen-presence contract. */
+[data-presence] {
+  min-height: 100dvh;
+  background: var(--presence-canvas);
+  color: var(--presence-ink);
+  transition:
+    background-color var(--dur-ui) var(--ease-brand),
+    color var(--dur-ui) var(--ease-brand);
+}
+
+.brand-surface {
+  background: var(--presence-surface, var(--color-wh));
+  border-color: var(--presence-line, var(--color-line));
+  color: var(--presence-ink, var(--color-i0));
+}
+
+.brand-muted {
+  color: var(--presence-ink-muted, var(--color-i2));
+}
+
+.brand-accent {
+  color: var(--presence-brand, var(--color-d60));
+}
+
+.brand-primary-action {
+  background: var(--presence-accent, var(--color-a50));
+  color: var(--color-wh);
+  box-shadow: var(--shadow-apoy);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @keyframes shimmer {

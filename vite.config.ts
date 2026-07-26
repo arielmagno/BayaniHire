@@ -18,35 +18,32 @@ export default defineConfig(({mode}) => {
         // Register from main.tsx only on web. Auto-injecting registerSW.js
         // into Capacitor APKs causes WebView to keep serving a cached old UI.
         injectRegister: false,
-        includeAssets: ['favicon.svg', 'favicon-32.png', 'apple-touch-icon.png'],
+        includeAssets: [
+          'favicon.svg',
+          'brand/hirehero-icon-ios.svg',
+          'brand/hirehero-icon-maskable.svg',
+        ],
         manifest: {
           name: 'HireHero - Find Local Workers',
           short_name: 'HireHero',
           description: 'Swipe to find trusted skilled workers near you',
-          theme_color: '#16A696',
-          background_color: '#FFFFFF',
+          theme_color: '#042E29',
+          background_color: '#F5F2EE',
           display: 'standalone',
           orientation: 'portrait',
           scope: '/',
           start_url: '/',
           icons: [
             {
-              src: 'pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png'
+              src: 'brand/hirehero-icon-ios.svg',
+              sizes: 'any',
+              type: 'image/svg+xml',
+              purpose: 'any'
             },
             {
-              src: 'pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png'
-            },
-            {
-              // Play Store / Android adaptive icons crop to a mask; this
-              // variant has a full-bleed background with the mark in the
-              // safe zone so nothing gets clipped.
-              src: 'pwa-512x512-maskable.png',
-              sizes: '512x512',
-              type: 'image/png',
+              src: 'brand/hirehero-icon-maskable.svg',
+              sizes: 'any',
+              type: 'image/svg+xml',
               purpose: 'maskable'
             }
           ]

@@ -73,23 +73,24 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
   
   return (
     <motion.div
-      className="fixed inset-0 z-50 bg-gradient-to-br from-[#16A696] to-[#0E7A6F] flex flex-col items-center justify-center p-6"
+      data-presence="immersive"
+      className="fixed inset-0 z-50 bg-d90 flex flex-col items-center justify-center p-6 font-body text-wh"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
       <button
         onClick={onClose}
-        className="absolute top-4 right-4 w-10 h-10 bg-white/20 backdrop-blur rounded-full flex items-center justify-center hover:bg-white/30"
+        className="absolute top-4 right-4 min-w-11 min-h-11 bg-wh/15 border border-wh/20 rounded-full flex items-center justify-center hover:bg-wh/25"
       >
-        <X className="w-6 h-6 text-white" />
+        <X className="w-6 h-6 text-wh" />
       </button>
       
       {onLanguageChange && (
         <div className="absolute top-4 left-4">
           <button
             onClick={() => setShowLanguageMenu(!showLanguageMenu)}
-            className="flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur rounded-full text-white hover:bg-white/30"
+            className="min-h-11 flex items-center gap-2 px-4 py-2 bg-wh/15 border border-wh/20 rounded-full text-wh hover:bg-wh/25"
           >
             <Languages className="w-5 h-5" />
             <span className="text-sm font-medium">
@@ -101,7 +102,7 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="absolute top-full mt-2 left-0 bg-white rounded-xl shadow-xl overflow-hidden"
+              className="absolute top-full mt-2 left-0 bg-wh rounded-[20px] shadow-toast border border-line overflow-hidden"
             >
               {languageOptions.map((lang) => (
                 <button
@@ -110,10 +111,10 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
                     onLanguageChange(lang.code);
                     setShowLanguageMenu(false);
                   }}
-                  className="w-full px-4 py-3 text-left hover:bg-gray-50 flex items-center gap-3"
+                  className="w-full min-h-11 px-4 py-3 text-left hover:bg-d5 flex items-center gap-3"
                 >
                   <span className="text-2xl">{lang.flag}</span>
-                  <span className="text-sm font-medium text-gray-900">{lang.label}</span>
+                  <span className="text-sm font-medium text-i0">{lang.label}</span>
                 </button>
               ))}
             </motion.div>
@@ -127,10 +128,10 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
           animate={{ opacity: 1, y: 0 }}
           className="mb-8"
         >
-          <h1 className="text-3xl font-bold text-white mb-2">
+          <h1 className="text-[34px] font-brand font-extrabold tracking-[-0.04em] text-wh mb-2">
             {isListening ? 'Listening...' : 'Voice Search'}
           </h1>
-          <p className="text-white/80">
+          <p className="text-wh/80">
             {isListening
               ? 'Speak clearly to search'
               : 'Tap the microphone to start'}
@@ -151,13 +152,13 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
             onClick={isListening ? handleStopListening : handleStartListening}
             className={`w-32 h-32 rounded-full flex items-center justify-center shadow-2xl transition-all ${
               isListening
-                ? 'bg-red-500 hover:bg-red-600'
-                : 'bg-white hover:scale-105'
+                ? 'bg-neg hover:bg-neg'
+                : 'bg-wh hover:scale-105'
             }`}
           >
             <Mic
               className={`w-16 h-16 ${
-                isListening ? 'text-white' : 'text-[#16A696]'
+                isListening ? 'text-wh' : 'text-d60'
               }`}
             />
           </button>
@@ -174,7 +175,7 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
               {Array.from({ length: 20 }).map((_, i) => (
                 <motion.div
                   key={i}
-                  className="w-1 bg-white rounded-full"
+                  className="w-1 bg-wh rounded-full"
                   animate={{
                     height: [
                       '8px',
@@ -201,12 +202,12 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
               exit={{ opacity: 0, y: -20 }}
               className="mb-8"
             >
-              <div className="bg-white/20 backdrop-blur rounded-2xl p-6">
+              <div className="bg-wh/10 border border-wh/20 rounded-[28px] p-6">
                 <div className="flex items-center justify-center gap-2 mb-3">
-                  <Volume2 className="w-5 h-5 text-white" />
-                  <span className="text-white/80 text-sm font-medium">Transcript:</span>
+                  <Volume2 className="w-5 h-5 text-wh" />
+                  <span className="text-wh/80 text-sm font-medium">Transcript:</span>
                 </div>
-                <p className="text-2xl font-semibold text-white">{transcript}</p>
+                <p className="text-2xl font-brand font-semibold text-wh">{transcript}</p>
               </div>
             </motion.div>
           )}
@@ -222,7 +223,7 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
               size="lg"
               fullWidth
               onClick={handleConfirm}
-              className="bg-white text-[#16A696] hover:bg-gray-50 shadow-xl"
+              className="min-h-11 bg-a50 text-wh hover:bg-a60 shadow-apoy rounded-2xl"
             >
               Use This Search
             </Button>
@@ -231,7 +232,7 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
               fullWidth
               variant="ghost"
               onClick={handleStartListening}
-              className="text-white hover:bg-white/10"
+              className="min-h-11 text-wh hover:bg-wh/10"
             >
               Try Again
             </Button>
@@ -245,13 +246,13 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
             transition={{ delay: 0.3 }}
             className="mt-12"
           >
-            <p className="text-white/60 text-sm mb-3">Try saying:</p>
+            <p className="text-wh/60 text-sm mb-3">Try saying:</p>
             <div className="space-y-2">
               {examplePhrases.map((phrase, index) => (
                 <button
                   key={index}
                   onClick={() => setTranscript(phrase)}
-                  className="w-full px-4 py-2 bg-white/10 hover:bg-white/20 backdrop-blur rounded-xl text-white text-sm transition-colors"
+                  className="w-full min-h-11 px-4 py-2 bg-wh/10 hover:bg-wh/20 border border-wh/15 rounded-xl text-wh text-sm transition-colors"
                 >
                   &quot;{phrase}&quot;
                 </button>
@@ -264,9 +265,9 @@ export const VoiceInputUI: React.FC<VoiceInputUIProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
-          className="mt-8 text-white/60 text-xs"
+          className="mt-8 text-wh/60 text-xs"
         >
-          <p>💡 Tip: Speak the skill or service you are looking for</p>
+          <p>Tip: Speak the skill or service you are looking for</p>
         </motion.div>
       </div>
     </motion.div>

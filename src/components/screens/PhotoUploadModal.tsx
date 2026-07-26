@@ -96,7 +96,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={handleClose}
-            className="fixed inset-0 bg-black/50 z-50"
+            className="fixed inset-0 bg-i0/65 z-50"
           />
 
           {/* Modal */}
@@ -104,16 +104,17 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md bg-white rounded-2xl shadow-2xl z-50 overflow-hidden flex flex-col"
+            data-presence="focused"
+            className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md bg-wh rounded-[20px] shadow-toast z-50 overflow-hidden flex flex-col font-body"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h2 className="font-brand text-xl font-bold text-gray-900">Upload Photo</h2>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-line">
+              <h2 className="font-brand text-xl font-bold text-i0">Upload Photo</h2>
               <button
                 onClick={handleClose}
-                className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+                className="min-h-11 min-w-11 p-2 hover:bg-d5 rounded-full transition-colors flex items-center justify-center"
               >
-                <X className="w-5 h-5 text-gray-500" />
+                <X className="w-5 h-5 text-i2" />
               </button>
             </div>
 
@@ -124,13 +125,13 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                   {/* Upload Area */}
                   <div
                     onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-gray-300 rounded-xl p-12 text-center cursor-pointer hover:border-d60 hover:bg-teal-50/50 transition-all"
+                    className="border-2 border-dashed border-line rounded-[28px] p-12 text-center cursor-pointer hover:border-d60 hover:bg-d5 transition-all"
                   >
-                    <Camera className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                    <p className="text-sm font-semibold text-gray-700 mb-2">
+                    <Camera className="w-12 h-12 text-i3 mx-auto mb-4" />
+                    <p className="text-sm font-semibold text-i1 mb-2">
                       Click to upload a photo
                     </p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-i2">
                       JPG, PNG o GIF — hanggang ~12 MB; awtomatikong pinakikeup ang file (~500 KB) para
                       sa mas mababang gastos sa Storage.
                     </p>
@@ -148,7 +149,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                 <>
                   {/* Preview */}
                   <div className="space-y-4">
-                    <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-gray-100">
+                    <div className="relative w-full aspect-square rounded-[28px] overflow-hidden bg-bg border border-line">
                       <img src={previewURL} alt="Preview" className="w-full h-full object-cover" />
                     </div>
 
@@ -157,7 +158,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                         setSelectedFile(null);
                         setPreviewURL(null);
                       }}
-                      className="w-full py-2 text-sm text-gray-600 hover:text-gray-900 transition-colors"
+                      className="w-full min-h-11 py-2 text-sm text-i2 hover:text-i0 transition-colors"
                     >
                       Choose a different photo
                     </button>
@@ -168,10 +169,10 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
 
             {/* Footer */}
             {previewURL && (
-              <div className="flex gap-3 px-6 py-4 border-t border-gray-200 bg-gray-50">
+              <div className="flex gap-3 px-6 py-4 border-t border-line bg-bg">
                 <button
                   onClick={handleClose}
-                  className="flex-1 py-3 px-4 bg-white border border-gray-300 text-gray-700 font-semibold rounded-lg hover:bg-gray-50 transition-colors"
+                  className="flex-1 min-h-11 py-3 px-4 bg-wh border border-line text-i1 font-semibold rounded-2xl hover:bg-d5 transition-colors"
                   disabled={isUploading}
                 >
                   Cancel
@@ -179,7 +180,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                 <button
                   onClick={handleUpload}
                   disabled={isUploading}
-                  className="flex-1 py-3 px-4 bg-d60 text-white font-semibold rounded-lg hover:bg-d60/90 transition-colors shadow-md flex items-center justify-center gap-2"
+                  className="flex-1 min-h-11 py-3 px-4 bg-a50 text-wh font-semibold rounded-2xl hover:bg-a60 transition-colors shadow-apoy flex items-center justify-center gap-2"
                 >
                   {isUploading ? (
                     <>

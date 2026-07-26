@@ -3,7 +3,7 @@
  * Wraps the EarningsScreen component with data fetching logic
  */
 
-import { Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -14,6 +14,7 @@ import { fetchWorkerCompletedBookingsForEarnings } from '../../lib/bookingAPI';
 import { getTransactions } from '../../lib/earningsAPI';
 import type { EarningsSummary, Transaction } from '../../types/matching';
 import { getUserProfile } from '../../lib/userAPI';
+import { LogoBadge } from '../ui/Logo';
 import { EarningsScreen } from './EarningsScreen';
 
 interface EarningsScreenWrapperProps {
@@ -146,9 +147,10 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center">
+      <div data-presence="value" className="min-h-screen bg-g10 flex items-center justify-center font-body text-i0">
         <div className="text-center">
-          <Loader2 className="w-12 h-12 text-d60 animate-spin mx-auto mb-4" />
+          <LogoBadge size={40} className="mx-auto mb-4" />
+          <Loader2 className="w-12 h-12 text-g50 animate-spin mx-auto mb-4" />
           <p className="text-i2 font-medium">Loading earnings data...</p>
         </div>
       </div>
@@ -157,16 +159,18 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
 
   if (error || !summary) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center px-5">
-        <div className="text-center">
-          <div className="w-16 h-16 bg-neg/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <span className="text-2xl">⚠️</span>
+      <div data-presence="value" className="min-h-screen bg-g10 flex items-center justify-center px-5 font-body text-i0">
+        <div className="text-center max-w-sm">
+          <LogoBadge size={40} className="mx-auto mb-4" />
+          <div className="w-16 h-16 bg-neg-bg rounded-full flex items-center justify-center mx-auto mb-4">
+            <AlertTriangle className="w-8 h-8 text-neg" aria-hidden />
           </div>
-          <h3 className="text-lg font-bold text-i0 mb-2">Unable to load earnings</h3>
+          <h3 className="text-lg font-brand font-bold text-i0 mb-2">Unable to load earnings</h3>
           <p className="text-i2 mb-4">{error || 'An unexpected error occurred.'}</p>
           <button
+            type="button"
             onClick={onBack}
-            className="px-6 py-2 bg-d60 text-wh rounded-xl font-semibold hover:bg-d70 transition-colors"
+            className="min-h-11 px-6 py-2 bg-a50 text-wh rounded-2xl font-body font-semibold hover:bg-a60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
           >
             Go Back
           </button>

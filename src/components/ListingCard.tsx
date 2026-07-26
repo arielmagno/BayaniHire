@@ -43,7 +43,7 @@ export const KB_ListingCard: FC<ListingCardProps> = ({ listing, onUnlock }) => {
   return (
     <div
       onClick={() => onUnlock(listing.id)}
-      className="group cursor-pointer flex flex-col bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden transition hover:shadow-lg w-full"
+      className="group cursor-pointer flex flex-col bg-wh rounded-[28px] shadow-sm border border-line overflow-hidden transition-shadow hover:shadow-premium w-full font-body"
       style={{ minHeight: 320, width: '100%' }}
     >
       {/* Image */}
@@ -52,12 +52,12 @@ export const KB_ListingCard: FC<ListingCardProps> = ({ listing, onUnlock }) => {
           src={listing.image}
           alt={listing.title}
           className="w-full h-full object-cover"
-          style={{ borderTopLeftRadius: 16, borderTopRightRadius: 16 }}
+          style={{ borderTopLeftRadius: 28, borderTopRightRadius: 28 }}
           referrerPolicy="no-referrer"
         />
         {/* Verified Badge */}
         <div
-          className={`absolute top-2 left-2 px-2 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow ${listing.isVerified ? 'bg-bayanihan-teal text-white' : 'bg-red-500 text-white'}`}
+          className={`absolute top-2 left-2 px-2 py-1 rounded-full text-xs font-bold flex items-center gap-1 ${listing.isVerified ? 'bg-d60 text-wh' : 'bg-neg text-wh'}`}
         >
           {listing.isVerified ? (
             <ShieldCheck className="w-4 h-4" />
@@ -72,31 +72,32 @@ export const KB_ListingCard: FC<ListingCardProps> = ({ listing, onUnlock }) => {
             e.stopPropagation();
             setIsLiked(!isLiked);
           }}
-          className="absolute top-2 right-2 p-1.5 rounded-full bg-white/80 hover:bg-white transition"
+          className="absolute top-1 right-1 min-h-11 min-w-11 flex items-center justify-center rounded-full bg-wh hover:bg-bg transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
+          aria-label={isLiked ? 'Remove from favorites' : 'Add to favorites'}
         >
-          <Heart className={`w-5 h-5 ${isLiked ? 'fill-red-500 text-red-500' : 'text-gray-400'}`} />
+          <Heart className={`w-5 h-5 ${isLiked ? 'fill-a50 text-a50' : 'text-i3'}`} />
         </button>
       </div>
 
       {/* Content */}
       <div className="flex flex-col grow px-4 py-3 gap-1">
-        <h3 className="font-brand font-semibold text-lg leading-tight text-gray-900 line-clamp-2">
+        <h3 className="font-brand font-semibold text-[17px] leading-tight text-i0 line-clamp-2">
           {listing.title}
         </h3>
-        <span className="text-xs text-gray-400 font-medium">{listing.category}</span>
+        <span className="text-xs text-i2 font-medium">{listing.category}</span>
         <div className="flex items-center justify-between mt-2">
-          <div className="flex items-center gap-2 text-xs text-gray-500">
+          <div className="flex items-center gap-2 text-xs text-i2">
             <MapPin className="w-4 h-4" />
             <span>{listing.distance}</span>
-            <Star className="w-4 h-4 text-yellow-400 ml-2" />
+            <Star className="w-4 h-4 text-g50 ml-2" />
             <span>{listing.rating}</span>
           </div>
           <div className="text-right">
-            <span className="text-base font-bold text-bayanihan-teal">₱{listing.price}</span>
-            <span className="text-xs text-gray-400">/{listing.priceUnit}</span>
+            <span className="text-base font-bold text-d60">₱{listing.price}</span>
+            <span className="text-xs text-i2">/{listing.priceUnit}</span>
           </div>
         </div>
-        <button className="mt-4 w-full py-2 rounded-xl bg-bayanihan-teal text-white font-bold text-sm shadow hover:bg-bayanihan-teal-light transition">
+        <button className="mt-4 w-full min-h-11 py-2 rounded-xl bg-a50 text-wh font-bold text-sm shadow-apoy hover:bg-a60 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]">
           {listing.isUnlocked ? 'View Details' : isLabor ? 'View Job' : 'View Item'}
         </button>
       </div>

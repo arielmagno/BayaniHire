@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { cn, formatPHP, formatRelativeTime } from '../../lib/utils';
 import { Avatar } from '../ui/Avatar';
+import { LogoBadge } from '../ui/Logo';
 import { VerificationBadge } from '../ui/VerificationBadge';
 import type { UserProfile } from '../../types/matching';
 
@@ -167,76 +168,79 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
       animate={{ y: 0 }}
       exit={{ y: '100%' }}
       transition={{ type: 'spring', stiffness: 350, damping: 35 }}
-      className="fixed inset-0 bg-gradient-to-br from-[#0D8073] to-[#042E29] z-50 overflow-y-auto"
+      data-presence="immersive"
+      className="fixed inset-0 bg-d90 z-50 overflow-y-auto font-body text-wh"
     >
       {/* Header */}
-      <div className="sticky top-0 bg-[#042E29]/80 backdrop-blur-md border-b border-white/10 z-10">
+      <div className="sticky top-0 bg-d90 border-b border-wh/10 z-10">
         <div className="flex items-center gap-3 px-4 py-3">
           <button
+            type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white/15 border border-white/25
-                       flex items-center justify-center"
+            className="min-w-11 min-h-11 rounded-full bg-wh/15 border border-wh/25
+                       flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d30"
             aria-label="Back"
           >
-            <ArrowLeft size={18} color="white" strokeWidth={2} />
+            <ArrowLeft size={18} className="text-wh" strokeWidth={2} />
           </button>
+          <LogoBadge size={28} variant="white" />
           <div className="flex-1">
-            <h1 className="font-brand font-bold text-white text-[18px] leading-tight">
+            <h1 className="font-brand font-bold text-wh text-[20px] tracking-[-0.02em] leading-tight">
               Trabaho Tracker
             </h1>
-            <p className="font-body text-white/60 text-xs mt-0.5">
+            <p className="font-body text-wh/65 text-xs mt-0.5">
               Time tracking with GPS verification
             </p>
           </div>
-          <Clock size={24} color="white" />
+          <Clock size={24} className="text-wh" />
         </div>
       </div>
 
       <div className="px-4 py-6 space-y-6 pb-24">
         {/* Worker & Client Info */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-3 border border-white/20">
-            <p className="font-body text-white/60 text-xs mb-2">Worker</p>
+          <div className="bg-wh/10 rounded-[28px] p-3 border border-wh/20">
+            <p className="font-body text-wh/65 text-xs mb-2">Worker</p>
             <div className="flex items-center gap-2">
               <Avatar
                 src={worker.photoURL}
                 initials={worker.initials}
-                accentColor={worker.accentColor || '#12A898'}
+                accentColor={worker.accentColor || 'var(--color-d60)'}
                 size={32}
               />
               <div className="flex-1 min-w-0">
-                <p className="font-brand font-bold text-white text-sm truncate">{worker.name}</p>
+                <p className="font-brand font-bold text-wh text-sm truncate">{worker.name}</p>
               </div>
             </div>
           </div>
 
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-3 border border-white/20">
-            <p className="font-body text-white/60 text-xs mb-2">Client</p>
+          <div className="bg-wh/10 rounded-[28px] p-3 border border-wh/20">
+            <p className="font-body text-wh/65 text-xs mb-2">Client</p>
             <div className="flex items-center gap-2">
               <Avatar
                 src={client.photoURL}
                 initials={client.initials}
-                accentColor={client.accentColor || '#12A898'}
+                accentColor={client.accentColor || 'var(--color-d60)'}
                 size={32}
               />
               <div className="flex-1 min-w-0">
-                <p className="font-brand font-bold text-white text-sm truncate">{client.name}</p>
+                <p className="font-brand font-bold text-wh text-sm truncate">{client.name}</p>
               </div>
             </div>
           </div>
         </div>
 
         {/* Main Timer Display */}
-        <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20">
+        <div className="bg-wh/10 rounded-[28px] p-6 border border-wh/20">
           <div className="text-center mb-4">
             <motion.div
               animate={status === 'running' ? { scale: [1, 1.05, 1] } : {}}
               transition={{ duration: 1, repeat: Infinity }}
-              className="font-brand font-bold text-white text-6xl mb-2 tracking-tight"
+              className="font-brand font-extrabold text-wh text-6xl mb-2 tracking-[-0.04em]"
             >
               {formatDuration(totalSeconds)}
             </motion.div>
-            <p className="font-body text-white/70 text-sm">Total Time</p>
+            <p className="font-body text-wh/70 text-sm">Total Time</p>
           </div>
 
           {/* GPS Status */}
@@ -244,19 +248,19 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
             className={cn(
               'flex items-center justify-center gap-2 px-4 py-2 rounded-full mb-4',
               gpsVerified && status === 'running'
-                ? 'bg-[#16A057]/20 border border-[#16A057]'
-                : 'bg-white/10 border border-white/20',
+                ? 'bg-pos-light/20 border border-pos-light'
+                : 'bg-wh/10 border border-wh/20',
             )}
           >
             {gpsVerified && status === 'running' ? (
               <>
-                <Shield size={14} color="#16A057" strokeWidth={2.5} />
-                <span className="font-body text-[#16A057] text-xs font-semibold">GPS Verified</span>
+                <Shield size={14} className="text-pos-light" strokeWidth={2.5} />
+                <span className="font-body text-pos-light text-xs font-semibold">GPS Verified</span>
               </>
             ) : (
               <>
-                <MapPin size={14} color="rgba(255,255,255,0.6)" strokeWidth={2} />
-                <span className="font-body text-white/60 text-xs">
+                <MapPin size={14} className="text-wh/60" strokeWidth={2} />
+                <span className="font-body text-wh/60 text-xs">
                   {status === 'running' ? 'Verifying location...' : 'GPS inactive'}
                 </span>
               </>
@@ -264,12 +268,12 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
           </div>
 
           {/* Cost Calculation */}
-          <div className="flex items-center justify-between px-4 py-3 bg-white/5 rounded-xl">
+          <div className="flex items-center justify-between px-4 py-3 bg-wh/5 rounded-xl">
             <div className="flex items-center gap-2">
-              <DollarSign size={16} color="white" />
-              <span className="font-body text-white/80 text-sm">Current Cost:</span>
+              <DollarSign size={16} className="text-wh" />
+              <span className="font-body text-wh/80 text-sm">Current Cost:</span>
             </div>
-            <span className="font-brand font-bold text-white text-xl">{formatPHP(totalCost)}</span>
+            <span className="font-brand font-bold text-wh text-xl">{formatPHP(totalCost)}</span>
           </div>
         </div>
 
@@ -280,11 +284,11 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
               <motion.button
                 whileTap={{ scale: 0.97 }}
                 onClick={handleStart}
-                className="w-full py-5 rounded-[18px] font-brand font-bold text-white text-[17px]
-                           bg-gradient-to-r from-[#22BFB0] to-[#0D8073] shadow-[0_6px_22px_rgba(12,168,152,.40)]
+                className="w-full min-h-11 py-5 rounded-2xl font-brand font-bold text-wh text-[17px]
+                           bg-a50 hover:bg-a60 shadow-apoy
                            flex items-center justify-center gap-2"
               >
-                <Play size={24} strokeWidth={2.5} fill="white" />
+                <Play size={24} strokeWidth={2.5} fill="currentColor" />
                 Start Timer
               </motion.button>
             )}
@@ -295,8 +299,8 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
                   <motion.button
                     whileTap={{ scale: 0.97 }}
                     onClick={handlePause}
-                    className="py-4 rounded-xl font-brand font-bold text-white text-[15px]
-                               bg-[#FF5F1F] flex items-center justify-center gap-2"
+                    className="min-h-11 py-4 rounded-2xl font-brand font-bold text-wh text-[15px]
+                               bg-a50 flex items-center justify-center gap-2"
                   >
                     <Pause size={20} strokeWidth={2.5} />
                     Pause
@@ -305,8 +309,8 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
                   <motion.button
                     whileTap={{ scale: 0.97 }}
                     onClick={handleStop}
-                    className="py-4 rounded-xl font-brand font-bold text-white text-[15px]
-                               bg-[#D93025] flex items-center justify-center gap-2"
+                    className="min-h-11 py-4 rounded-2xl font-brand font-bold text-wh text-[15px]
+                               bg-neg flex items-center justify-center gap-2"
                   >
                     <Square size={20} strokeWidth={2.5} />
                     Stop
@@ -315,8 +319,8 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
 
                 <button
                   onClick={handleTakePhoto}
-                  className="w-full py-3 rounded-xl font-body font-semibold text-white text-sm
-                             bg-white/10 border border-white/20 hover:bg-white/20
+                  className="w-full min-h-11 py-3 rounded-xl font-body font-semibold text-wh text-sm
+                             bg-wh/10 border border-wh/20 hover:bg-wh/20
                              flex items-center justify-center gap-2 transition-colors"
                 >
                   <Camera size={18} />
@@ -330,18 +334,18 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
                 <motion.button
                   whileTap={{ scale: 0.97 }}
                   onClick={handleResume}
-                  className="py-4 rounded-xl font-brand font-bold text-white text-[15px]
-                             bg-[#22BFB0] flex items-center justify-center gap-2"
+                  className="min-h-11 py-4 rounded-2xl font-brand font-bold text-wh text-[15px]
+                             bg-a50 shadow-apoy flex items-center justify-center gap-2"
                 >
-                  <Play size={20} strokeWidth={2.5} fill="white" />
+                  <Play size={20} strokeWidth={2.5} fill="currentColor" />
                   Resume
                 </motion.button>
 
                 <motion.button
                   whileTap={{ scale: 0.97 }}
                   onClick={handleStop}
-                  className="py-4 rounded-xl font-brand font-bold text-white text-[15px]
-                             bg-[#D93025] flex items-center justify-center gap-2"
+                  className="min-h-11 py-4 rounded-2xl font-brand font-bold text-wh text-[15px]
+                             bg-neg flex items-center justify-center gap-2"
                 >
                   <Square size={20} strokeWidth={2.5} />
                   Stop
@@ -354,7 +358,7 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
         {/* Job Photos */}
         {photos.length > 0 && !showSummary && (
           <div>
-            <h3 className="font-brand font-bold text-white text-sm mb-3 flex items-center gap-2">
+            <h3 className="font-brand font-bold text-wh text-sm mb-3 flex items-center gap-2">
               <Camera size={16} />
               Job Photos ({photos.length})
             </h3>
@@ -362,7 +366,7 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
               {photos.map((photo, index) => (
                 <div
                   key={index}
-                  className="aspect-square rounded-lg overflow-hidden bg-white/10 border border-white/20"
+                  className="aspect-square rounded-xl overflow-hidden bg-wh/10 border border-wh/20"
                 >
                   <img
                     src={photo}
@@ -382,44 +386,43 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: 'spring', stiffness: 200 }}
-              className="w-24 h-24 mx-auto mb-4 rounded-full bg-[#16A057] 
-                         flex items-center justify-center"
+              className="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-full bg-pos-light"
             >
-              <CheckCircle2 size={48} color="white" strokeWidth={2} />
+              <CheckCircle2 size={48} className="text-wh" strokeWidth={2} />
             </motion.div>
 
             <div>
-              <h2 className="font-brand font-bold text-white text-2xl mb-2">Job Complete!</h2>
-              <p className="font-body text-white/70 text-sm">Time tracked and verified</p>
+              <h2 className="font-brand font-bold text-wh text-2xl mb-2">Job Complete!</h2>
+              <p className="font-body text-wh/70 text-sm">Time tracked and verified</p>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 border border-white/20 space-y-4">
+            <div className="bg-wh/10 rounded-[28px] p-6 border border-wh/20 space-y-4">
               <div className="flex items-center justify-between">
-                <span className="font-body text-white/80 text-sm">Total Time:</span>
-                <span className="font-brand font-bold text-white text-xl">
+                <span className="font-body text-wh/80 text-sm">Total Time:</span>
+                <span className="font-brand font-bold text-wh text-xl">
                   {formatDuration(totalSeconds)}
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="font-body text-white/80 text-sm">Hourly Rate:</span>
-                <span className="font-brand font-bold text-white text-xl">
+                <span className="font-body text-wh/80 text-sm">Hourly Rate:</span>
+                <span className="font-brand font-bold text-wh text-xl">
                   {formatPHP(hourlyRate, 'hr')}
                 </span>
               </div>
 
-              <div className="h-px bg-white/20" />
+              <div className="h-px bg-wh/20" />
 
               <div className="flex items-center justify-between">
-                <span className="font-body text-white/80 text-sm">Total Cost:</span>
-                <span className="font-brand font-bold text-white text-3xl">
+                <span className="font-body text-wh/80 text-sm">Total Cost:</span>
+                <span className="font-brand font-bold text-wh text-3xl">
                   {formatPHP(totalCost)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-center gap-2 px-4 py-2 bg-[#16A057]/20 rounded-full">
-                <Shield size={14} color="#16A057" strokeWidth={2.5} />
-                <span className="font-body text-[#16A057] text-xs font-semibold">
+              <div className="flex items-center justify-center gap-2 px-4 py-2 bg-pos-light/20 rounded-full">
+                <Shield size={14} className="text-pos-light" strokeWidth={2.5} />
+                <span className="font-body text-pos-light text-xs font-semibold">
                   GPS Verified • {photos.length} Photo{photos.length !== 1 ? 's' : ''}
                 </span>
               </div>
@@ -428,8 +431,8 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
             <motion.button
               whileTap={{ scale: 0.97 }}
               onClick={() => onComplete?.(totalSeconds, totalCost, photos)}
-              className="w-full py-4 rounded-[18px] font-brand font-bold text-white text-[17px]
-                         bg-gradient-to-r from-[#22BFB0] to-[#0D8073] shadow-[0_6px_22px_rgba(12,168,152,.40)]
+              className="w-full min-h-11 py-4 rounded-2xl font-brand font-bold text-wh text-[17px]
+                         bg-a50 hover:bg-a60 shadow-apoy
                          flex items-center justify-center gap-2"
             >
               Confirm & Request Payment

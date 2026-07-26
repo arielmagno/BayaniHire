@@ -35,6 +35,7 @@ import {
   Shield,
   Star,
   Trash2,
+  UserMinus,
 } from 'lucide-react';
 import { Map, Marker } from 'pigeon-maps';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -47,6 +48,7 @@ import { UnmatchConfirmationModal } from '../modals/UnmatchConfirmationModal';
 import { Avatar } from '../ui/Avatar';
 import { JobApplicationCard } from '../ui/JobApplicationCard';
 import { JobInvitationCard } from '../ui/JobInvitationCard';
+import { LogoBadge } from '../ui/Logo';
 import { JobPostCarousel } from '../ui/JobPostCarousel';
 import { PendingApplicationsBanner } from '../ui/PendingApplicationsBanner';
 import { ApplicationPreviewModal } from '../modals/ApplicationPreviewModal';
@@ -276,7 +278,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
 
   return (
     <TooltipProvider>
-    <div className="absolute inset-0 bg-bg flex flex-col">
+    <div data-presence="focused" className="absolute inset-0 flex flex-col bg-bg font-body">
       {/* Sticky Worker Preview Header */}
       {/* Premium sticky header */}
       <div className="flex-shrink-0 shadow-sm">
@@ -293,6 +295,8 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           >
             <ArrowLeft size={20} strokeWidth={2.5} className="text-d60" />
           </button>
+
+          <LogoBadge size={22} className="flex-shrink-0" />
 
           <button onClick={onViewProfile} className="flex items-center gap-3 flex-1 min-w-0">
             <div className="relative flex-shrink-0">
@@ -312,8 +316,8 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               <div className="flex items-center gap-1.5 mt-0.5">
                 {workAvailable ? (
                   <>
-                    <span className="w-1.5 h-1.5 rounded-full bg-pos flex-shrink-0" />
-                    <span className="font-body font-semibold text-xs text-pos truncate">
+                    <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-d60" />
+                    <span className="truncate font-body text-xs font-semibold text-d60">
                       Available for work
                     </span>
                   </>
@@ -345,7 +349,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
 
               {onPinToggle && (
                 <DropdownMenuItem onClick={onPinToggle}>
-                  <Pin className={cn('w-4 h-4 text-i2', isPinned ? 'fill-a50 text-a50' : '')} />
+                  <Pin className={cn('w-4 h-4 text-i2', isPinned ? 'fill-d60 text-d60' : '')} />
                   {isPinned ? 'Unpin Chat' : 'Pin Chat'}
                 </DropdownMenuItem>
               )}
@@ -364,19 +368,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                     variant="danger"
                     onClick={() => setShowUnmatchModal(true)}
                   >
-                    <svg
-                      className="w-4 h-4"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6"
-                      />
-                    </svg>
+                    <UserMinus className="h-4 w-4" />
                     Unmatch
                   </DropdownMenuItem>
                 </>
@@ -445,7 +437,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                 <TooltipTrigger asChild>
                   <button
                     onClick={onViewPortfolio}
-                    className="flex items-center gap-2 bg-d10 hover:bg-d20 border border-d30 rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
+                    className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border border-d30 bg-d10 px-4 py-2 transition-colors hover:bg-d5"
                   >
                     <Eye className="w-4 h-4 text-d60" />
                     <span className="font-body font-bold text-sm text-d60">Portfolio</span>
@@ -488,10 +480,10 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                 <TooltipTrigger asChild>
                   <button
                     onClick={() => setShowRateNegotiation(!showRateNegotiation)}
-                    className="flex items-center gap-2 bg-a50/10 hover:bg-a50/20 border border-a50/30 rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
+                    className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border border-g30 bg-g10 px-4 py-2 transition-colors hover:bg-g30/30"
                   >
-                    <DollarSign className="w-4 h-4 text-a50" />
-                    <span className="font-body font-bold text-sm text-a50">Negotiate</span>
+                    <DollarSign className="w-4 h-4 text-g60" />
+                    <span className="font-body text-sm font-bold text-g60">Negotiate</span>
                   </button>
                 </TooltipTrigger>
                 <TooltipContent>Discuss pricing and terms</TooltipContent>
@@ -511,18 +503,18 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="mb-6 bg-a50/10 border border-a50/30 rounded-2xl p-4"
+              className="mb-6 rounded-[20px] border border-neg/30 bg-neg-bg p-4"
             >
               <div className="flex items-start gap-3">
-                <Shield className="w-5 h-5 text-a50 flex-shrink-0 mt-0.5" />
+                <Shield className="mt-0.5 h-5 w-5 flex-shrink-0 text-neg" />
                 <div className="flex-1">
-                  <h4 className="font-brand font-bold text-base text-a50 mb-1">Stay Safe</h4>
+                  <h4 className="mb-1 font-brand text-base font-bold text-neg">Stay Safe</h4>
                   <p className="font-body text-sm text-i1 leading-relaxed mb-2">
                     Always meet in public places, verify credentials before starting work, and never share banking information through chat.
                   </p>
                   <button
                     onClick={() => setShowSafetyReminder(false)}
-                    className="font-body font-bold text-sm text-a50 underline"
+                    className="min-h-11 font-body text-sm font-bold text-neg underline"
                   >
                     Got it
                   </button>
@@ -797,7 +789,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                       style={{ pointerEvents: 'auto' }}
                     />
                     {msg.text && msg.text !== 'Sent an image attachment' && (
-                      <div className="px-4 py-2 bg-wh/30 backdrop-blur-sm border-t border-line/45">
+                      <div className="border-t border-line bg-wh px-4 py-2">
                         <p className="font-body text-sm text-i0 leading-relaxed">{msg.text}</p>
                       </div>
                     )}
@@ -826,7 +818,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                           key={`marker-${msg.id}`}
                           width={40}
                           anchor={[msg.metadata.location.lat, msg.metadata.location.lng]}
-                          color="#12A898"
+                          color="var(--color-d60)"
                         />
                       </Map>
                     </div>
@@ -880,7 +872,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
             className="flex items-end gap-2 mb-5 justify-start"
           >
             <Avatar src={matchPhoto} name={matchName} size={32} />
-            <div className="bg-wh/90 backdrop-blur-md border border-line rounded-2xl px-4 py-2 shadow-sm rounded-bl-md flex items-center gap-1 min-h-[36px]">
+            <div className="flex min-h-11 items-center gap-1 rounded-2xl rounded-bl-md border border-line bg-wh px-4 py-2 shadow-sm">
               <span
                 className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce"
                 style={{ animationDelay: '0ms' }}
@@ -967,7 +959,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                       const next = Math.max(0, current + adj);
                       setRateAmount(next.toString());
                     }}
-                    className="flex-1 py-2 rounded-lg font-body font-bold text-xs bg-white border border-g30 text-g50 hover:bg-g10 active:scale-95 transition-all"
+                    className="min-h-11 flex-1 rounded-xl border border-g30 bg-wh py-2 font-body text-xs font-bold text-g50 transition-all hover:bg-g10 active:scale-95"
                   >
                     {label}
                   </button>
@@ -978,7 +970,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
             <button
               onClick={() => {
                 if (rateAmount && parseFloat(rateAmount) > 0) {
-                  const offerText = `💰 Rate Offer: ${formatPHP(parseFloat(rateAmount))} per ${rateUnit}`;
+                  const offerText = `Rate Offer: ${formatPHP(parseFloat(rateAmount))} per ${rateUnit}`;
                   onSendMessage(offerText, 'rate-offer', {
                     amount: parseFloat(rateAmount),
                     status: 'pending',
@@ -1034,7 +1026,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
 
       {/* ── Input bar ─────────────────────────────────────────────────────── */}
       <div
-        className="px-4 py-3 bg-wh/95 backdrop-blur-md border-t border-line/60 flex-shrink-0"
+        className="flex-shrink-0 border-t border-line bg-wh px-4 py-3"
         style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
       >
         {/* Horizontal scrollable quick replies above input */}
@@ -1047,7 +1039,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                 onClick={() => {
                   onSendMessage(reply);
                 }}
-                className="flex-shrink-0 bg-d10 hover:bg-d20 border border-d30 rounded-xl px-4 py-2 font-body font-semibold text-sm text-d60 whitespace-nowrap transition-colors active:scale-95"
+                className="min-h-11 flex-shrink-0 whitespace-nowrap rounded-xl border border-d30 bg-d10 px-4 py-2 font-body text-sm font-semibold text-d60 transition-colors hover:bg-d5 active:scale-95"
               >
                 {reply}
               </button>

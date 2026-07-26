@@ -237,12 +237,12 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
 
   if (error) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-bg px-6">
+      <div data-presence="operational" className="absolute inset-0 flex items-center justify-center bg-bg px-6 font-body">
         <div className="text-center">
           <p className="font-body text-base text-neg mb-4">{error}</p>
           <button
             onClick={() => window.location.reload()}
-            className="bg-d60 text-wh rounded-xl px-6 py-3 font-body font-bold text-base"
+            className="min-h-11 bg-d60 text-wh rounded-xl px-6 py-3 font-body font-bold text-base focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
           >
             Retry
           </button>

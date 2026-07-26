@@ -5,11 +5,11 @@ import {
   ChevronRight,
   Clock,
   Plus,
-  Sparkles,
   X,
 } from 'lucide-react';
 import React, { useState } from 'react';
 import type { AvailabilityCalendar as AvailabilityCalendarModel } from '../../types/matching';
+import { BrandScreenHeader } from '../ui/BrandScreenHeader';
 
 interface AvailabilityCalendarProps {
   availability: AvailabilityCalendarModel;
@@ -220,33 +220,19 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
   });
 
   return (
-    <div className="min-h-screen bg-bg pb-28">
-      <div className="sticky top-0 z-20 bg-white border-b border-line shadow-sm">
-        <div className="flex items-center gap-2 px-4 py-3">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="p-2 -ml-2 rounded-full hover:bg-d5 text-i0 transition-colors"
-              aria-label="Bumalik"
-            >
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-          )}
-          <div className="flex-1 min-w-0">
-            <h1 className="font-brand font-bold text-xl text-i0 truncate">Availability</h1>
-            <p className="text-sm text-i2 font-body mt-0.5 leading-snug">
-              {isEditable ? 'Walang shaded araw = bukas ka' : 'Available dates'}
-            </p>
-          </div>
-        </div>
+    <div data-presence="operational" className="min-h-screen bg-bg pb-28 font-body">
+      <div className="sticky top-0 z-20">
+        <BrandScreenHeader
+          onBack={onBack}
+          subtitle={isEditable ? 'Availability · Walang shaded araw = bukas ka' : 'Availability'}
+        />
       </div>
 
       <div className="px-4 py-5 space-y-5 max-w-lg mx-auto">
         {isEditable && onChange && (
-          <div className="bg-white border border-line rounded-2xl p-4 shadow-sm">
+          <div className="bg-wh border border-line rounded-[28px] p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-3">
-              <Sparkles className="w-5 h-5 text-d60 shrink-0" />
+              <CalendarDays className="w-5 h-5 text-d60 shrink-0" />
               <span className="font-brand font-semibold text-base text-i0">Mga mabilis na preset</span>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -317,7 +303,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
           </div>
         )}
 
-        <div className="bg-white border border-line rounded-2xl p-4 shadow-sm">
+        <div className="bg-wh border border-line rounded-[28px] p-4 shadow-sm">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2 min-w-0">
               <CalendarDays className="w-5 h-5 text-d60 shrink-0" />
@@ -378,11 +364,11 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
                   whileTap={isEditable && !isPast ? { scale: 0.94 } : {}}
                   className={`aspect-square rounded-xl text-base font-semibold font-body transition-colors border ${
                     isPast
-                      ? 'text-i4 bg-bg border-transparent cursor-not-allowed'
+                      ? 'text-i3 bg-bg border-transparent cursor-not-allowed'
                       : blocked
-                        ? 'bg-neg/90 text-white border-neg shadow-inner'
+                        ? 'bg-neg/90 text-wh border-neg shadow-inner'
                         : isToday
-                          ? 'bg-d60 text-white border-d60 ring-2 ring-d30 ring-offset-2 ring-offset-white'
+                          ? 'bg-d60 text-wh border-d60 ring-2 ring-d30 ring-offset-2 ring-offset-wh'
                           : 'bg-d5 text-i0 border-line hover:border-d60/50'
                   }`}
                 >
@@ -408,7 +394,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
           </div>
         </div>
 
-        <div className="bg-white border border-line rounded-2xl p-4 shadow-sm">
+        <div className="bg-wh border border-line rounded-[28px] p-4 shadow-sm">
           <div className="flex items-center gap-2 mb-2">
             <Clock className="w-5 h-5 text-d60" />
             <h2 className="font-brand font-semibold text-base text-i0">Lingguhang oras</h2>
@@ -451,7 +437,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
                         {timeSlots.map((slot, slotIndex) => (
                           <div
                             key={`${slot.startTime}-${slot.endTime}-${slotIndex}`}
-                            className="inline-flex items-center gap-1.5 bg-white border border-line rounded-lg px-2.5 py-1.5 text-sm text-i0 font-body"
+                            className="inline-flex items-center gap-1.5 bg-wh border border-line rounded-lg px-2.5 py-1.5 text-sm text-i0 font-body"
                           >
                             <span>
                               {slot.startTime} – {slot.endTime}
@@ -480,7 +466,7 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
         </div>
 
         {isEditable && onChange && (
-          <div className="bg-white border border-line rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm">
+          <div className="bg-wh border border-line rounded-[28px] p-4 flex items-center justify-between gap-4 shadow-sm">
             <div>
               <h3 className="font-brand font-semibold text-base text-i0">Available ngayon</h3>
               <p className="text-sm text-i2 font-body mt-1 leading-relaxed">
@@ -498,12 +484,12 @@ export const AvailabilityCalendar: React.FC<AvailabilityCalendarProps> = ({
                 });
               }}
               className={`relative w-14 h-8 shrink-0 rounded-full transition-colors ${
-                availability.availableNow ? 'bg-pos' : 'bg-i4'
+                availability.availableNow ? 'bg-pos' : 'bg-i3'
               }`}
             >
               <motion.div
                 layout
-                className="absolute top-1 w-6 h-6 bg-white rounded-full shadow-md border border-line/50"
+                className="absolute top-1 w-6 h-6 bg-wh rounded-full shadow-md border border-line/50"
                 style={{
                   left: availability.availableNow ? 'calc(100% - 28px)' : '4px',
                 }}
@@ -554,7 +540,8 @@ const TimeSlotEditorModal: React.FC<TimeSlotEditorModalProps> = ({ day, onAdd, o
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-i0/50 backdrop-blur-sm flex items-end justify-center"
+      data-presence="focused"
+      className="fixed inset-0 z-50 bg-i0/50 backdrop-blur-sm flex items-end justify-center font-body"
       onClick={onClose}
     >
       <motion.div
@@ -562,12 +549,12 @@ const TimeSlotEditorModal: React.FC<TimeSlotEditorModalProps> = ({ day, onAdd, o
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={{ type: 'spring', damping: 28 }}
-        className="w-full max-w-lg bg-white rounded-t-3xl shadow-2xl p-6 border-t border-line"
+        className="w-full max-w-lg bg-wh rounded-t-[20px] shadow-2xl p-6 border-t border-line"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-brand font-bold text-i0 capitalize">Oras · {day}</h2>
-          <button type="button" onClick={onClose} className="p-2 hover:bg-bg rounded-full text-i2">
+          <button type="button" onClick={onClose} className="flex h-11 w-11 items-center justify-center hover:bg-bg rounded-full text-i2">
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -597,7 +584,7 @@ const TimeSlotEditorModal: React.FC<TimeSlotEditorModalProps> = ({ day, onAdd, o
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 bg-bg hover:bg-d5 text-i0 rounded-xl font-semibold transition-colors font-body"
+            className="flex-1 min-h-12 py-3 bg-bg hover:bg-d5 text-i0 rounded-xl font-semibold transition-colors font-body"
           >
             Cancel
           </button>
@@ -605,7 +592,7 @@ const TimeSlotEditorModal: React.FC<TimeSlotEditorModalProps> = ({ day, onAdd, o
             type="button"
             onClick={handleAdd}
             disabled={!startTime || !endTime || startTime >= endTime}
-            className="flex-1 py-3 bg-d60 hover:bg-d70 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-semibold transition-colors font-body"
+            className="flex-1 min-h-12 py-3 bg-a50 hover:bg-a60 disabled:opacity-50 disabled:cursor-not-allowed text-wh rounded-2xl font-semibold transition-colors font-body shadow-apoy"
           >
             Idagdag
           </button>

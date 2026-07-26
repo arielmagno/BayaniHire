@@ -629,14 +629,15 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/50 z-50"
+            className="fixed inset-0 bg-i0 z-50"
           />
 
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-2xl bg-white rounded-modal shadow-2xl z-50 max-h-[85vh] overflow-hidden flex flex-col"
+            data-presence="focused"
+            className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-2xl bg-wh rounded-modal shadow-toast z-50 max-h-[85vh] overflow-hidden flex flex-col font-body text-i0"
           >
             <div className="flex items-center justify-between px-6 py-4 border-b border-line">
               <h2 className="font-brand text-2xl font-bold text-i0">Edit Profile</h2>
@@ -759,7 +760,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                     />
                     {(locationSuggestBusy || locationSuggestions.length > 0) &&
                       locationFieldFocused && (
-                        <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-48 overflow-auto rounded-2xl border border-line bg-white shadow-xl">
+                        <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-48 overflow-auto rounded-modal border border-line bg-wh shadow-toast">
                           {locationSuggestBusy ? (
                             <div className="flex items-center gap-2 px-3 py-2.5 font-body text-sm text-i2">
                               <Loader className="h-4 w-4 animate-spin text-d60" />

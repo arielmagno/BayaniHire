@@ -73,21 +73,21 @@ export const PendingApplicationsBanner: FC<PendingApplicationsBannerProps> = ({
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
         className="mx-4 mb-4"
       >
-        <div className="bg-d60/10 border border-d60/30 rounded-2xl p-4 relative">
+        <div className="bg-d5 border border-d10 rounded-[28px] p-4 relative shadow-sm">
           {/* Dismiss button */}
           <button
             onClick={handleDismiss}
-            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/80 hover:bg-white
-                       flex items-center justify-center transition-colors"
+            className="absolute top-1 right-1 min-h-11 min-w-11 rounded-full bg-wh hover:bg-bg
+                       flex items-center justify-center transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
             aria-label="Dismiss"
           >
-            <X size={12} className="text-gray-600" />
+            <X size={16} className="text-i2" />
           </button>
 
           {/* Header */}
           <div className="flex items-center gap-2 mb-2">
             <div className="w-8 h-8 rounded-full bg-d60 flex items-center justify-center">
-              <Briefcase size={14} className="text-white" />
+              <Briefcase size={14} className="text-wh" />
             </div>
             <div className="flex-1">
               <p className="font-brand font-bold text-d60 text-[13px] leading-tight">
@@ -109,8 +109,9 @@ export const PendingApplicationsBanner: FC<PendingApplicationsBannerProps> = ({
                 onClick={() => onViewApplication?.(app)}
                 className={cn(
                   'w-full flex items-center gap-2 p-2 rounded-xl',
-                  'bg-white border border-line',
+                  'min-h-11 bg-wh border border-line',
                   'hover:border-d60 transition-colors text-left',
+                  'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]',
                 )}
               >
                 {getStatusIcon(app.status)}

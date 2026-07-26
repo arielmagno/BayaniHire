@@ -42,9 +42,9 @@ interface UpgradeSheetProps {
 
 type WalletKey = 'gcash' | 'maya';
 
-const WALLETS: Array<{ key: WalletKey; label: string; color: string }> = [
-  { key: 'gcash', label: PAYMENT_METHODS.gcash.name, color: PAYMENT_METHODS.gcash.color },
-  { key: 'maya', label: PAYMENT_METHODS.maya.name, color: PAYMENT_METHODS.maya.color },
+const WALLETS: Array<{ key: WalletKey; label: string }> = [
+  { key: 'gcash', label: PAYMENT_METHODS.gcash.name },
+  { key: 'maya', label: PAYMENT_METHODS.maya.name },
 ];
 
 export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
@@ -112,18 +112,19 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 z-[900] bg-i0/60"
+            className="fixed inset-0 z-[900] bg-d90/80"
             aria-hidden
           />
           <motion.div
             role="dialog"
+            data-presence="value"
             aria-modal="true"
             aria-label={t('upgrade.title')}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 30, stiffness: 320 }}
-            className="fixed inset-x-0 bottom-0 z-[901] rounded-t-3xl bg-wh"
+            transition={{ duration: 0.32, ease: [0.25, 0.46, 0.45, 0.94] }}
+            className="fixed inset-x-0 bottom-0 z-[901] rounded-t-[28px] bg-wh shadow-toast"
             style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}
           >
             <div className="mx-auto max-w-lg px-6 pt-3">
@@ -149,7 +150,7 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
                   type="button"
                   onClick={onClose}
                   aria-label={t('settings.close')}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-bg text-i1 transition-colors hover:bg-d5"
+                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-bg text-i1 transition-colors duration-150 hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -170,28 +171,40 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
                 {t('upgrade.payWith')}
               </p>
               <div className="mt-2 grid grid-cols-2 gap-3">
-                {WALLETS.map(({ key, label, color }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={payingWith !== null}
-                    onClick={() => void startCheckout(key)}
-                    className="flex h-14 items-center justify-center gap-2 rounded-2xl font-brand text-base font-extrabold text-wh transition-transform active:scale-[0.98] disabled:opacity-60"
-                    style={{ backgroundColor: color }}
-                  >
-                    {payingWith === key ? (
-                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-wh border-t-transparent" />
-                    ) : null}
-                    {label}
-                  </button>
-                ))}
+                {WALLETS.map(({ key, label }, index) => {
+                  const isPrimary = index === 0;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={payingWith !== null}
+                      onClick={() => void startCheckout(key)}
+                      className={
+                        isPrimary
+                          ? 'flex h-14 items-center justify-center gap-2 rounded-2xl border-2 border-a50 bg-a50 font-brand text-base font-extrabold text-wh transition-colors duration-150 hover:bg-a60 hover:border-a60 active:scale-[0.97] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2'
+                          : 'flex h-14 items-center justify-center gap-2 rounded-2xl border-2 border-d60 bg-wh font-brand text-base font-extrabold text-d60 transition-colors duration-150 hover:bg-d5 active:scale-[0.97] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2'
+                      }
+                    >
+                      {payingWith === key ? (
+                        <span
+                          className={
+                            isPrimary
+                              ? 'h-5 w-5 animate-spin rounded-full border-2 border-wh border-t-transparent'
+                              : 'h-5 w-5 animate-spin rounded-full border-2 border-d60 border-t-transparent'
+                          }
+                        />
+                      ) : null}
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
 
               {onSeeAllPlans && (
                 <button
                   type="button"
                   onClick={onSeeAllPlans}
-                  className="mt-4 w-full py-2 text-center font-body text-sm font-bold text-d60 transition-colors hover:text-d70"
+                  className="mt-4 min-h-11 w-full rounded-xl py-2 text-center font-body text-sm font-bold text-d60 transition-colors duration-150 hover:bg-d5 hover:text-d70 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
                 >
                   {t('upgrade.allPlans')}
                 </button>

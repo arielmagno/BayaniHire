@@ -32,22 +32,17 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onContinue }) => {
   };
 
   return (
-    <div className="absolute inset-0 flex flex-col overflow-hidden bg-[#0a1f1c]">
+    <div
+      data-presence="immersive"
+      className="absolute inset-0 flex flex-col overflow-hidden bg-d90 font-body"
+    >
       <img
         src="/onboarding1.jpg"
         alt=""
         className="absolute inset-0 w-full h-full object-cover object-[center_18%]"
         draggable={false}
       />
-      {/* Subtle teal — keep the person readable */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(165deg, rgba(8,87,77,0.22) 0%, rgba(4,46,41,0.35) 45%, rgba(4,26,24,0.82) 100%)',
-        }}
-      />
-      <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/65 via-black/25 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-b from-d90/20 via-d90/40 to-d90" />
 
       <motion.div
         className="relative z-10 flex-1 flex flex-col items-center justify-end px-8 text-center pb-6"
@@ -58,7 +53,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onContinue }) => {
         <Logo size={26} showWordmark variant="white" className="justify-center mb-6" />
 
         <h1
-          className="font-brand font-extrabold text-wh tracking-tight leading-[1.08] mb-3 max-w-[18ch]"
+          className="font-brand font-extrabold text-wh tracking-[-0.04em] leading-[1.08] mb-3 max-w-[18ch]"
           style={{ fontSize: 'clamp(28px, 7.5vw, 36px)' }}
         >
           Side hustle on your free time
@@ -79,11 +74,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onContinue }) => {
           type="button"
           whileTap={{ scale: 0.97 }}
           onClick={handleGetStarted}
-          className="w-full flex items-center justify-between rounded-2xl px-5 py-4 font-brand font-extrabold text-[15px] text-wh"
-          style={{
-            background: 'linear-gradient(135deg, #FF5F1F 0%, #E54D0D 100%)',
-            boxShadow: '0 12px 28px -6px rgba(255,95,31,0.4)',
-          }}
+          className="min-h-14 w-full flex items-center justify-between rounded-2xl bg-a40 px-5 py-3 font-body font-bold text-[15px] text-wh shadow-apoy transition-colors hover:bg-a50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
         >
           <span>Enter the community</span>
           <span className="w-9 h-9 rounded-xl bg-wh/20 flex items-center justify-center">

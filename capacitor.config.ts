@@ -12,8 +12,8 @@ const config: CapacitorConfig = {
     StatusBar: {
       // WebView must NOT draw under the system status bar (time/battery).
       overlaysWebView: false,
-      style: 'DARK',
-      backgroundColor: '#08574D',
+      style: 'LIGHT',
+      backgroundColor: '#042E29',
     },
   },
 };

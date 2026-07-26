@@ -18,6 +18,7 @@ import React, { useState } from 'react';
 import { formatPHP } from '../../lib/utils';
 import { JobPosting } from '../../types/matching';
 import { Badge } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 
 interface AllJobsScreenProps {
   activeJobs: JobPosting[];
@@ -88,22 +89,24 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-bg pb-32">
+    <div data-presence="operational" className="min-h-screen bg-bg pb-32 font-body">
       {/* Header with Enhanced Gradient */}
       <div className="sticky top-0 z-10 bg-d70 shadow-xl">
         <div className="px-5 py-6">
           <div className="flex items-center gap-3 mb-5">
             <button
               onClick={onBack}
-              className="w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-sm transition-colors"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-d80 text-wh transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+              aria-label="Back"
             >
-              <ArrowLeft className="w-5 h-5 text-white" />
+              <ArrowLeft className="w-5 h-5 text-wh" />
             </button>
-            <div className="flex-1">
-              <h1 className="text-2xl font-brand font-extrabold text-white flex items-center gap-2">
-                💼 Aking mga Trabaho
+            <LogoBadge size={28} variant="white" />
+            <div className="flex-1 min-w-0">
+              <h1 className="flex items-center gap-2 font-brand text-2xl font-extrabold text-wh">
+                <Briefcase className="h-6 w-6" /> Aking mga Trabaho
               </h1>
-              <p className="text-sm text-white/90 font-medium mt-1">
+              <p className="mt-1 text-sm font-medium text-wh/90">
                 {activeTab === 'active'
                   ? `${activeJobs.length} active • Nag-hahanap ng workers`
                   : `${pastJobs.length} completed • Tapos na!`}
@@ -112,7 +115,9 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
             <motion.button
               whileTap={{ scale: 0.95 }}
               onClick={onPostJob}
-              className="px-5 py-2.5 bg-a50 hover:from-a60 hover:to-a50 text-white rounded-xl font-body font-bold text-sm shadow-lg flex items-center gap-2 backdrop-blur-sm"
+              className={`flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 font-body text-sm font-bold text-wh transition-colors ${
+                displayedJobs.length === 0 ? 'bg-d60 hover:bg-d70' : 'bg-a50 shadow-apoy hover:bg-a60'
+              }`}
             >
               <Plus className="w-4 h-4" />
               Post Job
@@ -120,18 +125,18 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
           </div>
 
           {/* Modern Tab Design */}
-          <div className="flex gap-2 bg-white/10 backdrop-blur-sm p-1 rounded-xl shadow-inner">
+          <div className="flex gap-2 rounded-xl bg-d80 p-1 shadow-inner">
             {[
-              { label: '⚡ Active', value: 'active' as const, count: activeJobs.length },
-              { label: '✅ Past', value: 'past' as const, count: pastJobs.length },
+              { label: 'Active', value: 'active' as const, count: activeJobs.length },
+              { label: 'Past', value: 'past' as const, count: pastJobs.length },
             ].map((tab) => (
               <button
                 key={tab.value}
                 onClick={() => setActiveTab(tab.value)}
                 className={`flex-1 py-3 px-4 font-body font-bold text-sm transition-all rounded-lg ${
                   activeTab === tab.value
-                    ? 'bg-white text-d60 shadow-lg scale-105'
-                    : 'text-white/80 hover:text-white hover:bg-white/10'
+                    ? 'bg-wh text-d60 shadow-sm scale-105'
+                    : 'text-wh/80 hover:text-wh hover:bg-d60'
                 }`}
               >
                 {tab.label} <span className="font-extrabold">({tab.count})</span>
@@ -142,7 +147,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
       </div>
 
       {/* Enhanced Sort Options */}
-      <div className="px-5 py-4 bg-white/80 backdrop-blur-sm border-b-2 border-d60/10 sticky top-[156px] z-[9]">
+      <div className="sticky top-[156px] z-[9] border-b border-line bg-wh px-5 py-4">
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-2 mr-2 flex-shrink-0">
             <Filter className="w-4 h-4 text-d60" />
@@ -151,9 +156,9 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
             </span>
           </div>
           {[
-            { label: '🔥 Recent', value: 'recent' as const },
-            { label: '👥 Most Applicants', value: 'most-applicants' as const },
-            { label: '👁️ Most Viewed', value: 'most-viewed' as const },
+            { label: 'Recent', value: 'recent' as const },
+            { label: 'Most Applicants', value: 'most-applicants' as const },
+            { label: 'Most Viewed', value: 'most-viewed' as const },
           ].map((option) => (
             <motion.button
               key={option.value}
@@ -161,8 +166,8 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
               onClick={() => setSortBy(option.value)}
               className={`px-4 py-2.5 rounded-xl font-body text-sm font-bold whitespace-nowrap transition-all ${
                 sortBy === option.value
-                  ? 'bg-d60 text-white shadow-md scale-105'
-                  : 'bg-d5 text-d60 hover:bg-d10 border-2 border-d60/20 hover:border-d60/40'
+                  ? 'bg-d60 text-wh shadow-md scale-105'
+                  : 'bg-d5 text-d60 hover:bg-d10 border border-d30'
               }`}
             >
               {option.label}
@@ -186,12 +191,12 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', delay: 0.2 }}
-                className="w-24 h-24 bg-d60 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg"
+                className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-[28px] bg-d60 shadow-card"
               >
-                <Briefcase className="w-12 h-12 text-white" />
+                <Briefcase className="w-12 h-12 text-wh" />
               </motion.div>
               <h3 className="font-brand text-2xl font-bold text-i0 mb-3">
-                {activeTab === 'active' ? 'Wala pang jobs! 🙋‍♂️' : 'Walang past jobs'}
+                {activeTab === 'active' ? 'Wala pang jobs' : 'Walang past jobs'}
               </h3>
               <p className="text-base text-i2 mb-6 leading-relaxed max-w-sm mx-auto">
                 {activeTab === 'active'
@@ -202,7 +207,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                 <motion.button
                   whileTap={{ scale: 0.95 }}
                   onClick={onPostJob}
-                  className="px-8 py-4 bg-a50 hover:from-a60 hover:to-a50 text-white rounded-2xl font-body font-extrabold text-base shadow-xl hover:shadow-2xl transition-shadow flex items-center gap-2 mx-auto"
+                  className="mx-auto flex min-h-11 items-center gap-2 rounded-2xl bg-a50 px-8 py-4 font-body text-base font-extrabold text-wh shadow-apoy transition-colors hover:bg-a60"
                 >
                   <Sparkles className="w-5 h-5" />
                   Post Your First Job
@@ -226,7 +231,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                   whileHover={{ scale: 1.02, y: -4 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => onViewJob(job.id)}
-                  className="w-full bg-white rounded-2xl p-5 shadow-lg hover:shadow-2xl transition-all text-left border-2 border-transparent hover:border-d60/30 relative overflow-hidden"
+                  className="relative w-full overflow-hidden rounded-[28px] border border-line bg-wh p-5 text-left premium-shadow transition-all hover:border-d30 hover:shadow-card"
                 >
                   {/* Gradient Accent on Hover */}
                   <div className="absolute top-0 left-0 right-0 h-1 bg-d60 opacity-0 hover:opacity-100 transition-opacity" />
@@ -236,7 +241,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                       <h3 className="font-brand font-bold text-lg text-i0 mb-1 flex items-center gap-2">
                         {job.title}
                         {job.status === 'active' && job.viewsCount && job.viewsCount > 50 && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-a50 text-white text-xs font-bold rounded-full">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-a10 px-2 py-0.5 text-xs font-bold text-a60">
                             <TrendingUp className="w-3 h-3" />
                             HOT
                           </span>
@@ -276,7 +281,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
 
                     <div className="flex items-center gap-2 text-sm text-i2">
                       <Briefcase className="w-3 h-3 flex-shrink-0" />
-                      <span className="font-semibold text-d60">
+                      <span className="font-brand font-semibold text-g60">
                         {formatPHP(job.budget.min)} - {formatPHP(job.budget.max)}
                       </span>
                       <span className="text-i3">/ {job.budget.type}</span>
@@ -291,7 +296,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                   </div>
 
                   {/* Stats */}
-                  <div className="flex items-center justify-between pt-3 border-t border-i4">
+                  <div className="flex items-center justify-between border-t border-line pt-3">
                     <div className="flex items-center gap-4 text-xs text-i3">
                       <span className="flex items-center gap-1">
                         <Users className="w-3 h-3" />
@@ -312,7 +317,7 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
 
                   {/* Hired Indicator */}
                   {job.status === 'filled' && job.hiredFreelancerId && (
-                    <div className="mt-3 pt-3 border-t border-i4">
+                    <div className="mt-3 border-t border-line pt-3">
                       <div className="flex items-center gap-2 text-sm text-pos">
                         <CheckCircle className="w-4 h-4" />
                         <span className="font-medium">Position filled</span>

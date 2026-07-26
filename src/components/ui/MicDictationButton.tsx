@@ -86,7 +86,7 @@ export const MicDictationButton: React.FC<MicDictationButtonProps> = ({
       onClick={start}
       aria-label={label}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-xl border-2 border-d60/40 bg-d5 px-3 py-2.5 font-body font-bold text-d60 min-h-[48px] min-w-[48px] hover:bg-d10 active:scale-[0.98] disabled:opacity-50',
+        'inline-flex items-center justify-center gap-2 rounded-xl border-2 border-d60/40 bg-d5 px-3 py-2.5 font-body font-bold text-d60 min-h-[48px] min-w-[48px] hover:bg-d10 active:scale-[0.97] disabled:opacity-50 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
         listening && 'border-pos text-pos',
         className,
       )}

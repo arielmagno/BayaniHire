@@ -48,12 +48,12 @@ import { FilterBottomSheet } from './FilterBottomSheet';
 type ViewMode = 'grid' | 'map' | 'feed';
 
 const BRAND_GRADIENTS = [
-  'from-d60 to-d80', // Dagat teal
-  'from-a50 to-a60', // Apoy orange
-  'from-g50 to-g60', // Araw gold
-  'from-pos to-pos/80', // Pos green
-  'from-d70 to-a50', // Dagat to Apoy
-  'from-g50 to-d60', // Araw to Dagat
+  'bg-d60',
+  'bg-d70',
+  'bg-d80',
+  'bg-d50',
+  'bg-d90',
+  'bg-d40',
 ];
 
 const getProfileGradient = (userId: string): string => {
@@ -488,7 +488,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   const tabIndex = viewMode === 'grid' ? 0 : viewMode === 'map' ? 1 : 2;
 
   return (
-    <div className="h-full min-h-0 flex flex-col bg-bg relative">
+    <div data-presence="operational" className="relative flex h-full min-h-0 flex-col bg-bg font-body">
       {/* Unified Screen Header (Grab/Foodpanda inspired layout) */}
       <div className="flex-shrink-0 bg-d80 border-b border-d90/25 shadow-sm z-[120] px-4 pt-safe pb-2.5 flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2.5">
@@ -499,7 +499,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 type="button"
                 onClick={onBack}
                 aria-label="Back"
-                className="w-8.5 h-8.5 rounded-full bg-wh/10 hover:bg-wh/20 text-wh flex items-center justify-center border border-wh/10 transition-colors shrink-0 cursor-pointer"
+                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-d30 bg-d90 text-wh transition-colors hover:bg-d60"
               >
                 <ArrowLeft size={15} strokeWidth={2.5} />
               </button>
@@ -509,7 +509,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
               <button
                 type="button"
                 onClick={() => setShowLocationInput(!showLocationInput)}
-                className="flex items-center gap-1 mt-0.5 text-[10.5px] font-body font-bold text-wh/90 hover:text-wh bg-wh/10 hover:bg-wh/20 px-2 py-0.5 rounded-full cursor-pointer shrink-0 transition-all self-start"
+                className="mt-0.5 flex min-h-11 shrink-0 cursor-pointer items-center gap-1 self-start rounded-full bg-d90 px-2 py-0.5 font-body text-[10.5px] font-bold text-wh/90 transition-all hover:bg-d60 hover:text-wh"
               >
                 <MapPin size={9} className="text-wh" />
                 <span className="truncate max-w-[110px]">{shortLocationName}</span>
@@ -519,7 +519,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
           </div>
 
           {/* Right Side: Compact View switcher segmented control */}
-          <div className="relative flex p-1 bg-wh/10 rounded-full border border-wh/10 pointer-events-auto w-[210px] h-[38px] shrink-0">
+          <div className="relative flex h-11 w-[210px] shrink-0 rounded-full border border-d30 bg-d90 p-1 pointer-events-auto">
             {/* Active Highlight (Sliding background) */}
             <div className="absolute inset-y-1 left-1 right-1 pointer-events-none flex" aria-hidden>
               <motion.div
@@ -577,20 +577,20 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
 
         {/* Collapsible Search Location input row */}
         {showLocationInput && (
-          <div className="relative flex gap-2 items-center bg-wh/10 border border-wh/15 rounded-2xl h-11 px-3 mt-1 z-30">
+          <div className="relative z-30 mt-1 flex h-11 items-center gap-2 rounded-2xl border border-d30 bg-d90 px-3">
             <MapPin className="text-wh/75 mr-1.5 w-4 h-4 shrink-0" />
             <input
               type="text"
               placeholder="Type city or location name..."
               value={locationQuery}
               onChange={(e) => setLocationQuery(e.target.value)}
-              className="flex-1 bg-transparent font-body text-sm text-wh placeholder:text-wh/50 focus:outline-none h-full"
+              className="flex-1 bg-transparent font-body text-base text-wh placeholder:text-wh/50 focus:outline-none h-full"
             />
             {locationQuery && (
               <button
                 type="button"
                 onClick={() => setLocationQuery('')}
-                className="p-1 hover:bg-wh/10 rounded-full text-wh/75 hover:text-wh transition-colors shrink-0"
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-wh/75 transition-colors hover:bg-d60 hover:text-wh"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -601,7 +601,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 handleDetectLocation();
                 setShowLocationInput(false);
               }}
-              className="p-1.5 bg-wh/15 border border-wh/10 rounded-xl text-wh hover:bg-wh/25 active:scale-95 transition-all shrink-0 cursor-pointer"
+              className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-d30 bg-d60 p-1.5 text-wh transition-all hover:bg-d70 active:scale-95"
               title="Use current GPS location"
             >
               <Navigation className="w-3.5 h-3.5 fill-current" />
@@ -609,7 +609,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
 
             {/* Location Suggestions Dropdown */}
             {locationQuery.trim().length >= 3 && locationSuggestions.length > 0 && (
-              <div className="absolute top-full left-0 right-0 z-[140] bg-wh border border-line rounded-2xl shadow-xl mt-1.5 overflow-hidden text-i0">
+              <div className="absolute top-full left-0 right-0 z-[140] bg-wh border border-line rounded-[20px] shadow-xl mt-1.5 overflow-hidden text-i0">
                 {locationSuggestions.map((hit) => (
                   <button
                     key={`${hit.lat}-${hit.lng}`}
@@ -676,7 +676,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         onChange={(e) => setSearchQuery(e.target.value)}
                         onFocus={() => setActiveSearchFocus('grid')}
                         onBlur={() => setTimeout(() => setActiveSearchFocus(null), 200)}
-                        className="w-full h-full pl-11 pr-10 bg-wh border border-line/50 shadow-sm rounded-2xl font-body text-sm text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60 transition-all"
+                        className="w-full h-full pl-11 pr-10 bg-wh border border-line/50 shadow-sm rounded-xl font-body text-base text-i0 placeholder:text-i3 focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60 transition-all"
                       />
                       <AnimatePresence>
                         {searchQuery && (
@@ -698,7 +698,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
 
                     {/* Search suggestions dropdown */}
                     {activeSearchFocus === 'grid' && searchSuggestions.length > 0 && (
-                      <div className="absolute top-full left-0 right-0 z-[130] bg-wh border border-line/60 rounded-2xl shadow-xl mt-1.5 overflow-hidden">
+                      <div className="absolute top-full left-0 right-0 z-[130] bg-wh border border-line/60 rounded-[20px] shadow-xl mt-1.5 overflow-hidden">
                         {searchSuggestions.map((suggestion) => (
                           <button
                             key={suggestion}
@@ -722,9 +722,9 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                       type="button"
                       onClick={onSOSClick}
                       aria-label={t('common.emergency')}
-                      className="h-12 shrink-0 px-3 rounded-2xl bg-a50 text-wh shadow-md hover:opacity-95 active:scale-[0.98] transition-all flex flex-col items-center justify-center min-w-[3.25rem]"
+                      className="flex h-12 min-w-[3.25rem] shrink-0 flex-col items-center justify-center rounded-2xl bg-neg px-3 text-wh shadow-md transition-all hover:bg-neg-light active:scale-[0.98]"
                     >
-                      <Zap className="w-4.5 h-4.5 fill-white text-white" />
+                      <Zap className="w-4.5 h-4.5 fill-wh text-wh" />
                       <span className="font-body font-extrabold text-[8px] leading-none mt-0.5 tracking-wide">
                         SOS
                       </span>
@@ -761,7 +761,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   <button
                     type="button"
                     onClick={handleDistanceChange}
-                    className="flex-shrink-0 min-h-[38px] px-4 py-1.5 rounded-full font-body font-semibold text-xs backdrop-blur-md transition-all flex items-center gap-1.5 active:scale-95 bg-i0/5 hover:bg-i0/10 border border-line/35 text-i2 hover:text-i1"
+                    className="flex min-h-11 flex-shrink-0 items-center gap-1.5 rounded-full border border-line bg-bg px-4 py-1.5 font-body text-xs font-semibold text-i2 transition-all hover:bg-d5 hover:text-i1 active:scale-95"
                   >
                     <MapPin className="w-3.5 h-3.5 text-d60" />
                     <span>
@@ -779,9 +779,9 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           'flex-shrink-0 min-h-[38px] px-4.5 py-1.5 rounded-full font-body font-semibold text-xs transition-all active:scale-95 hover:scale-[1.02]',
                           isActive
                             ? isClient
-                              ? 'bg-a50 text-white border-transparent shadow-sm shadow-a50/20 font-bold scale-[1.03]'
-                              : 'bg-d70 text-white border-transparent shadow-sm shadow-d60/20 font-bold scale-[1.03]'
-                            : 'bg-i0/5 hover:bg-i0/10 border border-line/35 text-i2 hover:text-i1 backdrop-blur-md',
+                              ? 'bg-d60 text-wh border-transparent shadow-sm font-bold scale-[1.03]'
+                              : 'bg-d70 text-wh border-transparent shadow-sm font-bold scale-[1.03]'
+                            : 'bg-bg hover:bg-d5 border border-line text-i2 hover:text-i1',
                         )}
                       >
                         {category}
@@ -799,11 +799,11 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -16 }}
                     transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                    className="mx-4 mb-3 p-3 bg-pos-bg border-l-4 border-pos rounded-r-lg"
+                    className="mx-4 mb-3 rounded-r-xl border-l-4 border-d60 bg-d5 p-3"
                   >
                     <div className="flex items-center gap-2">
-                      <div className="h-2 w-2 rounded-full bg-pos animate-pulse" />
-                      <span className="font-body font-bold text-sm text-pos">
+                      <div className="h-2 w-2 animate-pulse rounded-full bg-d60" />
+                      <span className="font-body text-sm font-bold text-d70">
                         TARA! {onlineWorkers.length} workers available NOW
                       </span>
                     </div>
@@ -862,7 +862,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           }
                           onProfileClick(profile.id);
                         }}
-                        className="bg-wh rounded-2xl overflow-hidden text-left w-full min-w-0 premium-shadow hover:shadow-lg active:shadow-xl transition-all border border-line flex flex-col"
+                        className="flex w-full min-w-0 flex-col overflow-hidden rounded-[28px] border border-line bg-wh text-left premium-shadow transition-all hover:shadow-card active:shadow-sm"
                         whileTap={{ scale: 0.97 }}
                         whileHover={{ y: -3 }}
                         transition={{ type: 'spring', stiffness: 400, damping: 22 }}
@@ -883,7 +883,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
 
                           {/* Availability / Online Indicator */}
                           {isAvailable && (
-                            <div className="absolute top-2 right-2 px-2 py-0.5 bg-pos text-wh text-[10px] font-extrabold rounded-full flex items-center gap-1 shadow-sm">
+                            <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-d60 px-2 py-0.5 text-[10px] font-extrabold text-wh shadow-sm">
                               <span className="w-1.5 h-1.5 rounded-full bg-wh animate-pulse" />
                               OPEN
                             </div>
@@ -943,7 +943,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         type="button"
                         onClick={onUpgrade}
                         aria-label={t('paywall.cta')}
-                        className="relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-wh text-left premium-shadow"
+                        className="relative flex w-full min-w-0 flex-col overflow-hidden rounded-[28px] border border-line bg-wh text-left premium-shadow"
                       >
                         <div className="relative h-36 w-full flex-shrink-0 overflow-hidden bg-d5">
                           {photoUrl ? (
@@ -981,7 +981,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                     <button
                       type="button"
                       onClick={onUpgrade}
-                      className="col-span-2 flex items-center gap-4 rounded-2xl border border-g30 bg-g10 px-4 py-4 text-left transition-transform active:scale-[0.99]"
+                      className="col-span-2 flex items-center gap-4 rounded-[28px] border border-g30 bg-g10 px-4 py-4 text-left transition-transform active:scale-[0.99]"
                     >
                       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-g50 text-wh">
                         <Crown className="h-6 w-6" />
@@ -1004,7 +1004,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
             </div>
           </div>
         ) : viewMode === 'map' ? (
-          <div className="relative h-full w-full bg-[#121212]">
+          <div className="relative h-full w-full bg-i0">
             {/* Map (Spans 100% of container height) */}
             <div className="absolute inset-0 z-0 [&_img]:opacity-50">
               <Map
@@ -1076,12 +1076,12 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         style={{ width: markerSize, height: markerSize }}
                       >
                         {isAvailable && (
-                          <div className="absolute -inset-2 bg-pos rounded-full animate-ping opacity-25 pointer-events-none" />
+                          <div className="pointer-events-none absolute -inset-2 animate-ping rounded-full bg-d60 opacity-25" />
                         )}
                         <motion.div
                           className={cn(
                             'w-full h-full rounded-full border-[3px] border-wh shadow-xl relative z-10 overflow-hidden',
-                            isAvailable ? 'bg-pos' : 'bg-i2',
+                            isAvailable ? 'bg-d60' : 'bg-i2',
                             isSelected && 'ring-4 ring-d60',
                           )}
                           animate={{ scale: isSelected ? 1.18 : 1 }}
@@ -1106,8 +1106,8 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
               </Map>
             </div>
 
-            {/* Gradient Scrim - Faint Black + Teal overlay at the top of the map */}
-            <div className="absolute top-0 left-0 right-0 h-64 bg-gradient-to-b from-black/25 via-d80/10 to-transparent z-[5] pointer-events-none" />
+            {/* Opaque brand scrim keeps map controls legible. */}
+            <div className="pointer-events-none absolute left-0 right-0 top-0 z-[5] h-20 bg-d90/80" />
 
             {/* Recenter Button (Floats dynamically at bottom right above bottom toggle/nav) */}
             <div className="absolute bottom-24 right-4 z-10 pointer-events-auto">
@@ -1144,7 +1144,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
             {/* Floating Search Panel (Overlay on map) */}
             <div className="absolute top-4 left-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none">
               {/* Row 1: Compact Search Pill (Back + Input + Toggle Pin + SOS + Filter) */}
-              <div className="relative z-[50] flex gap-2 pointer-events-auto items-center bg-wh/95 backdrop-blur-md rounded-2xl shadow-lg border border-line/50 h-12 px-3">
+              <div className="relative z-[50] flex h-12 items-center gap-2 rounded-2xl border border-line bg-wh px-3 shadow-card pointer-events-auto">
                 {onBack && (
                   <button
                     type="button"
@@ -1166,7 +1166,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                       onChange={(e) => setSearchQuery(e.target.value)}
                       onFocus={() => setActiveSearchFocus('map')}
                       onBlur={() => setTimeout(() => setActiveSearchFocus(null), 200)}
-                      className="w-full h-full bg-transparent font-body text-sm text-i0 placeholder:text-i3 focus:outline-none"
+                      className="w-full h-full bg-transparent font-body text-base text-i0 placeholder:text-i3 focus:outline-none"
                     />
                     {searchQuery && (
                       <button
@@ -1187,10 +1187,10 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   <button
                     type="button"
                     onClick={onSOSClick}
-                    className="p-2.5 bg-a50 text-wh rounded-xl shadow-sm hover:opacity-95 active:scale-95 transition-all shrink-0 flex items-center justify-center"
+                    className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-neg p-2.5 text-wh shadow-sm transition-all hover:bg-neg-light active:scale-95"
                     title="SOS broadcast"
                   >
-                    <Zap className="w-4 h-4 fill-white" />
+                    <Zap className="h-4 w-4 fill-wh text-wh" />
                   </button>
                 )}
 
@@ -1220,7 +1220,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
 
                 {/* Search suggestions dropdown - placed under parent container for full width and top layering */}
                 {activeSearchFocus === 'map' && searchSuggestions.length > 0 && (
-                  <div className="absolute top-[calc(100%+10px)] left-0 right-0 z-[130] bg-wh border border-line/60 rounded-2xl shadow-xl overflow-hidden pointer-events-auto">
+                  <div className="absolute top-[calc(100%+10px)] left-0 right-0 z-[130] bg-wh border border-line/60 rounded-[20px] shadow-xl overflow-hidden pointer-events-auto">
                     {searchSuggestions.map((suggestion) => (
                       <button
                         key={suggestion}
@@ -1246,7 +1246,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 <button
                   type="button"
                   onClick={handleDistanceChange}
-                  className="flex-shrink-0 min-h-[38px] px-4 py-1.5 bg-white/70 hover:bg-white/85 backdrop-blur-md border border-line/35 rounded-full font-body font-semibold text-xs text-i2 hover:text-i1 transition-all active:scale-95 shadow-sm flex items-center gap-1.5"
+                  className="flex min-h-11 flex-shrink-0 items-center gap-1.5 rounded-full border border-line bg-wh px-4 py-1.5 font-body text-xs font-semibold text-i2 shadow-sm transition-all hover:bg-d5 hover:text-i1 active:scale-95"
                 >
                   <MapPin className="w-3.5 h-3.5 text-d60" />
                   <span>{filters.maxDistance === 9999 ? 'All' : `${filters.maxDistance}km`}</span>
@@ -1262,9 +1262,9 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         'flex-shrink-0 min-h-[38px] px-4.5 py-1.5 rounded-full font-body font-semibold text-xs transition-all active:scale-95 hover:scale-[1.02] shadow-sm',
                         isActive
                           ? isClient
-                            ? 'bg-a50 text-white border-transparent shadow-sm shadow-a50/20 font-bold scale-[1.03]'
-                            : 'bg-d70 text-white border-transparent shadow-sm shadow-d60/20 font-bold scale-[1.03]'
-                          : 'bg-white/70 hover:bg-white/85 border border-line/35 text-i2 hover:text-i1 backdrop-blur-md',
+                            ? 'bg-d60 text-wh border-transparent shadow-sm font-bold scale-[1.03]'
+                            : 'bg-d70 text-wh border-transparent shadow-sm font-bold scale-[1.03]'
+                          : 'bg-wh hover:bg-d5 border border-line text-i2 hover:text-i1',
                       )}
                     >
                       {category}
@@ -1281,11 +1281,11 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -16 }}
                     transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                    className="pointer-events-auto p-2 bg-pos-bg/95 backdrop-blur-md border-l-4 border-pos rounded-r-lg shadow-sm w-fit"
+                    className="pointer-events-auto w-fit rounded-r-xl border-l-4 border-d60 bg-d5 p-2 shadow-sm"
                   >
                     <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-1.5 rounded-full bg-pos animate-pulse" />
-                      <span className="font-body font-bold text-xs text-pos">
+                      <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-d60" />
+                      <span className="font-body text-xs font-bold text-d70">
                         TARA! {onlineWorkers.length} available NOW
                       </span>
                     </div>
@@ -1305,13 +1305,13 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   className="absolute bottom-20 left-0 right-0 z-[100] pointer-events-auto"
                 >
                   <div
-                    className="bg-wh mx-4 mb-4 rounded-[24px] shadow-[0_16px_40px_rgba(8,87,77,0.16)] border border-line/80 relative overflow-hidden flex flex-col pointer-events-auto"
+                    className="relative mx-4 mb-4 flex flex-col overflow-hidden rounded-[20px] border border-line bg-wh shadow-card pointer-events-auto"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* Premium Cover Banner */}
                     <div
                       className={cn(
-                        'h-20 w-full bg-gradient-to-r relative shrink-0',
+                        'relative h-20 w-full shrink-0',
                         getProfileGradient(selectedProfile.id),
                       )}
                     >
@@ -1320,9 +1320,9 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         type="button"
                         aria-label="Isara"
                         onClick={() => setSelectedProfile(null)}
-                        className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/25 hover:bg-black/40 backdrop-blur-sm flex items-center justify-center text-wh border-0 cursor-pointer transition-colors z-10"
+                        className="absolute right-3 top-3 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-0 bg-d90 text-wh transition-colors hover:bg-d80"
                       >
-                        <X className="w-4 h-4 text-white" />
+                        <X className="h-4 w-4 text-wh" />
                       </button>
                     </div>
 
@@ -1339,7 +1339,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           />
                           {(selectedProfile.available ||
                             selectedProfile.availability === 'available') && (
-                            <span className="absolute bottom-1 right-1 w-3.5 h-3.5 bg-pos rounded-full border-[2.5px] border-white shadow-sm animate-pulse" />
+                            <span className="absolute bottom-1 right-1 h-3.5 w-3.5 animate-pulse rounded-full border-[2.5px] border-wh bg-d60 shadow-sm" />
                           )}
                         </div>
 
@@ -1368,7 +1368,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                       {/* Micro Pill Badges (Modern & Clean Stats) */}
                       <div className="flex items-center gap-2 flex-wrap mb-4">
                         {/* Rating Badge */}
-                        <div className="bg-[#FFF9E6] border border-g30/20 text-g60 px-2.5 py-1 rounded-xl flex items-center gap-1 text-[11px] font-brand font-black">
+                        <div className="bg-g10 border border-g30/20 text-g60 px-2.5 py-1 rounded-xl flex items-center gap-1 text-[11px] font-brand font-black">
                           <Star className="w-3.5 h-3.5 fill-g50 text-g50" />
                           <span>{selectedProfile.rating?.toFixed(1) || 'New'}</span>
                         </div>
@@ -1382,8 +1382,8 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         {/* Experience Badge */}
                         {selectedProfile.yearsOfExperience !== undefined &&
                           selectedProfile.yearsOfExperience > 0 && (
-                            <div className="bg-[#FFF3E6] border border-a30/20 text-a60 px-2.5 py-1 rounded-xl flex items-center gap-1 text-[11px] font-brand font-black">
-                              <Briefcase className="w-3.5 h-3.5 text-a50" />
+                            <div className="flex items-center gap-1 rounded-xl border border-d10 bg-d5 px-2.5 py-1 font-brand text-[11px] font-black text-d70">
+                              <Briefcase className="h-3.5 w-3.5 text-d60" />
                               <span>{selectedProfile.yearsOfExperience} yrs exp</span>
                             </div>
                           )}
@@ -1405,7 +1405,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         const bio = profileModels?.[selectedProfile.id]?.bio?.trim();
                         if (!bio) return null;
                         return (
-                          <p className="text-xs text-i2 font-body italic line-clamp-1 mb-4 leading-relaxed bg-bg/50 p-2.5 rounded-xl border border-line/30">
+                          <p className="mb-4 line-clamp-1 rounded-xl border border-line bg-bg p-2.5 font-body text-xs italic leading-relaxed text-i2">
                             "{bio}"
                           </p>
                         );
@@ -1440,7 +1440,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           console.log('👁️ View full profile:', selectedProfile.id);
                           onProfileClick(selectedProfile.id);
                         }}
-                        className="w-full py-3.5 bg-a50 hover:from-a60 hover:to-a70 text-wh rounded-2xl font-body font-bold text-base transition-all shadow-[0_6px_16px_rgba(255,95,31,0.25)] flex items-center justify-center gap-2 border-0 cursor-pointer"
+                        className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-0 bg-a50 py-3.5 font-body text-base font-bold text-wh shadow-apoy transition-all hover:bg-a60 active:scale-[0.98]"
                       >
                         <span>
                           {browseOnlyMode

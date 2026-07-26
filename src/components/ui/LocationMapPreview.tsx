@@ -1,6 +1,6 @@
 import { Draggable, Map } from 'pigeon-maps';
 import React, { useEffect, useState } from 'react';
-import { MapPin, Navigation } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 const PIN_W = 29;
@@ -36,7 +36,6 @@ export const LocationMapPreview: React.FC<LocationMapPreviewProps> = ({
   /** Pin tip aligns with geographic anchor (matches default pigeon Marker math). */
   const pinWrapStyle: React.CSSProperties = {
     transform: `translate(${-PIN_W / 2}px, ${-(PIN_H - 1)}px)`,
-    filter: 'drop-shadow(0 2px 4px rgb(0 0 0 / 0.2))',
   };
 
   const handleUseDeviceLocation = () => {
@@ -56,7 +55,7 @@ export const LocationMapPreview: React.FC<LocationMapPreviewProps> = ({
   };
 
   return (
-    <div className={cn('rounded-2xl overflow-hidden border-2 border-line bg-d5 relative', className)}>
+    <div className={cn('rounded-[28px] overflow-hidden border border-line bg-d5 relative shadow-sm', className)}>
       <div style={{ height }} className="relative">
         <Map
           center={center}
@@ -78,30 +77,19 @@ export const LocationMapPreview: React.FC<LocationMapPreviewProps> = ({
             }}
           >
             <div className="text-d60" style={pinWrapStyle}>
-              <svg
+              <MapPin
                 width={PIN_W}
                 height={PIN_H}
-                viewBox="0 0 61 71"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                className="text-d60"
+                fill="currentColor"
+                stroke="var(--color-wh)"
+                strokeWidth={3}
                 aria-hidden
-              >
-                <g style={{ pointerEvents: 'auto' }}>
-                  <path
-                    d="M52 31.5C52 36.8395 49.18 42.314 45.0107 47.6094C40.8672 52.872 35.619 57.678 31.1763 61.6922C30.7916 62.0398 30.2084 62.0398 29.8237 61.6922C25.381 57.678 20.1328 52.872 15.9893 47.6094C11.82 42.314 9 36.8395 9 31.5C9 18.5709 18.6801 9 30.5 9C42.3199 9 52 18.5709 52 31.5Z"
-                    fill="currentColor"
-                    stroke="white"
-                    strokeWidth="4"
-                  />
-                  <circle cx="30.5" cy="30.5" r="8.5" fill="white" opacity={0.75} />
-                </g>
-              </svg>
+              />
             </div>
           </Draggable>
         </Map>
       </div>
-      <p className="flex items-center gap-1 px-3 py-2 bg-white text-xs text-i2 font-body border-t border-line">
+      <p className="flex items-center gap-1 px-3 py-2 bg-wh text-xs text-i2 font-body border-t border-line">
         <MapPin className="w-3.5 h-3.5 text-d60 shrink-0" />
         Tap or drag the pin to move it. We do not store your full address.
       </p>

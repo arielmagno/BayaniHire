@@ -29,6 +29,7 @@ type Slide = {
   image: string;
   imagePosition: string;
   accent: string;
+  accentDot: string;
   Icon: typeof Sparkles;
   eyebrow: string;
   headline: string;
@@ -40,7 +41,8 @@ const slides: Slide[] = [
     id: 0,
     image: '/onboarding1.jpg',
     imagePosition: 'object-[center_30%]',
-    accent: '#FF5F1F',
+    accent: 'text-a40',
+    accentDot: 'bg-a40',
     Icon: Clock,
     eyebrow: 'Side hustle, your pace',
     headline: 'Free time.\nNo pressure.',
@@ -50,7 +52,8 @@ const slides: Slide[] = [
     id: 1,
     image: '/onboarding2.jpg',
     imagePosition: 'object-[center_28%]',
-    accent: '#12A898',
+    accent: 'text-d30',
+    accentDot: 'bg-d30',
     Icon: HeartHandshake,
     eyebrow: 'Swipe · Match · Meet',
     headline: 'Like Tinder.\nFor skills.',
@@ -60,7 +63,8 @@ const slides: Slide[] = [
     id: 2,
     image: '/onboarding3.jpg',
     imagePosition: 'object-[center_40%]',
-    accent: '#F0A500',
+    accent: 'text-g30',
+    accentDot: 'bg-g30',
     Icon: Wallet,
     eyebrow: 'Pay when it\'s done',
     headline: 'No middleman.\nJust bayanihan.',
@@ -150,7 +154,8 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[100] overflow-hidden bg-[#0a1f1c] select-none"
+      data-presence="immersive"
+      className="fixed inset-0 z-[100] overflow-hidden bg-d90 font-body select-none"
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
     >
@@ -170,15 +175,7 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
             className={`w-full h-full object-cover ${slide.imagePosition}`}
             draggable={false}
           />
-          {/* Subtle teal wash — photo stays visible */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(8,87,77,0.18) 0%, rgba(4,46,41,0.28) 42%, rgba(4,26,24,0.88) 100%)',
-            }}
-          />
-          <div className="absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-black/70 via-black/35 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-d90/20 via-d90/40 to-d90" />
         </motion.div>
       </AnimatePresence>
 
@@ -193,27 +190,18 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
               type="button"
               onClick={() => goTo(i)}
               aria-label={`Slide ${i + 1}`}
-              className="relative overflow-hidden rounded-full"
-              style={{
-                width: i === current ? 28 : 7,
-                height: 7,
-                transition: 'width 0.25s ease',
-              }}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
             >
-              <div className="absolute inset-0 rounded-full bg-wh/30" />
-              {i === current ? (
-                <motion.div
-                  animate={progressAnim}
-                  className="absolute inset-0 rounded-full origin-left bg-a50"
-                />
-              ) : (
-                <div
-                  className="absolute inset-0 rounded-full"
-                  style={{
-                    backgroundColor: i < current ? '#FF5F1F' : 'transparent',
-                  }}
-                />
-              )}
+              <span className={`relative block h-2 overflow-hidden rounded-full bg-wh/30 ${i === current ? 'w-7' : 'w-2'}`}>
+                {i === current ? (
+                  <motion.span
+                    animate={progressAnim}
+                    className="absolute inset-0 rounded-full origin-left bg-a40"
+                  />
+                ) : (
+                  <span className={`absolute inset-0 rounded-full ${i < current ? 'bg-a40' : ''}`} />
+                )}
+              </span>
             </button>
           ))}
         </div>
@@ -251,10 +239,9 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
             className="inline-flex items-center gap-2 mb-3.5"
           >
             <span
-              className="w-8 h-8 rounded-xl flex items-center justify-center backdrop-blur-sm"
-              style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+              className="w-8 h-8 rounded-xl bg-wh/10 flex items-center justify-center"
             >
-              <slide.Icon className="w-4 h-4" style={{ color: slide.accent }} strokeWidth={2.4} />
+              <slide.Icon className={`w-4 h-4 ${slide.accent}`} strokeWidth={2.4} />
             </span>
             <span className="font-body text-[11px] font-bold uppercase tracking-[0.14em] text-wh/70">
               {slide.eyebrow}
@@ -265,7 +252,7 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.12 }}
-            className="font-brand font-extrabold text-wh leading-[1.06] tracking-tight whitespace-pre-line mb-3"
+            className="font-brand font-extrabold text-wh leading-[1.06] tracking-[-0.04em] whitespace-pre-line mb-3"
             style={{ fontSize: 'clamp(32px, 8.5vw, 44px)' }}
           >
             {slide.headline}
@@ -292,11 +279,7 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
               transition={{ delay: 0.28 }}
               whileTap={{ scale: 0.97 }}
               onClick={onComplete}
-              className="w-full flex items-center justify-between rounded-2xl px-5 py-4 font-brand font-extrabold text-[15px] text-wh"
-              style={{
-                background: 'linear-gradient(135deg, #FF5F1F 0%, #E54D0D 100%)',
-                boxShadow: '0 12px 28px -6px rgba(255,95,31,0.4)',
-              }}
+              className="min-h-14 w-full flex items-center justify-between rounded-2xl bg-a40 px-5 py-3 font-body font-bold text-[15px] text-wh shadow-apoy hover:bg-a50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
             >
               <span>Start swiping — free</span>
               <span className="w-9 h-9 rounded-xl bg-wh/20 flex items-center justify-center">
@@ -326,9 +309,9 @@ function SwipeHint({ accent, index }: { accent: string; index: number }) {
       {labels.map((label) => (
         <li
           key={label}
-          className="rounded-full border border-wh/20 bg-black/25 backdrop-blur-sm px-3 py-1.5 font-body text-xs font-semibold text-wh/90"
+          className="rounded-full border border-wh/20 bg-d90/80 px-3 py-1.5 font-body text-xs font-semibold text-wh/90"
         >
-          <span className="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle" style={{ backgroundColor: accent }} />
+          <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle ${slides[index].accentDot}`} />
           {label}
         </li>
       ))}
@@ -344,12 +327,12 @@ function FinalHints() {
       transition={{ delay: 0.22 }}
       className="grid grid-cols-2 gap-2 mb-5"
     >
-      <div className="rounded-2xl border border-wh/15 bg-black/30 backdrop-blur-sm px-3.5 py-3">
+      <div className="rounded-2xl border border-wh/15 bg-d90/85 px-3.5 py-3">
         <Sparkles className="w-4 h-4 text-a50 mb-1.5" strokeWidth={2.3} />
         <p className="font-brand font-bold text-sm text-wh">I offer skills</p>
         <p className="font-body text-[11px] text-wh/55 mt-0.5">Side jobs near you</p>
       </div>
-      <div className="rounded-2xl border border-wh/15 bg-black/30 backdrop-blur-sm px-3.5 py-3">
+      <div className="rounded-2xl border border-wh/15 bg-d90/85 px-3.5 py-3">
         <Handshake className="w-4 h-4 text-d30 mb-1.5" strokeWidth={2.3} />
         <p className="font-brand font-bold text-sm text-wh">I need help</p>
         <p className="font-body text-[11px] text-wh/55 mt-0.5">Match &amp; pay after</p>
@@ -375,14 +358,11 @@ function NextButton({
       transition={{ delay: 0.28 }}
       whileTap={{ scale: 0.97 }}
       onClick={onClick}
-      className="w-full flex items-center justify-between rounded-2xl border border-wh/25 bg-black/30 backdrop-blur-sm px-5 py-4 font-body font-bold text-sm text-wh"
+      className="min-h-14 w-full flex items-center justify-between rounded-2xl bg-a40 px-5 py-3 font-body font-bold text-sm text-wh shadow-apoy hover:bg-a50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
     >
       <span>{label}</span>
-      <span
-        className="w-9 h-9 rounded-xl flex items-center justify-center"
-        style={{ backgroundColor: `${accent}35` }}
-      >
-        <ChevronRight className="w-4 h-4" style={{ color: accent }} />
+      <span className="w-9 h-9 rounded-xl bg-wh/15 flex items-center justify-center">
+        <ChevronRight className={`w-4 h-4 ${accent}`} />
       </span>
     </motion.button>
   );

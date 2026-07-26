@@ -5,14 +5,14 @@
  */
 
 import type { FC } from 'react';
-import { Shield, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 const TIERS = {
-  1: { label: 'Verified', color: 'bg-d50', borderColor: 'border-d50' },
-  2: { label: 'ID Verified', color: 'bg-d60', borderColor: 'border-d60' },
-  3: { label: 'Certified Pro', color: 'bg-d70', borderColor: 'border-d70' },
-  4: { label: 'Fully Verified', color: 'bg-d80', borderColor: 'border-d80' },
+  1: { label: 'Verified', color: 'bg-d50' },
+  2: { label: 'ID Verified', color: 'bg-d60' },
+  3: { label: 'Certified Pro', color: 'bg-d70' },
+  4: { label: 'Fully Verified', color: 'bg-d80' },
 } as const;
 
 interface VerificationBadgeProps {
@@ -32,7 +32,7 @@ export const VerificationBadge: FC<VerificationBadgeProps> = ({
   showLabel = true,
   className,
 }) => {
-  const { label, color, borderColor } = TIERS[tier];
+  const { label, color } = TIERS[tier];
 
   const sizeClasses = {
     sm: 'text-[9.5px] px-2 py-0.5',
@@ -57,7 +57,7 @@ export const VerificationBadge: FC<VerificationBadgeProps> = ({
           className,
         )}
       >
-        <ShieldCheck size={iconSize[size]} strokeWidth={2.5} className="text-white" />
+        <ShieldCheck size={iconSize[size]} strokeWidth={2.5} className="text-wh" />
       </div>
     );
   }
@@ -65,7 +65,7 @@ export const VerificationBadge: FC<VerificationBadgeProps> = ({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 text-white rounded-full font-body font-semibold',
+        'inline-flex items-center gap-1.5 text-wh rounded-full font-body font-semibold',
         color,
         sizeClasses[size],
         className,

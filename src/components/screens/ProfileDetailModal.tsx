@@ -362,7 +362,8 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   if (browseOnlyMode) {
     return (
       <motion.div
-        className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+        data-presence="focused"
+        className="fixed inset-0 z-50 bg-i0"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -393,8 +394,8 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 <div className="absolute -top-16 -right-16 w-48 h-48 bg-wh/10 rounded-full blur-2xl pointer-events-none" />
                 <div className="absolute inset-0 bg-d80" />
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="relative z-10 w-20 h-20 rounded-full border border-white/20 bg-white/10 backdrop-blur-md flex items-center justify-center shadow-lg">
-                    <span className="font-brand font-bold text-2xl text-white">
+                  <div className="relative z-10 w-20 h-20 rounded-full border border-wh/20 bg-wh/10 flex items-center justify-center shadow-card">
+                    <span className="font-brand font-bold text-2xl text-wh">
                       {profile.initials || displayName.substring(0, 2).toUpperCase()}
                     </span>
                   </div>
@@ -479,7 +480,8 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+      data-presence="focused"
+      className="fixed inset-0 z-50 bg-i0"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -533,8 +535,8 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               <div className="absolute inset-0 bg-d80" />
               {/* Glassmorphism initials */}
               <div className="absolute inset-0 flex items-center justify-center">
-                <div className="relative z-10 w-32 h-32 rounded-full border-2 border-white/30 bg-white/10 backdrop-blur-md flex items-center justify-center shadow-2xl ring-1 ring-white/10">
-                  <span className="font-brand font-black text-5xl text-white tracking-tight drop-shadow-md">
+                <div className="relative z-10 w-32 h-32 rounded-full border border-wh/30 bg-wh/10 flex items-center justify-center shadow-card ring-1 ring-wh/10">
+                  <span className="font-brand font-black text-5xl text-wh tracking-tight">
                     {profile.initials || displayName.substring(0, 2).toUpperCase()}
                   </span>
                 </div>
@@ -607,7 +609,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 )}
                 {profile.verificationTier && profile.verificationTier >= 2 && (
                   <span className="inline-flex items-center px-2.5 py-1 rounded-full font-body text-xs font-bold uppercase tracking-wide bg-pos-bg border border-pos/25 text-pos shadow-xs">
-                    <CheckCircle className="w-3 h-3 mr-1 fill-pos text-white" />
+                    <CheckCircle className="w-3 h-3 mr-1 fill-pos text-wh" />
                     Tier {profile.verificationTier}
                   </span>
                 )}
@@ -1240,7 +1242,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         <AnimatePresence>
           {showReportModal && (
             <motion.div
-              className="absolute inset-0 bg-black/60 flex items-end z-20"
+              className="absolute inset-0 bg-i0 flex items-end z-20"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -1339,7 +1341,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         <AnimatePresence>
           {showBlockConfirm && (
             <motion.div
-              className="absolute inset-0 bg-black/60 flex items-center justify-center p-6 z-20"
+              className="absolute inset-0 bg-i0 flex items-center justify-center p-6 z-20"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -1376,7 +1378,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         <AnimatePresence>
           {showUnmatchConfirm && (
             <motion.div
-              className="absolute inset-0 bg-black/60 flex items-center justify-center p-6 z-20"
+              className="absolute inset-0 bg-i0 flex items-center justify-center p-6 z-20"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}

@@ -4,7 +4,7 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Briefcase, CheckCircle2, Clock, ExternalLink, X, XCircle } from 'lucide-react';
+import { Briefcase, CheckCircle2, Clock, ExternalLink, Lightbulb, X, XCircle } from 'lucide-react';
 import { type FC, useState } from 'react';
 import { cn } from '../../lib/utils';
 
@@ -80,21 +80,21 @@ export const ClientJobApplicationsBanner: FC<ClientJobApplicationsBannerProps> =
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
         className="mx-4 mb-4"
       >
-        <div className="bg-d60/10 border border-d60/30 rounded-2xl p-4 relative">
+        <div className="bg-d5 border border-d10 rounded-[28px] p-4 relative shadow-sm">
           {/* Dismiss button */}
           <button
             onClick={handleDismiss}
-            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/80 hover:bg-white
-                       flex items-center justify-center transition-colors"
+            className="absolute top-1 right-1 min-h-11 min-w-11 rounded-full bg-wh hover:bg-bg
+                       flex items-center justify-center transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
             aria-label="Dismiss"
           >
-            <X size={12} className="text-gray-600" />
+            <X size={16} className="text-i2" />
           </button>
 
           {/* Header */}
           <div className="flex items-center gap-2 mb-2">
             <div className="w-8 h-8 rounded-full bg-d60 flex items-center justify-center">
-              <Briefcase size={14} className="text-white" />
+              <Briefcase size={14} className="text-wh" />
             </div>
             <div className="flex-1">
               <p className="font-brand font-bold text-d60 text-[13px] leading-tight">
@@ -119,9 +119,10 @@ export const ClientJobApplicationsBanner: FC<ClientJobApplicationsBannerProps> =
                   onClick={() => onViewJob?.(app.jobId)}
                   className={cn(
                     'w-full flex items-center gap-2 p-2 rounded-xl',
-                    'bg-white border border-line',
+                    'min-h-11 bg-wh border border-line',
                     'hover:border-d60 transition-colors text-left',
                     'group',
+                    'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]',
                   )}
                 >
                   <div
@@ -166,8 +167,9 @@ export const ClientJobApplicationsBanner: FC<ClientJobApplicationsBannerProps> =
 
           {/* Helper note */}
           <div className="mt-3 pt-3 border-t border-line">
-            <p className="font-body text-i2 text-xs leading-relaxed">
-              💡 <span className="font-bold">Tip:</span> Visit the job posting page to review applications in detail and make your hiring decision.
+            <p className="flex items-start gap-2 font-body text-i2 text-xs leading-relaxed">
+              <Lightbulb size={14} className="mt-0.5 shrink-0 text-g50" />
+              <span><span className="font-bold">Tip:</span> Visit the job posting page to review applications in detail and make your hiring decision.</span>
             </p>
           </div>
         </div>

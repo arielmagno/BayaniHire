@@ -39,11 +39,11 @@ export const GlobalLoader: React.FC = () => {
   }, [shuffledKeys]);
 
   return (
-    <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center p-6 text-center bg-d70">
+    <div data-presence="immersive" className="fixed inset-0 z-[9999] flex flex-col items-center justify-center p-6 text-center bg-d90 font-body">
       <motion.div
         animate={{ scale: [1, 1.1, 1] }}
         transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-        className="mb-8 drop-shadow-lg"
+        className="mb-8"
       >
         <LogoBadge size={76} />
       </motion.div>
@@ -57,7 +57,7 @@ export const GlobalLoader: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.4 }}
-              className="text-wh font-brand font-semibold text-[17px] leading-[1.4] drop-shadow-md"
+              className="text-wh font-brand font-semibold text-[17px] leading-[1.4]"
             >
               {t(shuffledKeys[textIndex])}
             </motion.p>
@@ -75,11 +75,12 @@ export const GlobalLoader: React.FC = () => {
           <motion.div
             key={i}
             animate={{
-              backgroundColor: textIndex % 3 === i ? '#ffffff' : 'rgba(255,255,255,0.35)',
-              width: textIndex % 3 === i ? 28 : 8,
+              backgroundColor:
+                textIndex % 3 === i ? 'var(--color-wh)' : 'var(--presence-ink-muted)',
+              scaleX: textIndex % 3 === i ? 1 : 0.3,
             }}
             transition={{ duration: 0.4, ease: 'easeInOut' }}
-            className="h-[8px] rounded-full"
+            className="h-[8px] w-7 rounded-full"
           />
         ))}
       </motion.div>

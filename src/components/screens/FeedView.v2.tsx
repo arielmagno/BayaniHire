@@ -32,6 +32,7 @@ import {
 import { cn, formatPHP } from '../../lib/utils';
 import type { JobPosting, SkillOffering, UserProfile } from '../../types/matching';
 import { Avatar, useErrorToast, useSuccessToast } from '../ui';
+import { BrandScreenHeader } from '../ui/BrandScreenHeader';
 import { FeedDetailModal, FeedItemData } from './FeedDetailModal';
 
 interface FeedViewProps {
@@ -48,23 +49,23 @@ const QUICK_FILTERS = [
     id: 'posted-recently',
     label: 'Recent',
     icon: Clock,
-    bg: 'bg-[#E8F0FE]',
-    text: 'text-blue-600',
-    activeBorder: 'border-blue-600',
+    bg: 'bg-d5',
+    text: 'text-d60',
+    activeBorder: 'border-d60',
   },
   {
     id: 'popular',
     label: 'Popular',
     icon: Flame,
-    bg: 'bg-[#FFEBEB]',
-    text: 'text-a50',
-    activeBorder: 'border-a50',
+    bg: 'bg-d5',
+    text: 'text-d60',
+    activeBorder: 'border-d60',
   },
   {
     id: 'near-me',
     label: 'Near Me',
     icon: MapPin,
-    bg: 'bg-[#EBF9F7]',
+    bg: 'bg-d5',
     text: 'text-d60',
     activeBorder: 'border-d60',
   },
@@ -72,7 +73,7 @@ const QUICK_FILTERS = [
     id: 'budget-friendly',
     label: 'Budget',
     icon: DollarSign,
-    bg: 'bg-[#FFF4E6]',
+    bg: 'bg-g10',
     text: 'text-g50',
     activeBorder: 'border-g50',
   },
@@ -80,23 +81,23 @@ const QUICK_FILTERS = [
     id: 'quick-gigs',
     label: 'Quick',
     icon: Zap,
-    bg: 'bg-[#FFF0F5]',
-    text: 'text-[#FF6B9D]',
-    activeBorder: 'border-[#FF6B9D]',
+    bg: 'bg-d5',
+    text: 'text-d60',
+    activeBorder: 'border-d60',
   },
   {
     id: 'top-rated',
     label: 'Top Rated',
     icon: Award,
-    bg: 'bg-[#FFFAEB]',
-    text: 'text-[#F59E0B]',
-    activeBorder: 'border-[#F59E0B]',
+    bg: 'bg-g10',
+    text: 'text-g50',
+    activeBorder: 'border-g50',
   },
   {
     id: 'urgent',
     label: 'Urgent',
     icon: AlertCircle,
-    bg: 'bg-[#FEE2E2]',
+    bg: 'bg-neg-bg',
     text: 'text-neg',
     activeBorder: 'border-neg',
   },
@@ -104,17 +105,17 @@ const QUICK_FILTERS = [
     id: 'remote-only',
     label: 'Remote',
     icon: Monitor,
-    bg: 'bg-[#F3E8FF]',
-    text: 'text-[#9333EA]',
-    activeBorder: 'border-[#9333EA]',
+    bg: 'bg-d5',
+    text: 'text-d60',
+    activeBorder: 'border-d60',
   },
   {
     id: 'full-time',
     label: 'Full-Time',
     icon: Building2,
-    bg: 'bg-[#E0F2FE]',
-    text: 'text-[#0284C7]',
-    activeBorder: 'border-[#0284C7]',
+    bg: 'bg-d5',
+    text: 'text-d60',
+    activeBorder: 'border-d60',
   },
 ];
 
@@ -496,7 +497,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
 
   if (loading) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-8 bg-bg">
+      <div data-presence="operational" className="flex flex-1 flex-col items-center justify-center bg-bg p-8 font-body">
         <Loader2 className="w-10 h-10 text-d60 animate-spin mb-2" />
         <p className="font-body text-sm text-i2">Loading listings near you...</p>
       </div>
@@ -504,11 +505,14 @@ export const FeedView: React.FC<FeedViewProps> = ({
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden bg-bg">
+    <div data-presence="operational" className="flex h-full flex-1 flex-col overflow-hidden bg-bg font-body">
       {/* Feed Page Header */}
-      <div className="flex-shrink-0 bg-wh px-4 pt-3.5 pb-3 border-b border-line shadow-xs z-20">
-        {/* Search Input */}
-        <div className="relative">
+      <div className="flex-shrink-0 bg-wh border-b border-line shadow-xs z-20">
+        <BrandScreenHeader
+          subtitle={isClient ? 'Service offerings near you' : 'Job postings near you'}
+          className="!pb-2"
+        />
+        <div className="relative px-4 pb-3">
           <div className="relative h-11 flex items-center">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-i3 pointer-events-none" />
             <input
@@ -520,7 +524,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => setActiveSearchFocus(true)}
               onBlur={() => setTimeout(() => setActiveSearchFocus(false), 200)}
-              className="w-full h-full pl-10 pr-10 bg-i0/5 border border-transparent shadow-inner rounded-full font-body text-sm text-i0 placeholder:text-i3 focus:outline-none focus:bg-wh focus:border-line focus:ring-1 focus:ring-line transition-all"
+              className="w-full h-full pl-10 pr-10 bg-i0/5 border border-transparent shadow-inner rounded-full font-body text-base text-i0 placeholder:text-i3 focus:outline-none focus:bg-wh focus:border-line focus:ring-2 focus:ring-d60 transition-all"
             />
             {searchQuery && (
               <button
@@ -536,7 +540,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
 
           {/* Search suggestions */}
           {activeSearchFocus && searchSuggestions.length > 0 && (
-            <div className="absolute top-full left-0 right-0 z-[130] bg-wh border border-line rounded-2xl shadow-xl mt-1.5 overflow-hidden">
+            <div className="absolute top-full left-4 right-4 z-[130] bg-wh border border-line rounded-[20px] shadow-xl mt-1.5 overflow-hidden">
               {searchSuggestions.map((suggestion) => (
                 <button
                   key={suggestion}
@@ -556,7 +560,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
         </div>
 
         {/* Quick Filter Buttons */}
-        <div className="flex gap-3 overflow-x-auto scrollbar-hide py-3 mt-2 px-1">
+        <div className="flex gap-3 overflow-x-auto scrollbar-hide py-3 mt-2 px-4">
           {QUICK_FILTERS.map((filter) => {
             const isActive = selectedFilter === filter.id;
             const Icon = filter.icon;
@@ -593,7 +597,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
         </div>
 
         {/* Sort Options */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-2 mt-1 border-t border-line/30">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide px-4 py-2 mt-1 border-t border-line/30">
           <div className="flex items-center gap-1.5 mr-1 flex-shrink-0">
             <ArrowUpDown className="w-3.5 h-3.5 text-i3" />
             <span className="font-body text-[10px] font-bold text-i2 uppercase tracking-wide">
@@ -601,11 +605,11 @@ export const FeedView: React.FC<FeedViewProps> = ({
             </span>
           </div>
           {[
-            { label: '🕐 Recent', value: 'recent' as const },
-            { label: '💰 Price: Low', value: 'price-low' as const },
-            { label: '💎 Price: High', value: 'price-high' as const },
-            { label: '📍 Near Me', value: 'distance' as const },
-            { label: '⭐ Top Rated', value: 'rating' as const },
+            { label: 'Recent', value: 'recent' as const },
+            { label: 'Price: Low', value: 'price-low' as const },
+            { label: 'Price: High', value: 'price-high' as const },
+            { label: 'Near Me', value: 'distance' as const },
+            { label: 'Top Rated', value: 'rating' as const },
           ].map((option) => (
             <motion.button
               key={option.value}
@@ -614,7 +618,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
               className={cn(
                 'px-3 py-1.5 rounded-full font-body text-[11px] font-bold whitespace-nowrap transition-all flex-shrink-0',
                 sortBy === option.value
-                  ? 'bg-d60 text-white shadow-sm'
+                  ? 'bg-d60 text-wh shadow-sm'
                   : 'bg-wh border border-line text-i2 hover:bg-d5 hover:border-d60/30',
               )}
             >
@@ -735,7 +739,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   setSelectedItem(item);
                   setIsDetailOpen(true);
                 }}
-                className="bg-wh rounded-[28px] shadow-[0_4px_16px_rgba(8,87,77,0.06)] border border-line p-5 transition-all hover:shadow-[0_8px_24px_rgba(8,87,77,0.1)] active:shadow-sm cursor-pointer flex flex-col gap-3.5 relative overflow-hidden"
+                className="relative flex cursor-pointer flex-col gap-3.5 overflow-hidden rounded-[28px] border border-line bg-wh p-5 premium-shadow transition-all hover:shadow-card active:shadow-sm"
               >
                 {/* Header Row: Avatar, Name, Rating + Rate Highlight */}
                 <div className="flex items-center justify-between gap-2.5">
@@ -837,7 +841,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   <div>
                     {isInterested ? (
                       <div className="flex items-center gap-1 px-2.5 py-1 bg-pos/10 border border-pos/25 text-pos rounded-lg text-[10px] font-brand font-black">
-                        <CheckCircle2 size={10} className="fill-pos text-white" />
+                        <CheckCircle2 size={10} className="fill-pos text-wh" />
                         <span>{isClient ? 'Sent' : 'Applied'}</span>
                       </div>
                     ) : (

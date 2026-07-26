@@ -9,6 +9,7 @@ import { ArrowRight, Briefcase, Users, Wrench } from 'lucide-react';
 import React, { useState } from 'react';
 import { FEATURE_FLAGS } from '../../lib/featureFlags';
 import type { AccountType } from '../../types/matching';
+import { Logo } from '../ui/Logo';
 
 interface RoleSelectionScreenProps {
   onSelect: (role: AccountType | 'both') => void;
@@ -41,7 +42,7 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
       title: 'Become a Client',
       tagalog: 'Hire skilled workers',
       description: 'Find and hire talented workers in your community as a Client',
-      gradient: 'from-a50 to-a60',
+      gradient: 'from-d70 to-d90',
       benefits: [
         'Verified workers',
         'Fast & easy booking',
@@ -76,14 +77,15 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
   };
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col p-6">
+    <div data-presence="focused" className="min-h-screen bg-wh flex flex-col p-6 font-body">
+      <Logo size={18} className="mx-auto" />
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="text-center mb-8 mt-8"
+        className="text-center mb-8 mt-6"
       >
-        <h1 className="font-brand font-bold text-[32px] text-i0 mb-2 leading-tight">
+        <h1 className="font-brand font-extrabold text-[32px] tracking-[-0.04em] text-i0 mb-2 leading-tight">
           {userName ? `Kumusta, ${userName.split(' ')[0]}!` : 'Welcome!'}
         </h1>
         <p className="font-body text-base text-i2 leading-relaxed">
@@ -108,11 +110,11 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
                 whileTap={{ scale: 0.98 }}
                 onClick={() => handleSelect(role.id)}
                 className={`
-                  w-full overflow-hidden rounded-3xl border-2 transition-all duration-300
+                  min-h-[164px] w-full overflow-hidden rounded-[28px] border transition-all duration-200
                   ${
                     isSelected
-                      ? 'border-d60 shadow-xl scale-[1.02]'
-                      : 'border-line hover:border-d30 hover:shadow-lg'
+                      ? 'border-a50 shadow-premium scale-[1.02]'
+                      : 'border-line hover:border-d30 hover:shadow-premium'
                   }
                 `}
               >
@@ -127,7 +129,7 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({ onSele
                         <Icon size={28} strokeWidth={2} className="text-wh" />
                       </div>
                       <div className="text-left">
-                        <h3 className="font-brand font-bold text-xl text-wh mb-0.5">
+                        <h3 className="font-brand font-bold tracking-[-0.02em] text-xl text-wh mb-0.5">
                           {role.title}
                         </h3>
                         <p className="font-body text-sm text-wh/80">{role.tagalog}</p>

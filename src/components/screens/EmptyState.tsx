@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { SearchX, MapPin, RefreshCw, TrendingUp, UserPlus } from 'lucide-react';
 import { Button } from '../ui';
+import { Logo } from '../ui/Logo';
 import { useMatch } from '../../context/MatchContext';
 import { useTranslation } from '../../context/TranslationContext';
 
@@ -27,12 +28,15 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ isGuest = false, onSignU
 
   if (isGuest) {
     return (
-      <div className="min-h-screen bg-d90 flex flex-col items-center justify-center p-6 text-wh">
+      <div data-presence="immersive" className="flex min-h-screen flex-col items-center justify-center bg-d90 p-6 font-body text-wh">
         <motion.div
           className="text-center max-w-sm"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
         >
+          <div className="mb-5 flex justify-center">
+            <Logo size={22} showWordmark variant="white" />
+          </div>
           <div className="mb-6 flex justify-center">
             <div className="w-32 h-32 bg-wh/10 rounded-full flex items-center justify-center border border-wh/10 shadow-inner">
               <UserPlus className="w-16 h-16 text-wh/80" />
@@ -55,12 +59,15 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ isGuest = false, onSignU
   }
 
   return (
-    <div className="min-h-screen bg-d90 flex flex-col items-center justify-center p-6 text-wh">
+    <div data-presence="immersive" className="flex min-h-screen flex-col items-center justify-center bg-d90 p-6 font-body text-wh">
       <motion.div
         className="text-center max-w-sm"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
       >
+        <div className="mb-5 flex justify-center">
+          <Logo size={22} showWordmark variant="white" />
+        </div>
         {/* Illustration */}
         <motion.div
           className="mb-6 flex justify-center"
@@ -116,7 +123,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ isGuest = false, onSignU
           
           <button
             onClick={handleRefresh}
-            className="w-full flex items-center justify-center gap-2 text-d30 hover:text-d10 py-3 transition-colors active:scale-95 duration-150"
+            className="flex min-h-11 w-full items-center justify-center gap-2 py-3 text-d30 transition-colors duration-150 hover:text-d10 active:scale-95"
           >
             <RefreshCw className="w-4 h-4 animate-spin-slow" />
             <span className="font-semibold text-sm">Refresh Cards</span>
@@ -130,7 +137,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ isGuest = false, onSignU
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
         >
-          💡 Tip: {isAtMaxRadius 
+           Tip: {isAtMaxRadius 
             ? 'New profiles are added daily. Check back soon!' 
             : 'Expanding your search helps you find more matching professionals'}
         </motion.p>

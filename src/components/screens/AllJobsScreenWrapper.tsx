@@ -6,6 +6,7 @@
  * - Polls every 30 seconds for updates
  */
 
+import { AlertTriangle } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getMyJobPostings } from '../../lib/jobAPI';
@@ -72,10 +73,10 @@ export const AllJobsScreenWrapper: React.FC<AllJobsScreenWrapperProps> = ({
   // Loading state
   if (isLoading) {
     return (
-      <div className="absolute inset-0 bg-[#F5F2EE] flex items-center justify-center">
+      <div data-presence="operational" className="absolute inset-0 bg-bg flex items-center justify-center font-body">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#12A898] border-t-transparent mx-auto mb-4"></div>
-          <p className="text-[#7A6E63] font-body">Loading your jobs...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-4 border-d60 border-t-transparent mx-auto mb-4"></div>
+          <p className="text-i2 font-body">Loading your jobs...</p>
         </div>
       </div>
     );
@@ -84,14 +85,16 @@ export const AllJobsScreenWrapper: React.FC<AllJobsScreenWrapperProps> = ({
   // Error state
   if (error) {
     return (
-      <div className="absolute inset-0 bg-[#F5F2EE] flex items-center justify-center p-6">
+      <div data-presence="operational" className="absolute inset-0 bg-bg flex items-center justify-center p-6 font-body">
         <div className="text-center max-w-sm">
-          <div className="text-red-500 text-4xl mb-4">⚠️</div>
-          <h3 className="font-brand text-xl text-[#1A1209] mb-2">Failed to Load Jobs</h3>
-          <p className="text-[#7A6E63] font-body mb-4">{error}</p>
+          <div className="mb-4 flex justify-center text-neg" aria-hidden>
+            <AlertTriangle className="h-10 w-10" />
+          </div>
+          <h3 className="font-brand text-xl text-i0 mb-2">Failed to Load Jobs</h3>
+          <p className="text-i2 font-body mb-4">{error}</p>
           <button
             onClick={fetchJobs}
-            className="px-6 py-2 bg-[#12A898] text-white rounded-full font-body font-semibold"
+            className="min-h-11 px-6 py-2.5 bg-d60 text-wh rounded-full font-body font-semibold focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
           >
             Try Again
           </button>

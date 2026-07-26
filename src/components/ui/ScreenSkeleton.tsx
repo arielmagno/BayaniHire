@@ -26,7 +26,7 @@ function Bone({ className }: { className?: string }) {
         'relative shrink-0 overflow-hidden rounded-2xl bg-line/80',
         'before:absolute before:inset-0 before:-translate-x-full',
         'before:animate-[shimmer_1.4s_ease-in-out_infinite]',
-        'before:bg-gradient-to-r before:from-transparent before:via-wh/60 before:to-transparent',
+        'before:bg-wh/45 before:blur-md',
         className,
       )}
     />
@@ -35,7 +35,7 @@ function Bone({ className }: { className?: string }) {
 
 function HomeSkeleton() {
   return (
-    <div className="flex min-h-screen flex-col bg-bg pb-28">
+    <div data-presence="operational" className="flex min-h-screen flex-col bg-bg pb-28">
       <div className={cn('bg-d70 px-5 pb-6', SAFE_TOP)}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-2.5">
@@ -67,7 +67,7 @@ function HomeSkeleton() {
 
 function SwipeSkeleton() {
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-d90 pb-28">
+    <div data-presence="immersive" className="relative flex min-h-screen flex-col overflow-hidden bg-d90 pb-28">
       <div className={cn('flex items-center justify-between px-4 pb-3', SAFE_TOP)}>
         <Bone className="h-10 w-10 rounded-full bg-wh/15" />
         <div className="flex gap-2">
@@ -89,7 +89,7 @@ function SwipeSkeleton() {
 
 function MessagesSkeleton() {
   return (
-    <div className="flex min-h-screen flex-col bg-bg pb-28">
+    <div data-presence="operational" className="flex min-h-screen flex-col bg-bg pb-28">
       <div className={cn('space-y-3 border-b border-line bg-wh px-4 pb-4', SAFE_TOP)}>
         <div className="flex items-center gap-3">
           <Bone className="h-8 w-28 rounded-xl" />
@@ -124,7 +124,7 @@ function MessagesSkeleton() {
 
 function ProfileSkeleton() {
   return (
-    <div className="flex min-h-screen flex-col bg-bg pb-28">
+    <div data-presence="operational" className="flex min-h-screen flex-col bg-bg pb-28">
       <div className={cn('bg-d70 px-5 pb-6', SAFE_TOP)}>
         <div className="flex items-center gap-4">
           <Bone className="h-20 w-20 shrink-0 rounded-full bg-wh/25" />
@@ -152,7 +152,7 @@ function ProfileSkeleton() {
 
 function GenericSkeleton() {
   return (
-    <div className={cn('flex min-h-screen flex-col gap-4 bg-bg px-5 pb-28', SAFE_TOP)}>
+    <div data-presence="operational" className={cn('flex min-h-screen flex-col gap-4 bg-bg px-5 pb-28', SAFE_TOP)}>
       <Bone className="h-8 w-40 rounded-xl" />
       <Bone className="h-4 w-56 rounded-full" />
       <Bone className="h-32 w-full rounded-2xl" />

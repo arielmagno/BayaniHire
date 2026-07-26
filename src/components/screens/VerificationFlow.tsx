@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import React, { useState } from 'react';
 import { submitIdentityVerificationDocuments } from '../../lib/userAPI';
+import { LogoBadge } from '../ui/Logo';
 
 type Step = 'intro' | 'id' | 'complete';
 
@@ -56,14 +57,17 @@ export const VerificationFlow: React.FC<VerificationFlowProps> = ({
   const displayName = profileFullName.trim() || 'Iyong pangalan sa profile';
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col font-body">
+    <div data-presence="trust" className="min-h-screen bg-d5 flex flex-col font-body text-i0">
       <div className="bg-wh border-b border-line shadow-sm">
         <div className="max-w-xl mx-auto px-5 py-4">
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-semibold text-i2">
-              Hakbang {idx + 1} / {steps.length}
-            </h3>
-            <button type="button" onClick={onSkip} className="text-sm font-semibold text-d60 hover:text-d70">
+          <div className="flex items-center justify-between mb-2 gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <LogoBadge size={28} />
+              <h3 className="text-sm font-body font-semibold text-i2">
+                Hakbang {idx + 1} / {steps.length}
+              </h3>
+            </div>
+            <button type="button" onClick={onSkip} className="min-h-11 px-2 text-sm font-semibold text-d60 hover:text-d70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2 rounded-xl">
               Isara
             </button>
           </div>
@@ -100,7 +104,7 @@ export const VerificationFlow: React.FC<VerificationFlowProps> = ({
                 <strong className="text-i0">eksaktong tumugma</strong> sa buong pangalan sa iyong HireHero
                 profile.
               </p>
-              <div className="w-full rounded-2xl border border-d30 bg-d10/80 px-4 py-3 text-left mb-8">
+              <div className="w-full rounded-card border border-d30 bg-wh px-4 py-3 text-left mb-8 shadow-sm">
                 <p className="text-xs font-semibold text-i2 uppercase tracking-wide mb-1">
                   Pangalan sa profile ngayon
                 </p>
@@ -112,7 +116,7 @@ export const VerificationFlow: React.FC<VerificationFlowProps> = ({
               <button
                 type="button"
                 onClick={() => setStep('id')}
-                className="w-full max-w-sm rounded-xl bg-d60 py-3.5 font-bold text-wh shadow-md hover:bg-d70 transition-colors"
+                className="min-h-[44px] w-full max-w-sm rounded-2xl bg-a50 py-3.5 font-bold text-wh shadow-apoy hover:bg-a60 active:scale-[0.98] transition-all"
               >
                 Magpatuloy — mag-upload ng ID
               </button>
@@ -140,7 +144,7 @@ export const VerificationFlow: React.FC<VerificationFlowProps> = ({
                 Tanggap: Passport, Driver&apos;s license, National ID, SSS/GSIS ID, at iba pang valid ID.
               </p>
 
-              <label className="flex items-start gap-3 cursor-pointer rounded-xl border border-line bg-wh p-4 mb-4">
+              <label className="flex min-h-[44px] items-start gap-3 cursor-pointer rounded-xl border border-line bg-wh p-4 mb-4">
                 <input
                   type="checkbox"
                   checked={nameMatches}
@@ -162,7 +166,7 @@ export const VerificationFlow: React.FC<VerificationFlowProps> = ({
               />
               <label
                 htmlFor="gov-id-upload"
-                className="block w-full cursor-pointer rounded-2xl border-2 border-dashed border-d30 bg-d5/40 p-8 text-center hover:bg-d10/60 transition-colors mb-4"
+                className="block w-full cursor-pointer rounded-card border-2 border-dashed border-d30 bg-wh p-8 text-center hover:bg-d5 transition-colors mb-4"
               >
                 {idFile ? (
                   <div>
@@ -187,7 +191,7 @@ export const VerificationFlow: React.FC<VerificationFlowProps> = ({
                 type="button"
                 disabled={!idFile || !nameMatches || busy}
                 onClick={() => void handleSubmitId()}
-                className="w-full rounded-xl bg-d60 py-3.5 font-bold text-wh hover:bg-d70 disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="min-h-[44px] w-full rounded-2xl bg-a50 py-3.5 font-bold text-wh shadow-apoy hover:bg-a60 disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-2 active:scale-[0.98]"
               >
                 {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
                 I-submit para sa review
@@ -218,7 +222,7 @@ export const VerificationFlow: React.FC<VerificationFlowProps> = ({
               <button
                 type="button"
                 onClick={() => void finish()}
-                className="w-full max-w-sm rounded-xl bg-d60 py-3.5 font-bold text-wh hover:bg-d70"
+                className="min-h-[44px] w-full max-w-sm rounded-2xl bg-a50 py-3.5 font-bold text-wh shadow-apoy hover:bg-a60 active:scale-[0.98]"
               >
                 Bumalik sa profile
               </button>

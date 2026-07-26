@@ -3,6 +3,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { canUserActAsClientForBooking, isBookableWorkerProfile } from '../../lib/bookingAPI';
 import { subscribeUserProfile } from '../../lib/userAPI';
 import type { SkillOffering, UserProfile } from '../../types/matching';
+import { LogoBadge } from '../ui/Logo';
 import { UnifiedProfile } from './UnifiedProfile';
 import { useToast } from '../ui';
 
@@ -88,15 +89,18 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
       : undefined;
 
   return (
-    <div className="absolute inset-0 z-40 flex flex-col bg-bg overflow-hidden">
-      <button
-        type="button"
-        onClick={onBack}
-        className="fixed top-[52px] left-4 z-[70] w-[38px] h-[38px] rounded-full bg-white/90 backdrop-blur-sm border-none flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,.14)]"
-        aria-label="Back"
-      >
-        <ArrowLeft size={18} strokeWidth={2} className="text-[#1A1209]" />
-      </button>
+    <div data-presence="operational" className="absolute inset-0 z-40 flex flex-col bg-bg overflow-hidden font-body text-i0">
+      <div className="fixed top-[52px] left-4 z-[70] flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-line bg-wh shadow-sm focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
+          aria-label="Back"
+        >
+          <ArrowLeft size={18} strokeWidth={2} className="text-i0" />
+        </button>
+        <LogoBadge size={28} className="rounded-full border border-line bg-wh shadow-sm p-1" />
+      </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
         <UnifiedProfile

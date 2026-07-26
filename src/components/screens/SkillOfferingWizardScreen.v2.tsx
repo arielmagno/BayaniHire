@@ -44,6 +44,7 @@ import {
   useErrorToast,
   useSuccessToast,
 } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 import type { SkillOfferingDraft } from '../../lib/skillOfferingAPI';
 import type { SkillOffering } from '../../types/matching';
 
@@ -386,12 +387,12 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
     }
   };
 
-  const sectionCard = 'bg-wh rounded-2xl border border-line overflow-hidden';
+  const sectionCard = 'rounded-[28px] border border-d10 bg-wh premium-shadow';
   const sectionPad = 'px-3.5 py-3 space-y-2.5';
   const inputCls =
-    'w-full px-3 py-2.5 text-sm font-body text-i0 bg-bg border border-line rounded-xl focus:border-a50 focus:outline-none placeholder:text-i3 transition-colors min-h-[40px]';
+    'w-full px-3 py-2.5 text-base font-body text-i0 bg-bg border border-line rounded-xl focus:border-d60 focus:outline-none placeholder:text-i3 transition-colors min-h-[44px]';
   const chipBase =
-    'px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors min-h-[32px]';
+    'min-h-[44px] rounded-xl border px-2.5 py-1 text-xs font-semibold transition-colors';
 
   const titleSection = (
     <div className={cn(mode === 'quick' ? sectionCard : '', mode === 'quick' ? sectionPad : 'px-3.5 pb-3 space-y-2.5')}>
@@ -450,8 +451,8 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
       )}
 
       {formData.skills.length < MAX_SKILLS && (
-        <div className="relative space-y-2">
-          <div className="flex items-center gap-2 px-3 py-2 bg-bg border border-line rounded-xl focus-within:border-d60 transition-colors">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 px-3 py-2 bg-bg border border-line rounded-xl focus-within:border-d60 focus-within:ring-2 focus-within:ring-d60/20 transition-colors">
             <Search className="w-4 h-4 text-i3 shrink-0" />
             <input
               type="text"
@@ -459,7 +460,9 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
               onChange={(e) => setSkillSearchQuery(e.target.value)}
               onKeyDown={handleSkillKeyDown}
               placeholder="Search or type your own skill..."
-              className="flex-1 bg-transparent text-sm font-body text-i0 placeholder:text-i3 focus:outline-none min-h-[32px]"
+              className="min-h-[44px] flex-1 bg-transparent font-body text-base text-i0 placeholder:text-i3 focus:outline-none"
+              aria-expanded={Boolean(skillSearchQuery.trim())}
+              aria-controls="offer-skill-suggestions"
             />
             {skillSearchQuery && skillSuggestions.length === 0 && (
               <button
@@ -472,28 +475,37 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
               </button>
             )}
             {skillSearchQuery && (
-              <button type="button" onClick={() => setSkillSearchQuery('')} className="p-0.5 hover:bg-line rounded-full">
+              <button type="button" onClick={() => setSkillSearchQuery('')} className="p-0.5 hover:bg-line rounded-full" aria-label="Clear skill search">
                 <X className="w-3.5 h-3.5 text-i3" />
               </button>
             )}
           </div>
 
-          {skillSearchQuery && skillSuggestions.length > 0 && (
-            <div className="absolute top-full left-0 right-0 z-30 mt-1 bg-wh border border-line rounded-xl shadow-xl overflow-hidden max-h-44 overflow-y-auto">
-              {skillSuggestions.map((skill) => (
-                <button
-                  key={skill}
-                  type="button"
-                  onClick={() => addSkill(skill)}
-                  className="w-full px-3 py-2.5 text-left text-sm font-body text-i1 hover:bg-d5 border-b border-line last:border-0"
-                >
-                  {skill}
-                </button>
-              ))}
+          {skillSearchQuery.trim().length > 0 && (
+            <div
+              id="offer-skill-suggestions"
+              role="listbox"
+              className="max-h-48 overflow-y-auto rounded-xl border border-d10 bg-bg shadow-md"
+            >
+              {skillSuggestions.length > 0 ? (
+                skillSuggestions.map((skill) => (
+                  <button
+                    key={skill}
+                    type="button"
+                    role="option"
+                    onClick={() => addSkill(skill)}
+                    className="w-full px-3 py-2.5 text-left text-sm font-body text-i1 hover:bg-d5 border-b border-line last:border-0"
+                  >
+                    {skill}
+                  </button>
+                ))
+              ) : (
+                <p className="px-3 py-2.5 font-body text-xs text-i3">No catalog match — add it below.</p>
+              )}
               <button
                 type="button"
                 onClick={addCustomSkill}
-                className="w-full px-3 py-2.5 text-left text-sm font-body text-d60 hover:bg-d5 border-t border-line flex items-center gap-1.5 font-medium"
+                className="w-full px-3 py-2.5 text-left text-sm font-body text-d60 hover:bg-d5 border-t border-d10 bg-wh flex items-center gap-1.5 font-medium"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add &quot;{skillSearchQuery.slice(0, 28)}
@@ -569,7 +581,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
                 <button
                   type="button"
                   onClick={() => setSelectedCategory(null)}
-                  className="text-xs text-a50 font-semibold px-1 inline-flex items-center gap-1"
+                  className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-d60"
                 >
                   <ArrowLeft className="w-3 h-3" /> Back
                 </button>
@@ -677,10 +689,10 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
             key={type}
             value={type}
             className={cn(
-              'py-2 px-2.5 text-xs font-semibold rounded-xl border transition-all min-h-[36px]',
+              'min-h-[44px] rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all',
               formData.rateType === type
-                ? 'bg-pos text-wh shadow-sm border-pos'
-                : 'text-i2 hover:bg-pos/10 border-line bg-wh',
+                ? 'border-g50 bg-g50 text-wh shadow-sm'
+                : 'border-line bg-wh text-i2 hover:bg-g10',
             )}
           >
             {label}
@@ -689,15 +701,15 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
       </ToggleGroup.Root>
 
       {formData.rateType === 'negotiable' ? (
-        <p className="text-xs text-i2 bg-pos/5 border border-pos/15 rounded-xl px-3 py-2">
+        <p className="rounded-xl border border-g30 bg-g10 px-3 py-2 text-xs text-i2">
           Clients can message you to discuss the scope and settle on a price that works for both of you.
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block text-xs font-bold text-i2 mb-1">Min (₱)</label>
-            <div className="flex items-center gap-1.5 px-3 py-2 bg-bg border border-line rounded-xl focus-within:border-pos min-h-[40px]">
-              <span className="text-sm font-bold text-pos">₱</span>
+            <div className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-bg px-3 py-2 focus-within:border-g50">
+              <span className="text-sm font-bold text-g60">₱</span>
               <input
                 type="number"
                 value={formData.rateMin || ''}
@@ -709,8 +721,8 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
           </div>
           <div>
             <label className="block text-xs font-bold text-i2 mb-1">Max (₱)</label>
-            <div className="flex items-center gap-1.5 px-3 py-2 bg-bg border border-line rounded-xl focus-within:border-pos min-h-[40px]">
-              <span className="text-sm font-bold text-pos">₱</span>
+            <div className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-bg px-3 py-2 focus-within:border-g50">
+              <span className="text-sm font-bold text-g60">₱</span>
               <input
                 type="number"
                 value={formData.rateMax || ''}
@@ -765,7 +777,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
               onFocus={() => setShowLocationDropdown(true)}
               onBlur={() => setTimeout(() => setShowLocationDropdown(false), 200)}
               placeholder="Search cities or barangays..."
-              className="flex-1 bg-transparent text-sm font-body text-i0 placeholder:text-i3 focus:outline-none min-h-[32px]"
+              className="min-h-[44px] flex-1 bg-transparent font-body text-base text-i0 placeholder:text-i3 focus:outline-none"
             />
             {locationSearching && <Loader2 className="w-4 h-4 text-i3 animate-spin" />}
           </div>
@@ -797,7 +809,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
           type="button"
           onClick={detectCurrentLocation}
           disabled={detectingLocation}
-          className="w-full px-3 py-2 bg-d5/40 border border-d10 text-d60 text-xs font-bold rounded-xl hover:bg-d10/60 transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5 min-h-[36px]"
+          className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-d10 bg-d5 px-3 py-2 text-xs font-bold text-d60 transition-colors hover:bg-d10 disabled:opacity-50"
         >
           {detectingLocation ? (
             <>
@@ -822,7 +834,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
     title: {
       label: 'What do you do?',
       hint: 'One clear line about your work',
-      icon: <Sparkles className="w-4 h-4 text-a50" />,
+      icon: <Sparkles className="w-4 h-4 text-d60" />,
       done: sectionDone.title,
     },
     skills: {
@@ -840,7 +852,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
     rate: {
       label: 'Your rate',
       hint: 'Negotiable by default — haggle freely',
-      icon: <DollarSign className="w-4 h-4 text-pos" />,
+      icon: <DollarSign className="w-4 h-4 text-g50" />,
       done: sectionDone.rate,
     },
     area: {
@@ -882,17 +894,18 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
   };
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col">
-      <div className="sticky top-0 z-50 bg-a50 shadow-md px-4 pb-3 pt-safe">
+    <div data-presence="focused" className="flex min-h-screen flex-col bg-d5 font-body">
+      <div className="sticky top-0 z-50 bg-d70 px-4 pb-3 pt-safe shadow-md">
         <div className="flex items-center gap-2.5 pt-2">
           <button
             type="button"
             onClick={onBack}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-wh/20 hover:bg-wh/30 transition-colors shrink-0"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-d90 transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
             aria-label="Go back"
           >
             <ArrowLeft className="w-4 h-4 text-wh" />
           </button>
+          <LogoBadge size={28} variant="white" />
           <div className="flex-1 min-w-0">
             <h1 className="text-lg font-brand font-bold text-wh leading-tight">
               {initialOffering ? 'Update your service' : 'Offer your skill'}
@@ -906,12 +919,12 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
         </div>
 
         <Tabs.Root value={mode} onValueChange={(v) => setMode(v as 'quick' | 'full')} className="mt-3">
-          <Tabs.List className="flex gap-1 p-0.5 bg-wh/15 rounded-xl">
+          <Tabs.List className="flex gap-1 rounded-xl bg-d90 p-0.5">
             <Tabs.Trigger
               value="quick"
               className={cn(
-                'flex-1 py-2 px-3 rounded-lg font-body text-sm font-bold transition-all min-h-[36px]',
-                mode === 'quick' ? 'bg-wh text-a50 shadow-sm' : 'text-wh/85 hover:bg-wh/10',
+                'min-h-[44px] flex-1 rounded-xl px-3 py-2 font-body text-sm font-bold transition-all',
+                mode === 'quick' ? 'bg-wh text-d60 shadow-sm' : 'text-wh/85 hover:bg-d60',
               )}
             >
               Quick
@@ -919,8 +932,8 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
             <Tabs.Trigger
               value="full"
               className={cn(
-                'flex-1 py-2 px-3 rounded-lg font-body text-sm font-bold transition-all min-h-[36px]',
-                mode === 'full' ? 'bg-wh text-a50 shadow-sm' : 'text-wh/85 hover:bg-wh/10',
+                'min-h-[44px] flex-1 rounded-xl px-3 py-2 font-body text-sm font-bold transition-all',
+                mode === 'full' ? 'bg-wh text-d60 shadow-sm' : 'text-wh/85 hover:bg-d60',
               )}
             >
               Full Details
@@ -943,7 +956,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
             <button
               type="button"
               onClick={() => setMode('full')}
-              className="w-full py-2 text-center text-sm text-d60 font-medium hover:underline min-h-[40px]"
+              className="min-h-[44px] w-full py-2 text-center text-sm font-medium text-d60 hover:underline"
             >
               + Add more details (experience, availability…)
             </button>
@@ -982,7 +995,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
                           type="button"
                           onClick={() => setFormData((prev) => ({ ...prev, experienceLevel: level }))}
                           className={cn(
-                            'py-2 px-2 text-xs font-medium rounded-lg border transition-all min-h-[36px]',
+                            'min-h-[44px] rounded-xl border px-2 py-2 text-xs font-medium transition-all',
                             formData.experienceLevel === level
                               ? 'bg-d60 text-wh border-d60'
                               : 'text-i2 hover:bg-d5 border-line',
@@ -1049,14 +1062,14 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
                       placeholder="e.g. 8am – 6pm"
                       className={inputCls}
                     />
-                    <label className="flex items-center gap-2.5 p-2.5 bg-pos/5 rounded-xl border border-pos/15 cursor-pointer">
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-a30 bg-a10 p-2.5">
                       <input
                         type="checkbox"
                         checked={formData.emergencyService}
                         onChange={(e) =>
                           setFormData((prev) => ({ ...prev, emergencyService: e.target.checked }))
                         }
-                        className="w-4 h-4 rounded border-2 border-pos text-pos"
+                        className="h-4 w-4 rounded border-2 border-a50 text-a50"
                       />
                       <span className="text-sm font-body text-i0">
                         <span className="font-bold">Emergency jobs OK</span>
@@ -1096,13 +1109,13 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
 
       <div
         ref={footerRef}
-        className="fixed bottom-0 left-0 right-0 bg-bg/95 backdrop-blur-sm px-3.5 pt-3 border-t border-line shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
+        className="fixed bottom-0 left-0 right-0 border-t border-line bg-bg px-3.5 pt-3 shadow-nav"
         style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
       >
         {formData.title && formData.skills.length > 0 && (
           <div className="mb-2 px-2.5 py-1.5 bg-wh rounded-lg border border-line text-center">
             <p className="text-xs text-i2 font-body leading-snug">
-              <span className="font-bold text-a50">{formData.title}</span>
+              <span className="font-bold text-d60">{formData.title}</span>
               {formData.serviceAreas[0] ? (
                 <>
                   {' '}
@@ -1112,12 +1125,12 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
               {formData.rateType === 'negotiable' ? (
                 <>
                   {' '}
-                  · <span className="font-bold text-pos">Negotiable</span>
+                  · <span className="font-bold text-g60">Negotiable</span>
                 </>
               ) : formData.rateMin > 0 ? (
                 <>
                   {' '}
-                  · from <span className="font-bold text-pos">₱{formData.rateMin.toLocaleString()}</span>
+                  · from <span className="font-bold text-g60">₱{formData.rateMin.toLocaleString()}</span>
                 </>
               ) : null}
             </p>

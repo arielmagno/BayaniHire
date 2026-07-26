@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, X, Wrench, Zap, Hammer, Droplet, Paintbrush, Shield } from 'lucide-react';
-import { Badge } from '../ui';
+import React, { useState } from 'react';
 
 interface SkillsSectionProps {
   skills: string[];
@@ -14,43 +13,43 @@ interface SkillsSectionProps {
 const SKILL_CATEGORIES = {
   construction: {
     icon: Hammer,
-    color: 'bg-orange-100 text-orange-700',
-    borderColor: 'border-orange-300',
+    color: 'bg-d5 text-d70',
+    borderColor: 'border-d10',
     label: 'Construction',
     skills: ['Carpentry', 'Masonry', 'Welding', 'Concrete Work', 'Painting'],
   },
   electrical: {
     icon: Zap,
-    color: 'bg-yellow-100 text-yellow-700',
-    borderColor: 'border-yellow-300',
+    color: 'bg-d10 text-d80',
+    borderColor: 'border-d30',
     label: 'Electrical',
     skills: ['Electrician', 'Wiring', 'CCTV Installation', 'Solar Panel'],
   },
   plumbing: {
     icon: Droplet,
-    color: 'bg-blue-100 text-blue-700',
-    borderColor: 'border-blue-300',
+    color: 'bg-d5 text-d70',
+    borderColor: 'border-d30',
     label: 'Plumbing',
     skills: ['Plumbing', 'Pipe Repair', 'Water System', 'Drainage'],
   },
   finishing: {
     icon: Paintbrush,
-    color: 'bg-purple-100 text-purple-700',
-    borderColor: 'border-purple-300',
+    color: 'bg-d5 text-d70',
+    borderColor: 'border-d30',
     label: 'Finishing',
     skills: ['Painting', 'Tiling', 'Ceiling Work', 'Flooring'],
   },
   maintenance: {
     icon: Wrench,
-    color: 'bg-green-100 text-green-700',
-    borderColor: 'border-green-300',
+    color: 'bg-d5 text-d70',
+    borderColor: 'border-d10',
     label: 'Maintenance',
     skills: ['General Repair', 'A/C Repair', 'Appliance Repair', 'Cleaning'],
   },
   safety: {
     icon: Shield,
-    color: 'bg-red-100 text-red-700',
-    borderColor: 'border-red-300',
+    color: 'bg-d10 text-d80',
+    borderColor: 'border-d30',
     label: 'Safety & Certifications',
     skills: ['Safety Officer', 'First Aid', 'TESDA Certified', 'Licensed'],
   },
@@ -95,7 +94,7 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div data-presence="operational" className="space-y-4 font-body">
       {/* Categorized Skills */}
       {groupedSkills
         .filter(category => category.userSkills.length > 0)
@@ -106,15 +105,15 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
               key={category.key}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className={`bg-white rounded-2xl p-4 border-2 ${category.borderColor} shadow-sm`}
+              className={`rounded-[28px] border bg-wh p-4 ${category.borderColor} shadow-sm`}
             >
               <div className="flex items-center gap-3 mb-3">
                 <div className={`w-10 h-10 rounded-xl ${category.color} flex items-center justify-center`}>
                   <Icon className="w-5 h-5" />
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-semibold text-gray-900">{category.label}</h3>
-                  <p className="text-xs text-gray-500">{category.userSkills.length} skill{category.userSkills.length !== 1 ? 's' : ''}</p>
+                  <h3 className="font-brand font-semibold text-i0">{category.label}</h3>
+                  <p className="font-body text-xs text-i2">{category.userSkills.length} skill{category.userSkills.length !== 1 ? 's' : ''}</p>
                 </div>
               </div>
               
@@ -131,7 +130,8 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
                       {isEditable && onRemoveSkill && (
                         <button
                           onClick={() => onRemoveSkill(skill)}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity"
+                          aria-label={`Remove ${skill}`}
+                          className="flex h-11 w-11 items-center justify-center rounded-full text-current transition-colors hover:bg-wh/60"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -149,9 +149,9 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white rounded-2xl p-4 border-2 border-gray-200 shadow-sm"
+          className="rounded-[28px] border border-line bg-wh p-4 shadow-sm"
         >
-          <h3 className="font-semibold text-gray-900 mb-3">Other Skills</h3>
+          <h3 className="mb-3 font-brand font-semibold text-i0">Other Skills</h3>
           <div className="flex flex-wrap gap-2">
             {otherSkills.map((skill) => (
               <motion.div
@@ -160,12 +160,13 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
                 animate={{ scale: 1, opacity: 1 }}
                 className="group relative"
               >
-                <div className="px-3 py-1.5 bg-gray-100 text-gray-700 rounded-full font-medium text-sm flex items-center gap-2">
+                <div className="flex min-h-11 items-center gap-2 rounded-full bg-d5 px-3 py-1.5 font-body text-sm font-medium text-d70">
                   {skill}
                   {isEditable && onRemoveSkill && (
                     <button
                       onClick={() => onRemoveSkill(skill)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity"
+                      aria-label={`Remove ${skill}`}
+                      className="flex h-11 w-11 items-center justify-center rounded-full text-current transition-colors hover:bg-wh/60"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -186,17 +187,17 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowAddSkill(true)}
-              className="w-full py-3 border-2 border-dashed border-gray-300 rounded-2xl text-gray-600 hover:border-[#16A696] hover:text-[#16A696] hover:bg-[#16A696]/5 transition-colors flex items-center justify-center gap-2 font-medium"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-d30 py-3 font-body font-semibold text-d70 transition-colors hover:border-d60 hover:bg-d5"
             >
               <Plus className="w-5 h-5" />
               Add New Skill
             </motion.button>
           ) : (
             <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="bg-white rounded-2xl p-4 border-2 border-[#16A696] shadow-md"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              className="rounded-[28px] border-2 border-d60 bg-wh p-4 premium-shadow"
             >
               <input
                 type="text"
@@ -204,13 +205,13 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
                 onChange={(e) => setNewSkill(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleAddSkill()}
                 placeholder="e.g., Welding, Tiling, etc."
-                className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#16A696] focus:border-transparent mb-3"
+                className="mb-3 min-h-14 w-full rounded-xl border-2 border-line bg-wh px-4 py-2 font-body text-base text-i0 focus:border-d60 focus:ring-2 focus:ring-d60/30"
                 autoFocus
               />
               <div className="flex gap-2">
                 <button
                   onClick={handleAddSkill}
-                  className="flex-1 py-2 bg-[#16A696] hover:bg-[#0E7A6F] text-white rounded-xl font-medium transition-colors"
+                  className="min-h-12 flex-1 rounded-xl border-2 border-a50 bg-a50 py-2 font-body font-semibold text-wh transition-colors hover:border-a60 hover:bg-a60"
                 >
                   Add
                 </button>
@@ -219,7 +220,7 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
                     setShowAddSkill(false);
                     setNewSkill('');
                   }}
-                  className="flex-1 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-colors"
+                  className="min-h-12 flex-1 rounded-xl border-2 border-d10 bg-d5 py-2 font-body font-semibold text-d70 transition-colors hover:bg-d10"
                 >
                   Cancel
                 </button>
@@ -231,13 +232,13 @@ export const SkillsSection: React.FC<SkillsSectionProps> = ({
 
       {/* Empty State */}
       {skills.length === 0 && !showAddSkill && (
-        <div className="text-center py-12 bg-white rounded-2xl border-2 border-dashed border-gray-300">
-          <Wrench className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-          <p className="text-gray-600 mb-4">No skills added yet</p>
+        <div className="rounded-[28px] border-2 border-dashed border-d30 bg-wh py-12 text-center">
+          <Wrench className="mx-auto mb-4 h-16 w-16 text-d30" />
+          <p className="mb-4 font-body text-i2">No skills added yet</p>
           {isEditable && onAddSkill && (
             <button
               onClick={() => setShowAddSkill(true)}
-              className="px-6 py-2 bg-[#16A696] hover:bg-[#0E7A6F] text-white rounded-xl font-medium transition-colors inline-flex items-center gap-2"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-a50 bg-a50 px-6 py-2 font-body font-semibold text-wh transition-colors hover:border-a60 hover:bg-a60"
             >
               <Plus className="w-5 h-5" />
               Add Your First Skill

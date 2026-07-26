@@ -3,6 +3,7 @@ import { ArrowRight, Handshake, UserCircle, Wrench } from 'lucide-react';
 import React, { useState } from 'react';
 import { FEATURE_FLAGS } from '../../lib/featureFlags';
 import { Card } from '../ui';
+import { Logo } from '../ui/Logo';
 
 interface OnboardingPurposeProps {
   onSelect: (purpose: 'need-help' | 'offer-services' | 'both') => void;
@@ -20,14 +21,14 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
       icon: UserCircle,
       title: 'I need to hire someone',
       description: 'Looking for help with a project or task',
-      color: 'from-blue-500 to-blue-600',
+      color: 'from-a40 to-a50',
     },
     {
       id: 'offer-services' as Purpose,
       icon: Wrench,
       title: 'I offer my services',
       description: 'I am a worker or service provider',
-      color: 'from-[#12A898] to-[#0D8073]',
+      color: 'from-d50 to-d70',
     },
     ...(FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED
       ? [
@@ -36,7 +37,7 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
             icon: Handshake,
             title: 'Both',
             description: 'I hire and offer services',
-            color: 'from-[#F0A500] to-[#C88600]',
+            color: 'from-g50 to-g60',
           },
         ]
       : []),
@@ -49,15 +50,16 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] flex flex-col p-6">
+    <div data-presence="immersive" className="min-h-screen bg-d90 flex flex-col p-6 font-body">
+      <Logo size={18} variant="white" className="mb-6" />
       {/* Progress Indicator */}
       <div className="mb-8">
         <div className="flex items-center justify-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-[#16A696]" />
-          <div className="w-2 h-2 rounded-full bg-gray-300" />
-          <div className="w-2 h-2 rounded-full bg-gray-300" />
+          <div className="w-6 h-2 rounded-full bg-a40" />
+          <div className="w-2 h-2 rounded-full bg-wh/25" />
+          <div className="w-2 h-2 rounded-full bg-wh/25" />
         </div>
-        <p className="text-center text-sm text-gray-500 mt-2">Step 1 of 3</p>
+        <p className="text-center text-sm text-wh/65 mt-2">Step 1 of 3</p>
       </div>
 
       {/* Header */}
@@ -66,8 +68,10 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <h1 className="text-4xl font-bold text-gray-900 mb-2">Why are you here?</h1>
-        <p className="text-gray-600">Choose how you want to use HireHero</p>
+        <h1 className="font-brand text-[34px] font-extrabold tracking-[-0.04em] text-wh mb-2">
+          Why are you here?
+        </h1>
+        <p className="text-wh/70">Choose how you want to use HireHero</p>
       </motion.div>
 
       {/* Options */}
@@ -85,11 +89,11 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
                 interactive
                 padding="none"
                 className={`
-                  cursor-pointer overflow-hidden border-2 transition-all
+                  min-h-[104px] cursor-pointer overflow-hidden rounded-[28px] bg-[var(--presence-surface)] border transition-all
                   ${
                     selected === option.id
-                      ? 'border-[#16A696] shadow-lg scale-105'
-                      : 'border-transparent hover:border-gray-300'
+                      ? 'border-a40 shadow-apoy scale-[1.02]'
+                      : 'border-wh/15 hover:border-d30'
                   }
                 `}
                 onClick={() => handleSelect(option.id)}
@@ -101,13 +105,15 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
                     bg-gradient-to-br ${option.color} mr-4 flex-shrink-0
                   `}
                   >
-                    <Icon className="w-8 h-8 text-white" />
+                    <Icon className="w-8 h-8 text-wh" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="text-xl font-semibold text-gray-900 mb-1">{option.title}</h3>
-                    <p className="text-sm text-gray-600">{option.description}</p>
+                    <h3 className="font-brand text-xl font-bold tracking-[-0.02em] text-wh mb-1">
+                      {option.title}
+                    </h3>
+                    <p className="text-sm text-wh/65">{option.description}</p>
                   </div>
-                  <ArrowRight className="w-6 h-6 text-gray-400 ml-2" />
+                  <ArrowRight className="w-6 h-6 text-wh/55 ml-2" />
                 </div>
               </Card>
             </motion.div>
@@ -118,7 +124,7 @@ export const OnboardingPurpose: React.FC<OnboardingPurposeProps> = ({ onSelect, 
       {/* Skip Button */}
       {onSkip && (
         <motion.button
-          className="mt-8 text-gray-500 hover:text-gray-700 text-sm underline"
+          className="mt-8 min-h-11 text-wh/65 hover:text-wh text-sm underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
           onClick={onSkip}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import { MapIcon } from 'lucide-react';
+import { MapIcon, Star } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 import { formatPHP } from '../../lib/utils';
@@ -31,17 +31,17 @@ const LeafletMapComponent: React.FC<LeafletMapProps> = ({
       html: `
         <div class="relative flex items-center justify-center">
           <div class="w-12 h-12 rounded-full border-3 shadow-lg overflow-hidden ${
-            isAvailable ? 'border-[#16A696] ring-2 ring-[#16A696]/30' : 'border-[#B5AFA8]'
+            isAvailable ? 'border-d60 ring-2 ring-d60/30' : 'border-i3'
           }">
             ${
               profile.photoURL
                 ? `<img src="${profile.photoURL}" class="w-full h-full object-cover" alt="${profile.name}" />`
-                : `<div class="w-full h-full bg-[#12A898] flex items-center justify-center text-white font-bold text-lg">${profile.initials || profile.name[0]}</div>`
+                : `<div class="w-full h-full bg-d60 flex items-center justify-center text-wh font-brand font-bold text-lg">${profile.initials || profile.name[0]}</div>`
             }
           </div>
           ${
             isAvailable
-              ? '<div class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-[#16A057] rounded-full border-2 border-white"></div>'
+              ? '<div class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-pos-light rounded-full border-2 border-wh"></div>'
               : ''
           }
         </div>
@@ -129,8 +129,8 @@ const LeafletMapComponent: React.FC<LeafletMapProps> = ({
               className: 'current-user-marker',
               html: `
                 <div class="relative">
-                  <div class="w-8 h-8 rounded-full bg-[#E54D0D] border-3 border-white shadow-lg animate-pulse"></div>
-                  <div class="absolute inset-0 w-8 h-8 rounded-full bg-[#E54D0D] opacity-30 animate-ping"></div>
+                  <div class="w-8 h-8 rounded-full bg-a50 border-3 border-wh shadow-lg animate-pulse"></div>
+                  <div class="absolute inset-0 w-8 h-8 rounded-full bg-a50 opacity-30 animate-ping"></div>
                 </div>
               `,
               iconSize: [32, 32],
@@ -179,7 +179,7 @@ const LeafletMapComponent: React.FC<LeafletMapProps> = ({
               }}
             >
               <Popup>
-                <div className="p-2 min-w-[180px]">
+                <div className="min-w-[180px] bg-wh p-2 font-body text-i0">
                   <div className="flex items-center gap-2 mb-2">
                     {profile.photoURL ? (
                       <img
@@ -188,32 +188,35 @@ const LeafletMapComponent: React.FC<LeafletMapProps> = ({
                         className="w-12 h-12 rounded-full object-cover"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-full bg-[#12A898] flex items-center justify-center text-white font-bold">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-d60 font-brand font-bold text-wh">
                         {profile.initials || profile.name[0]}
                       </div>
                     )}
                     <div>
                       <p className="font-brand font-bold text-sm">{profile.name}</p>
-                      <p className="text-xs text-gray-600">
+                      <p className="text-xs text-i2">
                         {profile.skill || profile.skills?.[0]}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="text-gray-600">Rating:</span>
-                    <span className="font-semibold">⭐ {profile.rating?.toFixed(1) || 'N/A'}</span>
+                    <span className="text-i2">Rating:</span>
+                    <span className="inline-flex items-center gap-1 font-semibold">
+                      <Star size={12} className="fill-g50 text-g50" aria-hidden />
+                      {profile.rating?.toFixed(1) || 'N/A'}
+                    </span>
                   </div>
                   {profile.hourlyRate && (
                     <div className="flex items-center justify-between text-xs mb-2">
-                      <span className="text-gray-600">Rate:</span>
-                      <span className="font-semibold text-[#12A898]">
+                      <span className="text-i2">Rate:</span>
+                      <span className="font-brand font-bold text-d60">
                         {formatPHP(profile.hourlyRate)}/hr
                       </span>
                     </div>
                   )}
                   <button
                     onClick={() => onProfileClick(profile.id)}
-                    className="w-full py-1.5 bg-[#12A898] text-white rounded-lg text-xs font-semibold hover:bg-[#0D8073]"
+                    className="min-h-11 w-full rounded-xl bg-a50 px-3 py-2 text-xs font-semibold text-wh transition-colors hover:bg-a60"
                   >
                     View Profile
                   </button>

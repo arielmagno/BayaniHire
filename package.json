@@ -13,6 +13,7 @@
     "lint": "tsc --noEmit",
     "lint:eslint": "eslint 'src/**/*.{js,jsx,ts,tsx}' --ext .js,.jsx,.ts,.tsx",
     "lint:eslint:fix": "eslint 'src/**/*.{js,jsx,ts,tsx}' --ext .js,.jsx,.ts,.tsx --fix",
+    "lint:brand": "node scripts/check-brand-system.mjs",
     "seed": "tsx scripts/seedFirestore.ts",
     "seed:full": "tsx scripts/seedFullData.ts"
   },

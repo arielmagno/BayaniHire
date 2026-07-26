@@ -63,8 +63,8 @@ const STATUS_TONE: Record<string, string> = {
   in_progress: 'bg-pos-bg text-pos',
   check_in_pending: 'bg-a10 text-a60',
   confirmed: 'bg-d5 text-d60',
-  pending_worker: 'bg-g10 text-g60',
-  pending: 'bg-g10 text-g60',
+  pending_worker: 'bg-d5 text-d60',
+  pending: 'bg-d5 text-d60',
   changes_requested: 'bg-neg-bg text-neg',
 };
 
@@ -197,7 +197,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="h-screen overflow-y-auto bg-bg pb-28">
+      <div data-presence="operational" className="h-screen overflow-y-auto bg-bg pb-28 font-body">
         {/* ── Hero: greeting + live status + search ── */}
         <motion.div
           variants={heroEnter}
@@ -259,7 +259,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               transition={{ duration: 0.4, delay: 0.1, ease: EASE_OUT }}
               className="font-brand text-2xl font-extrabold leading-tight text-wh"
             >
-              {firstName}! 👋
+              {firstName}!
             </motion.h1>
             <motion.p
               initial={{ opacity: 0 }}
@@ -280,7 +280,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             transition={{ duration: 0.4, delay: 0.22, ease: EASE_OUT }}
             whileTap={{ scale: 0.98 }}
             onClick={onOpenSearch}
-            className="mt-4 flex w-full items-center gap-3 rounded-2xl bg-wh px-4 py-3 text-left shadow-sm transition-colors hover:bg-d5"
+            className="mt-4 flex w-full min-h-11 items-center gap-3 rounded-xl bg-wh px-4 py-3 text-left shadow-sm transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
           >
             <Search className="h-5 w-5 text-d60" />
             <span className="font-body text-sm text-i2">{t('home.searchPlaceholder')}</span>
@@ -299,7 +299,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               type="button"
               onClick={onPrimaryPost}
               whileTap={{ scale: 0.97 }}
-              className="flex flex-col gap-2 rounded-2xl bg-a50 p-4 text-left text-wh shadow-[0_8px_24px_rgba(229,77,13,0.28)]"
+              className="flex min-h-11 flex-col gap-2 rounded-[28px] bg-a50 p-4 text-left text-wh shadow-apoy transition-transform active:scale-[0.98]"
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-a60">
                 {isHirer ? <Plus className="h-5 w-5" /> : <Wrench className="h-5 w-5" />}
@@ -312,7 +312,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               type="button"
               onClick={onFindWork}
               whileTap={{ scale: 0.97 }}
-              className="flex flex-col gap-2 rounded-2xl border border-line bg-wh p-4 text-left shadow-sm"
+              className="flex min-h-11 flex-col gap-2 rounded-[28px] border border-line bg-wh p-4 text-left shadow-sm transition-transform active:scale-[0.98]"
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-d5 text-d60">
                 {isHirer ? <Users className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
@@ -330,7 +330,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               type="button"
               onClick={onOpenMessages}
               whileTap={{ scale: 0.98 }}
-              className="flex w-full items-center gap-3 rounded-2xl border border-line bg-wh px-4 py-3 text-left shadow-sm transition-colors hover:bg-d5"
+              className="flex w-full min-h-11 items-center gap-3 rounded-[28px] border border-line bg-wh px-4 py-3 text-left shadow-sm transition-colors hover:bg-d5"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-d60 text-wh">
                 <MessageCircle className="h-5 w-5" />
@@ -351,7 +351,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               <h2 className="font-brand text-base font-bold text-i0">{t('home.activeJob')}</h2>
             </div>
             {activeBookings.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-line bg-wh px-4 py-6 text-center">
+              <div className="rounded-[28px] border border-dashed border-line bg-wh px-4 py-6 text-center">
                 <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-d5 text-d60">
                   <Briefcase className="h-5 w-5" />
                 </div>
@@ -367,7 +367,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       key={booking.id}
                       type="button"
                       onClick={() => onOpenBooking(booking)}
-                      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-wh px-4 py-3.5 text-left shadow-sm transition-colors hover:bg-d5"
+                      className="flex min-h-11 w-full items-center gap-3 rounded-[28px] border border-line bg-wh px-4 py-3.5 text-left shadow-sm transition-colors hover:bg-d5"
                     >
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-d5 text-d60">
                         <Wrench className="h-5 w-5" />
@@ -407,7 +407,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <motion.section variants={fadeUp}>
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="flex items-center gap-1.5 font-brand text-base font-bold text-i0">
-                  <Sparkles className="h-4 w-4 text-a50" />
+                  <Sparkles className="h-4 w-4 text-d60" />
                   {t('home.pickedForYou')}
                 </h2>
                 <button
@@ -432,7 +432,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ duration: 0.35, delay: 0.2 + index * 0.05, ease: EASE_OUT }}
                       whileTap={{ scale: 0.97 }}
-                      className="w-[136px] shrink-0 snap-start overflow-hidden rounded-2xl border border-line bg-wh text-left shadow-sm"
+                      className="min-h-11 w-[136px] shrink-0 snap-start overflow-hidden rounded-[28px] border border-line bg-wh text-left shadow-sm"
                     >
                       <div className="relative aspect-square w-full bg-d70">
                         {profile.photoURL ? (
@@ -474,7 +474,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                           )}
                         </div>
                         {rate && (
-                          <p className="mt-1 font-brand text-[13px] font-extrabold text-a50">{rate}</p>
+                          <p className="mt-1 font-brand text-[13px] font-extrabold text-g50">{rate}</p>
                         )}
                       </div>
                     </motion.button>
@@ -484,7 +484,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   type="button"
                   onClick={onStartSwiping}
                   whileTap={{ scale: 0.97 }}
-                  className="flex w-[136px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-d30 bg-d5 p-4 text-center transition-colors hover:bg-d10"
+                  className="flex w-[136px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[28px] border border-dashed border-d30 bg-d5 p-4 text-center transition-colors hover:bg-d10"
                 >
                   <span className="flex h-11 w-11 items-center justify-center rounded-full bg-d60 text-wh">
                     <ArrowRight className="h-5 w-5" />
@@ -503,9 +503,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             type="button"
             onClick={onFindWork}
             whileTap={{ scale: 0.98 }}
-            className="flex w-full items-center gap-3 rounded-2xl border border-line bg-wh px-4 py-3.5 text-left shadow-sm transition-colors hover:bg-d5"
+            className="flex min-h-11 w-full items-center gap-3 rounded-[28px] border border-line bg-wh px-4 py-3.5 text-left shadow-sm transition-colors hover:bg-d5"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-a10 text-a50">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-d5 text-d60">
               <Users className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">

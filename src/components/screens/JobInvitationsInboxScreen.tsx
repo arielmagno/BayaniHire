@@ -42,11 +42,12 @@ export const JobInvitationsInboxScreen: React.FC<JobInvitationsInboxScreenProps>
   }, [load]);
 
   return (
-    <JobInvitations
-      invitations={invitations}
-      highlightInvitationId={highlightInvitationId}
-      onBack={onBack}
-      onAccept={async (invitationId) => {
+    <div data-presence="operational" className="min-h-screen bg-bg font-body text-i0">
+      <JobInvitations
+        invitations={invitations}
+        highlightInvitationId={highlightInvitationId}
+        onBack={onBack}
+        onAccept={async (invitationId) => {
         try {
           await respondToInvitation(invitationId, 'accepted');
           await load();
@@ -59,7 +60,7 @@ export const JobInvitationsInboxScreen: React.FC<JobInvitationsInboxScreenProps>
           );
         }
       }}
-      onDecline={async (invitationId) => {
+        onDecline={async (invitationId) => {
         try {
           await respondToInvitation(invitationId, 'declined');
           await load();
@@ -72,13 +73,14 @@ export const JobInvitationsInboxScreen: React.FC<JobInvitationsInboxScreenProps>
           );
         }
       }}
-      onViewDetails={(invitationId) => {
+        onViewDetails={(invitationId) => {
         const invitation = invitationById[invitationId];
         if (invitation?.jobId) {
           onViewJob?.(invitation.jobId);
         }
-      }}
-    />
+        }}
+      />
+    </div>
   );
 };
 

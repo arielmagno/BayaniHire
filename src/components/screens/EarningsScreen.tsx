@@ -15,6 +15,7 @@ import { formatPHP } from '../../lib/utils';
 import { isBookingSyntheticLedgerId } from '../../lib/bookingEarnings';
 import { EarningsSummary, Transaction } from '../../types/matching';
 import { Badge, Button } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 
 interface EarningsScreenProps {
   summary: EarningsSummary;
@@ -106,17 +107,20 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
         : summary.totalEarnings;
 
   return (
-    <div className="min-h-screen bg-bg pb-32">
+    <div data-presence="value" className="min-h-screen bg-g10 pb-32 font-body text-i0">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-d70">
+      <div className="sticky top-0 z-10 bg-g50">
         <div className="px-5 py-4">
           <div className="flex items-center gap-3 mb-6">
             <button
+              type="button"
               onClick={onBack}
-              className="w-10 h-10 flex items-center justify-center rounded-full bg-wh/20 backdrop-blur hover:bg-wh/30 transition-colors"
+              className="w-11 h-11 flex items-center justify-center rounded-full bg-wh/20 backdrop-blur hover:bg-wh/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wh"
+              aria-label="Back"
             >
               <ArrowLeft className="w-5 h-5 text-wh" />
             </button>
+            <LogoBadge size={28} variant="white" />
             <h1 className="text-xl font-brand font-bold text-wh">Total Earnings</h1>
           </div>
 
@@ -145,7 +149,7 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
                   onClick={() => setTimeFilter(filter.value)}
                   className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                     timeFilter === filter.value
-                      ? 'bg-wh text-d60 shadow-md'
+                      ? 'bg-wh text-g60 shadow-sm'
                       : 'bg-wh/20 text-wh hover:bg-wh/30'
                   }`}
                 >
@@ -161,27 +165,27 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
       <div className="px-5 py-5 space-y-4">
         {/* Quick Stats */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-wh rounded-2xl p-5 shadow-md">
+          <div className="bg-wh rounded-card border border-line p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-2">
               <Clock className="w-4 h-4 text-g50" />
               <p className="text-xs text-i2 font-medium">Pending</p>
             </div>
             <p className="text-xs text-i3 mb-1">Job posts na may bayad (GCash/bangko) — walang escrow sa booking sa app.</p>
-            <p className="text-2xl font-bold text-i0">{formatPHP(summary.pendingPayments)}</p>
+            <p className="font-brand text-2xl font-bold text-g60">{formatPHP(summary.pendingPayments)}</p>
           </div>
 
-          <div className="bg-wh rounded-2xl p-5 shadow-md">
+          <div className="bg-wh rounded-card border border-line p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-2">
               <CheckCircle className="w-4 h-4 text-pos" />
               <p className="text-xs text-i2 font-medium">Natapos · kita</p>
             </div>
             <p className="text-xs text-i3 mb-1">Bookings na complete + job posts na kumpirmadong bayad.</p>
-            <p className="text-2xl font-bold text-i0">{formatPHP(summary.confirmedPayments)}</p>
+            <p className="font-brand text-2xl font-bold text-g60">{formatPHP(summary.confirmedPayments)}</p>
           </div>
         </div>
 
         {/* Monthly Breakdown */}
-        <div className="bg-wh rounded-2xl p-5 shadow-md">
+        <div className="bg-wh rounded-card border border-line p-5 shadow-sm">
           <button
             onClick={() => setShowMonthlyBreakdown(!showMonthlyBreakdown)}
             className="w-full flex items-center justify-between mb-3"
@@ -214,7 +218,7 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
         </div>
 
         {/* By Skill Breakdown */}
-        <div className="bg-wh rounded-2xl p-5 shadow-md">
+        <div className="bg-wh rounded-card border border-line p-5 shadow-sm">
           <button
             onClick={() => setShowSkillBreakdown(!showSkillBreakdown)}
             className="w-full flex items-center justify-between mb-3"
@@ -255,7 +259,7 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
         </div>
 
         {/* Recent Transactions */}
-        <div className="bg-wh rounded-2xl p-5 shadow-md">
+        <div className="bg-wh rounded-card border border-line p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-i0">Lista ng kita</h3>
             <Button variant="ghost" size="sm">
@@ -281,11 +285,11 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
                   type="button"
                   data-ledger-id={transaction.id}
                   onClick={() => onViewTransaction(transaction.id)}
-                  className={`w-full flex items-center gap-3 p-4 rounded-2xl hover:bg-i5 transition-colors text-left ${
+                  className={`w-full flex items-center gap-3 p-4 rounded-2xl hover:bg-bg transition-colors text-left ${
                     isHl ? 'ring-2 ring-d60 ring-offset-2 bg-d5/50' : ''
                   }`}
                 >
-                  <div className="w-10 h-10 rounded-full bg-i5 overflow-hidden flex-shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-bg overflow-hidden flex-shrink-0">
                     {transaction.hirerPhoto ? (
                       <img
                         src={transaction.hirerPhoto}

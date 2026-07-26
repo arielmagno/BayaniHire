@@ -82,27 +82,27 @@ export const UnmatchConfirmationModal: FC<UnmatchConfirmationModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showClose={true}>
+      <DialogContent data-presence="focused" showClose={true}>
         {/* Header */}
         <DialogHeader
           className={cn(
             'px-6 py-5 flex items-center gap-3',
-            canProceed ? 'bg-gray-100' : 'bg-neg/10',
+            canProceed ? 'bg-bg' : 'bg-neg/10',
           )}
         >
           <div
             className={cn(
               'w-10 h-10 rounded-full flex items-center justify-center',
-              canProceed ? 'bg-gray-200' : 'bg-neg/20',
+              canProceed ? 'bg-line' : 'bg-neg/20',
             )}
           >
             {canProceed ? (
-              <UserX size={20} className="text-gray-600" />
+              <UserX size={20} className="text-i2" />
             ) : (
               <AlertTriangle size={20} className="text-neg" />
             )}
           </div>
-          <DialogTitle className="text-gray-900">
+          <DialogTitle className="text-i0">
             {canProceed ? 'Unmatch User' : 'Cannot Unmatch'}
           </DialogTitle>
         </DialogHeader>
@@ -112,19 +112,19 @@ export const UnmatchConfirmationModal: FC<UnmatchConfirmationModalProps> = ({
           {isChecking ? (
             <div className="text-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-d60 mx-auto mb-3" />
-              <p className="font-body text-gray-500 text-[14px]">
+              <p className="font-body text-i2 text-[14px]">
                 Checking for active bookings...
               </p>
             </div>
           ) : canProceed ? (
             <>
-              <p className="font-body text-gray-700 text-[15px] mb-4">
+              <p className="font-body text-i1 text-[15px] mb-4">
                 Are you sure you want to unmatch with{' '}
                 <span className="font-bold">{otherUserName}</span>?
               </p>
 
-              <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4">
-                <p className="font-body text-yellow-800 text-[13px] leading-relaxed">
+              <div className="bg-g10 border border-g30 rounded-xl p-4 mb-4">
+                <p className="font-body text-g60 text-[13px] leading-relaxed">
                   <span className="font-bold">What happens:</span>
                   <br />
                   • You won't see this conversation anymore
@@ -141,16 +141,16 @@ export const UnmatchConfirmationModal: FC<UnmatchConfirmationModalProps> = ({
                 <p className="font-body text-neg text-[14px] leading-relaxed mb-2">
                   <span className="font-bold">Cannot unmatch:</span>
                 </p>
-                <p className="font-body text-gray-700 text-[13px]">{errorMessage}</p>
+                <p className="font-body text-i1 text-[13px]">{errorMessage}</p>
                 {activeBookingCount > 0 && (
-                  <p className="font-body text-gray-600 text-[12px] mt-2">
+                  <p className="font-body text-i2 text-[12px] mt-2">
                     You have {activeBookingCount} active booking
                     {activeBookingCount > 1 ? 's' : ''} with this user.
                   </p>
                 )}
               </div>
 
-              <p className="font-body text-gray-600 text-[13px]">
+              <p className="font-body text-i2 text-[13px]">
                 Please complete or cancel all active bookings before unmatching.
               </p>
             </>
@@ -163,8 +163,8 @@ export const UnmatchConfirmationModal: FC<UnmatchConfirmationModalProps> = ({
             <>
               <button
                 onClick={onClose}
-                className="flex-1 bg-white border-2 border-gray-300 text-gray-700 font-brand font-bold text-[14px]
-                           py-3 rounded-xl hover:bg-gray-50 transition-colors"
+                className="flex-1 min-h-11 bg-wh border border-line text-i1 font-brand font-bold text-[14px]
+                           py-3 rounded-xl hover:bg-bg transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
               >
                 Cancel
               </button>
@@ -172,10 +172,10 @@ export const UnmatchConfirmationModal: FC<UnmatchConfirmationModalProps> = ({
                 onClick={handleConfirm}
                 disabled={isUnmatching}
                 className={cn(
-                  'flex-1 font-brand font-bold text-[14px] py-3 rounded-xl transition-colors',
+                  'flex-1 min-h-11 font-brand font-bold text-[14px] py-3 rounded-xl transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-neg focus:ring-offset-2 active:scale-[0.98]',
                   isUnmatching
-                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                    : 'bg-neg text-white hover:bg-neg/90',
+                    ? 'bg-bg text-i3 cursor-not-allowed'
+                    : 'bg-neg text-wh hover:bg-neg-light',
                 )}
               >
                 {isUnmatching ? 'Unmatching...' : 'Yes, Unmatch'}
@@ -184,8 +184,8 @@ export const UnmatchConfirmationModal: FC<UnmatchConfirmationModalProps> = ({
           ) : (
             <button
               onClick={onClose}
-              className="w-full bg-d60 text-white font-brand font-bold text-[14px]
-                         py-3 rounded-xl hover:bg-d60/90 transition-colors"
+              className="w-full min-h-11 bg-d60 text-wh font-brand font-bold text-[14px]
+                         py-3 rounded-xl hover:bg-d70 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
             >
               Got It
             </button>

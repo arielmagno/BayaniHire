@@ -20,6 +20,7 @@ import { subscribeToWorkThread, subscribeToWorkThreadEvents } from '../../lib/wo
 import type { UserProfile } from '../../types/matching';
 import type { WorkThread, WorkThreadEvent } from '../../types/workThread';
 import { Avatar } from '../ui/Avatar';
+import { LogoBadge } from '../ui/Logo';
 
 interface WorkThreadViewProps {
   workThreadId: string;
@@ -83,7 +84,7 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
       case 'work_completed':
         return <CheckCircle2 size={16} className="text-pos" />;
       default:
-        return <Clock size={16} className="text-gray-500" />;
+        return <Clock size={16} className="text-i2" />;
     }
   };
 
@@ -103,7 +104,7 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center">
+      <div data-presence="focused" className="flex-1 flex items-center justify-center bg-wh">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-d60" />
       </div>
     );
@@ -111,8 +112,8 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
 
   if (!workThread) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <p className="font-body text-gray-500">Work thread not found</p>
+      <div data-presence="focused" className="flex-1 flex items-center justify-center bg-wh">
+        <p className="font-body text-i2">Work thread not found</p>
       </div>
     );
   }
@@ -123,31 +124,32 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
       animate={{ x: 0 }}
       exit={{ x: '100%' }}
       transition={{ type: 'spring', stiffness: 350, damping: 35 }}
-      className="absolute inset-0 bg-white flex flex-col"
+      data-presence="focused"
+      className="absolute inset-0 bg-wh flex flex-col font-body text-i0"
     >
       {/* Header */}
       <div className="bg-d60 px-4 pt-14 pb-4">
         <div className="flex items-center gap-3 mb-4">
           <button
             onClick={onBack}
-            className="w-9 h-9 rounded-full bg-white/15 border border-white/25
-                       flex items-center justify-center hover:bg-white/20 transition-colors"
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-wh/25 bg-wh/15 transition-colors hover:bg-wh/20 focus-visible:ring-2 focus-visible:ring-wh focus-visible:ring-offset-2 focus-visible:ring-offset-d60"
             aria-label="Back"
           >
-            <ArrowLeft size={18} color="white" strokeWidth={2} />
+            <ArrowLeft size={18} className="text-wh" strokeWidth={2} />
           </button>
+          <LogoBadge size={28} variant="white" />
           <div className="flex-1">
-            <h1 className="font-brand font-bold text-white text-[18px] leading-tight">
+            <h1 className="font-brand font-bold text-wh text-[18px] leading-tight">
               Work Thread
             </h1>
-            <p className="font-body text-white/60 text-xs mt-0.5">
+            <p className="font-body text-wh/70 text-xs mt-0.5">
               {workThread.status === 'active' ? 'Active work' : 'Completed'}
             </p>
           </div>
           <div
             className={cn(
               'px-3 py-1 rounded-full font-body font-bold text-[11px]',
-              workThread.status === 'active' ? 'bg-pos text-white' : 'bg-white/20 text-white',
+              workThread.status === 'active' ? 'bg-pos text-wh' : 'bg-wh/20 text-wh',
             )}
           >
             {workThread.status.toUpperCase()}
@@ -155,16 +157,16 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
         </div>
 
         {/* Participants */}
-        <div className="bg-white/10 border border-white/15 rounded-2xl px-4 py-3 flex items-center gap-3">
+        <div className="bg-wh/10 border border-wh/15 rounded-modal px-4 py-3 flex items-center gap-3">
           <Avatar
             src={otherProfile.photoURL}
             initials={otherProfile.initials}
-            accentColor={otherProfile.accentColor || '#12A898'}
+            accentColor={otherProfile.accentColor || 'var(--color-d60)'}
             size={44}
           />
           <div className="flex-1">
-            <p className="font-brand font-bold text-white text-[15px]">{otherProfile.name}</p>
-            <p className="font-body text-[#6DD4C9] text-[12px] mt-0.5">
+            <p className="font-brand font-bold text-wh text-[15px]">{otherProfile.name}</p>
+            <p className="font-body text-d30 text-[12px] mt-0.5">
               {workThread.jobTitle || 'Work in progress'}
             </p>
           </div>
@@ -180,18 +182,18 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}
-              className={cn('rounded-2xl border p-4', getEventColor(event.type))}
+              className={cn('rounded-card border p-4', getEventColor(event.type))}
             >
               <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center flex-shrink-0">
+                <div className="w-8 h-8 rounded-full bg-wh border border-line flex items-center justify-center flex-shrink-0">
                   {getEventIcon(event.type)}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <p className="font-brand font-bold text-gray-900 text-[14px]">
+                    <p className="font-brand font-bold text-i0 text-[14px]">
                       {event.text || event.type.replace(/_/g, ' ')}
                     </p>
-                    <span className="font-body text-[11px] text-gray-500 whitespace-nowrap">
+                    <span className="font-body text-[11px] text-i2 whitespace-nowrap">
                       {formatEventTime(event.timestamp)}
                     </span>
                   </div>
@@ -199,14 +201,14 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
                   {/* Check-in Evidence */}
                   {event.metadata?.checkInEvidence && (
                     <div className="mt-2 space-y-1.5">
-                      <div className="flex items-center gap-2 text-[12px] text-gray-600">
+                      <div className="flex items-center gap-2 text-[12px] text-i2">
                         <Shield size={14} />
                         <span className="font-body">
                           Verified via {event.metadata.checkInEvidence.method.toUpperCase()}
                         </span>
                       </div>
                       {event.metadata.checkInEvidence.location && (
-                        <div className="flex items-center gap-2 text-[12px] text-gray-600">
+                        <div className="flex items-center gap-2 text-[12px] text-i2">
                           <MapPin size={14} />
                           <span className="font-body">
                             Location: {event.metadata.checkInEvidence.location.lat.toFixed(4)},
@@ -221,7 +223,7 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
                   {event.metadata?.progressUpdate && (
                     <div className="mt-2 space-y-2">
                       {event.metadata.progressUpdate.text && (
-                        <p className="font-body text-[13px] text-gray-700">
+                        <p className="font-body text-[13px] text-i1">
                           {event.metadata.progressUpdate.text}
                         </p>
                       )}
@@ -248,20 +250,20 @@ export const WorkThreadView: FC<WorkThreadViewProps> = ({
 
         {events.length === 0 && (
           <div className="text-center py-12">
-            <Clock size={48} className="text-gray-300 mx-auto mb-3" />
-            <p className="font-body text-gray-500 text-[14px]">No events yet</p>
+            <Clock size={48} className="text-i3 mx-auto mb-3" />
+            <p className="font-body text-i2 text-[14px]">No events yet</p>
           </div>
         )}
       </div>
 
       {/* Action Bar (if work is active) */}
       {workThread.status === 'active' && onAddUpdate && (
-        <div className="border-t border-gray-200 p-4 bg-white">
+        <div className="border-t border-line p-4 bg-wh">
           <button
             onClick={onAddUpdate}
-            className="w-full bg-d60 text-white font-brand font-bold text-[15px]
-                       py-3 rounded-full hover:bg-d60/90 transition-colors
-                       flex items-center justify-center gap-2"
+            className="w-full min-h-[44px] bg-a50 text-wh font-brand font-bold text-[15px]
+                       py-3 rounded-2xl hover:bg-a60 transition-colors active:scale-[0.98]
+                       flex items-center justify-center gap-2 shadow-apoy"
           >
             <ImageIcon size={18} />
             Add Progress Update

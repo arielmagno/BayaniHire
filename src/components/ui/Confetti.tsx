@@ -24,7 +24,7 @@ interface Particle {
   gravity: number;
 }
 
-const COLORS = ['#12A898', '#FF5F1F', '#F0A500', '#16A057', '#D93025'];
+const COLOR_TOKENS = ['--color-d60', '--color-a50', '--color-g50', '--color-pos', '--color-neg'];
 
 export const Confetti: React.FC<ConfettiProps> = ({ active, onComplete }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -39,6 +39,8 @@ export const Confetti: React.FC<ConfettiProps> = ({ active, onComplete }) => {
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    const styles = getComputedStyle(document.documentElement);
+    const colors = COLOR_TOKENS.map((token) => styles.getPropertyValue(token).trim()).filter(Boolean);
 
     // Set canvas size
     const resize = () => {
@@ -60,7 +62,7 @@ export const Confetti: React.FC<ConfettiProps> = ({ active, onComplete }) => {
         vy: Math.random() * 3 + 2,
         rotation: Math.random() * 360,
         rotationSpeed: (Math.random() - 0.5) * 10,
-        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        color: colors[Math.floor(Math.random() * colors.length)] || 'currentColor',
         size: Math.random() * 8 + 4,
         gravity: 0.3 + Math.random() * 0.2,
       });

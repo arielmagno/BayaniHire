@@ -6,9 +6,10 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Award, MapPin, Sliders, X, Zap } from 'lucide-react';
+import { Award, MapPin, X, Zap } from 'lucide-react';
 import React from 'react';
 import { cn } from '../../lib/utils';
+import { LogoBadge } from '../ui/Logo';
 
 interface FilterBottomSheetProps {
   isOpen: boolean;
@@ -62,7 +63,7 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/60 z-40 backdrop-blur-sm"
+            className="fixed inset-0 bg-i0/65 z-40"
           />
 
           {/* Bottom Sheet */}
@@ -71,7 +72,8 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-            className="fixed bg-white inset-x-0 bottom-0 z-50 bg-wh rounded-t-3xl shadow-2xl max-h-[85vh] flex flex-col"
+            data-presence="focused"
+            className="fixed inset-x-0 bottom-0 z-50 bg-wh rounded-t-[28px] shadow-toast max-h-[85vh] flex flex-col font-body"
           >
             {/* Drag Handle */}
             <div className="pt-2 pb-4 flex justify-center">
@@ -81,9 +83,7 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between px-6 pb-4 border-b border-line">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-d10 rounded-xl flex items-center justify-center">
-                  <Sliders className="w-5 h-5 text-d60" />
-                </div>
+                <LogoBadge size={36} />
                 <div>
                   <h2 className="font-brand text-xl font-extrabold text-i0">Filters</h2>
                   <p className="font-body text-xs text-i2">
@@ -95,7 +95,7 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
               </div>
               <button
                 onClick={onClose}
-                className="p-2 hover:bg-d5 rounded-full transition-colors"
+                className="min-h-11 min-w-11 p-2 hover:bg-d5 rounded-full transition-colors flex items-center justify-center"
                 aria-label="Close filters"
               >
                 <X className="w-5 h-5 text-i1" />
@@ -105,7 +105,7 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
             {/* Content - Scrollable */}
             <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
               {/* Distance Range */}
-              <div className="bg-d5 rounded-2xl p-5 border border-d30">
+              <div className="bg-d5 rounded-[28px] p-5 border border-d30">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-10 h-10 bg-d60 rounded-xl flex items-center justify-center">
                     <MapPin className="w-5 h-5 text-wh" />
@@ -137,7 +137,7 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
               </div>
 
               {/* Quality Filters */}
-              <div className="bg-g10 rounded-2xl p-5 border border-g50/20">
+              <div className="bg-g10 rounded-[28px] p-5 border border-line">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-10 h-10 bg-g50 rounded-xl flex items-center justify-center">
                     <Award className="w-5 h-5 text-wh" />
@@ -164,9 +164,9 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
                         key={option.label}
                         onClick={() => setMinRating(option.value)}
                         className={cn(
-                          'py-3 px-3 rounded-xl font-body font-bold text-sm transition-all border-2',
+                          'min-h-11 py-3 px-3 rounded-xl font-body font-bold text-sm transition-all border',
                           minRating === option.value
-                            ? 'bg-g50 text-wh border-g50 shadow-md scale-105'
+                            ? 'bg-d60 text-wh border-d60 shadow-sm'
                             : 'bg-wh text-i1 border-line hover:border-g50 hover:bg-g10',
                         )}
                       >
@@ -233,13 +233,13 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
             <div className="flex gap-3 px-6 py-4 bg-wh border-t border-line">
               <button
                 onClick={onReset}
-                className="flex-1 py-4 px-4 bg-wh border-2 border-d60 text-d60 font-body font-extrabold rounded-2xl hover:bg-d5 transition-colors text-base"
+                className="flex-1 min-h-11 py-4 px-4 bg-wh border border-line text-d60 font-body font-extrabold rounded-2xl hover:bg-d5 transition-colors text-base"
               >
                 Reset All
               </button>
               <button
                 onClick={onApply}
-                className="flex-1 py-4 px-4 bg-d60 text-wh font-body font-extrabold rounded-2xl hover:shadow-lg transition-all shadow-md active:scale-[0.98] text-base"
+                className="flex-1 min-h-11 py-4 px-4 bg-a50 hover:bg-a60 text-wh font-body font-extrabold rounded-2xl transition-all shadow-apoy active:scale-[0.98] text-base"
               >
                 Apply Filters
               </button>

@@ -4,7 +4,7 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Loader2, MapPin, Send, X } from 'lucide-react';
+import { Loader2, Lock, MapPin, Send, X } from 'lucide-react';
 import { Map, Marker } from 'pigeon-maps';
 import React, { useEffect, useState } from 'react';
 
@@ -86,22 +86,23 @@ export const LocationPreviewModal: React.FC<LocationPreviewModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center">
-        {/* Backdrop */}
+      <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center font-body">
+        {/* Backdrop — dark scrim */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="absolute inset-0 bg-i0/60 backdrop-blur-sm"
+          className="absolute inset-0 bg-d90/80"
         />
 
         {/* Modal */}
         <motion.div
+          data-presence="focused"
           initial={{ opacity: 0, y: 100 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 100 }}
-          className="relative bg-white w-full max-w-md bg-wh rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden z-10 max-h-[90vh] flex flex-col"
+          className="relative w-full max-w-md bg-wh rounded-t-[28px] sm:rounded-[20px] shadow-toast overflow-hidden z-10 max-h-[90vh] flex flex-col"
         >
           {/* Header */}
           <div className="px-5 py-4 border-b border-line bg-wh sticky top-0 z-10">
@@ -117,7 +118,8 @@ export const LocationPreviewModal: React.FC<LocationPreviewModalProps> = ({
               </div>
               <button
                 onClick={onClose}
-                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-i0/5 transition-colors"
+                className="min-w-11 min-h-11 flex items-center justify-center rounded-full hover:bg-d5 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
+                aria-label="Close location preview"
               >
                 <X className="w-5 h-5 text-i1" />
               </button>
@@ -145,7 +147,7 @@ export const LocationPreviewModal: React.FC<LocationPreviewModalProps> = ({
                   <p className="font-body text-sm text-i2 mb-4">{error}</p>
                   <button
                     onClick={onClose}
-                    className="bg-d60 hover:bg-d60/90 text-wh rounded-xl px-6 py-3 font-body font-bold text-sm transition-colors"
+                    className="min-h-11 bg-d60 hover:bg-d70 text-wh rounded-xl px-6 py-3 font-body font-bold text-sm transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
                   >
                     Close
                   </button>
@@ -158,11 +160,11 @@ export const LocationPreviewModal: React.FC<LocationPreviewModalProps> = ({
                 {/* Map */}
                 <div className="relative h-80 w-full overflow-hidden">
                   <Map height={320} center={[location.lat, location.lng]} zoom={15} dprs={[1, 2]}>
-                    <Marker width={50} anchor={[location.lat, location.lng]} color="#12A898" />
+                    <Marker width={50} anchor={[location.lat, location.lng]} color="var(--color-d60)" />
                   </Map>
 
                   {/* Current location badge */}
-                  <div className="absolute top-4 left-4 bg-wh/95 backdrop-blur-sm rounded-xl px-3 py-2 shadow-lg border border-line">
+                  <div className="absolute top-4 left-4 bg-wh rounded-xl px-3 py-2 shadow-premium border border-line">
                     <div className="flex items-center gap-2">
                       <div className="w-2 h-2 bg-pos rounded-full animate-pulse" />
                       <span className="font-body font-bold text-xs text-i0">Your Location</span>
@@ -183,9 +185,10 @@ export const LocationPreviewModal: React.FC<LocationPreviewModalProps> = ({
 
                 {/* Privacy Notice */}
                 <div className="px-5 py-4 bg-a50/5 border-t border-a50/20">
-                  <p className="font-body text-xs text-i2 leading-relaxed text-center">
-                    🔒 Your exact location will be shared with {recipientName}. Only share with
-                    trusted contacts.
+                  <p className="flex items-start justify-center gap-2 font-body text-xs text-i2 leading-relaxed text-center">
+                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-a50" />
+                    <span>Your exact location will be shared with {recipientName}. Only share with
+                    trusted contacts.</span>
                   </p>
                 </div>
               </>
@@ -198,13 +201,13 @@ export const LocationPreviewModal: React.FC<LocationPreviewModalProps> = ({
               <div className="flex gap-3">
                 <button
                   onClick={onClose}
-                  className="flex-1 bg-i0/10 hover:bg-i0/20 text-i0 rounded-xl py-3 font-body font-bold text-sm transition-colors"
+                  className="flex-1 min-h-11 bg-bg hover:bg-d5 text-i0 border border-line rounded-xl py-3 font-body font-bold text-sm transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleShare}
-                  className="flex-1 bg-d60 hover:bg-d60/90 text-wh rounded-xl py-3 font-body font-bold text-sm transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 min-h-11 bg-a50 hover:bg-a60 text-wh rounded-xl py-3 font-body font-bold text-sm shadow-apoy transition-colors duration-150 flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
                 >
                   <Send className="w-4 h-4" />
                   Share Location

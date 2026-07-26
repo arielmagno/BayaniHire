@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Award, Loader2, Upload, X } from 'lucide-react';
+import { Loader2, Upload, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import {
   mergeCertificationIntoProfile,
@@ -7,6 +7,7 @@ import {
 } from '../../lib/userAPI';
 import type { Certification } from '../../types/matching';
 import { useErrorToast, useSuccessToast } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 
 export interface CertificationFormModalProps {
   isOpen: boolean;
@@ -156,23 +157,24 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
         onClick={onClose}
       >
         <motion.div
-          className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-wh shadow-xl border border-line"
+          data-presence="focused"
+          className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-[20px] sm:rounded-[20px] bg-wh shadow-toast border border-line font-body"
           initial={{ y: 40, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 40, opacity: 0 }}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-wh/95 px-4 py-3 backdrop-blur">
-            <div className="flex items-center gap-2">
-              <Award className="w-5 h-5 text-d60" />
-              <h2 className="font-brand font-bold text-lg text-i0">
+            <div className="flex items-center gap-2 min-w-0">
+              <LogoBadge size={28} />
+              <h2 className="font-brand font-bold text-lg text-i0 truncate">
                 {initialCert ? 'I-edit ang certification' : 'Magdagdag ng certification'}
               </h2>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full p-2 hover:bg-d5"
+              className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-d5"
               aria-label="Isara"
             >
               <X className="w-5 h-5 text-i2" />
@@ -257,7 +259,7 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
                       .map((s) => (
                         <label
                           key={s}
-                          className="flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1.5 font-body text-sm text-i1 hover:bg-d5"
+                          className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-1 py-1.5 font-body text-sm text-i1 hover:bg-d5"
                         >
                           <input
                             type="checkbox"
@@ -337,7 +339,7 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
               type="button"
               disabled={busy}
               onClick={() => void handleSave()}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-d60 py-3.5 font-body font-bold text-wh hover:bg-d70 disabled:opacity-60"
+              className="flex w-full min-h-12 items-center justify-center gap-2 rounded-2xl bg-a50 py-3.5 font-body font-bold text-wh hover:bg-a60 disabled:opacity-60 shadow-apoy"
             >
               {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
               I-save

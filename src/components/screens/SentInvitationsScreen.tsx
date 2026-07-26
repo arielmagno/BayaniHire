@@ -19,6 +19,7 @@ import { getUserProfile } from '../../lib/userAPI';
 import { formatPHP, formatRelativeTime } from '../../lib/utils';
 import type { JobInvitation, UserProfile } from '../../types/matching';
 import { Badge, Button } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 
 interface SentInvitationsScreenProps {
   hirerId: string;
@@ -117,17 +118,18 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-bg pb-24">
+    <div data-presence="operational" className="min-h-screen bg-bg pb-24 font-body text-i0">
       <div className="sticky top-0 z-20 border-b border-line bg-wh">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-5 py-4">
           <button
             type="button"
             onClick={onBack}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-bg"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
             aria-label={t('common.back')}
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
+          <LogoBadge size={28} />
           <div className="min-w-0 flex-1">
             <h1 className="font-brand text-xl font-extrabold text-i0">{t('inv.title')}</h1>
             <p className="font-body text-sm text-i2">{t('inv.subtitle')}</p>
@@ -135,7 +137,7 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
           <button
             type="button"
             onClick={() => void loadInvitations('refresh')}
-            className="flex items-center gap-2 rounded-full border border-line bg-wh px-3 py-2 font-body text-xs font-bold text-i1 transition-colors hover:bg-bg"
+            className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-wh px-3 py-2 font-body text-xs font-bold text-i1 transition-colors hover:bg-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             {t('inv.refresh')}
@@ -151,7 +153,7 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
             { label: t('inv.accepted'), value: counts.accepted, tone: 'bg-pos-bg text-pos' },
             { label: t('inv.declined'), value: counts.declined, tone: 'bg-neg-bg text-neg' },
           ].map((card) => (
-            <div key={card.label} className={`rounded-3xl px-4 py-4 ${card.tone}`}>
+            <div key={card.label} className={`rounded-[28px] px-4 py-4 ${card.tone}`}>
               <p className="font-body text-xs font-bold uppercase tracking-[0.18em]">{card.label}</p>
               <p className="mt-2 font-brand text-3xl font-extrabold">{card.value}</p>
             </div>

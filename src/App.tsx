@@ -204,7 +204,15 @@ const WorkerBookingRequestsScreen = React.lazy(() =>
 );
 
 import type { UserMode } from './components/screens/ModeToggle';
-import { GlobalLoader, ScreenSkeleton, useErrorToast, useSuccessToast, useToast } from './components/ui';
+import {
+  BrandScreenHeader,
+  GlobalLoader,
+  LogoBadge,
+  ScreenSkeleton,
+  useErrorToast,
+  useSuccessToast,
+  useToast,
+} from './components/ui';
 import type { ScreenSkeletonVariant } from './components/ui';
 import { screenFade } from './lib/motion';
 import { UpgradeSheet } from './components/ui/UpgradeSheet';
@@ -370,6 +378,55 @@ function skeletonVariantForScreen(screen: Screen): ScreenSkeletonVariant {
     default:
       return 'generic';
   }
+}
+
+type ScreenPresence = 'immersive' | 'operational' | 'focused' | 'value' | 'trust';
+
+function screenPresenceFor(screen: Screen): ScreenPresence {
+  const immersiveScreens: Screen[] = [
+    'splash',
+    'onboarding-carousel',
+    'card-stack',
+    'trabaho-tracker',
+    'empty-state',
+    'daily-limit',
+  ];
+  const focusedScreens: Screen[] = [
+    'auth-modal',
+    'role-selection',
+    'profile-setup',
+    'mode-selector',
+    'onboarding-purpose',
+    'onboarding-skills',
+    'onboarding-location',
+    'tutorial',
+    'profile-detail',
+    'match-notification',
+    'chat',
+    'voice-input',
+    'worker-detail',
+    'booking',
+    'booking-requests',
+    'manage-availability',
+    'job-invitations',
+    'past-jobs',
+    'post-job',
+    'skill-offer-wizard',
+    'skill-interest-inbox',
+    'edit-job',
+    'job-detail',
+    'sent-invitations',
+    'service-offering-detail',
+    'worker-job-detail',
+  ];
+  const valueScreens: Screen[] = ['pricing', 'earnings'];
+  const trustScreens: Screen[] = ['verification', 'qr-checkin'];
+
+  if (immersiveScreens.includes(screen)) return 'immersive';
+  if (focusedScreens.includes(screen)) return 'focused';
+  if (valueScreens.includes(screen)) return 'value';
+  if (trustScreens.includes(screen)) return 'trust';
+  return 'operational';
 }
 
 const ROUTE_MANAGED_SCREENS: Screen[] = [
@@ -596,7 +653,7 @@ function App({ currentUser }: AppProps) {
   }, [devMockDeck, mockProfiles, loadingProfiles, firestoreProfiles]);
 
   console.log(
-    '🎭 Profile source:',
+    'Profile source:',
     devMockDeck
       ? 'DEV MOCK DECK (MockData.ts)'
       : loadingProfiles
@@ -775,7 +832,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       : 'firestore';
 
   console.log(
-    '📊 Using profiles:',
+    'Using profiles:',
     profiles.length,
     'browse:',
     browseProfiles.length,
@@ -1640,7 +1697,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     }
 
     try {
-      const locationMessage = `📍 ${address}`;
+      const locationMessage = address;
       const locationMetadata: Message['metadata'] = {
         location: {
           lat: latitude,
@@ -2031,9 +2088,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             }}
           />
         ) : (
-          <div className="absolute inset-0 bg-green flex items-center justify-center">
+          <div data-presence="focused" className="absolute inset-0 bg-wh flex items-center justify-center font-body">
             <div className="text-center">
-              <p className="text-[#7A6E63] font-body">Loading chat...</p>
+              <p className="text-i2">Loading chat...</p>
             </div>
           </div>
         );
@@ -3047,13 +3104,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
       case 'accessibility-settings':
         return (
-          <div className="h-screen flex flex-col pb-16">
-            {/* Added pb-16 for bottom nav space */}
-            <div className="bg-white border-b border-gray-200 px-4 py-3 flex items-center">
-              <button onClick={goBack} className="text-[#16A696] font-medium">
-                ← Back
-              </button>
-            </div>
+          <div className="min-h-dvh flex flex-col pb-nav" data-presence="operational">
+            <BrandScreenHeader subtitle="Accessibility" onBack={goBack} />
             <AccessibilitySettings />
           </div>
         );
@@ -3255,11 +3307,12 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={currentScreen}
+          data-presence={screenPresenceFor(currentScreen)}
           variants={screenFade}
           initial="initial"
           animate="animate"
           exit="exit"
-          className="min-h-screen"
+          className="min-h-screen font-body"
         >
           <React.Suspense
             fallback={<ScreenSkeleton variant={skeletonVariantForScreen(currentScreen)} />}
@@ -3292,7 +3345,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.4 }}
+              animate={{ opacity: 0.5 }}
               exit={{ opacity: 0 }}
               onClick={() => setDrawerOpen(false)}
               className="fixed inset-0 bg-black z-[100] cursor-pointer"
@@ -3303,11 +3356,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-              className="fixed inset-y-0 right-0 z-[101] flex h-screen w-full max-w-[420px] flex-col border-l border-line bg-wh shadow-2xl"
+              data-presence="operational"
+              className="fixed inset-y-0 right-0 z-[101] flex h-screen w-full max-w-[420px] flex-col border-l border-line bg-wh shadow-card"
             >
-              <div className="shrink-0 border-b border-line bg-wh/95 px-5 pb-4 pt-[52px] backdrop-blur-md">
+              <div className="shrink-0 border-b border-line bg-wh px-5 pb-4 pt-safe">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="flex min-w-0 gap-3">
+                    <LogoBadge size={36} />
+                    <div>
                     <p className="font-body text-[11px] font-bold uppercase tracking-[0.24em] text-d60/70">
                       Activity
                     </p>
@@ -3320,13 +3376,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                         ? 'You are all caught up.'
                         : `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}`}
                     </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
                     {groupedNotificationSections.length > 0 && (
                       <button
                         type="button"
                         onClick={() => void handleMarkAllNotificationsRead()}
-                        className="rounded-full bg-d5 px-3 py-1.5 font-body text-xs font-bold text-d60 transition-colors hover:bg-d10"
+                        className="min-h-11 rounded-full bg-d5 px-3 py-1.5 font-body text-xs font-bold text-d60 transition-colors hover:bg-d10"
                       >
                         Mark all read
                       </button>
@@ -3334,7 +3391,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     <button
                       type="button"
                       onClick={() => setDrawerOpen(false)}
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-bg"
+                      aria-label="Close notifications"
+                      className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-bg"
                     >
                       <X size={18} />
                     </button>
@@ -3342,7 +3400,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto bg-[#FCFBF8]">
+              <div className="flex-1 overflow-y-auto bg-wh">
                 {groupedNotificationSections.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center px-8 py-20 text-center">
                     <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-line bg-wh text-i3 shadow-sm">
@@ -3364,7 +3422,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                           initial={{ opacity: 0, y: -6 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -6 }}
-                          className="rounded-2xl border border-d20 bg-wh px-4 py-3 shadow-[0_10px_28px_rgba(14,24,28,0.06)]"
+                          className="rounded-modal border border-d10 bg-wh px-4 py-3 shadow-sm"
                         >
                           <div className="flex items-center gap-3">
                             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-d5 text-d60">
@@ -3382,7 +3440,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                             <button
                               type="button"
                               onClick={() => setShowSwipeHint(false)}
-                              className="rounded-full px-2 py-1 font-body text-[11px] font-bold text-d60"
+                              className="min-h-11 rounded-full px-3 py-1 font-body text-xs font-bold text-d60"
                             >
                               Got it
                             </button>
@@ -3398,7 +3456,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                             {section.label}
                           </p>
                         </div>
-                        <div className="overflow-hidden rounded-[28px] border border-line bg-wh shadow-[0_12px_40px_rgba(14,24,28,0.06)]">
+                        <div className="overflow-hidden rounded-card border border-line bg-wh premium-shadow">
                           {section.items.map((group, index) => (
                             <SwipeDismissNotificationRow
                               key={group.key}
@@ -3754,7 +3812,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 try {
                   if (!currentUser || !selectedConversationId || !selectedOtherUserId) return;
 
-                  const scheduleMessage = `📅 Work Scheduled\n\nDate: ${new Date(date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}\nTime: ${timeSlot.startTime} - ${timeSlot.endTime}\nLocation: ${location}${notes ? `\n\nNotes: ${notes}` : ''}`;
+                  const scheduleMessage = `Work Scheduled\n\nDate: ${new Date(date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}\nTime: ${timeSlot.startTime} - ${timeSlot.endTime}\nLocation: ${location}${notes ? `\n\nNotes: ${notes}` : ''}`;
 
                   await sendMessage(
                     selectedConversationId,

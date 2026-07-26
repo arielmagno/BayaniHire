@@ -3,6 +3,7 @@ import { ArrowLeft, MapPin, Users, Trash2, Edit2 } from 'lucide-react';
 import type { SkillOffering } from '../../types/matching';
 import { formatSkillOfferingRate } from '../../lib/skillOfferingFormat';
 import { useSuccessToast, useErrorToast } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 
 interface ServiceOfferingDetailScreenProps {
   offering: SkillOffering;
@@ -41,17 +42,18 @@ export const ServiceOfferingDetailScreen: React.FC<ServiceOfferingDetailScreenPr
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-bg">
+    <div data-presence="focused" className="flex min-h-screen flex-col bg-bg font-body">
       {/* Sleek full-width header */}
       <div className="sticky top-0 z-50 flex items-center gap-3 border-b border-line/60 bg-wh px-4 py-3.5 shadow-sm">
         <button
           type="button"
           onClick={onBack}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-wh text-i1 hover:bg-d5 active:scale-95 transition-all"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-all hover:bg-d5 active:scale-95 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
           aria-label="Back"
         >
           <ArrowLeft className="size-5" />
         </button>
+        <LogoBadge size={28} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-brand text-lg font-black text-i0 leading-none">
             Service Details
@@ -65,7 +67,7 @@ export const ServiceOfferingDetailScreen: React.FC<ServiceOfferingDetailScreenPr
       {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto px-5 py-6 space-y-6">
         {/* Detail Card Container */}
-        <div className="bg-wh rounded-3xl border border-line shadow-sm overflow-hidden divide-y divide-line/60">
+        <div className="divide-y divide-line/60 overflow-hidden rounded-[28px] border border-line bg-wh shadow-sm">
           {/* Header section (Service Title & Rate) */}
           <div className="p-6 bg-wh space-y-4">
             <span className="inline-block rounded-full bg-d10 border border-d30/30 px-3 py-1 font-brand text-[10px] font-black uppercase tracking-wider text-d70">
@@ -83,9 +85,9 @@ export const ServiceOfferingDetailScreen: React.FC<ServiceOfferingDetailScreenPr
                 type="button"
                 onClick={onOpenInterestInbox}
                 disabled={interestCount === 0 || !onOpenInterestInbox}
-                className="flex items-center gap-1.5 font-body text-xs font-extrabold text-a50 bg-a10/85 hover:bg-a50/15 border border-a50/20 px-3.5 py-1.5 rounded-full transition-all active:scale-95 disabled:pointer-events-none disabled:bg-d5 disabled:text-i3 disabled:border-line/40 shadow-sm"
+                className="flex min-h-11 items-center gap-1.5 rounded-full border border-d10 bg-d5 px-3.5 py-1.5 font-body text-xs font-extrabold text-d60 shadow-sm transition-all hover:bg-d10 active:scale-95 disabled:pointer-events-none disabled:border-line disabled:bg-bg disabled:text-i3"
               >
-                <Users className="size-3.5 text-a50" />
+                <Users className="size-3.5 text-d60" />
                 <span>{interestCount} client{interestCount === 1 ? '' : 's'} interested</span>
               </button>
             </div>

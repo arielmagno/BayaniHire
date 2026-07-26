@@ -13,6 +13,7 @@ import React, { useState } from 'react';
 import { formatPHP } from '../../lib/utils';
 import { PastHire } from '../../types/matching';
 import { Badge, Button } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 
 interface PastJobsScreenProps {
   jobs: PastHire[];
@@ -79,17 +80,20 @@ export const PastJobsScreen: React.FC<PastJobsScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] pb-32">
+    <div data-presence="operational" className="min-h-screen bg-bg pb-32 font-body text-i0">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-wh border-b border-i4">
+      <div className="sticky top-0 z-10 bg-wh border-b border-line">
         <div className="px-5 py-4">
           <div className="flex items-center gap-3 mb-4">
             <button
+              type="button"
               onClick={onBack}
-              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-i5 transition-colors"
+              className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-bg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
+              aria-label="Back"
             >
               <ArrowLeft className="w-5 h-5 text-i1" />
             </button>
+            <LogoBadge size={28} />
             <div className="flex-1">
               <h1 className="text-xl font-brand font-bold text-i0">Past Jobs</h1>
               <p className="text-sm text-i2">
@@ -97,10 +101,12 @@ export const PastJobsScreen: React.FC<PastJobsScreenProps> = ({
               </p>
             </div>
             <button
+              type="button"
               onClick={() => setShowFilters(!showFilters)}
-              className={`w-10 h-10 flex items-center justify-center rounded-full transition-colors ${
-                showFilters ? 'bg-d60 text-wh' : 'hover:bg-i5 text-i1'
+              className={`w-11 h-11 flex items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2 ${
+                showFilters ? 'bg-d60 text-wh' : 'hover:bg-bg text-i1'
               }`}
+              aria-label="Filters"
             >
               <Filter className="w-5 h-5" />
             </button>
@@ -123,9 +129,10 @@ export const PastJobsScreen: React.FC<PastJobsScreenProps> = ({
                   ].map((option) => (
                     <button
                       key={option.value}
+                      type="button"
                       onClick={() => setSortBy(option.value)}
-                      className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                        sortBy === option.value ? 'bg-d60 text-wh' : 'bg-i5 text-i2 hover:bg-i4'
+                      className={`min-h-11 px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                        sortBy === option.value ? 'bg-d60 text-wh' : 'bg-bg text-i2 hover:bg-line'
                       }`}
                     >
                       {option.label}
@@ -141,26 +148,26 @@ export const PastJobsScreen: React.FC<PastJobsScreenProps> = ({
       {/* Stats */}
       <div className="px-5 py-5">
         <div className="grid grid-cols-3 gap-3 mb-5">
-          <div className="bg-wh rounded-2xl p-4 shadow-md text-center">
-            <p className="text-2xl font-bold text-i0 mb-1">{completedCount}</p>
+          <div className="bg-wh rounded-[28px] border border-line p-4 shadow-sm text-center">
+            <p className="text-2xl font-brand font-bold text-i0 mb-1">{completedCount}</p>
             <p className="text-xs text-i2">Jobs</p>
           </div>
-          <div className="bg-wh rounded-2xl p-4 shadow-md text-center">
+          <div className="bg-wh rounded-[28px] border border-line p-4 shadow-sm text-center">
             <div className="flex items-center justify-center gap-1 mb-1">
               <Star className="w-4 h-4 fill-g50 text-g50" />
-              <p className="text-2xl font-bold text-i0">{averageRating.toFixed(1)}</p>
+              <p className="text-2xl font-brand font-bold text-i0">{averageRating.toFixed(1)}</p>
             </div>
             <p className="text-xs text-i2">Avg Rating</p>
           </div>
-          <div className="bg-wh rounded-2xl p-4 shadow-md text-center">
-            <p className="text-xl font-bold text-i0 mb-1">{formatPHP(totalEarnings)}</p>
+          <div className="bg-wh rounded-[28px] border border-line p-4 shadow-sm text-center">
+            <p className="text-xl font-brand font-bold text-i0 mb-1">{formatPHP(totalEarnings)}</p>
             <p className="text-xs text-i2">Total</p>
           </div>
         </div>
 
         {/* Jobs List */}
         {sortedJobs.length === 0 ? (
-          <div className="text-center py-16 bg-wh rounded-2xl">
+          <div className="text-center py-16 bg-wh rounded-[28px] border border-line">
             <Briefcase className="w-16 h-16 text-i3 mx-auto mb-4" />
             <p className="text-i2 mb-1 font-medium">No past jobs yet</p>
             <p className="text-sm text-i3">Completed jobs will appear here</p>
@@ -172,11 +179,11 @@ export const PastJobsScreen: React.FC<PastJobsScreenProps> = ({
                 key={job.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-wh rounded-2xl p-5 shadow-md hover:shadow-lg transition-shadow border border-transparent"
+                className="bg-wh rounded-[28px] p-5 shadow-sm hover:shadow-card transition-shadow border border-line"
               >
                 {/* Header */}
                 <div className="flex items-start gap-3 mb-4">
-                  <div className="w-12 h-12 rounded-full bg-i5 overflow-hidden flex-shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-bg overflow-hidden flex-shrink-0">
                     {job.freelancerPhoto ? (
                       <img
                         src={job.freelancerPhoto}
@@ -226,7 +233,7 @@ export const PastJobsScreen: React.FC<PastJobsScreenProps> = ({
 
                 {/* Rating */}
                 {job.ratingFromHirer ? (
-                  <div className="mb-4 p-3 bg-i5 rounded-xl">
+                  <div className="mb-4 p-3 bg-bg rounded-xl">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="flex">
                         {[1, 2, 3, 4, 5].map((star) => (
@@ -257,7 +264,7 @@ export const PastJobsScreen: React.FC<PastJobsScreenProps> = ({
 
                 {/* Your Rating */}
                 {job.ratingFromFreelancer && (
-                  <div className="mb-4 p-3 border border-i4 rounded-xl">
+                  <div className="mb-4 p-3 border border-line rounded-xl">
                     <p className="text-xs text-i3 mb-1">Your rating:</p>
                     <div className="flex items-center gap-2">
                       <div className="flex">

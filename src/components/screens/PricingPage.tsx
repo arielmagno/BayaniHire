@@ -27,7 +27,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
       Icon: ShieldCheck,
       price: 0,
       yearlyPrice: 0,
-      color: '#7A6E63',
+      color: 'var(--color-i2)',
       badge: null,
       features: [
         '10 likes/day',
@@ -46,7 +46,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
       Icon: Zap,
       price: 129,
       yearlyPrice: 1316,
-      color: '#12A898',
+      color: 'var(--color-a50)',
       badge: 'Most Popular',
       featured: true,
       features: [
@@ -65,7 +65,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
       Icon: Crown,
       price: 219,
       yearlyPrice: 2233,
-      color: '#F0A500',
+      color: 'var(--color-g50)',
       badge: 'Best Value',
       features: [
         'All Pro features',
@@ -80,17 +80,12 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
   ];
 
   return (
-    <div className="absolute inset-0 bg-[#F5F2EE] flex flex-col overflow-hidden">
+    <div data-presence="value" className="absolute inset-0 bg-g10 flex flex-col overflow-hidden font-body text-i0">
       {/* Header */}
-      <div
-        className="flex-shrink-0 px-4.5 pt-[52px] pb-5 text-center relative"
-        style={{
-          background: 'linear-gradient(155deg, #042E29, #12A898)',
-        }}
-      >
+      <div className="relative flex-shrink-0 bg-gradient-to-br from-d90 to-d60 px-4.5 pb-5 pt-[52px] text-center">
         <button
           onClick={onClose}
-          className="absolute top-[54px] left-3.5 bg-white/18 border border-white/30 rounded-[10px] px-3 py-1.5 text-white font-body font-semibold text-[12px] flex items-center gap-1.5"
+          className="absolute left-3.5 top-[54px] flex min-h-[44px] items-center gap-1.5 rounded-xl border border-wh/30 bg-wh/15 px-3 font-body text-[12px] font-semibold text-wh focus-visible:ring-2 focus-visible:ring-wh"
         >
           <ArrowLeft size={14} strokeWidth={2} />
           Back
@@ -99,15 +94,15 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
         <div className="mb-2.5">
           <LogoBadge size={36} />
         </div>
-        <h1 className="font-brand font-bold text-[28px] text-white tracking-[-0.8px] mb-1.5">
+        <h1 className="font-brand font-bold text-[28px] text-wh tracking-[-0.04em] mb-1.5">
           Choose Your Plan
         </h1>
-        <p className="font-body text-[13.5px] text-white/70 mb-4.5">
+        <p className="font-body text-[13.5px] text-wh/70 mb-4.5">
           Affordable for Filipino workers
         </p>
 
         {/* Toggle */}
-        <div className="inline-flex bg-white/14 rounded-full p-1 gap-1">
+        <div className="inline-flex bg-wh/15 rounded-full p-1 gap-1">
           {['Monthly', 'Yearly'].map((label, i) => {
             const isActive = (i === 0 && billingPeriod === 'monthly') || (i === 1 && billingPeriod === 'yearly');
             return (
@@ -115,13 +110,13 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
                 key={label}
                 onClick={() => setBillingPeriod(i === 0 ? 'monthly' : 'yearly')}
                 className={cn(
-                  'font-body font-bold text-[13px] px-5 py-2 rounded-full transition-all duration-200',
-                  isActive ? 'bg-white text-[#0D8073]' : 'text-white/85'
+                  'min-h-[44px] font-body font-bold text-[13px] px-5 py-2 rounded-full transition-all duration-200',
+                  isActive ? 'bg-wh text-d60' : 'text-wh/85'
                 )}
               >
                 {label}
                 {i === 1 && (
-                  <span className="text-[#FFAA82] ml-1 text-[10px]">−17%</span>
+                  <span className="text-a30 ml-1 text-[10px]">−17%</span>
                 )}
               </button>
             );
@@ -138,18 +133,18 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.1 }}
             className={cn(
-              'bg-white rounded-[20px] p-4.5 mb-3 relative',
+              'bg-wh rounded-card p-4.5 mb-3 relative',
               plan.featured
-                ? 'border-[2.5px] border-[#12A898] shadow-[0_6px_24px_rgba(18,168,152,0.13)]'
-                : 'border border-[#E2DDD8] shadow-[0_2px_8px_rgba(0,0,0,0.04)]'
+                ? 'border-2 border-g50 shadow-premium'
+                : 'border border-line shadow-sm'
             )}
           >
             {plan.badge && (
               <div
-                className="absolute -top-3 right-4 font-body font-bold text-[11.5px] px-3.5 py-1 rounded-full text-white"
+                className="absolute -top-3 right-4 font-body font-bold text-[11.5px] px-3.5 py-1 rounded-full text-wh"
                 style={{
                   background: plan.color,
-                  color: plan.id === 'premier' ? '#1A1209' : '#fff',
+                  color: plan.id === 'premier' ? 'var(--color-i0)' : 'var(--color-wh)',
                 }}
               >
                 {plan.badge}
@@ -159,14 +154,14 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
             <div className="flex justify-between items-start mb-3.5">
               <div>
                 <div
-                  className="w-11 h-11 rounded-[14px] flex items-center justify-center mb-2"
+                  className="w-11 h-11 rounded-xl flex items-center justify-center mb-2"
                   style={{
-                    background: plan.featured ? '#EBF9F7' : '#F5F2EE',
+                    background: plan.featured ? 'var(--color-a10)' : 'var(--color-bg)',
                   }}
                 >
                   <plan.Icon size={22} strokeWidth={2} style={{ color: plan.color }} />
                 </div>
-                <div className="font-brand font-bold text-[19px] text-[#1A1209]">
+                <div className="font-brand font-bold text-[19px] text-i0">
                   {plan.name}
                 </div>
               </div>
@@ -174,7 +169,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
               <div className="text-right">
                 <div
                   className="font-brand font-bold text-[28px] leading-none"
-                  style={{ color: plan.featured ? '#12A898' : '#1A1209' }}
+                  style={{ color: plan.featured ? 'var(--color-d60)' : 'var(--color-i0)' }}
                 >
                   {plan.price === 0 ? (
                     'Free'
@@ -185,7 +180,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
                   )}
                 </div>
                 {plan.price > 0 && (
-                  <div className="font-body text-[11.5px] text-[#7A6E63] mt-0.5">
+                  <div className="font-body text-[11.5px] text-i2 mt-0.5">
                     {billingPeriod === 'yearly' ? '/ mo, billed yearly' : '/ month'}
                   </div>
                 )}
@@ -195,18 +190,18 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
             <div className="mb-4">
               {plan.features.map((feature) => (
                 <div key={feature} className="flex items-center gap-2 mb-1.5">
-                  <div className="w-[18px] h-[18px] rounded-full bg-[#E3F6ED] flex items-center justify-center flex-shrink-0">
-                    <Check size={11} strokeWidth={3} className="text-[#16A057]" />
+                  <div className="w-[18px] h-[18px] rounded-full bg-pos-bg flex items-center justify-center flex-shrink-0">
+                    <Check size={11} strokeWidth={3} className="text-pos-light" />
                   </div>
-                  <span className="font-body text-[13.5px] text-[#36291A]">{feature}</span>
+                  <span className="font-body text-[13.5px] text-i1">{feature}</span>
                 </div>
               ))}
               {plan.unavailable.map((feature) => (
                 <div key={feature} className="flex items-center gap-2 mb-1.5 opacity-38">
-                  <div className="w-[18px] h-[18px] rounded-full bg-[#F5F2EE] flex items-center justify-center flex-shrink-0">
-                    <X size={11} strokeWidth={2.5} className="text-[#7A6E63]" />
+                  <div className="w-[18px] h-[18px] rounded-full bg-bg flex items-center justify-center flex-shrink-0">
+                    <X size={11} strokeWidth={2.5} className="text-i2" />
                   </div>
-                  <span className="font-body text-[13.5px] text-[#7A6E63]">{feature}</span>
+                  <span className="font-body text-[13.5px] text-i2">{feature}</span>
                 </div>
               ))}
             </div>
@@ -214,7 +209,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
             <GrabBtn
               label={plan.price === 0 ? 'Current Plan' : `Choose ${plan.name}`}
               onClick={() => onSelectPlan(plan.id, billingPeriod)}
-              color={plan.featured ? '#12A898' : plan.id === 'premier' ? '#F0A500' : '#F5F2EE'}
+              color={plan.featured ? 'var(--color-a50)' : plan.id === 'premier' ? 'var(--color-g50)' : 'var(--color-bg)'}
               outline={plan.price === 0}
             />
           </motion.div>
@@ -222,14 +217,14 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
 
         {/* Payment methods */}
         <div className="text-center mt-2">
-          <div className="font-body text-[12px] text-[#7A6E63] mb-2.5">
+          <div className="font-body text-[12px] text-i2 mb-2.5">
             Accepted payments
           </div>
           <div className="flex justify-center gap-2">
             {['GCash', 'PayMaya', 'Visa/MC'].map((pm) => (
               <span
                 key={pm}
-                className="font-body font-semibold text-[12px] bg-[#F5F2EE] border border-[#E2DDD8] rounded-[10px] px-3 py-1.5 text-[#36291A]"
+                className="font-body font-semibold text-[12px] bg-wh border border-line rounded-xl px-3 py-1.5 text-i1"
               >
                 {pm}
               </span>

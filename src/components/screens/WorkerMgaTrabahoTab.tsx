@@ -265,7 +265,7 @@ function BookingDetailPanel({
                   {Array.from({ length: 5 }, (_, i) => (
                     <Star
                       key={i}
-                      className={`size-5 ${i < b.completionRating! ? 'fill-g50 text-g50' : 'fill-transparent text-i4'}`}
+                      className={`size-5 ${i < b.completionRating! ? 'fill-g50 text-g50' : 'fill-transparent text-i3'}`}
                     />
                   ))}
                 </div>
@@ -559,7 +559,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
   };
 
   return (
-    <div className="-mx-5 w-[calc(100%+2.5rem)] px-5 pb-10">
+    <div data-presence="operational" className="-mx-5 w-[calc(100%+2.5rem)] px-5 pb-10 font-body text-i0">
       <p className="mb-3 font-body text-[13px] leading-snug text-i2">
         <span className="font-semibold text-i0">My Jobs</span> — tap a card to open full details.
       </p>
@@ -598,7 +598,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                       setDetailKey(null);
                       setOfferingDetailId(o.id);
                     }}
-                    className="flex w-full min-h-[72px] items-stretch gap-3 rounded-[14px] border border-[#E2DDD8] bg-wh p-3.5 text-left shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-transform active:scale-[0.99] hover:border-d60/35 focus-visible:outline focus-visible:ring-2 focus-visible:ring-d60"
+                    className="flex w-full min-h-[72px] items-stretch gap-3 rounded-[14px] border border-line bg-wh p-3.5 text-left shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-transform active:scale-[0.99] hover:border-d60/35 focus-visible:outline focus-visible:ring-2 focus-visible:ring-d60"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="font-brand text-[15px] font-bold text-i0 leading-snug line-clamp-2">{o.title}</p>
@@ -655,7 +655,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                 key={c.id}
                 label={`${c.label} · ${c.count}`}
                 active={mainFilter === c.id}
-                color="#12A898"
+                color="var(--color-d60)"
                 onClick={() => {
                   setMainFilter(c.id);
                   setDetailKey(null);
@@ -680,7 +680,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                         setOfferingDetailId(null);
                         setDetailKey(k);
                       }}
-                      className="flex w-full min-h-[88px] items-stretch gap-3 rounded-[14px] border border-[#E2DDD8] bg-wh p-4 text-left shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-transform active:scale-[0.99] hover:border-d60/35 focus-visible:outline focus-visible:ring-2 focus-visible:ring-d60"
+                      className="flex w-full min-h-[88px] items-stretch gap-3 rounded-[14px] border border-line bg-wh p-4 text-left shadow-[0_2px_12px_rgba(0,0,0,0.06)] transition-transform active:scale-[0.99] hover:border-d60/35 focus-visible:outline focus-visible:ring-2 focus-visible:ring-d60"
                     >
                       <div className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-d60/12 text-d70">
                         <Briefcase className="size-5" aria-hidden />
@@ -733,7 +733,7 @@ export const WorkerMgaTrabahoTab: React.FC<WorkerMgaTrabahoTabProps> = ({
                         openJob();
                       }
                     }}
-                    className={`w-full rounded-[14px] border border-[#E2DDD8] bg-wh p-4 text-left shadow-[0_2px_12px_rgba(0,0,0,0.06)] ${
+                    className={`w-full rounded-[14px] border border-line bg-wh p-4 text-left shadow-[0_2px_12px_rgba(0,0,0,0.06)] ${
                       openJob ? 'cursor-pointer transition-transform active:scale-[0.99] hover:border-d60/35' : ''
                     }`}
                   >

@@ -14,6 +14,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { JobPosting } from '../../types/matching';
 import { Badge, Button, useErrorToast, useSuccessToast } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 import { ALL_SKILLS, getSkillSuggestions } from '../../constants/skillsCatalog';
 
 interface EditJobScreenProps {
@@ -174,12 +175,12 @@ const COMMON_SKILLS = [
 ];
 
 const steps = [
-  { id: 1, title: 'Job Title', icon: Briefcase, color: 'd60', emoji: '🎯' },
-  { id: 2, title: 'Skills', icon: Award, color: 'a50', emoji: '⚡' },
-  { id: 3, title: 'Location', icon: MapPin, color: 'g50', emoji: '📍' },
-  { id: 4, title: 'Budget', icon: DollarSign, color: 'pos', emoji: '💰' },
-  { id: 5, title: 'Details', icon: FileText, color: 'a50', emoji: '📝' },
-  { id: 6, title: 'Review', icon: Check, color: 'pos', emoji: '✨' },
+  { id: 1, title: 'Job Title', icon: Briefcase },
+  { id: 2, title: 'Skills', icon: Award },
+  { id: 3, title: 'Location', icon: MapPin },
+  { id: 4, title: 'Budget', icon: DollarSign },
+  { id: 5, title: 'Details', icon: FileText },
+  { id: 6, title: 'Review', icon: Check },
 ];
 
 export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSubmit }) => {
@@ -307,31 +308,21 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
   };
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col">
-      {/* Header with dynamic color theme */}
-      <div
-        className={`bg-gradient-to-r shadow-lg px-5 py-4 sticky top-0 z-10 ${
-          currentStepData.color === 'd60'
-            ? 'from-d60 to-d50'
-            : currentStepData.color === 'a50'
-              ? 'from-a50 to-a60'
-              : currentStepData.color === 'g50'
-                ? 'from-g50 to-g60'
-                : currentStepData.color === 'pos'
-                  ? 'from-pos to-pos/90'
-                  : 'from-i1 to-i0'
-        }`}
-      >
+    <div data-presence="focused" className="min-h-screen bg-wh flex flex-col font-body text-i0">
+      <div className="bg-d90 shadow-sm px-5 py-4 sticky top-0 z-10">
         <div className="flex items-center gap-3 mb-4">
           <button
+            type="button"
             onClick={handleBack}
-            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-wh/20 transition-colors"
+            className="min-w-11 min-h-11 flex items-center justify-center rounded-full hover:bg-wh/15 transition-colors focus:outline-none focus:ring-2 focus:ring-d30 focus:ring-offset-2 focus:ring-offset-d90"
+            aria-label="Back"
           >
             <ArrowLeft className="w-5 h-5 text-wh" />
           </button>
+          <LogoBadge size={28} variant="white" />
           <div className="flex-1">
             <h1 className="text-xl font-brand font-bold text-wh flex items-center gap-2">
-              {currentStepData.emoji} {currentStepData.title}
+              {currentStepData.title}
             </h1>
             <p className="text-sm text-wh/80">
               Step {currentStep} of {steps.length} • Update mo lang!
@@ -351,10 +342,10 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
               }}
               className={`h-2 rounded-full transition-all ${
                 step.id < currentStep
-                  ? 'bg-white w-8'
+                  ? 'bg-wh w-8'
                   : step.id === currentStep
-                    ? 'bg-white w-12'
-                    : 'bg-white/40 w-2'
+                    ? 'bg-wh w-12'
+                    : 'bg-wh/40 w-2'
               }`}
             />
           ))}
@@ -371,7 +362,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              className="space-y-4"
+              className="space-y-4 font-body"
             >
               <div className="text-center mb-6">
                 <div className="w-16 h-16 bg-a50/10 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -381,13 +372,13 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                 <p className="text-i2">Give your job a clear, descriptive title</p>
               </div>
 
-              <div className="bg-wh rounded-2xl p-5 shadow-sm">
+              <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line">
                 <input
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   placeholder="e.g., Fix Leaking Bathroom Sink"
-                  className="w-full text-lg font-medium px-0 py-2 border-0 border-b-2 border-i4 focus:border-a50 focus:outline-none bg-transparent placeholder:text-i3"
+                  className="w-full min-h-11 text-base font-medium px-0 py-2 border-0 border-b border-line focus:border-d60 focus:outline-none bg-transparent placeholder:text-i3"
                   autoFocus
                 />
                 <p className="text-xs text-i3 mt-2">
@@ -411,7 +402,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="bg-a50 rounded-2xl p-3 shadow-lg"
+                  className="bg-d60 rounded-[20px] p-3 shadow-sm"
                 >
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-xs font-semibold text-wh/80">
@@ -435,7 +426,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                       >
                         <button
                           onClick={() => removeSkill(skill)}
-                          className="px-2.5 py-1 bg-wh/20 hover:bg-wh/30 backdrop-blur-sm text-wh text-xs font-medium rounded-lg transition-all flex items-center gap-1"
+                          className="min-h-11 px-3 py-2 bg-wh/15 hover:bg-wh/25 text-wh text-xs font-medium rounded-xl transition-all flex items-center gap-1"
                         >
                           {skill}
                           <X className="w-3 h-3" />
@@ -480,7 +471,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                         addSkill(searchQuery);
                         setSearchQuery('');
                       }}
-                      className="w-full px-4 py-3 bg-a50 text-wh font-medium text-sm flex items-center justify-center gap-2 hover:from-a60 hover:to-a50 transition-all"
+                      className="w-full min-h-11 px-4 py-3 bg-d60 hover:bg-d70 text-wh font-medium text-sm flex items-center justify-center gap-2 transition-colors"
                     >
                       <Plus className="w-4 h-4" />
                       Add "{searchQuery}" as custom skill
@@ -514,7 +505,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                       key={skill}
                       whileTap={{ scale: 0.95 }}
                       onClick={() => addSkill(skill)}
-                      className="p-3.5 rounded-xl bg-wh text-i0 text-sm font-medium shadow-sm hover:shadow-lg active:bg-a50 active:text-wh transition-all text-left"
+                      className="min-h-11 p-3.5 rounded-xl bg-bg border border-line text-i0 text-sm font-medium shadow-sm hover:bg-d5 active:bg-d10 transition-colors text-left"
                     >
                       {skill}
                     </motion.button>
@@ -534,8 +525,8 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                         onClick={() => (isSelected ? removeSkill(skill) : addSkill(skill))}
                         className={`p-3 rounded-xl text-sm font-medium transition-all text-left ${
                           isSelected
-                            ? 'bg-a50 text-wh shadow-lg'
-                            : 'bg-wh text-i0 shadow-sm hover:shadow-md active:bg-a50/10'
+                            ? 'bg-d60 text-wh shadow-sm'
+                            : 'bg-bg border border-line text-i0 shadow-sm hover:bg-d5'
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -567,7 +558,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                 <p className="text-i2">Enter the work location address</p>
               </div>
 
-              <div className="bg-wh rounded-2xl p-5 shadow-sm">
+              <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line">
                 <div className="flex items-center gap-3 mb-3">
                   <MapPin className="w-5 h-5 text-a50 flex-shrink-0" />
                   <input
@@ -606,7 +597,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                 <p className="text-i2">Set your payment range</p>
               </div>
 
-              <div className="bg-wh rounded-2xl p-5 shadow-sm mb-4">
+              <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line mb-4">
                 <p className="text-sm font-semibold text-i2 mb-3">Payment Type</p>
                 <div className="grid grid-cols-3 gap-2">
                   {(['fixed', 'hourly', 'daily'] as const).map((type) => (
@@ -615,8 +606,8 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                       onClick={() => setFormData({ ...formData, budgetType: type })}
                       className={`py-3 rounded-xl font-medium text-sm transition-all ${
                         formData.budgetType === type
-                          ? 'bg-a50 text-wh shadow-md'
-                          : 'bg-i5 text-i2 hover:bg-i4'
+                          ? 'bg-d60 text-wh shadow-sm'
+                          : 'bg-wh text-i2 border border-line hover:bg-d5'
                       }`}
                     >
                       {type === 'fixed' && 'Fixed'}
@@ -628,7 +619,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
               </div>
 
               <div className="space-y-3">
-                <div className="bg-wh rounded-2xl p-5 shadow-sm">
+                <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line">
                   <label className="text-sm font-semibold text-i2 mb-2 block">Minimum</label>
                   <div className="flex items-center gap-2">
                     <span className="text-2xl font-bold text-i0">₱</span>
@@ -644,7 +635,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                   </div>
                 </div>
 
-                <div className="bg-wh rounded-2xl p-5 shadow-sm">
+                <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line">
                   <label className="text-sm font-semibold text-i2 mb-2 block">Maximum</label>
                   <div className="flex items-center gap-2">
                     <span className="text-2xl font-bold text-i0">₱</span>
@@ -673,15 +664,15 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
               className="space-y-4"
             >
               <div className="text-center mb-6">
-                <div className="w-16 h-16 bg-a50 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
-                  <FileText className="w-8 h-8 text-white" />
+                <div className="w-16 h-16 bg-d10 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <FileText className="w-8 h-8 text-d60" />
                 </div>
                 <h2 className="text-2xl font-brand font-bold text-i0 mb-2">Additional Details</h2>
                 <p className="text-i2">Optional information (can skip)</p>
               </div>
 
               <div className="space-y-3">
-                <div className="bg-wh rounded-2xl p-5 shadow-sm">
+                <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line">
                   <label className="text-sm font-semibold text-i2 mb-2 block">
                     Description <span className="text-i3">(Optional)</span>
                   </label>
@@ -697,7 +688,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                   </p>
                 </div>
 
-                <div className="bg-wh rounded-2xl p-5 shadow-sm">
+                <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line">
                   <label className="text-sm font-semibold text-i2 mb-2 block">
                     Start Date (Optional)
                   </label>
@@ -705,10 +696,10 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                   {/* Quick presets */}
                   <div className="grid grid-cols-2 gap-2 mb-3">
                     {[
-                      { label: '⚡ ASAP', days: 0 },
-                      { label: '📅 After 1 week', days: 7 },
-                      { label: '📆 In 2 weeks', days: 14 },
-                      { label: '🗓️ Next month', days: 30 },
+                      { label: 'ASAP', days: 0 },
+                      { label: 'After 1 week', days: 7 },
+                      { label: 'In 2 weeks', days: 14 },
+                      { label: 'Next month', days: 30 },
                     ].map((preset) => (
                       <button
                         key={preset.label}
@@ -718,7 +709,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                           date.setDate(date.getDate() + preset.days);
                           setFormData({ ...formData, startDate: date.toISOString().split('T')[0] });
                         }}
-                        className="px-3 py-2 rounded-xl bg-d5 text-d60 text-xs font-semibold hover:bg-d10 active:bg-d60 active:text-white transition-all"
+                        className="min-h-11 px-3 py-2 rounded-xl bg-d5 text-d60 text-xs font-semibold hover:bg-d10 active:bg-d60 active:text-wh transition-all"
                       >
                         {preset.label}
                       </button>
@@ -733,7 +724,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                   />
                 </div>
 
-                <div className="bg-wh rounded-2xl p-5 shadow-sm">
+                <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line">
                   <label className="text-sm font-semibold text-i2 mb-2 block">
                     Duration (Optional)
                   </label>
@@ -766,13 +757,13 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                 <p className="text-i2">Double-check everything looks good</p>
               </div>
 
-              <div className="bg-wh rounded-2xl p-5 shadow-sm space-y-4">
+              <div className="bg-bg rounded-[28px] p-5 shadow-sm border border-line space-y-4">
                 <div>
                   <p className="text-xs text-i2 uppercase tracking-wide mb-1">Job Title</p>
                   <p className="text-lg font-semibold text-i0">{formData.title}</p>
                 </div>
 
-                <div className="border-t border-i4 pt-4">
+                <div className="border-t border-line pt-4">
                   <p className="text-xs text-i2 uppercase tracking-wide mb-2">Skills Required</p>
                   <div className="flex flex-wrap gap-2">
                     {formData.skillsRequired.map((skill) => (
@@ -783,12 +774,12 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                   </div>
                 </div>
 
-                <div className="border-t border-i4 pt-4">
+                <div className="border-t border-line pt-4">
                   <p className="text-xs text-i2 uppercase tracking-wide mb-1">Location</p>
                   <p className="text-i0">{formData.location.address}</p>
                 </div>
 
-                <div className="border-t border-i4 pt-4">
+                <div className="border-t border-line pt-4">
                   <p className="text-xs text-i2 uppercase tracking-wide mb-1">Budget</p>
                   <p className="text-lg font-bold text-a50">
                     ₱{formData.budgetMin.toLocaleString()} - ₱{formData.budgetMax.toLocaleString()}
@@ -797,14 +788,14 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
                 </div>
 
                 {formData.description && (
-                  <div className="border-t border-i4 pt-4">
+                  <div className="border-t border-line pt-4">
                     <p className="text-xs text-i2 uppercase tracking-wide mb-1">Description</p>
                     <p className="text-i0 text-sm">{formData.description}</p>
                   </div>
                 )}
 
                 {(formData.startDate || formData.duration) && (
-                  <div className="border-t border-i4 pt-4 space-y-2">
+                  <div className="border-t border-line pt-4 space-y-2">
                     {formData.startDate && (
                       <div>
                         <p className="text-xs text-i2 uppercase tracking-wide mb-1">Start Date</p>
@@ -828,7 +819,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
       </div>
 
       {/* Bottom Navigation */}
-      <div className="bg-wh border-t border-i4 px-5 py-4 sticky bottom-0 flex gap-3">
+      <div className="bg-wh border-t border-line px-5 py-4 sticky bottom-0 flex gap-3">
         {currentStep > 1 && (
           <Button onClick={handleBack} variant="secondary" className="flex-1" size="lg">
             Back
@@ -837,7 +828,7 @@ export const EditJobScreen: React.FC<EditJobScreenProps> = ({ job, onBack, onSub
         <Button
           onClick={handleNext}
           disabled={!canProceed()}
-          className="flex-1 bg-a50 hover:from-a60 hover:to-a50 text-wh disabled:opacity-50"
+          className="flex-1 bg-a50 hover:bg-a60 text-wh shadow-apoy disabled:opacity-50"
           size="lg"
         >
           {currentStep === 6 ? 'Save Changes' : 'Next'}

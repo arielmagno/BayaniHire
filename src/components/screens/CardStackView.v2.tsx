@@ -339,7 +339,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
     return (
       <>
         {/* Filter bar still visible as overlay */}
-        <div className="relative flex-1 bg-d90">
+        <div data-presence="immersive" className="relative flex-1 bg-d90 font-body">
           <SwipeFilterBar
             onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
             profileCount={0}
@@ -364,7 +364,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
     const nextLockedId = nearestOrderedIds[FREE_NEARBY_PROFILE_LIMIT];
     const nextLockedPhoto = nextLockedId ? profiles[nextLockedId]?.photoURL : undefined;
     return (
-      <div className="relative flex-1 overflow-hidden bg-d90">
+      <div data-presence="immersive" className="relative flex-1 overflow-hidden bg-d90 font-body">
         {/* Blurred teaser of the next locked profile behind the paywall */}
         {nextLockedPhoto && (
           <>
@@ -407,7 +407,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   if (!isLoadingStack && visibleProfiles.length === 0) {
     return (
       <>
-        <div className="relative flex-1 bg-d90">
+        <div data-presence="immersive" className="relative flex-1 bg-d90 font-body">
           <SwipeFilterBar
             onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
             profileCount={0}
@@ -424,7 +424,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
 
   // ── Main swipe deck ──────────────────────────────────────────────────────
   return (
-    <div className="relative flex-1 min-h-0 overflow-hidden bg-d90">
+    <div data-presence="immersive" className="relative min-h-0 flex-1 overflow-hidden bg-d90 font-body">
       {/* ── Card Stack — fills entire area ── */}
       <div className="absolute inset-0">
         <AnimatePresence>

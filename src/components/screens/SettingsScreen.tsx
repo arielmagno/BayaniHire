@@ -22,6 +22,7 @@ import { useTranslation } from '../../context/TranslationContext';
 import { LANGUAGE_OPTIONS } from '../../locales/translations';
 import { useSettingsStore } from '../../store';
 import { useSuccessToast, useInfoToast, useErrorToast } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 import { ReferralProgramSection } from './ReferralProgramSection';
 
 type SettingsView =
@@ -310,7 +311,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             aria-checked={notificationsEnabled}
             onClick={() => setNotificationsEnabled(!notificationsEnabled)}
             className={`relative w-14 h-8 rounded-full transition-colors ${
-              notificationsEnabled ? 'bg-d60' : 'bg-i4'
+              notificationsEnabled ? 'bg-d60' : 'bg-i3'
             }`}
             aria-label={t('settings.enableNotifications')}
           >
@@ -336,7 +337,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             aria-checked={soundEnabled}
             onClick={() => setSoundEnabled(!soundEnabled)}
             className={`relative w-14 h-8 rounded-full transition-colors ${
-              soundEnabled ? 'bg-d60' : 'bg-i4'
+              soundEnabled ? 'bg-d60' : 'bg-i3'
             }`}
             aria-label={t('settings.notificationSound')}
           >
@@ -564,7 +565,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-bg overflow-y-auto pb-24">
+    <div data-presence="operational" className="min-h-screen bg-bg overflow-y-auto pb-24 font-body text-i0">
       <div className="sticky top-0 z-10 bg-wh border-b border-line">
         <div className="px-4 py-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -572,18 +573,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveView('home')}
-                className="p-2 hover:bg-d5 rounded-full transition-colors"
+                className="min-h-11 min-w-11 flex items-center justify-center hover:bg-d5 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
                 aria-label={t('settings.back')}
               >
                 <ArrowLeft className="w-5 h-5 text-i1" />
               </button>
             )}
+            <LogoBadge size={28} />
             <h1 className="text-xl font-brand font-bold text-i0 truncate">{viewTitle}</h1>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 hover:bg-d5 rounded-full transition-colors"
+            className="min-h-11 min-w-11 flex items-center justify-center hover:bg-d5 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
             aria-label={t('settings.close')}
           >
             <X className="w-6 h-6 text-i1" />

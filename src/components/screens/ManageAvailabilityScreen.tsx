@@ -81,11 +81,13 @@ export const ManageAvailabilityScreen: React.FC<ManageAvailabilityScreenProps> =
   };
 
   return (
-    <AvailabilityCalendarView
-      availability={availability}
-      isEditable={true}
-      onChange={handleChange}
-      onBack={onBack}
-    />
+    <div data-presence="operational" className="min-h-screen bg-bg font-body text-i0">
+      <AvailabilityCalendarView
+        availability={availability}
+        isEditable={true}
+        onChange={handleChange}
+        onBack={onBack}
+      />
+    </div>
   );
 };

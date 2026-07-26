@@ -30,7 +30,7 @@ export function BrandScreenHeader({
   return (
     <div
       className={cn(
-        'flex items-center gap-3 px-4 pt-safe pb-3.5',
+        'flex items-center gap-3 px-4 pt-safe pb-3.5 font-body',
         dark ? 'bg-d90' : 'bg-wh border-b border-line',
         className,
       )}
@@ -41,9 +41,9 @@ export function BrandScreenHeader({
           onClick={onBack}
           aria-label="Bumalik"
           className={cn(
-            'w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center transition-colors',
+            'w-11 h-11 rounded-full flex-shrink-0 flex items-center justify-center transition-colors',
             dark
-              ? 'bg-white/15 border border-white/20 text-wh'
+              ? 'bg-wh/15 border border-wh/20 text-wh'
               : 'bg-wh border border-line text-i0 hover:bg-d5',
           )}
         >
@@ -62,7 +62,7 @@ export function BrandScreenHeader({
           <p
             className={cn(
               'font-body text-xs font-medium mt-0.5 truncate',
-              dark ? 'text-white/65' : 'text-i2',
+              dark ? 'text-wh/65' : 'text-i2',
             )}
           >
             {subtitle}
@@ -77,15 +77,15 @@ export function BrandScreenHeader({
             onClick={openDrawer}
             aria-label="Open notifications"
             className={cn(
-              'relative w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-95 border cursor-pointer',
+              'relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-150 active:scale-[0.97] border cursor-pointer focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
               dark
-                ? 'bg-white/15 border-white/20 text-wh hover:bg-white/25'
+                ? 'bg-wh/15 border-wh/20 text-wh hover:bg-wh/25'
                 : 'bg-wh border-line text-i0 hover:bg-d5'
             )}
           >
             <Bell size={18} strokeWidth={2} />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-neg px-1 text-xs font-bold text-white ring-2 ring-white animate-bounce-short">
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-neg px-1 text-xs font-bold text-wh ring-2 ring-wh animate-bounce-short">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}

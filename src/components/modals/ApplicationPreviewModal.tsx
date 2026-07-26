@@ -95,23 +95,24 @@ export const ApplicationPreviewModal: FC<ApplicationPreviewModalProps> = ({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-        {/* Backdrop */}
+      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center font-body">
+        {/* Backdrop — dark scrim */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+          className="absolute inset-0 bg-d90/80"
         />
 
         {/* Modal */}
         <motion.div
+          data-presence="focused"
           initial={{ y: '100%', opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: '100%', opacity: 0 }}
           transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-          className="relative w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] overflow-hidden flex flex-col"
+          className="relative w-full max-w-lg bg-wh rounded-t-[28px] sm:rounded-[20px] shadow-toast max-h-[90vh] overflow-hidden flex flex-col"
         >
           {/* Header */}
           <div className="flex-shrink-0 px-6 py-4 border-b border-line">
@@ -119,7 +120,8 @@ export const ApplicationPreviewModal: FC<ApplicationPreviewModalProps> = ({
               <h3 className="font-brand font-bold text-lg text-i0">Application Details</h3>
               <button
                 onClick={onClose}
-                className="w-8 h-8 rounded-full bg-i4 hover:bg-i3 transition-colors flex items-center justify-center"
+                className="min-w-11 min-h-11 rounded-full bg-bg hover:bg-d5 transition-colors duration-150 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
+                aria-label="Close application details"
               >
                 <X size={18} className="text-i1" />
               </button>
@@ -242,7 +244,7 @@ export const ApplicationPreviewModal: FC<ApplicationPreviewModalProps> = ({
           <div className="flex-shrink-0 px-6 py-4 border-t border-line">
             <button
               onClick={onClose}
-              className="w-full bg-d60 hover:bg-d60/90 text-white font-brand font-bold py-3 rounded-xl transition-colors"
+              className="w-full min-h-11 bg-d60 hover:bg-d70 text-wh font-brand font-bold py-3 rounded-xl transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
             >
               Close
             </button>

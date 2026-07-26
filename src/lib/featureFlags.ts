@@ -166,7 +166,7 @@ export function getDailyLikeLimit(userTier: 'free' | 'pro' | 'premier'): number 
  * First 1000 users get special benefits forever
  */
 export const EARLY_ACCESS_PERKS = {
-  title: '🎉 Early Access Member',
+  title: 'Early Access Member',
   benefits: [
     'Unlimited likes forever',
     'See who liked you',

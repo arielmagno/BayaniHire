@@ -37,16 +37,16 @@ export const PostMatchActionBar: FC<PostMatchActionBarProps> = ({
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 20, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-        className="border-t border-gray-200 bg-white px-4 py-3"
+        className="relative border-t border-line bg-wh px-4 py-3 font-body"
       >
         {/* Dismiss button */}
         <button
           onClick={() => setIsDismissed(true)}
-          className="absolute top-2 right-2 w-6 h-6 rounded-full bg-gray-100 hover:bg-gray-200
-                     flex items-center justify-center transition-colors"
+          className="absolute top-1 right-1 min-h-11 min-w-11 rounded-full bg-bg hover:bg-d5
+                     flex items-center justify-center transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
           aria-label="Dismiss"
         >
-          <X size={14} className="text-gray-600" />
+          <X size={16} className="text-i2" />
         </button>
 
         <div className="flex items-center gap-3 mb-2">
@@ -54,10 +54,10 @@ export const PostMatchActionBar: FC<PostMatchActionBarProps> = ({
             <Briefcase size={16} className="text-d60" />
           </div>
           <div className="flex-1">
-            <p className="font-brand font-bold text-gray-900 text-[14px] leading-tight">
+            <p className="font-brand font-bold text-i0 text-[14px] leading-tight">
               Quick Actions
             </p>
-            <p className="font-body text-gray-500 text-[12px]">Start working together</p>
+            <p className="font-body text-i2 text-[12px]">Start working together</p>
           </div>
         </div>
 
@@ -67,15 +67,16 @@ export const PostMatchActionBar: FC<PostMatchActionBarProps> = ({
               <button
                 onClick={onInviteJobPost}
                 className={cn(
-                  'flex-1 bg-d60 text-white font-brand font-bold text-[14px]',
-                  'py-2.5 rounded-xl hover:bg-d60/90 transition-colors',
+                  'flex-1 min-h-11 bg-a50 border-2 border-a50 text-wh font-brand font-bold text-[14px]',
+                  'py-2.5 rounded-xl hover:bg-a60 hover:border-a60 transition-colors duration-150 active:scale-[0.97]',
                   'flex items-center justify-center gap-2',
+                  'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
                 )}
               >
                 <Briefcase size={16} />
                 Invite to Job Post
                 {jobPostCount > 0 && (
-                  <span className="bg-white/20 text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">
+                  <span className="bg-wh/20 text-wh text-[11px] font-bold px-1.5 py-0.5 rounded-full">
                     {jobPostCount}
                   </span>
                 )}
@@ -83,9 +84,10 @@ export const PostMatchActionBar: FC<PostMatchActionBarProps> = ({
               <button
                 onClick={onBookNow}
                 className={cn(
-                  'flex-1 bg-white border-2 border-d60 text-d60 font-brand font-bold text-[14px]',
-                  'py-2.5 rounded-xl hover:bg-d60/5 transition-colors',
+                  'flex-1 min-h-11 bg-wh border-2 border-d60 text-d60 font-brand font-bold text-[14px]',
+                  'py-2.5 rounded-xl hover:bg-d5 transition-colors duration-150 active:scale-[0.97]',
                   'flex items-center justify-center gap-2',
+                  'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
                 )}
               >
                 <Calendar size={16} />
@@ -96,9 +98,10 @@ export const PostMatchActionBar: FC<PostMatchActionBarProps> = ({
             <button
               onClick={onBookNow}
               className={cn(
-                'w-full bg-d60 text-white font-brand font-bold text-[14px]',
-                'py-2.5 rounded-xl hover:bg-d60/90 transition-colors',
+                'w-full min-h-11 bg-a50 border-2 border-a50 text-wh font-brand font-bold text-[14px]',
+                'py-2.5 rounded-xl hover:bg-a60 hover:border-a60 transition-colors duration-150 active:scale-[0.97]',
                 'flex items-center justify-center gap-2',
+                'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
               )}
             >
               <Calendar size={16} />

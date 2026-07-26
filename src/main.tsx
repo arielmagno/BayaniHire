@@ -46,8 +46,13 @@ async function setupNativeChrome(): Promise<void> {
   try {
     const { StatusBar, Style } = await import('@capacitor/status-bar');
     await StatusBar.setOverlaysWebView({ overlay: false });
-    await StatusBar.setBackgroundColor({ color: '#08574D' });
-    await StatusBar.setStyle({ style: Style.Dark });
+    const statusBarColor = getComputedStyle(document.documentElement)
+      .getPropertyValue('--color-d90')
+      .trim();
+    if (statusBarColor) {
+      await StatusBar.setBackgroundColor({ color: statusBarColor });
+    }
+    await StatusBar.setStyle({ style: Style.Light });
     await StatusBar.show();
   } catch {
     // Plugin may be unavailable in some web previews — CSS fallback still applies.
@@ -73,32 +78,22 @@ function resetNativeBootPath(): void {
 
 const crashFallback = (
   <div
-    style={{
-      minHeight: '100vh',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 12,
-      padding: 24,
-      textAlign: 'center',
-      fontFamily: 'system-ui, sans-serif',
-    }}
+    data-presence="trust"
+    className="min-h-dvh flex flex-col items-center justify-center gap-3 p-6 text-center font-body bg-d5"
   >
-    <h1 style={{ fontSize: 20, fontWeight: 700 }}>May nangyaring problema</h1>
-    <p style={{ color: '#666' }}>Something went wrong. Please reload the app.</p>
+    <img
+      src="/brand/hirehero-mark.svg"
+      width="48"
+      height="48"
+      alt="HireHero"
+      className="mb-2"
+    />
+    <h1 className="font-brand text-xl font-bold text-i0">May nangyaring problema</h1>
+    <p className="text-i2">Something went wrong. Please reload the app.</p>
     <button
       type="button"
       onClick={() => window.location.reload()}
-      style={{
-        padding: '12px 24px',
-        borderRadius: 12,
-        border: 'none',
-        background: '#12A898',
-        color: '#fff',
-        fontWeight: 700,
-        cursor: 'pointer',
-      }}
+      className="min-h-12 rounded-xl border-2 border-a50 bg-a50 px-6 font-semibold text-wh shadow-sm transition-colors hover:border-a60 hover:bg-a60 active:scale-[0.98]"
     >
       Reload / I-reload
     </button>

@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowLeft,
   Briefcase,
   Calendar,
   Check,
@@ -13,6 +12,7 @@ import React, { useState } from 'react';
 import { formatPHP, formatRelativeTime } from '../../lib/utils';
 import { JobInvitation } from '../../types/matching';
 import { Badge, Button } from '../ui';
+import { BrandScreenHeader } from '../ui/BrandScreenHeader';
 
 interface JobInvitationsProps {
   invitations: JobInvitation[];
@@ -56,29 +56,20 @@ export const JobInvitations: React.FC<JobInvitationsProps> = ({
   // Use utility function for consistent time formatting
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] pb-32">
+    <div data-presence="operational" className="min-h-screen bg-bg pb-32 font-body">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-wh border-b border-i4">
-        <div className="px-5 py-4">
-          <div className="flex items-center gap-3 mb-4">
-            <button
-              onClick={onBack}
-              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-i5 transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5 text-i1" />
-            </button>
-            <div>
-              <h1 className="text-xl font-brand font-bold text-i0">Job Invitations</h1>
-              {pendingCount > 0 && (
-                <p className="text-sm text-i2">
-                  {pendingCount} pending invitation{pendingCount > 1 ? 's' : ''}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Filter Tabs - Grab Style */}
-          <div className="flex gap-2 overflow-x-auto pb-1 bg-i5 rounded-2xl p-1">
+      <div className="sticky top-0 z-10 bg-wh border-b border-line">
+        <BrandScreenHeader
+          onBack={onBack}
+          subtitle={
+            pendingCount > 0
+              ? `${pendingCount} pending invitation${pendingCount > 1 ? 's' : ''}`
+              : 'Job Invitations'
+          }
+        />
+        <div className="px-5 pb-4">
+          {/* Filter Tabs */}
+          <div className="flex gap-2 overflow-x-auto pb-1 bg-bg rounded-2xl p-1">
             {[
               { label: 'All', value: 'all' as const },
               { label: 'Pending', value: 'pending' as const, count: pendingCount },
@@ -88,7 +79,7 @@ export const JobInvitations: React.FC<JobInvitationsProps> = ({
               <button
                 key={tab.value}
                 onClick={() => setFilter(tab.value)}
-                className={`flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
+                className={`flex-1 min-h-11 px-4 py-2.5 rounded-xl text-sm font-semibold font-body whitespace-nowrap transition-all ${
                   filter === tab.value ? 'bg-d60 text-wh shadow-sm' : 'text-i2 hover:bg-wh/50'
                 }`}
               >
@@ -119,15 +110,15 @@ export const JobInvitations: React.FC<JobInvitationsProps> = ({
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: -20 }}
-                  className={`rounded-2xl p-5 shadow-md hover:shadow-lg transition-shadow border ${
+                  className={`rounded-[28px] p-5 shadow-sm transition-shadow border ${
                     highlightInvitationId === invitation.id
                       ? 'bg-a10/40 border-a50/35'
-                      : 'bg-wh border-transparent'
+                      : 'bg-wh border-line'
                   }`}
                 >
                   {/* Header */}
                   <div className="flex items-start gap-3 mb-4">
-                    <div className="w-12 h-12 rounded-full bg-i5 overflow-hidden flex-shrink-0">
+                    <div className="w-12 h-12 rounded-full bg-bg overflow-hidden flex-shrink-0">
                       {invitation.hirerPhoto ? (
                         <img
                           src={invitation.hirerPhoto}
@@ -135,15 +126,15 @@ export const JobInvitations: React.FC<JobInvitationsProps> = ({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-i2 font-semibold">
+                        <div className="w-full h-full flex items-center justify-center text-i2 font-semibold font-brand">
                           {invitation.hirerName.charAt(0)}
                         </div>
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-i0 mb-1">{invitation.hirerName}</h3>
-                      <p className="text-sm text-i2 mb-2">invited you to a job</p>
-                      <p className="text-xs text-i3">{formatRelativeTime(invitation.invitedAt)}</p>
+                      <h3 className="font-brand font-semibold text-i0 mb-1">{invitation.hirerName}</h3>
+                      <p className="text-sm text-i2 mb-2 font-body">invited you to a job</p>
+                      <p className="text-xs text-i3 font-body">{formatRelativeTime(invitation.invitedAt)}</p>
                     </div>
                     {getStatusBadge(invitation.status)}
                   </div>
@@ -227,7 +218,7 @@ export const JobInvitations: React.FC<JobInvitationsProps> = ({
                       </Button>
                       <Button
                         size="sm"
-                        className="flex-1 h-12 bg-d60 hover:bg-d70 text-wh shadow-md"
+                        className="flex-1 h-12"
                         onClick={() => onAccept(invitation.id)}
                       >
                         <Check className="w-4 h-4 mr-1" />

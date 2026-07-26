@@ -19,6 +19,7 @@ import React, { useState } from 'react';
 import { formatPHP } from '../../lib/utils';
 import { JobApplication, JobPosting } from '../../types/matching';
 import { Badge, Button } from '../ui';
+import { LogoBadge } from '../ui/Logo';
 
 interface JobDetailScreenProps {
   job: JobPosting;
@@ -130,7 +131,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
               : 'all';
 
   return (
-    <div className="min-h-screen bg-bg pb-32">
+    <div data-presence="focused" className="min-h-screen bg-bg pb-32 font-body">
       {/* Hero Header - Clean & Bold */}
       <motion.div
         initial={{ opacity: 0 }}
@@ -139,14 +140,18 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
       >
         {/* Navigation Bar */}
         <div className="flex items-center justify-between mb-6">
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={onBack}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-white/20 backdrop-blur-md hover:bg-white/30 border border-white/30 transition-all shadow-lg"
-          >
-            <ArrowLeft className="w-5 h-5 text-white" />
-          </motion.button>
+          <div className="flex items-center gap-2.5">
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={onBack}
+              aria-label="Back"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-d30 bg-d80 text-wh shadow-sm transition-all hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+            >
+              <ArrowLeft className="w-5 h-5 text-wh" />
+            </motion.button>
+            <LogoBadge size={28} variant="white" />
+          </div>
 
           <div className="flex items-center gap-3">
             {job.status === 'active' && (
@@ -155,19 +160,19 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={onEdit}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-white/20 backdrop-blur-md hover:bg-white/30 border border-white/30 transition-all shadow-lg"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-d30 bg-d80 text-wh shadow-sm transition-all hover:bg-d60"
                   title="Edit Job"
                 >
-                  <Edit2 className="w-5 h-5 text-white" />
+                  <Edit2 className="w-5 h-5 text-wh" />
                 </motion.button>
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={() => setShowActions(!showActions)}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-white/20 backdrop-blur-md hover:bg-white/30 border border-white/30 transition-all shadow-lg"
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-d30 bg-d80 text-wh shadow-sm transition-all hover:bg-d60"
                   title="More actions"
                 >
-                  <MoreVertical className="w-5 h-5 text-white" />
+                  <MoreVertical className="w-5 h-5 text-wh" />
                 </motion.button>
               </>
             )}
@@ -179,7 +184,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="relative z-10 text-white"
+          className="relative z-10 text-wh"
         >
           <div className="flex items-center gap-2 mb-3">
             <span className="text-sm font-bold tracking-widest uppercase opacity-80">Job Posting</span>
@@ -189,7 +194,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
           <h1 className="text-3xl font-brand font-extrabold tracking-tight leading-tight mb-3 drop-shadow-md">
             {job.title}
           </h1>
-          <div className="flex items-center gap-3 text-sm text-white/85 font-medium">
+          <div className="flex items-center gap-3 text-sm font-medium text-wh/85">
             <div className="flex items-center gap-1.5">
               <Calendar className="w-4 h-4" />
               <span>Posted {formatDate(job.postedAt)}</span>
@@ -197,9 +202,6 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
           </div>
         </motion.div>
 
-        {/* Decorative blur elements */}
-        <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
       </motion.div>
 
       {/* Content Container */}
@@ -217,23 +219,23 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
               value: job.viewsCount || 0,
               icon: <Eye className="w-5 h-5" />,
               color: 'text-d60',
-              bg: 'bg-white',
-              border: 'border-d20/50',
+              bg: 'bg-wh',
+              border: 'border-d10',
             },
             {
               label: 'Applied',
               value: applications.length,
               icon: <Users className="w-5 h-5" />,
-              color: 'text-a50',
-              bg: 'bg-white',
-              border: 'border-a20/50',
+              color: 'text-d60',
+              bg: 'bg-wh',
+              border: 'border-d10',
             },
             {
               label: 'Accepted',
               value: acceptedCount,
               icon: <CheckCircle className="w-5 h-5" />,
               color: 'text-pos',
-              bg: 'bg-white',
+              bg: 'bg-wh',
               border: 'border-pos/40',
             },
           ].map((stat, idx) => (
@@ -243,7 +245,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.2 + idx * 0.05 }}
               whileHover={{ scale: 1.03 }}
-              className={`rounded-2xl p-4 flex flex-col items-center text-center shadow-xl border ${stat.bg} ${stat.border}`}
+              className={`flex flex-col items-center rounded-[28px] border p-4 text-center premium-shadow ${stat.bg} ${stat.border}`}
             >
               <div className={`mb-2 ${stat.color}`}>{stat.icon}</div>
               <p className="text-2xl font-brand font-extrabold text-i0 leading-none mb-1">
@@ -263,7 +265,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
               exit={{ opacity: 0, height: 0, y: -10 }}
               className="overflow-hidden"
             >
-              <div className="bg-white rounded-2xl p-4 shadow-xl border border-line/40 space-y-2">
+              <div className="space-y-2 rounded-[20px] border border-line bg-wh p-4 shadow-toast">
                 <motion.button
                   whileHover={{ scale: 1.02, x: 4 }}
                   whileTap={{ scale: 0.98 }}
@@ -277,7 +279,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                   whileHover={{ scale: 1.02, x: 4 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={onCancel}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-i5 border border-transparent hover:border-line/40 transition-all text-left min-h-[44px]"
+                  className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-transparent px-4 py-3 text-left transition-all hover:border-line hover:bg-bg"
                 >
                   <X className="w-5 h-5 text-i3" />
                   <span className="font-body text-sm font-bold text-i0">Cancel Job</span>
@@ -301,21 +303,21 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.25 }}
-          className="bg-white rounded-3xl p-6 shadow-xl border border-line/40 space-y-6"
+          className="space-y-6 rounded-[28px] border border-line bg-wh p-6 shadow-card"
         >
           {/* Budget & Duration - Primary Info */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Budget */}
             <motion.div
               whileHover={{ scale: 1.02 }}
-              className="flex items-center gap-4 p-4 bg-d5 border border-d20/50 rounded-2xl"
+              className="flex items-center gap-4 rounded-[28px] border border-g30 bg-g10 p-4"
             >
-              <div className="w-12 h-12 rounded-xl bg-d70 flex items-center justify-center text-white shrink-0 shadow-md">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-g50 text-wh shadow-md">
                 <span className="font-brand font-extrabold text-xl">₱</span>
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-wide text-i3 mb-1">Budget</p>
-                <p className="text-lg font-brand font-extrabold text-i0 leading-none">
+                <p className="font-brand text-lg font-extrabold leading-none text-g60">
                   {formatPHP(job.budget.min)} - {formatPHP(job.budget.max)}
                 </p>
                 <p className="text-sm text-i2 font-medium mt-0.5">per {job.budget.type}</p>
@@ -325,9 +327,9 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
             {/* Location */}
             <motion.div
               whileHover={{ scale: 1.02 }}
-              className="flex items-center gap-4 p-4 bg-a10 border border-a20/40 rounded-2xl"
+              className="flex items-center gap-4 rounded-[28px] border border-d10 bg-d5 p-4"
             >
-              <div className="w-12 h-12 rounded-xl bg-a50 flex items-center justify-center text-white shrink-0 shadow-md">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-d60 text-wh shadow-md">
                 <MapPin className="w-6 h-6" />
               </div>
               <div className="min-w-0">
@@ -343,9 +345,9 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
           {(job.duration || job.startDate) && (
             <motion.div
               whileHover={{ scale: 1.01 }}
-              className="flex items-center gap-4 p-4 bg-bg border border-line/40 rounded-2xl"
+              className="flex items-center gap-4 p-4 bg-bg border border-line/40 rounded-[28px]"
             >
-              <div className="w-12 h-12 rounded-xl bg-i2 flex items-center justify-center text-white shrink-0 shadow-md">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-i2 text-wh shadow-md">
                 <Clock className="w-6 h-6" />
               </div>
               <div>
@@ -381,7 +383,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.3 + idx * 0.03 }}
                   whileHover={{ scale: 1.05 }}
-                  className="inline-flex items-center px-4 py-2.5 rounded-full text-sm font-bold bg-d5 border border-d20/50 text-d60 shadow-sm min-h-[36px]"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-d10 bg-d5 px-4 py-2.5 text-sm font-bold text-d60 shadow-sm"
                 >
                   {skill}
                 </motion.span>
@@ -433,11 +435,11 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="bg-white rounded-3xl p-5 shadow-xl border border-line/40"
+          className="rounded-[28px] border border-line bg-wh p-5 shadow-card"
         >
           {/* Section Header */}
           <div className="flex items-center gap-4 mb-5">
-            <div className="w-14 h-14 bg-d70 rounded-2xl flex items-center justify-center text-white shadow-md">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-d70 text-wh shadow-md">
               <Users className="w-7 h-7" />
             </div>
             <div>
@@ -474,15 +476,15 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                 onClick={() => setFilterStatus(filter.value)}
                 className={`relative flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 font-body font-bold text-sm transition-all duration-200 min-h-[44px] ${
                   filterStatus === filter.value
-                    ? 'bg-d60 text-white shadow-md'
-                    : 'bg-i5 border border-line/50 text-i2 hover:text-i1 hover:border-line'
+                    ? 'bg-d60 text-wh shadow-md'
+                    : 'bg-bg border border-line text-i2 hover:text-i1'
                 }`}
               >
                 <span>{filter.label}</span>
                 {filter.count !== undefined && filter.count > 0 && (
                   <span
                     className={`px-2 py-0.5 rounded-full text-xs font-extrabold transition-colors ${
-                      filterStatus === filter.value ? 'bg-white text-d60' : 'bg-d10 text-d60'
+                      filterStatus === filter.value ? 'bg-wh text-d60' : 'bg-d10 text-d60'
                     }`}
                   >
                     {filter.count}
@@ -499,7 +501,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
               animate={{ opacity: 1 }}
               className="text-center py-12"
             >
-              <div className="w-16 h-16 rounded-2xl bg-i5 flex items-center justify-center mx-auto mb-4">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-bg">
                 <Users className="w-8 h-8 text-i3/60" />
               </div>
               <p className="text-sm font-bold text-i3">
@@ -514,8 +516,8 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.4 + idx * 0.05 }}
-                  whileHover={{ scale: 1.01, boxShadow: '0 10px 30px rgba(0,0,0,0.08)' }}
-                  className="p-5 bg-bg hover:from-i5/60 hover:to-i5/40 border border-line/40 rounded-2xl transition-all"
+                  whileHover={{ scale: 1.01 }}
+                  className="rounded-[28px] border border-line bg-bg p-5 transition-all hover:bg-d5/40"
                 >
                   {/* Applicant Header */}
                   <div className="flex items-start gap-4 mb-4">
@@ -523,7 +525,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.95 }}
                       onClick={() => onViewApplicantProfile(application.freelancerId)}
-                      className="w-14 h-14 rounded-full bg-white overflow-hidden flex-shrink-0 border-2 border-line/50 shadow-md transition-transform"
+                      className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-full border border-line bg-wh shadow-md transition-transform"
                     >
                       {application.freelancerPhoto ? (
                         <img
@@ -532,7 +534,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-d70 text-white font-brand font-bold text-xl">
+                        <div className="flex h-full w-full items-center justify-center bg-d70 font-brand text-xl font-bold text-wh">
                           {application.freelancerName.charAt(0)}
                         </div>
                       )}
@@ -562,7 +564,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                     <motion.div
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
-                      className="mb-4 p-4 bg-white border border-line/40 rounded-xl"
+                      className="mb-4 rounded-xl border border-line bg-wh p-4"
                     >
                       <p className="text-sm font-body font-medium text-i1 italic leading-relaxed">
                         "{application.coverLetter}"
@@ -576,7 +578,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                       {application.proposedRate && (
                         <div>
                           <p className="text-xs font-semibold text-i3 mb-1">Proposed rate</p>
-                          <p className="font-brand font-extrabold text-d60 text-lg">
+                          <p className="font-brand text-lg font-extrabold text-g60">
                             {formatPHP(application.proposedRate)}
                           </p>
                         </div>
@@ -592,7 +594,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                             <motion.button
                               whileHover={{ scale: 1.05 }}
                               whileTap={{ scale: 0.95 }}
-                              className="flex items-center gap-2 px-4 py-3 text-sm font-bold border-2 border-line/50 hover:bg-i5 text-i1 rounded-xl transition-all min-h-[44px]"
+                              className="flex min-h-[44px] items-center gap-2 rounded-xl border border-line px-4 py-3 text-sm font-bold text-i1 transition-all hover:bg-bg"
                               onClick={() => onRejectApplicant(application.id)}
                             >
                               <X className="w-4 h-4" />
@@ -601,7 +603,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                             <motion.button
                               whileHover={{ scale: 1.05 }}
                               whileTap={{ scale: 0.95 }}
-                              className="flex items-center gap-2 px-4 py-3 text-sm font-bold border-2 border-d20 hover:bg-d5 text-d60 rounded-xl transition-all min-h-[44px]"
+                              className="flex min-h-[44px] items-center gap-2 rounded-xl border border-d30 px-4 py-3 text-sm font-bold text-d60 transition-all hover:bg-d5"
                               onClick={() => onMessageApplicant(application.freelancerId)}
                             >
                               <MessageSquare className="w-4 h-4" />
@@ -610,7 +612,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                             <motion.button
                               whileHover={{ scale: 1.05 }}
                               whileTap={{ scale: 0.95 }}
-                              className="flex items-center gap-2 px-4 py-3 text-sm font-bold bg-d60 hover:bg-d70 text-white rounded-xl shadow-md transition-all min-h-[44px]"
+                              className="flex min-h-[44px] items-center gap-2 rounded-xl bg-pos px-4 py-3 text-sm font-bold text-wh shadow-md transition-all hover:bg-pos-light"
                               onClick={() => onAcceptApplicant(application.id)}
                             >
                               <CheckCircle className="w-4 h-4" />
@@ -623,7 +625,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                         <motion.button
                           whileHover={{ scale: 1.05 }}
                           whileTap={{ scale: 0.95 }}
-                          className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold border-2 border-d20 hover:bg-d5 text-d60 rounded-xl transition-all min-h-[44px]"
+                          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-d30 px-4 py-3 text-sm font-bold text-d60 transition-all hover:bg-d5"
                           onClick={() => onMessageApplicant(application.freelancerId)}
                         >
                           <MessageSquare className="w-4 h-4" />

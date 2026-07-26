@@ -33,7 +33,7 @@ export function BookingCalendarSection(props: BookingCalendarSectionProps) {
   const viewMonthRef = viewMonth;
 
   return (
-    <div className="rounded-2xl border border-line bg-wh p-5">
+    <div className="rounded-[28px] border border-line bg-wh p-5">
       <div className="mb-3 flex items-center justify-between">
         <button
           type="button"
@@ -94,7 +94,7 @@ export function BookingCalendarSection(props: BookingCalendarSectionProps) {
               onClick={() => onToggleDate(d)}
               aria-pressed={picked}
               className={[
-                'relative flex aspect-square min-h-[44px] w-full flex-col items-center justify-center rounded-xl border-2 font-brand text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-a50/45 focus-visible:ring-offset-1',
+                'relative flex aspect-square min-h-[44px] w-full flex-col items-center justify-center rounded-xl border-2 font-brand text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-1',
                 !sameMonth ? 'pointer-events-none border-transparent opacity-25' : '',
                 sameMonth && !selectable ? 'cursor-not-allowed border-line bg-bg text-i3 opacity-90' : '',
                 selectable && !picked
@@ -115,7 +115,7 @@ export function BookingCalendarSection(props: BookingCalendarSectionProps) {
               ) : null}
               {selectable && sameMonth && !picked ? (
                 <span
-                  className="pointer-events-none absolute bottom-1.5 size-1.5 rounded-full bg-pos shadow-[0_0_0_2px_white]"
+                  className="pointer-events-none absolute bottom-1.5 size-1.5 rounded-full bg-pos ring-2 ring-wh"
                   aria-hidden
                 />
               ) : null}

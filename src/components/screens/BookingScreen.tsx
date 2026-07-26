@@ -37,6 +37,7 @@ import { formatPHP } from '../../lib/utils';
 import type { TimeSlot, UserProfile } from '../../types/matching';
 import { Avatar } from '../ui/Avatar';
 import { LocationMapPreview } from '../ui/LocationMapPreview';
+import { LogoBadge } from '../ui/Logo';
 import { BookingCalendarSection } from './BookingCalendarSection';
 import { BookingFinalizeStep } from './BookingFinalizeStep';
 
@@ -267,26 +268,27 @@ export function BookingScreen(props: BookingScreenProps) {
   const workerShort = worker.name.split(' ')[0] ?? worker.name;
 
   return (
-    <div className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-bg animate-slide-in-right">
+    <div data-presence="focused" className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-bg font-body animate-slide-in-right">
       <div className="relative z-0 flex-shrink-0 bg-d70 px-5 pb-5 pt-4">
         <div className="flex items-start gap-3 pb-2">
           <button
             type="button"
             onClick={headerBack}
-            className="mt-1 flex size-11 shrink-0 items-center justify-center rounded-2xl border border-wh/35 bg-wh/14 text-wh backdrop-blur-sm transition-colors hover:bg-wh/22"
+            className="mt-1 flex size-11 shrink-0 items-center justify-center rounded-xl border border-d30 bg-d80 text-wh transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
             aria-label="Back"
           >
             <ArrowLeft className="size-5 stroke-[2.25]" />
           </button>
+          <LogoBadge size={28} variant="white" className="mt-1.5" />
           <div className="min-w-0 pt-1">
-            <div className="flex items-center gap-2 font-body text-sm font-semibold uppercase tracking-wider text-a30">
+            <div className="flex items-center gap-2 font-body text-sm font-semibold uppercase tracking-wider text-d30">
               <Sparkles className="size-4 shrink-0" />
               Step {step}/3 · Book worker
             </div>
             <h1 className="mt-0.5 font-brand text-2xl font-bold leading-tight text-wh">
               Book {workerShort}
             </h1>
-            <p className="mt-1 max-w-[18rem] font-body text-base leading-snug text-white/82">
+            <p className="mt-1 max-w-[18rem] font-body text-base leading-snug text-wh/80">
               Synced with worker's availability calendar.
             </p>
           </div>
@@ -296,12 +298,12 @@ export function BookingScreen(props: BookingScreenProps) {
       <div className="relative z-[1] flex min-h-0 flex-1 flex-col overflow-hidden bg-bg">
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4">
           <div className="mb-5">
-            <div className="rounded-2xl border border-line bg-wh p-5 shadow-[0_14px_40px_-22px_rgba(26,18,9,0.28)] ring-2 ring-wh">
+            <div className="rounded-[28px] border border-line bg-wh p-5 premium-shadow">
               <div className="flex gap-4">
                 <Avatar
                   src={worker.photoURL}
                   initials={avatarInitials(worker.name)}
-                  accentColor={worker.accentColor ?? '#12A898'}
+                  accentColor={worker.accentColor ?? 'var(--color-d60)'}
                   size={52}
                   className="ring-4 ring-d5"
                 />
@@ -342,7 +344,7 @@ export function BookingScreen(props: BookingScreenProps) {
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-col gap-3 rounded-xl border border-a50/25 bg-wh p-4 font-body text-sm font-semibold text-i2 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-wh p-4 font-body text-sm font-semibold text-i2 sm:flex-row sm:flex-wrap sm:items-center">
                 <span className="text-i3">Pricing Mode:</span>
                 <div className="flex flex-wrap gap-2">
                   {(
@@ -358,7 +360,7 @@ export function BookingScreen(props: BookingScreenProps) {
                       onClick={() => setPricingMode(m)}
                       className={`rounded-full border px-4 py-2.5 text-base font-bold transition-colors min-h-[44px] ${
                         pricingMode === m
-                          ? 'border-a50 bg-a50 text-wh'
+                          ? 'border-d60 bg-d60 text-wh'
                           : 'border-line bg-bg text-i1 hover:border-d60/40'
                       }`}
                     >
@@ -392,13 +394,13 @@ export function BookingScreen(props: BookingScreenProps) {
                 ) : null}
               </div>
 
-              <div className="mt-4 flex items-center justify-between rounded-xl border border-a50/35 bg-a10 p-5 ring-2 ring-wh">
+              <div className="mt-4 flex items-center justify-between rounded-xl border border-g30 bg-g10 p-5">
                 <div>
                   <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">Estimated total</p>
-                  <p className="font-brand text-2xl font-extrabold tracking-tight text-a50">{formatPHP(estimatedTotal)}</p>
+                  <p className="font-brand text-2xl font-extrabold tracking-tight text-g60">{formatPHP(estimatedTotal)}</p>
                   <p className="font-body text-sm text-i2">{estimateCaption}</p>
                 </div>
-                <Briefcase className="size-11 shrink-0 text-a50 opacity-95" aria-hidden />
+                <Briefcase className="size-11 shrink-0 text-g50" aria-hidden />
               </div>
             </div>
           </div>
@@ -443,7 +445,7 @@ export function BookingScreen(props: BookingScreenProps) {
                   onToggleDate={toggleCalendarDate}
                 />
 
-                <div className="rounded-2xl border border-line bg-wh p-5">
+                <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
                   <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">Number of Days</p>
                   <p className="mt-1 font-brand text-2xl font-extrabold text-i0">{bookingDayCount}</p>
                   <p className="font-body text-sm text-i3">
@@ -457,7 +459,7 @@ export function BookingScreen(props: BookingScreenProps) {
                   </p>
                 ) : null}
 
-                <div className="rounded-2xl border border-line bg-wh p-5">
+                <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
                   <div className="mb-3 flex items-center gap-2 font-body text-sm font-bold uppercase tracking-wide text-i2">
                     <CalendarDays className="size-4 text-d60" />
                     Select Time Slot
@@ -479,10 +481,10 @@ export function BookingScreen(props: BookingScreenProps) {
                             key={`${slot.startTime}-${idx}`}
                             type="button"
                             onClick={() => setSelectedSlot(slot)}
-                            className={`rounded-xl border-2 px-4 py-3 text-center font-body text-base font-bold transition-all min-h-[44px] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-a50/50 focus-visible:ring-offset-2 ${
+                            className={`rounded-xl border-2 px-4 py-3 text-center font-body text-base font-bold transition-all min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2 ${
                               active
-                                ? 'border-a50 bg-a50 text-wh shadow-[0_6px_22px_-4px_rgba(255,95,31,0.65)]'
-                                : 'border-line bg-wh text-i0 hover:border-a50/55 hover:bg-a10'
+                                ? 'border-d60 bg-d60 text-wh shadow-button'
+                                : 'border-line bg-wh text-i0 hover:border-d60/55 hover:bg-d5'
                             }`}
                           >
                             {formatSlotRangeLabel(slot)}
@@ -510,7 +512,7 @@ export function BookingScreen(props: BookingScreenProps) {
                   estimatedTotal={estimatedTotal}
                 />
  
-                <div className="rounded-2xl border border-line bg-wh p-5">
+                <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
                   <label className="mb-2 block font-body text-sm font-bold uppercase tracking-wide text-i2">
                     Job Description
                   </label>
@@ -523,10 +525,10 @@ export function BookingScreen(props: BookingScreenProps) {
                   />
                 </div>
  
-                <div className="rounded-2xl border border-line bg-wh p-5">
+                <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
                   <div className="mb-3 flex flex-wrap justify-between items-center gap-2">
                     <span className="font-body text-sm font-bold uppercase tracking-wide text-i2">
-                      📷 Photo (optional · 1 photo)
+                      Photo (optional · 1 photo)
                     </span>
                     {photoFile ? (
                       <button type="button" className="text-sm font-semibold text-neg min-h-[44px] px-3 flex items-center justify-center" onClick={() => setPhotoFile(null)}>
@@ -550,7 +552,7 @@ export function BookingScreen(props: BookingScreenProps) {
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="absolute bottom-2 right-2 rounded-lg bg-wh/93 px-4 py-2.5 font-body text-sm font-bold shadow min-h-[44px]"
+                        className="absolute bottom-2 right-2 min-h-[44px] rounded-xl bg-wh px-4 py-2.5 font-body text-sm font-bold shadow"
                       >
                         Change Photo
                       </button>
@@ -567,7 +569,7 @@ export function BookingScreen(props: BookingScreenProps) {
                   )}
                 </div>
  
-                <div className="rounded-2xl border border-line bg-wh p-5">
+                <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
                   <label className="mb-2 flex items-center gap-2 font-body text-sm font-bold uppercase tracking-wide text-i2">
                     <MapPin className="size-4 text-d60" />
                     Location
@@ -606,7 +608,7 @@ export function BookingScreen(props: BookingScreenProps) {
                   ) : null}
                 </div>
 
-                <div className="overflow-hidden rounded-2xl ring-2 ring-line">
+                <div className="overflow-hidden rounded-[28px] ring-2 ring-line">
                   <LocationMapPreview
                     lat={locationLat}
                     lng={locationLng}
@@ -622,7 +624,7 @@ export function BookingScreen(props: BookingScreenProps) {
       </div>
         {step === 3 ? null : (
         <footer
-          className="fixed bottom-0 left-0 right-0 z-20 border-t border-line bg-wh/95 px-5 py-4 backdrop-blur-md"
+          className="fixed bottom-0 left-0 right-0 z-20 border-t border-line bg-wh px-5 py-4"
           style={{ paddingBottom: `calc(1rem + env(safe-area-inset-bottom))` }}
         >
           {step === 1 ? (
@@ -630,7 +632,7 @@ export function BookingScreen(props: BookingScreenProps) {
               type="button"
               disabled={!canContinueStep1}
               onClick={() => setStep(2)}
-              className="flex w-full justify-center items-center rounded-2xl bg-a50 py-3.5 font-body text-base font-bold text-wh shadow-[0_10px_34px_-6px_rgba(255,95,31,0.55)] hover:bg-a60 disabled:bg-i3 disabled:opacity-55 min-h-[52px]"
+              className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-a50 py-3.5 font-body text-base font-bold text-wh shadow-apoy hover:bg-a60 disabled:bg-i3 disabled:opacity-55"
             >
               Continue <ChevronRight className="ml-2 inline size-5" />
             </button>

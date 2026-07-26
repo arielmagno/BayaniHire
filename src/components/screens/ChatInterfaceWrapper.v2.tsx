@@ -607,7 +607,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
 
   if (loading) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-bg">
+      <div data-presence="focused" className="absolute inset-0 flex items-center justify-center bg-bg font-body">
         <div className="text-center">
           <Loader2 className="w-12 h-12 text-d60 animate-spin mx-auto mb-3" />
           <p className="font-body text-base text-i2">Loading chat...</p>

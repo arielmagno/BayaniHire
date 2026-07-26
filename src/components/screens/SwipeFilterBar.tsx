@@ -11,7 +11,7 @@
 
 import * as Popover from '@radix-ui/react-popover';
 import { motion } from 'framer-motion';
-import { Clock, Info, MapPin, Settings, Star, UserCheck } from 'lucide-react';
+import { Briefcase, Clock, Info, MapPin, Settings, Star, UserCheck, Users, Wrench } from 'lucide-react';
 import React, { useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
 import { useTranslation } from '../../context/TranslationContext';
@@ -35,10 +35,10 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
   const { t } = useTranslation();
 
   // Role toggle options
-  const roleOptions: Array<{ value: SwipeFilters['accountType']; label: string; icon: string }> = [
-    { value: 'all', label: 'All', icon: '👥' },
-    { value: 'freelancer', label: 'Workers', icon: '👷' },
-    { value: 'hiring-manager', label: 'Clients', icon: '👔' },
+  const roleOptions: Array<{ value: SwipeFilters['accountType']; label: string; icon: React.ReactNode }> = [
+    { value: 'all', label: 'All', icon: <Users className="h-4 w-4" /> },
+    { value: 'freelancer', label: 'Workers', icon: <Wrench className="h-4 w-4" /> },
+    { value: 'hiring-manager', label: 'Clients', icon: <Briefcase className="h-4 w-4" /> },
   ];
 
   const currentRoleOption =
@@ -71,14 +71,25 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
     /* ── Glassmorphism overlay mode (sits on top of full-screen card) ── */
     return (
       <div
-        className="w-full"
+        className="w-full bg-d90 font-body"
         style={{
-          background:
-            'linear-gradient(to bottom, rgba(0,0,0,0.70) 0%, rgba(0,0,0,0.30) 60%, transparent 100%)',
           paddingTop: 'max(12px, env(safe-area-inset-top, 0px), var(--app-safe-top, 0px))',
         }}
       >
-        <div className="px-4 pt-2 pb-4">
+        <BrandScreenHeader
+          dark
+          className="!bg-transparent !pt-0 border-0"
+          subtitle={
+            profileCount !== undefined
+              ? profileCount === 0
+                ? t('swipe.noMatch')
+                : profileCount === 1
+                  ? t('swipe.oneProfile')
+                  : t('swipe.profilesCount', { count: profileCount })
+              : t('swipe.findWorkers')
+          }
+        />
+        <div className="px-4 pt-1 pb-4">
           {/* Row: segmented control + filter btn */}
           <div className="flex items-center gap-2 mb-2.5">
             <div className="flex-1 bg-wh/15 backdrop-blur-md p-1 rounded-2xl flex items-center border border-wh/20">
@@ -89,9 +100,9 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
                     key={option.value}
                     onClick={() => handleRoleChange(option.value)}
                     className={cn(
-                      'flex-1 flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-brand font-bold transition-all',
+                      'flex-1 min-h-11 flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-brand font-bold transition-all',
                       isActive
-                        ? 'bg-wh/90 text-i0 shadow-sm'
+                        ? 'bg-wh text-i0 shadow-sm'
                         : 'text-wh/70 hover:text-wh hover:bg-wh/10',
                     )}
                   >
@@ -104,12 +115,12 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
 
             <button
               onClick={onOpenAdvancedFilters}
-              className="relative p-2.5 rounded-2xl bg-wh/15 backdrop-blur-md border border-wh/20 shadow-sm"
+              className="relative min-h-11 min-w-11 p-2.5 rounded-2xl bg-wh/15 border border-wh/20 shadow-sm"
               aria-label="Advanced filters"
             >
               <Settings className="w-5 h-5 text-wh" />
               {activeFilterCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-a50 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 bg-a50 text-wh text-[10px] font-bold rounded-full min-w-5 h-5 flex items-center justify-center">
                   {activeFilterCount}
                 </span>
               )}
@@ -163,7 +174,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
 
   /* ── Default opaque mode (used in empty/filter states) ── */
   return (
-    <div className="bg-wh border-b border-line shadow-sm flex-shrink-0">
+    <div className="bg-wh border-b border-line shadow-sm flex-shrink-0 font-body">
       <BrandScreenHeader
         subtitle={
           profileCount !== undefined
@@ -189,8 +200,8 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
                   className={cn(
                     'flex-1 flex items-center justify-center gap-1.5 py-2 px-1 rounded-xl text-sm font-brand font-bold transition-all',
                     isActive
-                      ? 'bg-white text-d60 shadow-sm border border-line/50'
-                      : 'text-i2 hover:text-i0 hover:bg-black/5',
+                      ? 'bg-wh text-d60 shadow-sm border border-line'
+                      : 'text-i2 hover:text-i0 hover:bg-d5',
                   )}
                 >
                   <span className="text-base hidden sm:inline">{option.icon}</span>
@@ -207,7 +218,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
           >
             <Settings className="w-6 h-6 text-d60" />
             {activeFilterCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-a50 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 bg-a50 text-wh text-xs font-bold rounded-full min-w-5 h-5 flex items-center justify-center">
                 {activeFilterCount}
               </span>
             )}
@@ -298,20 +309,20 @@ const FilterPill: React.FC<FilterPillProps> = ({
         onClick();
       }}
       className={cn(
-        'flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-bold whitespace-nowrap transition-all font-body shadow-sm',
+        'min-h-11 flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-bold whitespace-nowrap transition-all font-body shadow-sm',
         overlay
           ? cn(
               'backdrop-blur-md border',
               active
-                ? 'bg-d60/95 text-wh border-d60/60 shadow-[0_2px_8px_rgba(18,168,152,0.4)]'
+                ? 'bg-d60 text-wh border-d60 shadow-sm'
                 : 'bg-wh/25 text-wh border-wh/30 hover:bg-wh/35 shadow-sm',
             )
           : cn(
               variant === 'info' && 'bg-wh border-2 border-line text-i1 hover:bg-bg',
               variant === 'default' &&
                 !active &&
-                'bg-bg text-i1 hover:bg-d10 border-2 border-line bg-white',
-              variant === 'default' && active && 'bg-d60 text-wh shadow-md border-2 border-d60',
+                'bg-bg text-i1 hover:bg-d10 border border-line',
+              variant === 'default' && active && 'bg-d60 text-wh shadow-sm border border-d60',
             ),
       )}
     >

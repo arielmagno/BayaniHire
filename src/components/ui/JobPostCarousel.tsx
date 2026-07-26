@@ -47,16 +47,16 @@ export const JobPostCarousel: FC<JobPostCarouselProps> = ({
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 20, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-        className="border-t border-gray-200 bg-white px-4 py-3 relative"
+        className="relative border-t border-line bg-wh px-4 py-3 font-body"
       >
         {/* Dismiss button */}
         <button
           onClick={() => setIsDismissed(true)}
-          className="absolute top-2 right-2 w-6 h-6 rounded-full bg-gray-100 hover:bg-gray-200
-                     flex items-center justify-center transition-colors z-10"
+          className="absolute top-1 right-1 z-10 min-h-11 min-w-11 rounded-full bg-bg hover:bg-d5
+                     flex items-center justify-center transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
           aria-label="Dismiss"
         >
-          <X size={14} className="text-gray-600" />
+          <X size={16} className="text-i2" />
         </button>
 
         {/* Header */}
@@ -65,10 +65,10 @@ export const JobPostCarousel: FC<JobPostCarouselProps> = ({
             <Briefcase size={16} className="text-a50" />
           </div>
           <div className="flex-1">
-            <p className="font-brand font-bold text-gray-900 text-[14px] leading-tight">
+            <p className="font-brand font-bold text-i0 text-[14px] leading-tight">
               Available Jobs
             </p>
-            <p className="font-body text-gray-500 text-[12px]">
+            <p className="font-body text-i2 text-[12px]">
               {jobPosts.length} open position{jobPosts.length > 1 ? 's' : ''}
               {appliedJobIds.length > 0 && ` • ${appliedJobIds.length} applied`}
             </p>
@@ -110,14 +110,14 @@ const JobPostCard: FC<JobPostCardProps> = ({ job, isApplied = false, onApply, on
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       className={cn(
-        'flex-shrink-0 w-[280px] bg-gradient-to-br from-white to-gray-50',
-        'border-2 border-gray-200 rounded-2xl p-4',
-        'snap-center cursor-pointer',
+        'flex-shrink-0 w-[280px] bg-wh',
+        'border border-line rounded-[28px] p-4 shadow-sm',
+        'snap-center cursor-pointer focus-within:ring-2 focus-within:ring-d60 focus-within:ring-offset-2',
       )}
       onClick={() => onViewDetails(job)}
     >
       {/* Job Title */}
-      <h3 className="font-brand font-bold text-gray-900 text-[15px] leading-tight mb-2 line-clamp-2">
+      <h3 className="font-brand font-bold text-i0 text-[15px] leading-tight mb-2 line-clamp-2">
         {job.title}
       </h3>
 
@@ -133,7 +133,7 @@ const JobPostCard: FC<JobPostCardProps> = ({ job, isApplied = false, onApply, on
             </span>
           ))}
           {job.skillsRequired.length > 2 && (
-            <span className="bg-gray-100 text-gray-600 font-body text-xs font-bold px-2 py-1 rounded-full">
+            <span className="bg-bg text-i2 font-body text-xs font-bold px-2 py-1 rounded-full">
               +{job.skillsRequired.length - 2}
             </span>
           )}
@@ -151,8 +151,8 @@ const JobPostCard: FC<JobPostCardProps> = ({ job, isApplied = false, onApply, on
         {/* Location */}
         {job.location && (
           <div className="flex items-center gap-2 text-[12px]">
-            <MapPin size={14} className="text-gray-500" />
-            <span className="font-body text-gray-600 truncate">
+            <MapPin size={14} className="text-i2" />
+            <span className="font-body text-i2 truncate">
               {job.location.address || job.location.city || 'Location TBD'}
             </span>
           </div>
@@ -160,8 +160,8 @@ const JobPostCard: FC<JobPostCardProps> = ({ job, isApplied = false, onApply, on
 
         {/* Posted Date */}
         <div className="flex items-center gap-2 text-[12px]">
-          <Calendar size={14} className="text-gray-500" />
-          <span className="font-body text-gray-500">Posted {postedAgo}</span>
+          <Calendar size={14} className="text-i2" />
+          <span className="font-body text-i2">Posted {postedAgo}</span>
         </div>
       </div>
 
@@ -184,9 +184,10 @@ const JobPostCard: FC<JobPostCardProps> = ({ job, isApplied = false, onApply, on
             onApply(job);
           }}
           className={cn(
-            'w-full bg-a50 text-white font-brand font-bold text-[13px]',
-            'py-2 rounded-xl hover:bg-a50/90 transition-colors',
+            'w-full bg-a50 border-2 border-a50 text-wh font-brand font-bold text-[13px]',
+            'min-h-11 py-2 rounded-xl hover:bg-a60 hover:border-a60 transition-colors duration-150 active:scale-[0.97]',
             'flex items-center justify-center gap-2',
+            'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
           )}
         >
           <Briefcase size={14} />

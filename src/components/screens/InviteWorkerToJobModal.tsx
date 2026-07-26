@@ -83,7 +83,7 @@ export const InviteWorkerToJobModal: React.FC<InviteWorkerToJobModalProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 bg-i0/65"
         />
 
         <motion.div
@@ -91,13 +91,14 @@ export const InviteWorkerToJobModal: React.FC<InviteWorkerToJobModalProps> = ({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 32 }}
           transition={{ type: 'spring', damping: 24, stiffness: 260 }}
-          className="fixed inset-x-4 top-1/2 z-[51] max-h-[88vh] -translate-y-1/2 overflow-hidden rounded-3xl bg-wh shadow-2xl md:left-1/2 md:w-full md:max-w-xl md:-translate-x-1/2"
+          data-presence="focused"
+          className="fixed inset-x-4 top-1/2 z-[51] max-h-[88vh] -translate-y-1/2 overflow-hidden rounded-[20px] bg-wh shadow-toast md:left-1/2 md:w-full md:max-w-xl md:-translate-x-1/2 font-body"
         >
           <div className="relative bg-d60 px-6 py-7 text-wh">
             <button
               type="button"
               onClick={onClose}
-              className="absolute right-4 top-4 rounded-full p-2 transition-colors hover:bg-white/15"
+              className="absolute right-3 top-3 min-h-11 min-w-11 rounded-full p-2 transition-colors hover:bg-wh/15 flex items-center justify-center"
             >
               <X className="h-5 w-5" />
             </button>
@@ -107,20 +108,20 @@ export const InviteWorkerToJobModal: React.FC<InviteWorkerToJobModalProps> = ({
                 <img
                   src={workerPhoto}
                   alt={workerName}
-                  className="h-16 w-16 rounded-full border-4 border-white/30 object-cover"
+                  className="h-16 w-16 rounded-full border-4 border-wh/30 object-cover"
                 />
               ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white/30 bg-white/10">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-wh/30 bg-wh/10">
                   <Briefcase className="h-8 w-8" />
                 </div>
               )}
 
               <div>
-                <p className="font-body text-xs font-semibold uppercase tracking-[0.2em] text-white/80">
+                <p className="font-body text-xs font-semibold uppercase tracking-[0.2em] text-wh/80">
                   Primary hiring action
                 </p>
                 <h2 className="font-brand text-2xl font-extrabold">Invite {workerName} to a job</h2>
-                <p className="mt-1 font-body text-sm text-white/85">
+                <p className="mt-1 font-body text-sm text-wh/85">
                   Choose one of your active job posts, then send a direct invitation.
                 </p>
               </div>
@@ -134,7 +135,7 @@ export const InviteWorkerToJobModal: React.FC<InviteWorkerToJobModalProps> = ({
                 <p className="font-body text-sm font-semibold text-i2">Loading your active jobs...</p>
               </div>
             ) : jobs.length === 0 ? (
-              <div className="rounded-3xl border border-line bg-wh p-8 text-center shadow-sm">
+              <div className="rounded-[28px] border border-line bg-wh p-8 text-center shadow-sm">
                 <Briefcase className="mx-auto mb-4 h-12 w-12 text-i3" />
                 <h3 className="font-brand text-xl font-bold text-i0">No active jobs to invite from</h3>
                 <p className="mt-2 font-body text-sm leading-relaxed text-i2">
@@ -144,14 +145,14 @@ export const InviteWorkerToJobModal: React.FC<InviteWorkerToJobModalProps> = ({
                   <button
                     type="button"
                     onClick={onPostJob}
-                    className="flex-1 rounded-2xl bg-a50 px-4 py-3 font-body text-sm font-bold text-wh transition-colors hover:bg-a60"
+                    className="flex-1 min-h-11 rounded-2xl bg-a50 px-4 py-3 font-body text-sm font-bold text-wh shadow-apoy transition-colors hover:bg-a60"
                   >
                     Post a Job
                   </button>
                   <button
                     type="button"
                     onClick={onKeepBrowsing}
-                    className="flex-1 rounded-2xl border-2 border-line bg-wh px-4 py-3 font-body text-sm font-bold text-i1 transition-colors hover:bg-bg"
+                    className="flex-1 min-h-11 rounded-2xl border border-line bg-wh px-4 py-3 font-body text-sm font-bold text-i1 transition-colors hover:bg-bg"
                   >
                     Keep Browsing
                   </button>
@@ -167,10 +168,10 @@ export const InviteWorkerToJobModal: React.FC<InviteWorkerToJobModalProps> = ({
                       whileTap={{ scale: 0.985 }}
                       onClick={() => setSelectedJobId(job.id)}
                       className={cn(
-                        'w-full rounded-3xl border-2 bg-wh p-4 text-left transition-all',
+                        'w-full min-h-11 rounded-[28px] border bg-wh p-4 text-left transition-all',
                         selectedJobId === job.id
-                          ? 'border-d60 shadow-md shadow-d60/10'
-                          : 'border-line hover:border-d20 hover:shadow-sm',
+                          ? 'border-d60 shadow-sm'
+                          : 'border-line hover:border-d30 hover:shadow-sm',
                       )}
                     >
                       <div className="flex items-start justify-between gap-4">
@@ -214,7 +215,7 @@ export const InviteWorkerToJobModal: React.FC<InviteWorkerToJobModalProps> = ({
                   ))}
                 </div>
 
-                <div className="rounded-3xl border border-line bg-wh p-4 shadow-sm">
+                <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
                   <label htmlFor="invite-worker-message" className="mb-2 block font-body text-sm font-bold text-i1">
                     Add a short note (optional)
                   </label>
@@ -240,7 +241,7 @@ export const InviteWorkerToJobModal: React.FC<InviteWorkerToJobModalProps> = ({
               <button
                 type="button"
                 onClick={onKeepBrowsing}
-                className="flex-1 rounded-2xl border-2 border-line bg-wh px-4 py-3 font-body text-sm font-bold text-i1 transition-colors hover:bg-bg"
+                className="flex-1 min-h-11 rounded-2xl border border-line bg-wh px-4 py-3 font-body text-sm font-bold text-i1 transition-colors hover:bg-bg"
               >
                 Maybe Later
               </button>
@@ -249,9 +250,9 @@ export const InviteWorkerToJobModal: React.FC<InviteWorkerToJobModalProps> = ({
                 onClick={() => void handleInvite()}
                 disabled={!selectedJobId || isSubmitting}
                 className={cn(
-                  'flex-1 rounded-2xl px-4 py-3 font-body text-sm font-bold text-wh transition-colors',
+                  'flex-1 min-h-11 rounded-2xl px-4 py-3 font-body text-sm font-bold text-wh transition-colors',
                   selectedJobId && !isSubmitting
-                    ? 'bg-a50 hover:bg-a60'
+                    ? 'bg-a50 hover:bg-a60 shadow-apoy'
                     : 'cursor-not-allowed bg-i3/70',
                 )}
               >

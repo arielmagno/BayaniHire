@@ -1,135 +1,92 @@
-# HireHero Design System v3
+# HireHero — brand & frontend toolkit
 
-**Official Design System — Based on May 2026 Brand Audit**
+**Canonical contract — July 2026 Kapít system.**  
+Visual catalogue: `brand/HireHero Design System Jul 2026/HireHero Design Toolkit.dc.html`  
+Brand kit: `brand/HireHero Design System Jul 2026/HireHero Brand Kit.dc.html`  
+Text contract: `brand/HireHero Design System Jul 2026/brand/BRAND.md` (mirrored below)
 
----
+This document **overrides** all earlier HireHero / BayaniHire design guidance.
 
-## 🎨 Brand Color Palette
+## Install / runtime sources
+1. Tokens: [`src/styles/tokens.css`](../../src/styles/tokens.css) — imported after `tailwindcss` in [`src/index.css`](../../src/index.css). Do not duplicate `@theme` elsewhere.
+2. Logo: [`src/components/ui/Logo.tsx`](../../src/components/ui/Logo.tsx) (`Logo`, `LogoBadge`).
+3. SVG assets: [`public/brand/`](../../public/brand/) + [`public/favicon.svg`](../../public/favicon.svg).
+4. HD lockup reference (not for app chrome): `brand/HireHero Design System Jul 2026/brand/hirehero-lockup-official-hd.png`.
+5. Enforcement: `.cursor/rules/hirehero-brand-system.mdc` + `npm run lint:brand`.
 
-The color palette is designed to balance trust and security (Dagat) with conversion urgency (Apoy) and achievements/rewards (Araw). All colors are warm-tinted and optimized for local accessibility.
+## Colour families (not interchangeable)
+| Family | Means | Use for | Never |
+|---|---|---|---|
+| **Dagat (d)** | trust, identity, platform | primary interactive, verification, nav active, links | converting CTAs |
+| **Apoy (a)** | urgency, conversion | **one** primary CTA per screen, unread/urgent, Mag-Post | body copy, large fills, second CTA |
+| **Araw (g)** | value, reward | wallet, earnings, premium, credits | status, ordinary emphasis |
+| **pos / neg** | outcome | success + destructive only | decoration |
 
-### 1. Core Brand Colors (Dagat / Ocean)
+Primary interactive: `d60` `#0D8073`. Primary CTA: `a50` `#E54D0D`. Immersive shell: `d90` `#042E29`.
 
-Symbolizes trust, professionalism, and community stability. Used for verified badges, active navigation states, presence indicators, and primary branding.
+## Kapít mark
+- Interlocking H: left stem **worker** (`d60`), right stem **client** (`a50`).
+- On dark: left `wh`, right `a40`.
+- Wordmark: Bricolage — `Hire` in `d90` / `wh`, `Hero` in `a50` / `a40`.
+- Use only `Logo` / `LogoBadge` or approved SVGs in `public/brand/`. No handshake PNG, no redrawn marks, no raster chrome.
 
-| Token          | Hex Code  | Tailwind / CSS Variable | Usage                                                 |
-| :------------- | :-------- | :---------------------- | :---------------------------------------------------- |
-| **Dagat 90**   | `#042E29` | `bg-d90`                | Darkest accents, text on light teal                   |
-| **Dagat 80**   | `#08574D` | `bg-d80`                | Hero sections, dark headers, dark mode                |
-| **Dagat 70**   | `#0D8073` | `hover:bg-dagat-dark`   | Hover states for primary actions                      |
-| **Dagat 60** ★ | `#12A898` | `bg-dagat / bg-d60`     | **Primary Brand Color** - Verified badges, active nav |
-| **Dagat 50**   | `#22BFB0` | `bg-d50`                | Active statuses, hover outlines                       |
-| **Dagat 30**   | `#6DD4C9` | `bg-d30`                | Subtle highlights, soft outlines                      |
-| **Dagat 10**   | `#C4EDE9` | `bg-d10`                | Light backgrounds, selected items                     |
-| **Dagat 5**    | `#EBF9F7` | `bg-d5`                 | Card backgrounds, containers                          |
+## Screen presence
+Every screen root declares exactly one:
 
-### 2. Action Colors (Apoy / Fire)
+| Presence | Canvas | Accent | Screens |
+|---|---|---|---|
+| `immersive` | d90 | a40 | Splash, Onboarding, CardStack (Para Sa Iyo), Trabaho Tracker, EmptyState, immersive skeletons |
+| `operational` | bg | a50 | Home, Matches, All Jobs, Komunidad, Settings, Applications, discovery |
+| `focused` | wh / task canvas | a50 | Post a job, wizards, profile edit, job/chat detail, modals |
+| `value` | g10 | g50 | Earnings, Wallet, Upgrade, Pricing |
+| `trust` | d5 | d60 | QR check-in, Verification, Payment confirmation |
 
-Used **exclusively for conversion calls to action** (CTAs). Symbolizes action, heat, and quick service. Do NOT use Dagat for primary action buttons.
+Use `var(--presence-surface)`, `var(--presence-ink-muted)`, `var(--presence-accent)`.  
+Header: `immersive` → `<BrandScreenHeader dark />`; otherwise light.
 
-| Token           | Hex Code  | Tailwind / CSS Variable | Usage                                                   |
-| :-------------- | :-------- | :---------------------- | :------------------------------------------------------ |
-| **Apoy 60**     | `#E54D0D` | `hover:bg-apoy-dark`    | Hover states for primary CTAs                           |
-| **Apoy 50** ★★★ | `#FF5F1F` | `bg-apoy / bg-a50`      | **ALL CONVERSION CTAs** (Book Now, Post Job, Pay, Send) |
-| **Apoy 30**     | `#FFAA82` | `bg-a30`                | Light emphasis, tags for high-priority items            |
-| **Apoy 10**     | `#FFE8DC` | `bg-a10`                | Urgent job post backgrounds, urgent notices             |
+## Type
+- `font-brand` (Bricolage Grotesque) 600/700/800 — headings, prices, KPIs, wordmark. Tracking `-0.04em` display / `-0.02em` at 20px.
+- `font-body` (Figtree) 400/500/600/700 — everything else. Base 14px / 1.65.
+- Scale: 34 / 26 / 20 / 17 / 15 / 14 / 12 / 9.5px. Floor 9.5px (nav + micro-badges only).
+- Inputs **16px** minimum (iOS zoom).
 
-### 3. Reward & Wallet Colors (Araw / Sun)
+## Surface
+- Radius: cards/sheets **28px**, modals/toasts **20px**, controls **12px**, lg buttons **16px**, badges **full**.
+- Cards: `bg-wh rounded-[28px]` + `shadow-sm border border-line` (default), `premium-shadow` (elevated), or `border-2 border-line` (outlined). Never border-2 + heavy shadow.
+- Hairlines: `--color-line` only.
 
-Symbolizes money, rewards, premium status, and positive feedback.
+## Components (library contract)
+| Primitive | Rules |
+|---|---|
+| `Button` | `primary`=Apoy, `secondary`=Dagat, plus outline/ghost/soft/danger. Sizes 44/48/56. `border-2` on all variants. Tap 0.97 @ 150ms. |
+| `Input` | label i1, 56px height, `border-2 border-line`, focus ring d60, 16px value. |
+| `Card` / `Badge` | 28px cards; pill badges with semantic variants. |
+| `Logo` / `BrandScreenHeader` | Required brand signature on screen chrome. |
+| Lucide icons | Consistent stroke; never emoji in system chrome. |
 
-| Token       | Hex Code  | Tailwind / CSS Variable | Usage                                                       |
-| :---------- | :-------- | :---------------------- | :---------------------------------------------------------- |
-| **Araw 60** | `#C88600` | `bg-g60`                | Hover states for gold elements                              |
-| **Araw 50** | `#F0A500` | `bg-araw / bg-g50`      | Earnings balance, credit tracker, promoted/super star badge |
-| **Araw 10** | `#FEF4E0` | `bg-g10`                | Promoted/Premium card backgrounds                           |
+## Motion
+- Tap: `active:scale-[0.98]`, 150ms. Buttons `whileTap` 0.97; nav tabs 0.93.
+- Sheets 320ms `--ease-brand`. Fades 300ms. Springs stiffness 400–500, damping 20–35.
+- Transform/opacity only. Respect `prefers-reduced-motion`.
 
-### 4. System Status Colors
+## Accessibility
+- 44px minimum touch targets.
+- Focus: `ring-2 ring-d60 ring-offset-2`.
+- Colour never sole status carrier — icon + text.
+- AA contrast for interactive text; d50/d30/g30/i3 decorative only.
+- Opaque `bg-wh` overlays over dark scrim. Privacy-lock exact address/phone until consent.
 
-| Token                   | Hex Code  | Tailwind / CSS Variable | Usage                                                |
-| :---------------------- | :-------- | :---------------------- | :--------------------------------------------------- |
-| **Success (Pos)**       | `#16A057` | `bg-pos / text-pos`     | Payment received, job completed, success alerts      |
-| **Success BG (Pos BG)** | `#E3F6ED` | `bg-pos-bg`             | Success notice banners                               |
-| **Error/Urgent (Neg)**  | `#D93025` | `bg-neg / text-neg`     | Errors, deletions, SOS/Emergency tags, expired codes |
-| **Error BG (Neg BG)**   | `#FCECEA` | `bg-neg-bg`             | Error/Critical message backgrounds                   |
+## Governance
+- Shared UI primitives update before screens. Screens compose; they do not redefine button/card/badge/type/logo.
+- No raw hex, generic Tailwind palettes, unapproved gradients, or new tokens without updating this file + `tokens.css` + the HTML toolkit.
+- Delete unused legacy only after zero imports and no active routes.
+- Before merge: `npm run lint:brand` and the review checklist below.
 
-### 5. Neutral Colors (Warm Earth Tone - Lupa)
-
-We avoid clinical greys. The neutrals use warm, earthy undertones to feel friendly and human.
-
-| Token       | Hex Code  | Tailwind / CSS Variable | Usage                                           |
-| :---------- | :-------- | :---------------------- | :---------------------------------------------- |
-| **Lupa BG** | `#F5F2EE` | `bg-bg`                 | Main application page background                |
-| **White**   | `#FFFFFF` | `bg-wh`                 | Card tiles, sheet modals, inputs                |
-| **Ink 0**   | `#1A1209` | `text-i0`               | Primary headings, title text (90% contrast)     |
-| **Ink 1**   | `#36291A` | `text-i1`               | Secondary headings, subtitle text               |
-| **Ink 2**   | `#7A6E63` | `text-i2`               | Body copy, descriptions, details                |
-| **Ink 3**   | `#B5AFA8` | `text-i3`               | Placeholders, disabled states, borders (subtle) |
-| **Line**    | `#E2DDD8` | `border-line`           | Card borders, horizontal lines                  |
-
----
-
-## ✍️ Typography System
-
-HireHero utilizes a strictly defined dual-font system optimized for mobile readability and local language scanning.
-
-### Font Families
-
-1. **Bricolage Grotesque** (`font-brand`): Expressive, friendly Filipino-first font. Used for all headings, hero text, rates/prices, card titles, and numbers.
-2. **Figtree** (`font-body`): Highly readable, compact sans-serif. Used for body text, chat messages, input values, button labels, and secondary tags.
-
-### Typography Hierarchy
-
-```
-Display Large (Hero Title)  -> 32px (Bricolage Grotesque, Extrabold)
-Display Small (Section)      -> 24px (Bricolage Grotesque, Bold)
-Heading (Card Titles)        -> 20px (Bricolage Grotesque, Semibold)
-Subheading                   -> 16px (Bricolage Grotesque, Semibold)
-Body Large                   -> 16px (Figtree, Regular)
-Body Regular (Base)          -> 14px (Figtree, Regular)
-Body Small (Labels, Badges)  -> 12px (Figtree, Bold)
-Button Large/Regular         -> 14px (Figtree, Semibold)
-```
-
----
-
-## 📦 Corner Radius & Elevation (Shadows)
-
-### Corner Radius
-
-- **Pill / Circle** (`rounded-full`): Avatar frames, chip/pill badges, primary toggle items.
-- **Card Radius** (`rounded-card` / `28px`): Main Tinder-style cards, dashboard item cards.
-- **Modal Radius** (`rounded-modal` / `20px`): Full screen overlay wrappers, bottom sheets.
-- **Input/Button Radius** (`rounded-2xl` / `16px`): Text input fields, primary CTAs.
-- **Micro Radius** (`rounded-xl` / `12px`): Small badges, portfolio thumbnail previews.
-
-### Elevation (Shadows)
-
-- **Card Shadow**: `0 12px 40px rgba(8, 87, 77, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08)` (provides depth for floating swipe cards)
-- **Button Shadow (Dagat)**: `0 6px 22px rgba(12, 168, 152, 0.4)` (gives primary Dagat actions weight)
-- **Button Shadow (Apoy)**: `0 6px 20px rgba(255, 95, 31, 0.4)` (drives visual conversion)
-- **Premium Shadow**: `0 8px 32px rgba(8, 87, 77, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04)` (for subtle card styling)
-
----
-
-## 🔒 Privacy & Overlay Rules
-
-### Opaque Backgrounds
-
-**CRITICAL:** All dropdown menus, bottom sheets, overlay options, and modal components **MUST** use a solid, opaque background (e.g. `bg-wh`) and be accompanied by a backdrop scrim (`bg-black/50` or `bg-black/60`). This ensures maximum WCAG readability over complex, scrolling background lists.
-
-### Privacy Blur (Locked Content)
-
-Use `.privacy-locked` (CSS blur 7px, opacity 0.6) for locked details like client/worker phone numbers, exact street address (before booking), and bank accounts.
-
-- _Never blur:_ Star ratings, review reviews, hourly rates, skills, or general distances (e.g. "2.5km away").
-
----
-
-## ♿ Accessibility Checklist (WCAG AA)
-
-- [ ] **Contrast**: Ensure white text is used for colored background actions (e.g., White on `bg-apoy`, White on `bg-dagat`).
-- [ ] **Touch Targets**: All interactive elements (toggles, buttons, inputs) must be at least **44px × 44px** in size to accommodate tap gestures on cheap mobile devices.
-- [ ] **No Emojis in Chrome**: Do not use emojis in system actions, headers, or nav items. Use Lucide React icons instead. Emojis are reserved for user-generated content only.
-- [ ] **Inputs Zoom**: Ensure all text inputs, textareas, and select elements use a minimum font size of **16px** to prevent automated page zooming on iOS Safari devices.
-- [ ] **Aria-Labels**: Provide descriptive labels for icon-only buttons (e.g. `aria-label="Propose Rate"` for the negotiate widget).
+## Review checklist
+- [ ] Exactly one `data-presence` on the screen root
+- [ ] Brand signature via `Logo`, `LogoBadge`, or `BrandScreenHeader` (or deliberate immersive mark)
+- [ ] No raw hex / generic palette classes / emoji chrome / raster logos in UI
+- [ ] One Apoy conversion CTA in the active view
+- [ ] Headings/prices = Bricolage; body/controls = Figtree
+- [ ] Cards 28 / modals 20 / controls 12 / lg buttons 16
+- [ ] Loading, empty, and error states present and on-brand

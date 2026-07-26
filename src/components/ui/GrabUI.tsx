@@ -1,10 +1,10 @@
 /**
- * GrabUI.tsx
- * Grab-style UI component library for HireHero
- * Preserves HireHero branding while adopting Grab's familiar UX patterns
+ * GrabUI.tsx — marketplace interaction primitives (July 2026 Kapít tokens).
+ * Prefer Button / BrandScreenHeader / Card for new work; these helpers remain
+ * for existing screens until migrated.
  */
 
-import { ArrowLeft, LucideIcon } from 'lucide-react';
+import { ArrowLeft, Heart, LucideIcon, MapPin, Search, ShieldCheck, Star, X } from 'lucide-react';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/utils';
 
@@ -131,12 +131,12 @@ export function BottomSheet({
         right: 0,
         height: h,
         zIndex,
-        background: '#FFFFFF',
-        borderRadius: '22px 22px 0 0',
-        boxShadow: '0 -4px 32px rgba(0,0,0,.13)',
+        background: 'var(--color-wh)',
+        borderRadius: '28px 28px 0 0',
+        boxShadow: 'var(--shadow-card)',
         display: 'flex',
         flexDirection: 'column',
-        transition: dragging ? 'none' : 'height .35s cubic-bezier(.25,.46,.45,.94)',
+        transition: dragging ? 'none' : 'height var(--dur-sheet) var(--ease-brand)',
         overflow: 'hidden',
       }}
     >
@@ -156,7 +156,7 @@ export function BottomSheet({
             width: 38,
             height: 4,
             borderRadius: 99,
-            background: '#E2DDD8',
+            background: 'var(--color-line)',
             margin: '0 auto',
           }}
         />
@@ -177,25 +177,28 @@ export function BottomSheet({
 
 /* ═══ TOP BAR ═══════════════════════════════════════════════════ */
 export function GrabTopBar({ onBack, title, sub, right, dark = false }: GrabTopBarProps) {
-  const tc = dark ? '#fff' : '#1A1209';
-  const bg = dark ? 'linear-gradient(180deg,#042E29,#08574D)' : 'transparent';
+  const tc = dark ? 'var(--color-wh)' : 'var(--color-i0)';
+  const bg = dark ? 'var(--color-d90)' : 'transparent';
 
   return (
     <div
       className={cn(
         'flex items-center gap-3 relative z-10',
         'px-4 pt-[52px] pb-3.5',
-        dark && 'text-white',
+        dark && 'text-wh',
       )}
       style={{ background: bg }}
     >
       {onBack && (
         <button
           onClick={onBack}
+          aria-label="Bumalik"
           className={cn(
-            'w-[38px] h-[38px] rounded-full flex-shrink-0',
+            'w-11 h-11 rounded-full flex-shrink-0',
             'flex items-center justify-center cursor-pointer',
-            dark ? 'bg-white/15 border border-white/20' : 'bg-white border border-[#E2DDD8]',
+            'transition-transform duration-150 active:scale-[0.97]',
+            'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+            dark ? 'bg-wh/15 border border-wh/20' : 'bg-wh border border-line',
           )}
         >
           <ArrowLeft size={18} strokeWidth={2} color={tc} />
@@ -208,7 +211,7 @@ export function GrabTopBar({ onBack, title, sub, right, dark = false }: GrabTopB
         {sub && (
           <div
             className="font-body text-[12.5px] mt-0.5"
-            style={{ color: dark ? 'rgba(255,255,255,.65)' : '#7A6E63' }}
+            style={{ color: dark ? 'var(--presence-ink-muted)' : 'var(--color-i2)' }}
           >
             {sub}
           </div>
@@ -224,7 +227,7 @@ export function GrabBtn({
   label,
   sub,
   onClick,
-  color = '#FF5F1F',
+  color = 'var(--color-a50)',
   disabled = false,
   icon: Icon,
   outline = false,
@@ -235,20 +238,21 @@ export function GrabBtn({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'w-full px-4 py-[17px] rounded-[14px] cursor-pointer',
+        'w-full min-h-14 px-4 py-4 rounded-2xl cursor-pointer border-2',
         'flex items-center justify-center gap-2',
-        'font-brand font-bold text-[17px] transition-all duration-200',
+        'font-brand font-bold text-[17px] transition-all duration-150',
+        'active:scale-[0.97] focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
         disabled && 'cursor-not-allowed',
         className,
       )}
       style={{
-        background: disabled ? '#B5AFA8' : outline ? 'transparent' : color,
-        border: outline ? `2px solid ${color}` : 'none',
-        color: outline ? color : '#fff',
-        boxShadow: disabled || outline ? 'none' : `0 6px 20px ${color}44`,
+        background: disabled ? 'var(--color-i3)' : outline ? 'transparent' : color,
+        borderColor: disabled ? 'var(--color-i3)' : outline ? color : color,
+        color: outline ? color : 'var(--color-wh)',
+        boxShadow: disabled || outline ? 'none' : 'var(--shadow-apoy)',
       }}
     >
-      {Icon && <Icon size={20} strokeWidth={2} color={outline ? color : '#fff'} />}
+      {Icon && <Icon size={20} strokeWidth={2} color={outline ? color : 'var(--color-wh)'} />}
       {label}
       {sub && <span className="font-body font-normal text-[13px] opacity-85">{sub}</span>}
     </button>
@@ -259,13 +263,13 @@ export function GrabBtn({
 export function StatsCard({ stats, className }: StatsCardProps) {
   return (
     <div
-      className={cn('grid gap-[1px] bg-[#E2DDD8] rounded-2xl overflow-hidden', className)}
+      className={cn('grid gap-[1px] bg-line rounded-2xl overflow-hidden', className)}
       style={{
         gridTemplateColumns: `repeat(${stats.length}, 1fr)`,
       }}
     >
       {stats.map(({ value, label, sublabel }, i) => (
-        <div key={i} className="bg-white p-3 text-center flex flex-col justify-center min-h-[90px]">
+        <div key={i} className="bg-wh p-3 text-center flex flex-col justify-center min-h-[90px]">
           <div className="font-brand font-extrabold text-2xl text-i0 leading-tight tracking-tight">{value}</div>
           <div className="font-body text-xs md:text-xs font-extrabold uppercase tracking-widest text-i2 mt-1.5">
             {label}
@@ -280,19 +284,26 @@ export function StatsCard({ stats, className }: StatsCardProps) {
 }
 
 /* ═══ CHIP BUTTON ═══════════════════════════════════════════════ */
-export function Chip({ label, active = false, onClick, icon: Icon, color = '#12A898' }: ChipProps) {
+export function Chip({
+  label,
+  active = false,
+  onClick,
+  icon: Icon,
+  color = 'var(--color-d60)',
+}: ChipProps) {
   return (
     <button
       onClick={onClick}
       className={cn(
         'flex-shrink-0 font-body font-semibold text-[11.5px]',
-        'px-3 py-1.5 rounded-full cursor-pointer',
-        'border-[1.5px] transition-all duration-150',
+        'min-h-11 px-3 py-1.5 rounded-full cursor-pointer',
+        'border-2 transition-all duration-150 active:scale-[0.97]',
+        'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
       )}
       style={{
-        background: active ? color : '#FFFFFF',
-        color: active ? '#fff' : '#36291A',
-        borderColor: active ? color : '#E2DDD8',
+        background: active ? color : 'var(--color-wh)',
+        color: active ? 'var(--color-wh)' : 'var(--color-i1)',
+        borderColor: active ? color : 'var(--color-line)',
       }}
     >
       {Icon && <Icon size={13} strokeWidth={2.5} className="inline mr-1.5" />}
@@ -320,11 +331,11 @@ export function ServiceIcon({ Icon, label, color, bg, active = false, onClick }:
           boxShadow: active ? `0 4px 14px ${color}44` : `0 2px 8px ${color}22`,
         }}
       >
-        <Icon size={24} strokeWidth={2} color={active ? '#fff' : color} />
+        <Icon size={24} strokeWidth={2} color={active ? 'var(--color-wh)' : color} />
       </div>
       <span
         className="font-body font-semibold text-[10.5px] text-center leading-tight"
-        style={{ color: active ? color : '#36291A' }}
+        style={{ color: active ? color : 'var(--color-i1)' }}
       >
         {label}
       </span>
@@ -347,28 +358,22 @@ export function FloatingSearch({
   return (
     <div
       className={cn(
-        'mt-3.5 bg-white rounded-[14px]',
+        'mt-3.5 bg-wh rounded-2xl border border-line',
         'px-4 py-3 flex items-center gap-2.5',
-        'shadow-[0_4px_24px_rgba(0,0,0,.18)]',
+        'premium-shadow',
       )}
       onClick={onSearch}
     >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#12A898" strokeWidth="2">
-        <circle cx="11" cy="11" r="8" />
-        <path d="m21 21-4.35-4.35" />
-      </svg>
-      <span className="font-body text-[14px] text-[#B5AFA8] flex-1">{placeholder}</span>
-      <div className="w-[1px] h-5 bg-[#E2DDD8]" />
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF5F1F" strokeWidth="2">
-        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-        <circle cx="12" cy="10" r="3" />
-      </svg>
+      <Search size={18} className="text-d60" aria-hidden />
+      <span className="font-body text-[14px] text-i3 flex-1">{placeholder}</span>
+      <div className="w-[1px] h-5 bg-line" />
+      <MapPin size={16} className="text-a50" aria-hidden />
       <button
         onClick={(e) => {
           e.stopPropagation();
           onLocationClick?.();
         }}
-        className="font-body text-[13px] text-[#36291A] font-medium"
+        className="font-body text-[13px] text-i1 font-medium"
       >
         {location}
       </button>
@@ -408,26 +413,27 @@ export function WorkerCard({
     <button
       onClick={onClick}
       className={cn(
-        'w-full bg-white border border-[#E2DDD8] rounded-[18px]',
+        'w-full bg-wh border border-line rounded-[28px]',
         'p-4 mb-2.5 flex gap-3.5 cursor-pointer text-left',
-        'shadow-[0_2px_12px_rgba(0,0,0,.06)] hover:shadow-[0_4px_16px_rgba(0,0,0,.09)]',
+        'shadow-sm hover:premium-shadow',
         'transition-shadow duration-200',
       )}
     >
       {/* Avatar */}
       <div className="relative flex-shrink-0">
         <div
-          className="w-[58px] h-[58px] rounded-full flex items-center justify-center font-brand font-bold text-[20px] text-white"
+          className="w-[58px] h-[58px] rounded-full flex items-center justify-center font-brand font-bold text-[20px] text-wh"
           style={{
-            background: `linear-gradient(145deg,${accentColor}99,${accentColor})`,
+            background:
+              accentColor ||
+              'linear-gradient(145deg, color-mix(in srgb, var(--color-d60) 60%, transparent), var(--color-d60))',
           }}
         >
           {initials}
         </div>
         {available && (
           <div
-            className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full border-[2.5px] border-white"
-            style={{ background: '#16A057' }}
+            className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full border-[2.5px] border-wh bg-pos"
           />
         )}
       </div>
@@ -435,23 +441,12 @@ export function WorkerCard({
       {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex justify-between items-start">
-          <div className="font-brand font-bold text-[15px] text-[#1A1209]">{name}</div>
+          <div className="font-brand font-bold text-[15px] text-i0">{name}</div>
           {verified && verified > 0 && (
             <span
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-semibold text-white"
-              style={{ background: '#12A898' }}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-semibold text-wh bg-d60"
             >
-              <svg
-                width="10"
-                height="10"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-              >
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
+              <ShieldCheck size={10} strokeWidth={2.5} aria-hidden />
               {verified === 1 && 'Verified'}
               {verified === 2 && 'ID Verified'}
               {verified === 3 && 'Certified'}
@@ -460,48 +455,34 @@ export function WorkerCard({
           )}
         </div>
 
-        <div className="font-body font-medium text-[12.5px] text-[#12A898] mt-0.5">{skill}</div>
+        <div className="font-body font-medium text-[12.5px] text-d60 mt-0.5">{skill}</div>
 
         <div className="flex items-center gap-2 mt-1.5">
           <div className="flex items-center gap-1">
             {[1, 2, 3, 4, 5].map((i) => (
-              <svg
+              <Star
                 key={i}
-                width="11"
-                height="11"
-                viewBox="0 0 24 24"
-                fill={i <= Math.round(rating) ? '#F0A500' : 'none'}
-                stroke={i <= Math.round(rating) ? '#F0A500' : '#B5AFA8'}
-                strokeWidth="1.5"
-              >
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg>
+                size={11}
+                className={i <= Math.round(rating) ? 'fill-g50 text-g50' : 'text-i3'}
+                strokeWidth={1.5}
+                aria-hidden
+              />
             ))}
-            <span className="font-body font-semibold text-[12px] text-[#1A1209] ml-0.5">
+            <span className="font-body font-semibold text-[12px] text-i0 ml-0.5">
               {rating}
             </span>
           </div>
-          <span className="text-[#B5AFA8] text-xs">·</span>
+          <span className="text-i3 text-xs">·</span>
           <div className="flex items-center gap-1">
-            <svg
-              width="11"
-              height="11"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#7A6E63"
-              strokeWidth="2"
-            >
-              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-              <circle cx="12" cy="10" r="3" />
-            </svg>
-            <span className="font-body text-[11.5px] text-[#7A6E63]">{distance}</span>
+            <MapPin size={11} className="text-i2" strokeWidth={2} aria-hidden />
+            <span className="font-body text-[11.5px] text-i2">{distance}</span>
           </div>
         </div>
 
         <div className="flex items-center justify-between mt-2">
-          <span className="font-brand font-bold text-[15px] text-[#1A1209]">
+          <span className="font-brand font-bold text-[15px] text-i0">
             ₱{hourlyRate.toLocaleString()}
-            <span className="font-body font-normal text-[12px] text-[#7A6E63]">/hr</span>
+            <span className="font-body font-normal text-[12px] text-i2">/hr</span>
           </span>
           <div className="flex gap-1.5">
             <button
@@ -509,36 +490,20 @@ export function WorkerCard({
                 e.stopPropagation();
                 onPass?.();
               }}
-              className="w-[34px] h-[34px] rounded-full bg-[#FCECEA] border-[1.5px] border-[#D9302544] flex items-center justify-center"
+              aria-label="Pass"
+              className="w-11 h-11 rounded-full bg-neg-bg border-[1.5px] border-neg/25 flex items-center justify-center"
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#D93025"
-                strokeWidth="2.5"
-              >
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
+              <X size={16} className="text-neg" strokeWidth={2.5} aria-hidden />
             </button>
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 onLike?.();
               }}
-              className="w-[34px] h-[34px] rounded-full bg-[#EBF9F7] border-[1.5px] border-[#12A89844] flex items-center justify-center"
+              aria-label="Like"
+              className="w-11 h-11 rounded-full bg-d5 border-[1.5px] border-d60/25 flex items-center justify-center"
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#12A898"
-                strokeWidth="2"
-              >
-                <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-              </svg>
+              <Heart size={16} className="text-d60" strokeWidth={2} aria-hidden />
             </button>
           </div>
         </div>

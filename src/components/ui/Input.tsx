@@ -26,11 +26,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             className={`
               w-full h-14 px-4 ${icon ? 'pl-12' : ''} 
-              bg-white border-2 border-line rounded-xl
+              bg-wh border-2 border-line rounded-xl
               text-i0 placeholder:text-i3 text-[16px] font-body
-              focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60
+              focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:border-d60
               disabled:bg-bg disabled:text-i3 disabled:cursor-not-allowed
-              transition-all duration-200
+              transition-all duration-150
               ${error ? 'border-neg focus:ring-neg focus:border-neg' : ''}
               ${className}
             `}
@@ -38,10 +38,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           />
         </div>
         {error && (
-          <p className="mt-1.5 text-sm font-medium text-neg">{error}</p>
+          <p className="mt-1.5 font-body text-sm font-medium text-neg">{error}</p>
         )}
         {helperText && !error && (
-          <p className="mt-1.5 text-sm text-i2">{helperText}</p>
+          <p className="mt-1.5 font-body text-sm text-i2">{helperText}</p>
         )}
       </div>
     );

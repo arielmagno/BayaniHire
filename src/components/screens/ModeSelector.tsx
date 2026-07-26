@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Users, Wrench } from 'lucide-react';
+import { Logo } from '../ui/Logo';
 
 interface ModeSelectorProps {
   onSelectMode: (mode: 'workers' | 'rentals') => void;
@@ -8,17 +9,21 @@ interface ModeSelectorProps {
 
 export const ModeSelector: React.FC<ModeSelectorProps> = ({ onSelectMode }) => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#16A696] to-[#0E7A6F] flex items-center justify-center p-6">
+    <div
+      data-presence="immersive"
+      className="min-h-screen bg-d90 flex items-center justify-center p-6 font-body"
+    >
       <motion.div
         className="max-w-md w-full"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
       >
-        <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-white mb-3">
+        <div className="text-center mb-10">
+          <Logo size={20} variant="white" className="mb-8 justify-center" />
+          <h1 className="font-brand text-[34px] font-extrabold tracking-[-0.04em] text-wh mb-3">
             What are you looking for?
           </h1>
-          <p className="text-white/80 text-lg">
+          <p className="font-body text-wh/70 text-[17px]">
             Choose your primary interest
           </p>
         </div>
@@ -26,17 +31,17 @@ export const ModeSelector: React.FC<ModeSelectorProps> = ({ onSelectMode }) => {
         <div className="space-y-4">
           <motion.button
             onClick={() => onSelectMode('workers')}
-            className="w-full bg-white rounded-2xl p-6 shadow-xl hover:shadow-2xl transition-shadow"
+            className="min-h-[120px] w-full bg-a40 rounded-[28px] p-6 shadow-apoy transition-colors hover:bg-a50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 bg-[#16A696]/10 rounded-2xl flex items-center justify-center flex-shrink-0">
-                <Users className="w-8 h-8 text-[#16A696]" />
+              <div className="w-16 h-16 bg-wh/15 rounded-2xl flex items-center justify-center flex-shrink-0">
+                <Users className="w-8 h-8 text-wh" />
               </div>
               <div className="text-left flex-1">
-                <h2 className="text-2xl font-bold text-gray-900 mb-1">Skilled Workers</h2>
-                <p className="text-gray-600 text-sm">
+                <h2 className="font-brand text-xl font-bold tracking-[-0.02em] text-wh mb-1">Skilled Workers</h2>
+                <p className="font-body text-wh/75 text-sm">
                   Find carpenters, plumbers, electricians, and more
                 </p>
               </div>
@@ -45,17 +50,17 @@ export const ModeSelector: React.FC<ModeSelectorProps> = ({ onSelectMode }) => {
           
           <motion.button
             onClick={() => onSelectMode('rentals')}
-            className="w-full bg-white rounded-2xl p-6 shadow-xl hover:shadow-2xl transition-shadow"
+            className="min-h-[120px] w-full bg-[var(--presence-surface)] rounded-[28px] border border-wh/15 p-6 shadow-card transition-colors hover:border-d30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 bg-[#FDB913]/10 rounded-2xl flex items-center justify-center flex-shrink-0">
-                <Wrench className="w-8 h-8 text-[#FDB913]" />
+              <div className="w-16 h-16 bg-g50/10 rounded-2xl flex items-center justify-center flex-shrink-0">
+                <Wrench className="w-8 h-8 text-g50" />
               </div>
               <div className="text-left flex-1">
-                <h2 className="text-2xl font-bold text-gray-900 mb-1">Equipment Rentals</h2>
-                <p className="text-gray-600 text-sm">
+                <h2 className="font-brand text-xl font-bold tracking-[-0.02em] text-wh mb-1">Equipment Rentals</h2>
+                <p className="font-body text-wh/65 text-sm">
                   Rent tools, machinery, and equipment
                 </p>
               </div>
@@ -63,7 +68,7 @@ export const ModeSelector: React.FC<ModeSelectorProps> = ({ onSelectMode }) => {
           </motion.button>
         </div>
         
-        <p className="text-center text-white/60 text-sm mt-8">
+        <p className="text-center font-body text-wh/60 text-sm mt-8">
           You can switch modes anytime in settings
         </p>
       </motion.div>

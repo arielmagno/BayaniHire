@@ -33,6 +33,7 @@ import {
 } from '../../lib/bookingChatNotifications';
 import { getUserProfile } from '../../lib/userAPI';
 import { formatPHP } from '../../lib/utils';
+import { LogoBadge } from '../ui/Logo';
 
 function isPendingWorkerReview(b: BookingRecord): boolean {
   return b.status === 'pending_worker' || b.status === 'pending';
@@ -56,7 +57,7 @@ function statusLabel(status: BookingRecord['status']): { label: string; classNam
     case 'cancelled':
       return { label: 'Cancelled', className: 'bg-i0/10 text-i2 border-line' };
     case 'completed':
-      return { label: 'Completed', className: 'bg-d10 text-d80 border-d30' };
+      return { label: 'Completed', className: 'bg-pos-bg text-pos border-pos/30' };
     default:
       return { label: status, className: 'bg-i0/10 text-i2 border-line' };
   }
@@ -133,7 +134,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
 
   if (booking === undefined) {
     return (
-      <div className="flex w-full max-w-md items-center justify-center gap-2 rounded-2xl border border-d60/35 bg-wh px-4 py-6 shadow-sm">
+      <div className="flex w-full max-w-md items-center justify-center gap-2 rounded-[28px] border border-line bg-wh px-4 py-6 shadow-sm font-body">
         <Loader2 className="size-5 animate-spin text-d60" />
         <span className="font-body text-sm text-i2">Loading booking...</span>
       </div>
@@ -142,7 +143,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
 
   if (booking === null) {
     return (
-      <div className="w-full max-w-md rounded-2xl border border-d60/35 bg-wh px-4 py-3 shadow-sm">
+      <div className="w-full max-w-md rounded-[28px] border border-line bg-wh px-4 py-3 shadow-sm font-body">
         <div className="flex items-start gap-2">
           <Briefcase className="mt-0.5 size-4 shrink-0 text-d70" aria-hidden />
           <p className="text-left font-body text-sm leading-relaxed text-i0">
@@ -188,12 +189,10 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
   const calDetails = `${booking.description}\n\nPayment: ${formatPHP(booking.totalSnapshot)}`;
 
   return (
-    <div className="w-full max-w-md overflow-hidden rounded-2xl border-2 border-d60/35 bg-wh shadow-md">
+    <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-line bg-wh shadow-card font-body">
       <div className="flex items-center justify-between gap-2 border-b border-line bg-d5 px-4 py-3">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-d60/15">
-            <Briefcase className="size-4 text-d70" aria-hidden />
-          </div>
+          <LogoBadge size={28} />
           <div className="min-w-0">
             <p className="font-brand text-sm font-bold text-i0 truncate">Booking</p>
             <p className="font-body text-xs text-i2 truncate">
@@ -220,7 +219,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
 
       {/* Official job summary */}
       <div className="space-y-3 px-4 py-3 font-body text-sm text-i1">
-        <div className="overflow-hidden rounded-[22px] border-2 border-d60/25 bg-[linear-gradient(135deg,rgba(18,168,152,0.10),rgba(255,255,255,1),rgba(255,95,31,0.08))] shadow-sm">
+        <div className="overflow-hidden rounded-[28px] border border-d10 bg-d5 shadow-sm">
           <div className="flex items-center gap-2 border-b border-d60/15 px-4 py-3">
             <div className="flex size-9 items-center justify-center rounded-xl bg-wh shadow-sm">
               <FileText className="size-4 text-d70" aria-hidden />
@@ -234,7 +233,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
           </div>
 
           <div className="grid gap-3 px-4 py-4">
-            <div className="rounded-2xl border border-wh/70 bg-wh/90 px-3 py-3">
+            <div className="rounded-[28px] border border-line bg-wh px-3 py-3">
               <p className="text-[11px] font-bold uppercase tracking-wide text-d70">Job Title</p>
               <p className="mt-1 font-brand text-lg font-extrabold leading-tight text-i0">
                 {jobTitle}
@@ -242,17 +241,17 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-wh/70 bg-wh/85 px-3 py-3">
+              <div className="rounded-[28px] border border-line bg-wh px-3 py-3">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-d70">Start Date</p>
                 <p className="mt-1 text-sm font-semibold leading-relaxed text-i0">{startDateLabel}</p>
               </div>
-              <div className="rounded-2xl border border-wh/70 bg-wh/85 px-3 py-3">
+              <div className="rounded-[28px] border border-line bg-wh px-3 py-3">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-d70">Client</p>
                 <p className="mt-1 text-sm font-semibold leading-relaxed text-i0">{clientDisplayName}</p>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-wh/70 bg-wh/85 px-3 py-3">
+            <div className="rounded-[28px] border border-line bg-wh px-3 py-3">
               <p className="text-[11px] font-bold uppercase tracking-wide text-d70">Address</p>
               <div className="mt-1 flex gap-2 text-sm leading-relaxed text-i0">
                 <MapPin className="mt-0.5 size-4 shrink-0 text-d60" aria-hidden />
@@ -260,7 +259,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-wh/70 bg-wh/90 px-3 py-3">
+            <div className="rounded-[28px] border border-line bg-wh px-3 py-3">
               <p className="text-[11px] font-bold uppercase tracking-wide text-d70">Scope of Work</p>
               <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-i0">
                 {scopeOfWork}
@@ -270,12 +269,12 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
         </div>
 
         {booking.attachmentPhotoURL ? (
-          <div className="overflow-hidden rounded-2xl border border-line bg-bg">
+          <div className="overflow-hidden rounded-[28px] border border-line bg-bg">
             <img src={booking.attachmentPhotoURL} alt="" className="max-h-44 w-full object-cover" />
           </div>
         ) : null}
 
-        <div className="rounded-2xl border-2 border-d60/40 bg-d5/30 px-3 py-3">
+        <div className="rounded-[28px] border-2 border-d60/40 bg-d5/30 px-3 py-3">
           <p className="font-brand text-xs font-bold uppercase tracking-wide text-d70">Schedule</p>
           <p className="mt-1 font-brand text-base font-extrabold text-i0">
             {booking.bookingDateKeys.length > 0
@@ -332,7 +331,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
 
         <div className="flex items-baseline justify-between gap-3 rounded-xl border border-g30/50 bg-g10/40 px-3 py-2.5">
           <span className="text-xs font-bold uppercase tracking-wide text-i2">Agreed Payment</span>
-          <span className="font-brand text-xl font-extrabold text-a50">
+          <span className="font-brand text-xl font-extrabold text-g60">
             {formatPHP(booking.totalSnapshot)}
           </span>
         </div>
@@ -347,7 +346,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
 
       {/* Enhanced worker status banners */}
       {!pending && viewerIsWorker && booking.status === 'confirmed' && !booking.jobStartedAt ? (
-        <div className="mx-4 mb-3 rounded-2xl border-2 border-d60/40 bg-d5 px-4 py-4 shadow-sm">
+        <div className="mx-4 mb-3 rounded-[28px] border-2 border-d60/40 bg-d5 px-4 py-4 shadow-sm">
           <div className="flex items-start gap-3">
             <div className="flex-shrink-0 w-10 h-10 bg-d60 rounded-xl flex items-center justify-center">
               <Clock className="w-5 h-5 text-wh" />
@@ -364,7 +363,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
       ) : null}
 
       {!pending && viewerIsWorker && booking.status === 'check_in_pending' ? (
-        <div className="mx-4 mb-3 rounded-2xl border-2 border-a50/40 bg-a10 px-4 py-4 shadow-sm">
+        <div className="mx-4 mb-3 rounded-[28px] border-2 border-a50/40 bg-a10 px-4 py-4 shadow-sm">
           <div className="flex items-start gap-3">
             <div className="flex-shrink-0 w-10 h-10 bg-a50 rounded-xl flex items-center justify-center animate-pulse">
               <QrCode className="w-5 h-5 text-wh" />
@@ -424,7 +423,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
             ) : null}
           </ul>
           {booking.status === 'completed' ? (
-            <div className="mt-4 space-y-3 rounded-2xl border-2 border-pos/35 bg-wh px-3 py-3 text-i0">
+            <div className="mt-4 space-y-3 rounded-[28px] border-2 border-pos/35 bg-wh px-3 py-3 text-i0">
               <p className="font-brand text-xs font-bold uppercase tracking-wide text-d70">
                 Client Feedback
               </p>
@@ -440,7 +439,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                         className={`size-6 shrink-0 ${
                           i < (booking.completionRating ?? 0)
                             ? 'fill-g50 text-g50'
-                            : 'fill-transparent text-i4'
+                            : 'fill-transparent text-i3'
                         }`}
                       />
                     ))}
@@ -494,7 +493,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
       ) : null}
 
       {!pending && viewerIsClient && booking.status === 'completed' ? (
-        <div className="mx-4 mb-3 rounded-2xl border-2 border-d60/30 bg-d5/40 px-3 py-3 font-body">
+        <div className="mx-4 mb-3 rounded-[28px] border-2 border-d60/30 bg-d5/40 px-3 py-3 font-body">
           <p className="font-brand text-xs font-bold uppercase tracking-wide text-d70">
             Your Submission
           </p>
@@ -507,7 +506,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                     className={`size-5 shrink-0 ${
                       i < (booking.completionRating ?? 0)
                         ? 'fill-g50 text-g50'
-                        : 'fill-transparent text-i4'
+                        : 'fill-transparent text-i3'
                     }`}
                   />
                 ))}
@@ -619,7 +618,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
 
       {/* Work in progress success banner */}
       {!pending && booking.status === 'in_progress' && booking.jobStartedAt ? (
-        <div className="mx-4 mb-3 rounded-2xl border-2 border-pos/40 bg-pos-bg px-4 py-4 shadow-sm">
+        <div className="mx-4 mb-3 rounded-[28px] border-2 border-pos/40 bg-pos-bg px-4 py-4 shadow-sm">
           <div className="flex items-start gap-3">
             <div className="flex-shrink-0 w-10 h-10 bg-pos rounded-xl flex items-center justify-center">
               <CheckCircle2 className="w-5 h-5 text-wh" />
@@ -635,7 +634,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
               </p>
               {viewerIsClient && (
                 <p className="font-body text-xs text-i2">
-                  💡 You can mark this job as complete once the work is finished.
+                  You can mark this job as complete once the work is finished.
                 </p>
               )}
             </div>
@@ -694,7 +693,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
                   maxLength={2000}
                   disabled={busy}
                   placeholder={`Example: Great work, on time, and very professional. (Minimum ${FEEDBACK_MIN} characters)`}
-                  className="mt-2 w-full resize-none rounded-2xl border-2 border-line bg-wh px-3 py-3 font-body text-base outline-none focus:border-d60 disabled:opacity-60"
+                  className="mt-2 w-full resize-none rounded-xl border-2 border-line bg-wh px-3 py-3 font-body text-base outline-none focus:border-d60 focus:ring-2 focus:ring-d60 disabled:opacity-60"
                 />
                 <p className="mt-1 text-xs text-i3">{completionFeedback.trim().length} / 2000</p>
               </div>

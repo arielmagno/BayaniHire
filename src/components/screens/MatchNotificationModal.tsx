@@ -91,7 +91,8 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
 
   return (
     <motion.div
-      className="fixed inset-0 z-[1000] flex flex-col items-center justify-between overflow-hidden bg-d70"
+      data-presence="immersive"
+      className="fixed inset-0 z-[1000] flex flex-col items-center justify-between overflow-hidden bg-d90 font-body text-wh"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, scale: 0.96 }}
@@ -105,9 +106,9 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
           type="button"
           onClick={onKeepSwiping}
           aria-label="Isara"
-          className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center border border-white/25 active:scale-95 transition-all"
+          className="min-w-11 min-h-11 rounded-full bg-wh/15 flex items-center justify-center border border-wh/25 active:scale-[0.98] transition-all"
         >
-          <X className="w-5 h-5 text-white" strokeWidth={2.5} />
+          <X className="w-5 h-5 text-wh" strokeWidth={2.5} />
         </button>
       </div>
 
@@ -118,17 +119,17 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
           initial={{ opacity: 0, y: -16, scale: 0.8 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ delay: 0.15, type: 'spring', stiffness: 400, damping: 22 }}
-          className="flex items-center gap-2 bg-white/15 backdrop-blur-sm border border-white/30 rounded-full px-4 py-1.5 mb-6"
+          className="flex min-h-11 items-center gap-2 bg-wh/15 border border-wh/30 rounded-full px-4 py-1.5 mb-6"
         >
           <Sparkles className="w-4 h-4 text-g50" strokeWidth={2} />
-          <span className="font-body font-bold text-sm text-white tracking-wide">
+          <span className="font-body font-bold text-sm text-wh tracking-wide">
             {t('match.badge')}
           </span>
         </motion.div>
 
         {/* Heading */}
         <motion.h1
-          className="font-brand font-extrabold text-[clamp(2.5rem,12vw,4rem)] text-white leading-none tracking-tight mb-2 text-center"
+          className="font-brand font-extrabold text-[clamp(2.5rem,12vw,4rem)] text-wh leading-none tracking-[-0.04em] mb-2 text-center"
           initial={{ y: -20, opacity: 0, scale: 0.85 }}
           animate={{ y: 0, opacity: 1, scale: 1 }}
           transition={{ delay: 0.25, type: 'spring', stiffness: 350, damping: 20 }}
@@ -137,7 +138,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
         </motion.h1>
 
         <motion.p
-          className="font-body text-base text-white/85 text-center mb-8 leading-snug max-w-[26ch]"
+          className="font-body text-base text-wh/85 text-center mb-8 leading-snug max-w-[26ch]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.45 }}
@@ -154,7 +155,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
         >
           {/* Your photo */}
           <div className="relative z-10 -mr-5">
-            <div className="w-28 h-28 rounded-full overflow-hidden border-4 border-white shadow-2xl">
+            <div className="w-28 h-28 rounded-full overflow-hidden border-4 border-wh shadow-card">
               {yourPhoto ? (
                 <img src={yourPhoto} alt={yourName} className="w-full h-full object-cover" />
               ) : (
@@ -166,12 +167,12 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
               )}
             </div>
             {/* Online ring */}
-            <div className="absolute bottom-1 right-1 w-5 h-5 bg-pos rounded-full border-2 border-white" />
+            <div className="absolute bottom-1 right-1 w-5 h-5 bg-pos rounded-full border-2 border-wh" />
           </div>
 
           {/* Matched user photo */}
           <div className="relative z-20 -ml-5">
-            <div className="w-28 h-28 rounded-full overflow-hidden border-4 border-white shadow-2xl">
+            <div className="w-28 h-28 rounded-full overflow-hidden border-4 border-wh shadow-card">
               {matchedUserPhoto ? (
                 <img
                   src={matchedUserPhoto}
@@ -187,7 +188,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
               )}
             </div>
             {/* Online ring */}
-            <div className="absolute bottom-1 right-1 w-5 h-5 bg-pos rounded-full border-2 border-white" />
+            <div className="absolute bottom-1 right-1 w-5 h-5 bg-pos rounded-full border-2 border-wh" />
           </div>
         </motion.div>
 
@@ -202,7 +203,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
             {sharedSkills.map((skill) => (
               <span
                 key={skill}
-                className="font-body font-semibold text-xs px-3 py-1.5 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 text-white"
+                className="font-body font-semibold text-xs px-3 py-1.5 rounded-full bg-wh/15 border border-wh/30 text-wh"
               >
                 {skill}
               </span>
@@ -228,8 +229,8 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
               className={cn(
                 'flex-shrink-0 px-4 py-2 rounded-2xl font-body text-sm font-semibold whitespace-nowrap border transition-all active:scale-95',
                 messageText === msg
-                  ? 'bg-white text-d60 border-white shadow-md'
-                  : 'bg-white/15 text-white border-white/30 backdrop-blur-sm',
+                  ? 'bg-wh text-d60 border-wh shadow-sm'
+                  : 'bg-wh/15 text-wh border-wh/30',
               )}
             >
               {quickLabels[i]}
@@ -239,7 +240,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
 
         {/* Message input row */}
         <div className="flex items-center gap-2">
-          <div className="flex-1 flex items-center gap-2 bg-white/90 backdrop-blur-md rounded-2xl px-4 py-3 shadow-lg border border-white/50">
+          <div className="flex-1 flex items-center gap-2 bg-wh rounded-2xl px-4 py-3 shadow-sm border border-line">
             <MessageCircle className="w-5 h-5 text-d60 flex-shrink-0" strokeWidth={2} />
             <input
               ref={inputRef}
@@ -259,18 +260,17 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
             disabled={!messageText.trim() || sending}
             whileTap={messageText.trim() ? { scale: 0.9 } : {}}
             transition={{ type: 'spring', stiffness: 500, damping: 25 }}
-            style={messageText.trim() ? { boxShadow: '0 6px 20px rgba(255,95,31,0.45)' } : {}}
             className={cn(
               'flex-shrink-0 w-14 h-14 rounded-2xl flex items-center justify-center transition-all',
               messageText.trim() && !sending
-                ? 'bg-a50 active:scale-95'
-                : 'bg-white/20 cursor-not-allowed',
+                ? 'bg-a50 shadow-apoy active:scale-[0.98]'
+                : 'bg-wh/20 cursor-not-allowed',
             )}
           >
             {sending ? (
-              <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              <div className="w-5 h-5 border-2 border-wh/40 border-t-wh rounded-full animate-spin" />
             ) : (
-              <Send className="w-5 h-5 text-white" strokeWidth={2.5} />
+              <Send className="w-5 h-5 text-wh" strokeWidth={2.5} />
             )}
           </motion.button>
         </div>
@@ -281,7 +281,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
             <button
               type="button"
               onClick={onViewProfile}
-              className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/30 font-body font-bold text-sm text-white active:scale-[0.98] transition-all"
+              className="flex-1 min-h-11 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-wh/15 border border-wh/30 font-body font-bold text-sm text-wh active:scale-[0.98] transition-all"
             >
               <span>{t('match.viewProfile')}</span>
               <ArrowRight className="w-4 h-4" strokeWidth={2.5} />
@@ -291,7 +291,7 @@ export const MatchNotificationModal: React.FC<MatchNotificationModalProps> = ({
           <button
             type="button"
             onClick={onKeepSwiping}
-            className="flex-1 py-3.5 rounded-2xl font-body font-semibold text-sm text-white/70 active:text-white transition-all text-center"
+            className="flex-1 min-h-11 py-3.5 rounded-2xl font-body font-semibold text-sm text-wh/70 active:text-wh transition-all text-center"
           >
             {t('match.keepSwiping')}
           </button>

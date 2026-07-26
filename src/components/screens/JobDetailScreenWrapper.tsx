@@ -227,7 +227,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
 
   if (isLoading) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-bg">
+      <div data-presence="focused" className="absolute inset-0 flex items-center justify-center bg-bg font-body">
         <div className="text-center">
           <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-d60 border-t-transparent"></div>
           <p className="font-body text-i2">Loading job details...</p>
@@ -238,15 +238,17 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
 
   if (error || !job) {
     return (
-      <div className="absolute inset-0 flex items-center justify-center bg-bg p-6">
+      <div data-presence="focused" className="absolute inset-0 flex items-center justify-center bg-bg p-6 font-body">
         <div className="max-w-sm text-center">
-          <div className="mb-4 text-4xl text-neg">⚠️</div>
+          <div className="mb-4 flex justify-center text-neg" aria-hidden>
+            <AlertTriangle className="h-10 w-10" />
+          </div>
           <h3 className="mb-2 font-brand text-xl text-i0">Unable to load job posting</h3>
           <p className="mb-4 font-body text-i2">{error || 'Job posting not found.'}</p>
           <button
             type="button"
             onClick={onBack}
-            className="rounded-full bg-d60 px-6 py-2 font-body font-semibold text-wh"
+            className="min-h-11 rounded-full bg-d60 px-6 py-2.5 font-body font-semibold text-wh focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
           >
             Back
           </button>
@@ -305,7 +307,8 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
             </p>
             <div className="bg-a50/5 border border-a50/20 rounded-xl p-4">
               <p className="font-body text-sm text-i1 leading-relaxed">
-                ⚠️ All other pending applicants will be automatically{' '}
+                <AlertTriangle className="mr-1 inline-block h-4 w-4 align-text-bottom text-a50" aria-hidden />
+                All other pending applicants will be automatically{' '}
                 <span className="font-bold text-neg">notified via chat</span> that the position has been filled.
               </p>
             </div>
@@ -316,7 +319,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
               type="button"
               disabled={isHiringApplicant}
               onClick={() => setShowHireConfirm(null)}
-              className="flex-1 bg-i4 hover:bg-i3 disabled:cursor-not-allowed disabled:opacity-60 text-i0 font-brand font-bold py-3 rounded-xl transition-colors"
+              className="flex-1 min-h-11 bg-bg hover:bg-line disabled:cursor-not-allowed disabled:opacity-60 text-i0 font-brand font-bold py-3 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
             >
               Cancel
             </button>
@@ -324,11 +327,11 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
               type="button"
               disabled={isHiringApplicant}
               onClick={confirmHireApplicant}
-              className="flex-1 bg-pos hover:bg-pos/90 disabled:cursor-not-allowed disabled:opacity-75 text-white font-brand font-bold py-3 rounded-xl transition-colors"
+              className="flex-1 min-h-11 bg-pos hover:bg-pos/90 disabled:cursor-not-allowed disabled:opacity-75 text-wh font-brand font-bold py-3 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
             >
               {isHiringApplicant ? (
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/70 border-t-transparent" />
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-wh/70 border-t-transparent" />
                   Hiring worker...
                 </span>
               ) : (

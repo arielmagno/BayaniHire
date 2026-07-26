@@ -6,7 +6,7 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Briefcase, Clock, MapPin, TrendingUp, X } from 'lucide-react';
+import { Briefcase, Check, Clock, MapPin, TrendingUp, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { getMyJobPostings } from '../../lib/jobAPI';
 import { cn, formatPHP } from '../../lib/utils';
@@ -73,7 +73,7 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/60 z-50 backdrop-blur-sm"
+            className="fixed inset-0 bg-i0/65 z-50"
           />
 
           {/* Modal */}
@@ -82,13 +82,14 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 40 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-lg bg-wh rounded-3xl shadow-2xl z-50 max-h-[85vh] overflow-hidden flex flex-col"
+            data-presence="focused"
+            className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-lg bg-wh rounded-[20px] shadow-toast z-50 max-h-[85vh] overflow-hidden flex flex-col font-body"
           >
             {/* Header */}
             <div className="relative bg-d60 px-6 py-8 text-center">
               <button
                 onClick={onClose}
-                className="absolute top-4 right-4 p-2 hover:bg-white/20 rounded-full transition-colors"
+                className="absolute top-3 right-3 min-h-11 min-w-11 p-2 hover:bg-wh/20 rounded-full transition-colors flex items-center justify-center"
               >
                 <X className="w-5 h-5 text-wh" />
               </button>
@@ -131,7 +132,7 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                   </p>
                   <button
                     onClick={onKeepSwiping}
-                    className="px-6 py-3 bg-d60 text-wh rounded-xl font-body font-bold hover:bg-d70 transition-colors"
+                    className="min-h-11 px-6 py-3 bg-a50 text-wh rounded-2xl font-body font-bold hover:bg-a60 shadow-apoy transition-colors"
                   >
                     Keep Swiping
                   </button>
@@ -151,9 +152,9 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                         onClick={() => setSelectedJobId(job.id)}
                         whileTap={{ scale: 0.98 }}
                         className={cn(
-                          'relative w-full p-4 rounded-2xl border-2 transition-all text-left',
+                          'relative w-full min-h-11 p-4 rounded-[28px] border transition-all text-left',
                           selectedJobId === job.id
-                            ? 'border-d60 bg-d10 shadow-md'
+                            ? 'border-d60 bg-d5 shadow-sm'
                             : 'border-line bg-wh hover:border-d30 hover:shadow-sm',
                         )}
                       >
@@ -210,17 +211,7 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                             animate={{ scale: 1 }}
                             className="absolute top-3 right-3 w-6 h-6 bg-d60 rounded-full flex items-center justify-center"
                           >
-                            <svg
-                              className="w-4 h-4 text-wh"
-                              fill="currentColor"
-                              viewBox="0 0 20 20"
-                            >
-                              <path
-                                fillRule="evenodd"
-                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                clipRule="evenodd"
-                              />
-                            </svg>
+                            <Check className="w-4 h-4 text-wh" strokeWidth={3} />
                           </motion.div>
                         )}
                       </motion.button>
@@ -235,7 +226,7 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
               <div className="flex gap-3 px-6 py-4 bg-wh border-t border-line">
                 <button
                   onClick={onKeepSwiping}
-                  className="flex-1 py-3 px-4 bg-wh border-2 border-d60 text-d60 font-body font-bold rounded-xl hover:bg-d5 transition-colors"
+                  className="flex-1 min-h-11 py-3 px-4 bg-wh border border-line text-d60 font-body font-bold rounded-2xl hover:bg-d5 transition-colors"
                 >
                   Keep Swiping
                 </button>
@@ -243,9 +234,9 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                   onClick={handleReviewJob}
                   disabled={!selectedJobId}
                   className={cn(
-                    'flex-1 py-3 px-4 font-body font-bold rounded-xl transition-all shadow-md active:scale-[0.98]',
+                    'flex-1 min-h-11 py-3 px-4 font-body font-bold rounded-2xl transition-all active:scale-[0.98]',
                     selectedJobId
-                      ? 'bg-a50 text-wh hover:bg-a60'
+                      ? 'bg-a50 text-wh hover:bg-a60 shadow-apoy'
                       : 'bg-i3 text-wh cursor-not-allowed opacity-50',
                   )}
                 >

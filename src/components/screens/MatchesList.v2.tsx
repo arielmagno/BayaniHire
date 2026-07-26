@@ -60,7 +60,7 @@ type FilterTab = 'active' | 'archived';
 // ─── Job status left-edge ribbon ─────────────────────────────────────────────
 const JOB_STATUS_RIBBON: Record<string, string> = {
   urgent: 'bg-neg',
-  ongoing: 'bg-a50',
+  ongoing: 'bg-d60',
   completed: 'bg-pos',
 };
 
@@ -125,7 +125,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
   };
 
   return (
-    <div ref={constraintsRef} className="relative overflow-hidden rounded-2xl">
+    <div ref={constraintsRef} className="relative overflow-hidden rounded-[28px]">
       {/* The row itself — drags left to reveal actions */}
       <motion.button
         type="button"
@@ -194,7 +194,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
                 {match.name}
               </span>
               {match.isPinned && (
-                <Pin className="w-3 h-3 text-a50 fill-a50 flex-shrink-0" />
+                <Pin className="h-3 w-3 flex-shrink-0 fill-d60 text-d60" />
               )}
               {match.jobStatus && (
                 <span
@@ -266,12 +266,12 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             className={cn(
               'w-12 h-12 rounded-xl flex items-center justify-center transition-colors active:scale-95',
               match.isPinned
-                ? 'bg-a50/20 border border-a50/40'
+                ? 'bg-d10 border border-d30'
                 : 'bg-i0/10 border border-line',
             )}
           >
             <Pin
-              className={cn('w-5 h-5', match.isPinned ? 'text-a50 fill-a50' : 'text-i1')}
+              className={cn('w-5 h-5', match.isPinned ? 'fill-d60 text-d60' : 'text-i1')}
             />
           </button>
         )}
@@ -346,14 +346,14 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
   const totalCount = matches.filter((m) => !m.isArchived).length;
 
   return (
-    <div className="absolute inset-0 bg-bg flex flex-col min-h-0">
+    <div data-presence="operational" className="absolute inset-0 flex min-h-0 flex-col bg-bg font-body">
       <BrandScreenHeader
         subtitle={`${totalCount} connection${totalCount === 1 ? '' : 's'} · Chat and schedule here`}
         right={
           activeCount > 0 ? (
-            <div className="bg-pos/10 border border-pos/20 rounded-full px-3 py-1 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-pos" />
-              <span className="font-body font-bold text-sm text-pos">{activeCount}</span>
+            <div className="flex items-center gap-1.5 rounded-full border border-d10 bg-d5 px-3 py-1">
+              <Sparkles className="h-4 w-4 text-d60" />
+              <span className="font-body text-sm font-bold text-d60">{activeCount}</span>
             </div>
           ) : undefined
         }
@@ -437,9 +437,9 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
               <p className="font-body text-base text-i2 leading-relaxed max-w-sm mb-6">
                 Once you connect with another member in the community on the Swipe tab, your conversation will start here.
               </p>
-              <div className="w-full max-w-xs bg-wh rounded-2xl border border-line p-5 text-left space-y-3 shadow-sm">
+              <div className="w-full max-w-xs space-y-3 rounded-[28px] border border-line bg-wh p-5 text-left shadow-sm">
                 <h4 className="font-brand font-bold text-sm text-i0 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-a50" />
+                  <Sparkles className="w-4 h-4 text-d60" />
                   How to match:
                 </h4>
                 <ol className="font-body text-xs text-i2 space-y-2 list-decimal list-inside">

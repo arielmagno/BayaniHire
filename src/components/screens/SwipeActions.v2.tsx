@@ -32,11 +32,8 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
 }) => (
   <Tooltip.Provider delayDuration={200}>
     <div
-      className="w-full flex flex-col items-center"
+      className="flex w-full flex-col items-center bg-d90/90"
       style={{
-        /* Dark gradient scrim rising from bottom — keeps buttons visible on any photo colour */
-        background:
-          'linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.38) 55%, transparent 100%)',
         paddingBottom: 'calc(82px + env(safe-area-inset-bottom, 0px))',
         paddingTop: '24px',
       }}
@@ -57,9 +54,9 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
                 onClick={onRewind}
                 aria-label="Bawi last pass"
                 className="w-[50px] h-[50px] rounded-full flex items-center justify-center
-                           bg-wh/15 backdrop-blur-md border border-wh/25 shadow-lg"
+                           bg-d80 border border-d30 shadow-lg"
               >
-                <RotateCcw size={20} color="white" strokeWidth={2} />
+                <RotateCcw size={20} className="text-wh" strokeWidth={2} />
               </motion.button>
             </Tooltip.Trigger>
             <Tooltip.Portal>
@@ -86,10 +83,10 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
               disabled={disabled}
               aria-label="Pass"
               className="w-[64px] h-[64px] rounded-full flex items-center justify-center
-                         bg-neg border-[2.5px] border-neg/60 shadow-[0_8px_28px_rgba(217,48,37,.55)]
+                         bg-neg border-[2.5px] border-neg/60 shadow-toast
                          disabled:opacity-40 transition-opacity"
             >
-              <X size={28} color="white" strokeWidth={2.5} />
+              <X size={28} className="text-wh" strokeWidth={2.5} />
             </motion.button>
           </Tooltip.Trigger>
           <Tooltip.Portal>
@@ -113,9 +110,9 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
                 onClick={onSuperLike}
                 aria-label="SOS Pasabog Broadcast"
                 className="w-[50px] h-[50px] rounded-full flex items-center justify-center
-                           bg-wh/15 backdrop-blur-md border border-neg/60 shadow-[0_4px_16px_rgba(217,48,37,.35)]"
+                           bg-d80 border border-neg/60 shadow-toast"
               >
-                <Zap size={22} color="#D93025" strokeWidth={2.5} className="fill-[#D93025]" />
+                <Zap size={22} strokeWidth={2.5} className="fill-neg text-neg" />
               </motion.button>
             </Tooltip.Trigger>
             <Tooltip.Portal>
@@ -143,10 +140,10 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
               aria-label="Interested — job match"
               className="w-[64px] h-[64px] rounded-full flex items-center justify-center
                          bg-a50 border-[2.5px] border-a30/60
-                         shadow-[0_8px_28px_rgba(255,95,31,.55)]
+                         shadow-apoy
                          disabled:opacity-40 transition-opacity"
             >
-              <Handshake size={28} color="white" strokeWidth={2.5} />
+              <Handshake size={28} className="text-wh" strokeWidth={2.5} />
             </motion.button>
           </Tooltip.Trigger>
           <Tooltip.Portal>

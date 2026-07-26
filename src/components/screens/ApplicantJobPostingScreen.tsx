@@ -64,7 +64,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
       : '';
 
   return (
-    <div className="flex flex-col h-screen bg-bg">
+    <div data-presence="operational" className="flex h-screen flex-col bg-bg font-body text-i0">
       {/* Sticky Header */}
       <div className="sticky top-0 z-20 bg-wh shadow-md shrink-0">
         <GrabTopBar
@@ -76,10 +76,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
 
       {/* Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 max-w-lg mx-auto w-full pb-32">
-        <div
-          className="w-full rounded-[14px] border border-[#E2DDD8] bg-wh px-4 py-4"
-          style={{ boxShadow: '0 2px 12px rgba(0,0,0,.06)' }}
-        >
+        <div className="w-full rounded-card border border-line bg-wh px-4 py-4 shadow-sm">
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <span className="rounded-full bg-pos-bg px-2.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-pos border border-pos/25">
               {job.status === 'active' ? 'Open' : job.status}
@@ -104,10 +101,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
         </div>
 
         {myApplication ? (
-          <div
-            className="w-full rounded-[14px] border border-[#E2DDD8] bg-wh px-4 py-3.5"
-            style={{ boxShadow: '0 2px 12px rgba(0,0,0,.06)' }}
-          >
+          <div className="w-full rounded-card border border-line bg-wh px-4 py-3.5 shadow-sm">
             <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">Your Application Status</p>
             <p className="mt-1 font-brand font-bold text-[15px] text-i0">
               {applicationStatusLabel(myApplication.status)}
@@ -119,10 +113,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
             ) : null}
           </div>
         ) : canApply ? (
-          <div
-            className="w-full rounded-[14px] border border-d30 bg-d5 px-4 py-4"
-            style={{ boxShadow: '0 2px 12px rgba(0,0,0,.06)' }}
-          >
+          <div className="w-full rounded-card border border-d30 bg-d5 px-4 py-4 shadow-sm">
             <label className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
               {t('applicant.notePlaceholder')}
             </label>
@@ -136,10 +127,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
           </div>
         ) : null}
 
-        <div
-          className="w-full rounded-[14px] border border-[#E2DDD8] bg-wh px-4 py-4"
-          style={{ boxShadow: '0 2px 12px rgba(0,0,0,.06)' }}
-        >
+        <div className="w-full rounded-card border border-line bg-wh px-4 py-4 shadow-sm">
           <div className="flex items-center gap-2 mb-2">
             <Briefcase className="size-4 text-d60" aria-hidden />
             <h2 className="font-brand font-bold text-[15px] text-i0">What this job is about</h2>
@@ -172,7 +160,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
           <GrabBtn
             label={applying ? t('applicant.applying') : t('applicant.apply')}
             icon={Send}
-            color="#E54D0D"
+            color="var(--color-a50)"
             onClick={() => void handleApply()}
             disabled={applying}
           />
@@ -184,7 +172,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
             sub={myApplication.employerPhone}
             icon={Phone}
             outline
-            color="#12A898"
+            color="var(--color-d60)"
             onClick={() => onCallEmployer(myApplication.employerPhone!)}
           />
         </div>

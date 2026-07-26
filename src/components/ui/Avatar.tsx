@@ -40,7 +40,7 @@ export const Avatar: FC<AvatarProps> = ({
   src,
   name,
   initials,
-  accentColor = '#12A898',
+  accentColor = 'var(--color-d60)',
   size = 48,
   className,
   alt,
@@ -65,15 +65,18 @@ export const Avatar: FC<AvatarProps> = ({
     <div
       className="w-full h-full rounded-full flex items-center justify-center"
       style={{
-        background: `linear-gradient(145deg, ${accentColor}99, ${accentColor})`,
+        background:
+          accentColor === 'var(--color-d60)'
+            ? 'linear-gradient(145deg, color-mix(in srgb, var(--color-d60) 60%, transparent), var(--color-d60))'
+            : accentColor,
         fontSize: fs,
-        fontFamily: '"Bricolage Grotesque", sans-serif',
+        fontFamily: 'var(--font-brand)',
         fontWeight: 700,
-        color: '#fff',
+        color: 'var(--color-wh)',
         letterSpacing: '.5px',
       }}
     >
-      {resolvedInitials ?? <User size={size * 0.45} strokeWidth={1.8} color="#fff" />}
+      {resolvedInitials ?? <User size={size * 0.45} strokeWidth={1.8} color="var(--color-wh)" />}
     </div>
   );
 
@@ -96,7 +99,7 @@ export const Avatar: FC<AvatarProps> = ({
       {/* Online dot — bottom-right */}
       {online && !verified && (
         <span
-          className="absolute bottom-0 right-0 rounded-full bg-pos border-white"
+          className="absolute bottom-0 right-0 rounded-full bg-pos border-wh"
           style={{
             width: badgeSize,
             height: badgeSize,
@@ -108,7 +111,7 @@ export const Avatar: FC<AvatarProps> = ({
       {/* Verified badge — top-right */}
       {verified && (
         <span
-          className="absolute -top-0.5 -right-0.5 rounded-full bg-d60 border-white flex items-center justify-center"
+          className="absolute -top-0.5 -right-0.5 rounded-full bg-d60 border-wh flex items-center justify-center"
           style={{
             width: badgeSize + 2,
             height: badgeSize + 2,
@@ -117,7 +120,7 @@ export const Avatar: FC<AvatarProps> = ({
         >
           <CheckCircle2
             style={{ width: badgeSize * 0.65, height: badgeSize * 0.65 }}
-            className="text-white"
+            className="text-wh"
             strokeWidth={3}
           />
         </span>
@@ -157,7 +160,7 @@ export const AvatarGroup: FC<AvatarGroupProps> = ({ avatars, size = 32, max = 4,
           }}
           className="relative"
         >
-          <Avatar {...avatar} size={size} className="border-2 border-white" />
+          <Avatar {...avatar} size={size} className="border-2 border-wh" />
         </div>
       ))}
 
@@ -170,7 +173,7 @@ export const AvatarGroup: FC<AvatarGroupProps> = ({ avatars, size = 32, max = 4,
             height: `${size}px`,
           }}
           className="relative flex items-center justify-center rounded-full 
-                     bg-i3 border-2 border-white text-white font-brand font-bold text-xs"
+                     bg-i3 border-2 border-wh text-wh font-brand font-bold text-xs"
         >
           +{remaining}
         </div>

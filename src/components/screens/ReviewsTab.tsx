@@ -61,9 +61,9 @@ export const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, overallRat
   };
 
   return (
-    <div className="space-y-4">
+    <div data-presence="operational" className="space-y-4 font-body text-i0">
       {/* Rating Summary */}
-      <div className="bg-d5 border border-line/60 rounded-2xl p-5 shadow-xs">
+      <div className="bg-wh border border-line rounded-card p-5 shadow-sm">
         <div className="flex items-start gap-6">
           <div className="text-center">
             <div className="font-brand text-4xl font-black text-i0 mb-1">{overallRating.toFixed(1)}</div>
@@ -105,8 +105,8 @@ export const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, overallRat
         <div className="relative flex-1 max-w-[180px]">
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
-            className="w-full appearance-none bg-wh border-2 border-line rounded-xl pl-4 pr-10 py-2.5 font-body text-sm font-semibold text-i1 focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60 transition-all"
+            onChange={(e) => setSortBy(e.target.value as 'recent' | 'highest' | 'lowest')}
+            className="min-h-[44px] w-full appearance-none bg-wh border border-line rounded-xl pl-4 pr-10 py-2.5 font-body text-base font-semibold text-i1 focus:outline-none focus:ring-2 focus:ring-d60 focus:border-d60 transition-all"
           >
             <option value="recent">Kamakailan</option>
             <option value="highest">Mataas na Rating</option>
@@ -117,7 +117,7 @@ export const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, overallRat
         
         <button
           onClick={() => setShowPhotosOnly(!showPhotosOnly)}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-body text-sm font-bold border transition-all ${
+          className={`flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl font-body text-sm font-bold border transition-all ${
             showPhotosOnly
               ? 'bg-d60 text-wh border-transparent shadow-sm'
               : 'bg-wh border-line text-i2 hover:bg-d5 hover:text-i1'
@@ -130,7 +130,7 @@ export const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, overallRat
 
       {/* Reviews List */}
       {sortedTestimonials.length === 0 ? (
-        <div className="text-center py-14 bg-wh border border-line/60 rounded-2xl">
+        <div className="text-center py-14 bg-wh border border-line rounded-card">
           <p className="font-body text-sm text-i3">
             {showPhotosOnly ? 'Walang mga review na may larawan' : 'Walang mga review sa ngayon'}
           </p>
@@ -140,7 +140,7 @@ export const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, overallRat
           {sortedTestimonials.map((testimonial) => (
             <motion.div
               key={testimonial.id}
-              className="bg-wh border border-line/60 rounded-2xl p-5 shadow-xs hover:border-line hover:shadow-sm transition-all duration-200"
+              className="bg-wh border border-line rounded-card p-5 shadow-sm hover:shadow-premium transition-all duration-200"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
             >
@@ -192,7 +192,7 @@ export const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, overallRat
       <AnimatePresence>
         {selectedReview && selectedReview.photos && (
           <motion.div
-            className="fixed inset-0 bg-black/90 flex items-center justify-center p-6 z-50"
+            className="fixed inset-0 bg-i0 flex items-center justify-center p-6 z-50"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -219,7 +219,7 @@ export const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, overallRat
                         <div
                           key={index}
                           className={`flex-1 h-1 rounded-full ${
-                            index === currentPhotoIndex ? 'bg-white' : 'bg-white/30'
+                            index === currentPhotoIndex ? 'bg-wh' : 'bg-wh/30'
                           }`}
                         />
                       ))}
@@ -240,12 +240,12 @@ export const ReviewsTab: React.FC<ReviewsTabProps> = ({ testimonials, overallRat
                 )}
               </div>
 
-              <div className="mt-4 bg-wh/15 border border-white/10 backdrop-blur-md rounded-2xl p-5 text-wh">
+              <div className="mt-4 bg-d90 border border-wh/10 rounded-modal p-5 text-wh">
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="font-brand text-base font-bold">{selectedReview.clientName}</h4>
                   {renderStars(selectedReview.rating, 'sm')}
                 </div>
-                <p className="font-body text-sm text-white/80 leading-relaxed">{selectedReview.comment}</p>
+                <p className="font-body text-sm text-wh/80 leading-relaxed">{selectedReview.comment}</p>
               </div>
             </motion.div>
           </motion.div>

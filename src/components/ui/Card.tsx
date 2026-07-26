@@ -23,7 +23,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
     },
     ref,
   ) => {
-    const baseStyles = 'bg-white rounded-[28px]';
+    const baseStyles = 'brand-surface rounded-[28px] font-body';
 
     const variantStyles = {
       default: 'shadow-sm border border-line',
@@ -80,7 +80,7 @@ export const Badge: React.FC<BadgeProps> = ({
   const baseStyles = 'inline-flex items-center font-bold font-body uppercase tracking-wide rounded-full';
 
   const variantStyles = {
-    default: 'bg-d60 text-white',
+    default: 'bg-d60 text-wh',
     success: 'bg-pos-bg text-pos border border-pos',
     warning: 'bg-g10 text-g50 border border-g50',
     error: 'bg-neg-bg text-neg border border-neg',

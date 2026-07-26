@@ -33,7 +33,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-50 bg-black/50 backdrop-blur-sm',
+      'fixed inset-0 z-50 bg-d90/80',
       'data-[state=open]:animate-in data-[state=closed]:animate-out',
       'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
       className,
@@ -55,10 +55,10 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed z-50 w-full bg-wh shadow-xl focus:outline-none',
+        'fixed z-50 w-full bg-wh shadow-toast focus:outline-none',
         variant === 'default' && [
           'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2',
-          'max-w-lg rounded-3xl p-0',
+          'max-w-lg rounded-modal p-0',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
           'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
@@ -67,7 +67,7 @@ const DialogContent = React.forwardRef<
         ],
         variant === 'sheet' && [
           'bottom-0 left-0 right-0',
-          'rounded-t-3xl max-h-[90vh]',
+          'rounded-t-card max-h-[90vh]',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
           'data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
@@ -80,14 +80,14 @@ const DialogContent = React.forwardRef<
       {showClose && (
         <DialogPrimitive.Close
           className={cn(
-            'absolute top-4 right-4 w-8 h-8 rounded-full',
-            'bg-white/15 border border-white/25',
+            'absolute top-4 right-4 w-11 h-11 rounded-full',
+            'bg-d5 border border-d10 text-d80',
             'flex items-center justify-center',
-            'hover:bg-white/20 transition-colors',
+            'hover:bg-d10 transition-colors',
             'focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
           )}
         >
-          <X size={18} className="text-white" strokeWidth={2} />
+          <X size={18} strokeWidth={2} />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>
       )}
@@ -98,7 +98,7 @@ DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn('bg-d60 px-6 py-4 rounded-t-3xl', className)}
+    className={cn('bg-d90 px-6 py-4 rounded-t-modal', className)}
     {...props}
   />
 );
@@ -118,7 +118,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('font-brand font-bold text-white text-[18px] leading-tight', className)}
+    className={cn('font-brand font-bold text-wh text-[18px] leading-tight', className)}
     {...props}
   />
 ));
@@ -130,7 +130,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('font-body text-white/70 text-[12px] mt-0.5', className)}
+    className={cn('font-body text-wh/70 text-[12px] mt-0.5', className)}
     {...props}
   />
 ));
@@ -157,7 +157,7 @@ const DropdownMenuContent = React.forwardRef<
       sideOffset={sideOffset}
       className={cn(
         'z-50 min-w-[14rem] overflow-hidden',
-        'bg-wh border border-line rounded-2xl shadow-xl py-1.5',
+        'bg-wh border border-line rounded-[20px] shadow-toast py-1.5',
         'data-[state=open]:animate-in data-[state=closed]:animate-out',
         'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
         'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
@@ -245,7 +245,7 @@ const TooltipContent = React.forwardRef<
       'z-50 overflow-hidden rounded-xl',
       'bg-i0 px-3 py-1.5',
       'font-body text-xs text-wh font-semibold',
-      'shadow-lg',
+      'shadow-toast',
       'animate-in fade-in-0 zoom-in-95',
       'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
       'data-[side=bottom]:slide-in-from-top-2',
@@ -277,8 +277,8 @@ const PopoverContent = React.forwardRef<
       align={align}
       sideOffset={sideOffset}
       className={cn(
-        'z-50 w-72 rounded-2xl',
-        'bg-wh border border-line shadow-xl p-4',
+        'z-50 w-72 rounded-[20px]',
+        'bg-wh border border-line shadow-toast p-4',
         'outline-none',
         'data-[state=open]:animate-in data-[state=closed]:animate-out',
         'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
