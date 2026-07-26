@@ -219,6 +219,24 @@ html.capacitor-native {
   --app-safe-top: 28px;
 }
 
+/*
+ * Permanent status-bar fill — position:fixed so it stays put regardless of
+ * how far the user scrolls.  Matches the native status-bar background colour
+ * (--color-d90) set via StatusBar.setBackgroundColor, so no content is ever
+ * visible behind the notch.  Screens push their own header content below the
+ * notch via pt-safe; this element is the visual safety net for scrolling.
+ */
+html.capacitor-native body::before {
+  content: '';
+  position: fixed;
+  inset-x: 0;
+  top: 0;
+  height: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 28px));
+  background: var(--color-d90);
+  z-index: 90;
+  pointer-events: none;
+}
+
 html.capacitor-native .pt-safe,
 html.capacitor-native .safe-top {
   padding-top: max(44px, env(safe-area-inset-top, 0px), var(--app-safe-top, 28px));
@@ -517,6 +535,10 @@ html.capacitor-native .safe-top {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  html:focus-within {
+    scroll-behavior: auto !important;
   }
 }
 

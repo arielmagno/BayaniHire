@@ -18,6 +18,7 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Crown, X } from 'lucide-react';
+import { SHEET_TRANSITION, UI_TRANSITION } from '../../lib/motion';
 import React, { useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import {
@@ -111,6 +112,7 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={UI_TRANSITION}
             onClick={onClose}
             className="fixed inset-0 z-[900] bg-d90/80"
             aria-hidden
@@ -123,7 +125,7 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
-            transition={{ duration: 0.32, ease: [0.25, 0.46, 0.45, 0.94] }}
+            transition={SHEET_TRANSITION}
             className="fixed inset-x-0 bottom-0 z-[901] rounded-t-[28px] bg-wh shadow-toast"
             style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}
           >

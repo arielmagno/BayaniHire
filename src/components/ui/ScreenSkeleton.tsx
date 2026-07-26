@@ -5,7 +5,7 @@
 
 import { motion } from 'framer-motion';
 import React from 'react';
-import { EASE_OUT, fadeIn } from '../../lib/motion';
+import { UI_TRANSITION, fadeIn } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 
 export type ScreenSkeletonVariant = 'home' | 'swipe' | 'messages' | 'profile' | 'generic';
@@ -182,7 +182,7 @@ export const ScreenSkeleton: React.FC<ScreenSkeletonProps> = ({
       initial="hidden"
       animate="show"
       exit="hidden"
-      transition={{ duration: 0.28, ease: EASE_OUT }}
+      transition={UI_TRANSITION}
       aria-busy="true"
       aria-label="Loading"
     >

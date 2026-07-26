@@ -8,15 +8,9 @@ export { default as ProfileSetupWizard } from './ProfileSetupWizard';
 export { default as RoleSelectionScreen } from './RoleSelectionScreen';
 
 export { AccessibilitySettings } from './AccessibilitySettings';
-// ❌ V1 removed: export { BottomNavigation } from './BottomNavigation';
-// ❌ V1 removed: export { CardStackView } from './CardStackView';
 export { CertificationsTab } from './CertificationsTab';
-// ❌ V1 removed: export { CommunityDashboard } from './CommunityDashboard';
 export { DailyLimitReached } from './DailyLimitReached';
 export { EmptyState } from './EmptyState';
-// ❌ V1 removed: export { EquipmentRentalCard } from './EquipmentRentalCard';
-// ❌ V1 removed: export { GridMapView } from './GridMapView';
-// ❌ V1 removed: export { ListingMap } from './ListingMap'; // Old map component - use GridMapViewV2
 export { MatchNotificationModal } from './MatchNotificationModal';
 export { ModeSelector } from './ModeSelector';
 export { ModeToggle } from './ModeToggle';
@@ -35,9 +29,6 @@ export { SettingsScreen } from './SettingsScreen';
 export { SkillsSection } from './SkillsSection';
 export { SplashScreen } from './SplashScreen';
 export { TutorialOverlay } from './TutorialOverlay';
-// ❌ REMOVED: Old profile components - Use UnifiedProfile instead
-// export { UserProfile } from './UserProfile';
-// export { UserProfileEnhanced } from './UserProfileEnhanced';
 export { VerificationFlow } from './VerificationFlow';
 export { VoiceInputUI } from './VoiceInputUI';
 
@@ -68,8 +59,6 @@ export { SwipeFilterBar } from './SwipeFilterBar';
 export { TrabahoTracker } from './TrabahoTracker';
 export { UnifiedProfile } from './UnifiedProfile';
 export { WorkerBookingRequestsScreen } from './WorkerBookingRequestsScreen';
-// ❌ V1 removed: export { UIVersionRouter, WithUIVersion } from './UIVersionRouter';
-// ❌ V1 removed: export { UIVersionToggle } from './UIVersionToggle';
 
 // New Account Type Components
 export { AvailabilityCalendar } from './AvailabilityCalendar';

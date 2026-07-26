@@ -1,55 +1,102 @@
 /**
- * Shared motion language for HireHero.
+ * HireHero shared motion language (Kapít — July 2026).
  *
- * A small, consistent set of spring presets, easings, and variants so every
- * screen animates with the same "personality" — professional, quick, and
- * calm rather than bouncy or gimmicky. Import these instead of hand-tuning
- * transitions per component.
+ * Durations mirror tokens.css:
+ *   --dur-tap 150ms · --dur-ui 200ms · --dur-sheet 320ms · --ease-brand
+ * Springs: stiffness 400–500, damping 20–35.
+ * Prefer transform/opacity only. Honor prefers-reduced-motion via MotionConfig.
  */
 
 import type { Transition, Variants } from 'framer-motion';
 
-/** Standard easing for enter/exit fades — decisive, slightly eased-out. */
-export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+/** Matches `--ease-brand` in tokens.css */
+export const EASE_BRAND = [0.25, 0.46, 0.45, 0.94] as const;
 
-/** Snappy spring for taps, toggles, and small UI state changes. */
-export const SPRING_SNAPPY: Transition = { type: 'spring', stiffness: 420, damping: 32 };
+/** Legacy alias — same curve as EASE_BRAND for existing imports */
+export const EASE_OUT = EASE_BRAND;
 
-/** Softer spring for entrances of larger surfaces (cards, sheets). */
-export const SPRING_SOFT: Transition = { type: 'spring', stiffness: 260, damping: 26 };
+export const DUR_TAP = 0.15;
+export const DUR_UI = 0.2;
+export const DUR_SHEET = 0.32;
+/** Entrance fades (DESIGN_SYSTEM: ~300ms) */
+export const DUR_FADE = 0.3;
 
-/** Fade + rise, used for section entrances. */
-export const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 14 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE_OUT } },
+/** Snappy spring — taps, toggles, nav indicator */
+export const SPRING_SNAPPY: Transition = {
+  type: 'spring',
+  stiffness: 480,
+  damping: 32,
 };
 
-/** Fade only (no movement) — for content that shouldn't shift layout. */
+/** Soft spring — drawers, larger surfaces */
+export const SPRING_SOFT: Transition = {
+  type: 'spring',
+  stiffness: 400,
+  damping: 28,
+};
+
+/** Sheet / modal overlay timing */
+export const SHEET_TRANSITION: Transition = {
+  duration: DUR_SHEET,
+  ease: EASE_BRAND,
+};
+
+/** Short UI fade (lists, chrome) */
+export const UI_TRANSITION: Transition = {
+  duration: DUR_UI,
+  ease: EASE_BRAND,
+};
+
+/** Fade + rise — section entrances */
+export const fadeUp: Variants = {
+  hidden: { opacity: 0, y: 12 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: DUR_FADE, ease: EASE_BRAND },
+  },
+};
+
+/** Fade only — content that shouldn't shift layout */
 export const fadeIn: Variants = {
   hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { duration: 0.35, ease: EASE_OUT } },
+  show: {
+    opacity: 1,
+    transition: { duration: DUR_FADE, ease: EASE_BRAND },
+  },
 };
 
-/** Parent that reveals its children in a gentle stagger. */
+/** Parent that reveals children in a gentle stagger */
 export const staggerContainer: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.06, delayChildren: 0.04 } },
+  show: {
+    transition: { staggerChildren: 0.05, delayChildren: 0.04 },
+  },
 };
 
-/** Standard press feedback for interactive cards/buttons. */
+/** Button / card press — design: whileTap 0.97 */
 export const tapScale = { scale: 0.97 };
 
+/** Nav tab press — design: 0.93 */
+export const navTapScale = { scale: 0.93 };
+
 /**
- * Tab / screen shell transition — fade only (no horizontal slide).
- * Horizontal slides fight Suspense fallbacks and feel broken on mobile.
+ * Tab / screen shell — fade only (no horizontal slide).
+ * Uses --dur-ui so Suspense + route changes stay snappy.
  */
 export const screenFade: Variants = {
   initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.22, ease: EASE_OUT } },
-  exit: { opacity: 0, transition: { duration: 0.14, ease: EASE_OUT } },
+  animate: {
+    opacity: 1,
+    transition: { duration: DUR_UI, ease: EASE_BRAND },
+  },
+  exit: {
+    opacity: 0,
+    transition: { duration: DUR_TAP, ease: EASE_BRAND },
+  },
 };
 
 export const SCREEN_FADE_TRANSITION: Transition = {
-  duration: 0.22,
-  ease: EASE_OUT,
+  duration: DUR_UI,
+  ease: EASE_BRAND,
 };

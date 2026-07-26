@@ -7,6 +7,7 @@ import { formatDistance } from 'date-fns';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Briefcase, Check, DollarSign, MapPin, X } from 'lucide-react';
 import { type FC, useState } from 'react';
+import { SHEET_TRANSITION } from '../../lib/motion';
 import { cn, formatPHP } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
 
@@ -61,7 +62,7 @@ export const JobPostSelectionModal: FC<JobPostSelectionModalProps> = ({
           initial={{ y: '100%' }}
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
-          transition={{ duration: 0.32, ease: [0.25, 0.46, 0.45, 0.94] }}
+          transition={SHEET_TRANSITION}
           className="bg-wh rounded-t-[28px] sm:rounded-[20px] shadow-toast w-full max-w-lg max-h-[80vh] overflow-hidden flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >

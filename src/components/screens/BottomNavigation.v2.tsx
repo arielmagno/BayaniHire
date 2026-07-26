@@ -6,10 +6,11 @@
  * safe-area-inset padding for modern iOS/Android devices.
  */
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Handshake, Home, MessageCircle, Plus, User, Wrench } from 'lucide-react';
 import type { FC } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
+import { navTapScale, SPRING_SNAPPY, tapScale } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 
 type Tab = 'home' | 'mapa' | 'mag-post' | 'mensahe' | 'profile';
@@ -75,14 +76,14 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
               key={id}
               onClick={() => onNavigate(id)}
               aria-label={label}
-              whileTap={{ scale: 0.92 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+              whileTap={tapScale}
+              transition={SPRING_SNAPPY}
               className="flex-1 flex flex-col items-center relative"
               style={{ marginTop: '-24px' }}
             >
               <motion.div
-                animate={isActive ? { scale: 1.08 } : { scale: 1 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                animate={isActive ? { scale: 1.06 } : { scale: 1 }}
+                transition={SPRING_SNAPPY}
                 className={cn(
                   'w-14 h-14 rounded-full',
                   'flex items-center justify-center',
@@ -108,7 +109,7 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
               onClick={() => onMensaheBlocked?.()}
               aria-label={label}
               aria-disabled
-              whileTap={{ scale: 0.93 }}
+              whileTap={navTapScale}
               className="flex-1 flex flex-col items-center gap-0.5 py-3 relative min-h-[48px] justify-center opacity-45"
             >
               <Icon size={22} strokeWidth={1.8} className="text-i3" />
@@ -124,8 +125,8 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
             onClick={() => onNavigate(id)}
             aria-label={label}
             aria-current={isActive ? 'page' : undefined}
-            whileTap={{ scale: 0.93 }}
-            transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+            whileTap={navTapScale}
+            transition={SPRING_SNAPPY}
             className="flex-1 flex flex-col items-center gap-0.5 py-3 relative min-h-[48px] justify-center"
           >
             {/* Animated active pill */}
@@ -136,15 +137,15 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
                   initial={{ opacity: 0, width: 0 }}
                   animate={{ opacity: 1, width: 28 }}
                   exit={{ opacity: 0, width: 0 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                  transition={SPRING_SNAPPY}
                   className="absolute top-0 left-1/2 -translate-x-1/2 h-[3px] bg-d60 rounded-b-full"
                 />
               )}
             </AnimatePresence>
 
             <motion.div
-              animate={isActive ? { scale: 1.12, y: -1 } : { scale: 1, y: 0 }}
-              transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+              animate={isActive ? { scale: 1.1, y: -1 } : { scale: 1, y: 0 }}
+              transition={SPRING_SNAPPY}
             >
               <Icon
                 size={22}

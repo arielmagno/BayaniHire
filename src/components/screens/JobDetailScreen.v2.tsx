@@ -1,9 +1,13 @@
+/**
+ * JobDetailScreen V2 — hirer job management (Kapít focused)
+ */
+
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowLeft,
   Award,
   Calendar,
   CheckCircle,
+  Clock,
   Edit2,
   Eye,
   MapPin,
@@ -12,14 +16,13 @@ import {
   Trash2,
   Users,
   X,
-  Clock,
-  TrendingUp,
 } from 'lucide-react';
 import React, { useState } from 'react';
-import { formatPHP } from '../../lib/utils';
+import { useTranslation } from '../../context/TranslationContext';
+import { fadeUp, SPRING_SNAPPY, tapScale } from '../../lib/motion';
+import { cn, formatPHP } from '../../lib/utils';
 import { JobApplication, JobPosting } from '../../types/matching';
-import { Badge, Button } from '../ui';
-import { LogoBadge } from '../ui/Logo';
+import { Badge, BrandScreenHeader, Button, EmptyPanel } from '../ui';
 
 interface JobDetailScreenProps {
   job: JobPosting;
@@ -35,6 +38,16 @@ interface JobDetailScreenProps {
   onCancel: () => void;
 }
 
+function formatJobLocation(job: JobPosting): string {
+  const city = job.location.city?.trim();
+  if (city) return city;
+  const address = job.location.address?.trim();
+  if (!address) return '';
+  const parts = address.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 2) return parts.slice(0, 2).join(', ');
+  return address.length > 48 ? `${address.slice(0, 46)}…` : address;
+}
+
 export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
   job,
   applications,
@@ -48,6 +61,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
   onMarkAsFilled,
   onCancel,
 }) => {
+  const { t, language } = useTranslation();
   const [showActions, setShowActions] = useState(false);
   const [filterStatus, setFilterStatus] = useState<
     'all' | 'pending' | 'viewed' | 'shortlisted' | 'accepted' | 'rejected'
@@ -62,582 +76,541 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
   const viewedCount = applications.filter((app) => app.status === 'viewed').length;
   const shortlistedCount = applications.filter((app) => app.status === 'shortlisted').length;
   const acceptedCount = applications.filter((app) => app.status === 'accepted').length;
+  const declinedCount = applications.filter((app) => app.status === 'rejected').length;
 
-  const getStatusBadge = (status: JobPosting['status']) => {
+  const statusLabel = (status: JobPosting['status']) => {
     switch (status) {
       case 'active':
-        return <Badge variant="success">Active</Badge>;
+        return t('jobs.statusActive');
       case 'filled':
-        return <Badge className="bg-d60 text-wh">Filled</Badge>;
+        return t('jobs.statusFilled');
       case 'expired':
-        return <Badge>Expired</Badge>;
+        return t('jobs.statusExpired');
       case 'cancelled':
-        return <Badge>Cancelled</Badge>;
+        return t('jobs.statusCancelled');
+      default:
+        return status;
     }
   };
 
-  const getApplicationStatusBadge = (status: JobApplication['status']) => {
+  const appStatusBadge = (status: JobApplication['status']) => {
     switch (status) {
       case 'pending':
         return (
           <Badge variant="secondary" size="sm">
-            Applied
+            {t('jobDetail.filterApplied')}
           </Badge>
         );
       case 'viewed':
         return (
-          <Badge variant="secondary" size="sm" className="bg-d5 text-d70">
-            Viewed
+          <Badge variant="secondary" size="sm">
+            {t('jobDetail.filterViewed')}
           </Badge>
         );
       case 'shortlisted':
         return (
-          <Badge variant="secondary" size="sm" className="bg-d5 text-d70">
-            Shortlisted
+          <Badge variant="secondary" size="sm">
+            {t('jobDetail.filterShortlisted')}
           </Badge>
         );
       case 'accepted':
         return (
           <Badge variant="success" size="sm">
-            Accepted
+            {t('jobDetail.filterAccepted')}
           </Badge>
         );
       case 'rejected':
-        return <Badge size="sm">Declined</Badge>;
+        return <Badge size="sm">{t('jobDetail.filterDeclined')}</Badge>;
       case 'withdrawn':
         return <Badge size="sm">Withdrawn</Badge>;
+      default:
+        return null;
+    }
+  };
+
+  const budgetTypeLabel = (type: JobPosting['budget']['type']) => {
+    switch (type) {
+      case 'hourly':
+        return t('jobs.budgetHourly');
+      case 'daily':
+        return t('jobs.budgetDaily');
+      case 'fixed':
+        return t('jobs.budgetFixed');
+      case 'negotiable':
+        return t('jobs.budgetNegotiable');
+      default:
+        return type;
     }
   };
 
   const formatDate = (date: Date) => {
-    return new Date(date).toLocaleDateString('en-US', {
+    const locale = language === 'tl' ? 'fil-PH' : 'en-PH';
+    return new Date(date).toLocaleDateString(locale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
     });
   };
 
+  const locationLabel = formatJobLocation(job) || t('jobDetail.locationTbd');
+
   const filterEmptyLabel =
     filterStatus === 'pending'
-      ? 'applied'
+      ? t('jobDetail.filterApplied').toLowerCase()
       : filterStatus === 'viewed'
-        ? 'viewed'
+        ? t('jobDetail.filterViewed').toLowerCase()
         : filterStatus === 'shortlisted'
-          ? 'shortlisted'
+          ? t('jobDetail.filterShortlisted').toLowerCase()
           : filterStatus === 'accepted'
-            ? 'accepted'
+            ? t('jobDetail.filterAccepted').toLowerCase()
             : filterStatus === 'rejected'
-              ? 'declined'
-              : 'all';
+              ? t('jobDetail.filterDeclined').toLowerCase()
+              : '';
 
   return (
-    <div data-presence="focused" className="min-h-screen bg-bg pb-32 font-body">
-      {/* Hero Header - Clean & Bold */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="relative bg-d70 pt-6 pb-28 px-5"
-      >
-        {/* Navigation Bar */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2.5">
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={onBack}
-              aria-label="Back"
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-d30 bg-d80 text-wh shadow-sm transition-all hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-            >
-              <ArrowLeft className="w-5 h-5 text-wh" />
-            </motion.button>
-            <LogoBadge size={28} variant="white" />
-          </div>
-
-          <div className="flex items-center gap-3">
-            {job.status === 'active' && (
-              <>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={onEdit}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-d30 bg-d80 text-wh shadow-sm transition-all hover:bg-d60"
-                  title="Edit Job"
-                >
-                  <Edit2 className="w-5 h-5 text-wh" />
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => setShowActions(!showActions)}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-d30 bg-d80 text-wh shadow-sm transition-all hover:bg-d60"
-                  title="More actions"
-                >
-                  <MoreVertical className="w-5 h-5 text-wh" />
-                </motion.button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Job Title & Meta */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="relative z-10 text-wh"
-        >
-          <div className="flex items-center gap-2 mb-3">
-            <span className="text-sm font-bold tracking-widest uppercase opacity-80">Job Posting</span>
-            <span>•</span>
-            {getStatusBadge(job.status)}
-          </div>
-          <h1 className="text-3xl font-brand font-extrabold tracking-tight leading-tight mb-3 drop-shadow-md">
-            {job.title}
-          </h1>
-          <div className="flex items-center gap-3 text-sm font-medium text-wh/85">
+    <div data-presence="focused" className="flex min-h-screen flex-col bg-bg pb-28 font-body">
+      <BrandScreenHeader
+        onBack={onBack}
+        subtitle={`${t('jobDetail.eyebrow')} · ${statusLabel(job.status)}`}
+        right={
+          job.status === 'active' ? (
             <div className="flex items-center gap-1.5">
-              <Calendar className="w-4 h-4" />
-              <span>Posted {formatDate(job.postedAt)}</span>
+              <button
+                type="button"
+                onClick={onEdit}
+                aria-label={t('jobDetail.edit')}
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-wh text-d60 transition-colors hover:bg-d5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+              >
+                <Edit2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowActions((v) => !v)}
+                aria-label={t('jobDetail.more')}
+                aria-expanded={showActions}
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-d5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </button>
             </div>
-          </div>
-        </motion.div>
+          ) : undefined
+        }
+      />
 
-      </motion.div>
-
-      {/* Content Container */}
-      <div className="px-5 -mt-20 relative z-20 space-y-5">
-        {/* Quick Stats - Glanceable */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-          className="grid grid-cols-3 gap-3"
-        >
-          {[
-            {
-              label: 'Views',
-              value: job.viewsCount || 0,
-              icon: <Eye className="w-5 h-5" />,
-              color: 'text-d60',
-              bg: 'bg-wh',
-              border: 'border-d10',
-            },
-            {
-              label: 'Applied',
-              value: applications.length,
-              icon: <Users className="w-5 h-5" />,
-              color: 'text-d60',
-              bg: 'bg-wh',
-              border: 'border-d10',
-            },
-            {
-              label: 'Accepted',
-              value: acceptedCount,
-              icon: <CheckCircle className="w-5 h-5" />,
-              color: 'text-pos',
-              bg: 'bg-wh',
-              border: 'border-pos/40',
-            },
-          ].map((stat, idx) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.2 + idx * 0.05 }}
-              whileHover={{ scale: 1.03 }}
-              className={`flex flex-col items-center rounded-[28px] border p-4 text-center premium-shadow ${stat.bg} ${stat.border}`}
-            >
-              <div className={`mb-2 ${stat.color}`}>{stat.icon}</div>
-              <p className="text-2xl font-brand font-extrabold text-i0 leading-none mb-1">
-                {stat.value}
-              </p>
-              <p className="text-xs font-bold uppercase tracking-wide text-i2">{stat.label}</p>
-            </motion.div>
-          ))}
-        </motion.div>
-
-        {/* Action Menu Dropdown */}
-        <AnimatePresence>
-          {showActions && (
-            <motion.div
-              initial={{ opacity: 0, height: 0, y: -10 }}
-              animate={{ opacity: 1, height: 'auto', y: 0 }}
-              exit={{ opacity: 0, height: 0, y: -10 }}
-              className="overflow-hidden"
-            >
-              <div className="space-y-2 rounded-[20px] border border-line bg-wh p-4 shadow-toast">
-                <motion.button
-                  whileHover={{ scale: 1.02, x: 4 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={onMarkAsFilled}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-pos-light/20 border border-transparent hover:border-pos/30 transition-all text-left min-h-[44px]"
-                >
-                  <CheckCircle className="w-5 h-5 text-pos" />
-                  <span className="font-body text-sm font-bold text-i0">Mark as Filled</span>
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.02, x: 4 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={onCancel}
-                  className="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-transparent px-4 py-3 text-left transition-all hover:border-line hover:bg-bg"
-                >
-                  <X className="w-5 h-5 text-i3" />
-                  <span className="font-body text-sm font-bold text-i0">Cancel Job</span>
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.02, x: 4 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={onDelete}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-neg-light/20 border border-transparent hover:border-neg/30 transition-all text-left min-h-[44px]"
-                >
-                  <Trash2 className="w-5 h-5 text-neg" />
-                  <span className="font-body text-sm font-bold text-neg">Delete Job Posting</span>
-                </motion.button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Main Job Details Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25 }}
-          className="space-y-6 rounded-[28px] border border-line bg-wh p-6 shadow-card"
-        >
-          {/* Budget & Duration - Primary Info */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Budget */}
-            <motion.div
-              whileHover={{ scale: 1.02 }}
-              className="flex items-center gap-4 rounded-[28px] border border-g30 bg-g10 p-4"
-            >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-g50 text-wh shadow-md">
-                <span className="font-brand font-extrabold text-xl">₱</span>
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-i3 mb-1">Budget</p>
-                <p className="font-brand text-lg font-extrabold leading-none text-g60">
-                  {formatPHP(job.budget.min)} - {formatPHP(job.budget.max)}
-                </p>
-                <p className="text-sm text-i2 font-medium mt-0.5">per {job.budget.type}</p>
-              </div>
-            </motion.div>
-
-            {/* Location */}
-            <motion.div
-              whileHover={{ scale: 1.02 }}
-              className="flex items-center gap-4 rounded-[28px] border border-d10 bg-d5 p-4"
-            >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-d60 text-wh shadow-md">
-                <MapPin className="w-6 h-6" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-wide text-i3 mb-1">Location</p>
-                <p className="text-sm font-bold text-i0 leading-tight break-words">
-                  {job.location.address || job.location.city || 'Location TBD'}
-                </p>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* Schedule (if exists) */}
-          {(job.duration || job.startDate) && (
-            <motion.div
-              whileHover={{ scale: 1.01 }}
-              className="flex items-center gap-4 p-4 bg-bg border border-line/40 rounded-[28px]"
-            >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-i2 text-wh shadow-md">
-                <Clock className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-i3 mb-1">Schedule</p>
-                <p className="text-sm font-bold text-i0 leading-tight">
-                  {job.startDate ? `Starts ${formatDate(job.startDate)}` : ''}
-                  {job.duration ? ` • ${job.duration}` : ''}
-                </p>
-              </div>
-            </motion.div>
-          )}
-
-          <hr className="border-line/40" />
-
-          {/* Description */}
-          {job.description && (
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-i3 mb-3">What needs to be done</h3>
-              <p className="font-body text-base text-i1 leading-relaxed">
-                {job.description}
-              </p>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <motion.div variants={fadeUp} initial="hidden" animate="show" className="space-y-4">
+          {/* Title block */}
+          <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Badge
+                variant={job.status === 'active' ? 'success' : 'secondary'}
+                size="sm"
+              >
+                {statusLabel(job.status)}
+              </Badge>
             </div>
-          )}
+            <h1 className="font-brand text-[26px] font-extrabold leading-tight tracking-tight text-i0">
+              {job.title}
+            </h1>
+            <p className="mt-2 flex items-center gap-1.5 font-body text-sm text-i2">
+              <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              {t('jobDetail.posted', { date: formatDate(job.postedAt) })}
+            </p>
 
-          {/* Skills Required */}
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-i3 mb-3">Skills needed</h3>
-            <div className="flex flex-wrap gap-2">
-              {job.skillsRequired.map((skill, idx) => (
-                <motion.span
-                  key={skill}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.3 + idx * 0.03 }}
-                  whileHover={{ scale: 1.05 }}
-                  className="inline-flex min-h-[44px] items-center rounded-full border border-d10 bg-d5 px-4 py-2.5 text-sm font-bold text-d60 shadow-sm"
-                >
-                  {skill}
-                </motion.span>
+            {/* KPI strip */}
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4">
+              {[
+                {
+                  label: t('jobDetail.views'),
+                  value: job.viewsCount || 0,
+                  icon: Eye,
+                },
+                {
+                  label: t('jobDetail.applied'),
+                  value: applications.length,
+                  icon: Users,
+                },
+                {
+                  label: t('jobDetail.accepted'),
+                  value: acceptedCount,
+                  icon: CheckCircle,
+                },
+              ].map((stat) => (
+                <div key={stat.label} className="text-center">
+                  <stat.icon className="mx-auto mb-1 h-4 w-4 text-d60" aria-hidden />
+                  <p className="font-brand text-xl font-extrabold tabular-nums text-i0">
+                    {stat.value}
+                  </p>
+                  <p className="font-body text-[11px] font-semibold text-i3">{stat.label}</p>
+                </div>
               ))}
             </div>
           </div>
 
-          {/* Requirements (if any) */}
-          {(job.yearsOfExperienceRequired ||
-            (job.certificationsRequired && job.certificationsRequired.length > 0)) && (
-            <>
-              <hr className="border-line/40" />
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-i3 mb-3">Requirements</h3>
-                <div className="space-y-3">
-                  {job.yearsOfExperienceRequired && (
-                    <div className="flex items-center gap-3 text-sm font-semibold text-i1">
-                      <div className="w-8 h-8 rounded-lg bg-d5 flex items-center justify-center">
-                        <Award className="w-4 h-4 text-d60" />
-                      </div>
-                      <span>{job.yearsOfExperienceRequired}+ years of experience</span>
-                    </div>
-                  )}
+          <AnimatePresence>
+            {showActions && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={SPRING_SNAPPY}
+                className="overflow-hidden rounded-[20px] border border-line bg-wh p-2 shadow-sm"
+              >
+                <button
+                  type="button"
+                  onClick={onMarkAsFilled}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-d5"
+                >
+                  <CheckCircle className="h-5 w-5 text-pos" aria-hidden />
+                  <span className="font-body text-sm font-semibold text-i0">
+                    {t('jobDetail.markFilled')}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onCancel}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-d5"
+                >
+                  <X className="h-5 w-5 text-i2" aria-hidden />
+                  <span className="font-body text-sm font-semibold text-i0">
+                    {t('jobDetail.cancelJob')}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-neg-bg"
+                >
+                  <Trash2 className="h-5 w-5 text-neg" aria-hidden />
+                  <span className="font-body text-sm font-semibold text-neg">
+                    {t('jobDetail.deleteJob')}
+                  </span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-                  {job.certificationsRequired && job.certificationsRequired.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      {job.certificationsRequired.map((cert, idx) => (
-                        <motion.span
-                          key={cert}
-                          initial={{ opacity: 0, scale: 0.9 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          transition={{ delay: 0.35 + idx * 0.03 }}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-bold bg-pos-light/30 border border-pos/30 text-pos"
-                        >
-                          <Award className="w-4 h-4" />
-                          {cert}
-                        </motion.span>
-                      ))}
-                    </div>
-                  )}
+          {/* Details */}
+          <div className="space-y-4 rounded-[28px] border border-line bg-wh p-5 shadow-sm">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex items-start gap-3 rounded-[20px] border border-g30 bg-g10 p-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-g50 font-brand text-lg font-extrabold text-wh">
+                  ₱
+                </span>
+                <div className="min-w-0">
+                  <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+                    {t('jobDetail.budget')}
+                  </p>
+                  <p className="font-brand text-lg font-extrabold text-g60">
+                    {job.budget.type === 'negotiable'
+                      ? t('jobs.budgetNegotiable')
+                      : `${formatPHP(job.budget.min)}${
+                          job.budget.max !== job.budget.min
+                            ? ` – ${formatPHP(job.budget.max)}`
+                            : ''
+                        }`}
+                  </p>
+                  {job.budget.type !== 'negotiable' ? (
+                    <p className="font-body text-sm text-i2">
+                      {t('jobDetail.per', { type: budgetTypeLabel(job.budget.type) })}
+                    </p>
+                  ) : null}
                 </div>
               </div>
-            </>
-          )}
-        </motion.div>
 
-        {/* Applicants Section */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="rounded-[28px] border border-line bg-wh p-5 shadow-card"
-        >
-          {/* Section Header */}
-          <div className="flex items-center gap-4 mb-5">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-d70 text-wh shadow-md">
-              <Users className="w-7 h-7" />
-            </div>
-            <div>
-              <h3 className="font-brand font-extrabold text-xl text-i0">
-                Applicants
-              </h3>
-              <p className="font-body text-sm text-i2 font-semibold">
-                {applications.length} total • {pendingCount} new
-              </p>
-            </div>
-          </div>
-
-          {/* Filter Pills - Larger, easier to tap */}
-          <div className="flex gap-2 mb-5 overflow-x-auto pb-2 scrollbar-hide">
-            {[
-              { label: 'All', value: 'all' as const, count: applications.length },
-              { label: 'Applied', value: 'pending' as const, count: pendingCount },
-              { label: 'Viewed', value: 'viewed' as const, count: viewedCount },
-              { label: 'Shortlisted', value: 'shortlisted' as const, count: shortlistedCount },
-              { label: 'Accepted', value: 'accepted' as const, count: acceptedCount },
-              {
-                label: 'Declined',
-                value: 'rejected' as const,
-                count: applications.filter((app) => app.status === 'rejected').length,
-              },
-            ].map((filter, idx) => (
-              <motion.button
-                key={filter.value}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.35 + idx * 0.03 }}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setFilterStatus(filter.value)}
-                className={`relative flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 font-body font-bold text-sm transition-all duration-200 min-h-[44px] ${
-                  filterStatus === filter.value
-                    ? 'bg-d60 text-wh shadow-md'
-                    : 'bg-bg border border-line text-i2 hover:text-i1'
-                }`}
-              >
-                <span>{filter.label}</span>
-                {filter.count !== undefined && filter.count > 0 && (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-xs font-extrabold transition-colors ${
-                      filterStatus === filter.value ? 'bg-wh text-d60' : 'bg-d10 text-d60'
-                    }`}
-                  >
-                    {filter.count}
-                  </span>
-                )}
-              </motion.button>
-            ))}
-          </div>
-
-          {/* Applicants List */}
-          {filteredApplications.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-center py-12"
-            >
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-bg">
-                <Users className="w-8 h-8 text-i3/60" />
+              <div className="flex items-start gap-3 rounded-[20px] border border-d10 bg-d5 p-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-d60 text-wh">
+                  <MapPin className="h-5 w-5" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+                    {t('jobDetail.location')}
+                  </p>
+                  <p className="font-body text-sm font-semibold leading-snug text-i0">
+                    {locationLabel}
+                  </p>
+                </div>
               </div>
-              <p className="text-sm font-bold text-i3">
-                {filterStatus === 'all' ? 'No applicants yet' : `No ${filterEmptyLabel} applicants`}
-              </p>
-            </motion.div>
-          ) : (
-            <div className="space-y-4">
-              {filteredApplications.map((application, idx) => (
-                <motion.div
-                  key={application.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.4 + idx * 0.05 }}
-                  whileHover={{ scale: 1.01 }}
-                  className="rounded-[28px] border border-line bg-bg p-5 transition-all hover:bg-d5/40"
-                >
-                  {/* Applicant Header */}
-                  <div className="flex items-start gap-4 mb-4">
-                    <motion.button
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => onViewApplicantProfile(application.freelancerId)}
-                      className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-full border border-line bg-wh shadow-md transition-transform"
-                    >
-                      {application.freelancerPhoto ? (
-                        <img
-                          src={application.freelancerPhoto}
-                          alt={application.freelancerName}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-d70 font-brand text-xl font-bold text-wh">
-                          {application.freelancerName.charAt(0)}
-                        </div>
-                      )}
-                    </motion.button>
+            </div>
 
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-                        <button
-                          onClick={() => onViewApplicantProfile(application.freelancerId)}
-                          className="font-brand font-extrabold text-lg text-i0 hover:text-d60 text-left transition-colors"
-                        >
-                          {application.freelancerName}
-                        </button>
-                        {getApplicationStatusBadge(application.status)}
-                      </div>
-                      <p className="text-xs font-semibold text-i3">
-                        Applied {formatDate(application.appliedAt)}
-                        {application.viewedAt && application.status !== 'pending'
-                          ? ` • Reviewed ${formatDate(application.viewedAt)}`
-                          : ''}
-                      </p>
-                    </div>
-                  </div>
+            {(job.duration || job.startDate) && (
+              <div className="flex items-start gap-3 rounded-[20px] border border-line bg-bg p-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-d5 text-d60">
+                  <Clock className="h-5 w-5" aria-hidden />
+                </span>
+                <div>
+                  <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+                    {t('jobDetail.schedule')}
+                  </p>
+                  <p className="font-body text-sm font-semibold text-i0">
+                    {[
+                      job.startDate
+                        ? t('jobDetail.starts', { date: formatDate(job.startDate) })
+                        : null,
+                      job.duration,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+              </div>
+            )}
 
-                  {/* Cover Letter */}
-                  {application.coverLetter && (
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="mb-4 rounded-xl border border-line bg-wh p-4"
+            {job.description ? (
+              <div className="border-t border-line pt-4">
+                <h2 className="mb-2 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+                  {t('jobDetail.description')}
+                </h2>
+                <p className="font-body text-base leading-relaxed text-i1">{job.description}</p>
+              </div>
+            ) : null}
+
+            <div className={cn(job.description && 'border-t border-line pt-4')}>
+              <h2 className="mb-2.5 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+                {t('jobDetail.skills')}
+              </h2>
+              <div className="flex flex-wrap gap-1.5">
+                {job.skillsRequired.map((skill) => (
+                  <span
+                    key={skill}
+                    className="rounded-full border border-d10 bg-d5 px-3 py-1.5 font-body text-sm font-semibold text-d60"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {(job.yearsOfExperienceRequired ||
+              (job.certificationsRequired && job.certificationsRequired.length > 0)) && (
+              <div className="border-t border-line pt-4">
+                <h2 className="mb-2.5 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+                  {t('jobDetail.requirements')}
+                </h2>
+                <div className="space-y-2">
+                  {job.yearsOfExperienceRequired ? (
+                    <p className="flex items-center gap-2 font-body text-sm font-semibold text-i1">
+                      <Award className="h-4 w-4 text-d60" aria-hidden />
+                      {t('jobDetail.yearsExp', { count: job.yearsOfExperienceRequired })}
+                    </p>
+                  ) : null}
+                  {job.certificationsRequired?.map((cert) => (
+                    <span
+                      key={cert}
+                      className="mr-1.5 inline-flex items-center gap-1 rounded-full border border-pos/30 bg-pos-bg px-2.5 py-1 font-body text-xs font-bold text-pos"
                     >
-                      <p className="text-sm font-body font-medium text-i1 italic leading-relaxed">
-                        "{application.coverLetter}"
-                      </p>
-                    </motion.div>
+                      <Award className="h-3.5 w-3.5" aria-hidden />
+                      {cert}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Applicants */}
+          <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-d5 text-d60">
+                <Users className="h-6 w-6" aria-hidden />
+              </span>
+              <div>
+                <h2 className="font-brand text-xl font-extrabold text-i0">
+                  {t('jobDetail.applicants')}
+                </h2>
+                <p className="font-body text-sm text-i2">
+                  {t('jobDetail.applicantsMeta', {
+                    total: applications.length,
+                    newCount: pendingCount,
+                  })}
+                </p>
+              </div>
+            </div>
+
+            <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+              {(
+                [
+                  { label: t('jobDetail.filterAll'), value: 'all' as const, count: applications.length },
+                  { label: t('jobDetail.filterApplied'), value: 'pending' as const, count: pendingCount },
+                  { label: t('jobDetail.filterViewed'), value: 'viewed' as const, count: viewedCount },
+                  {
+                    label: t('jobDetail.filterShortlisted'),
+                    value: 'shortlisted' as const,
+                    count: shortlistedCount,
+                  },
+                  {
+                    label: t('jobDetail.filterAccepted'),
+                    value: 'accepted' as const,
+                    count: acceptedCount,
+                  },
+                  {
+                    label: t('jobDetail.filterDeclined'),
+                    value: 'rejected' as const,
+                    count: declinedCount,
+                  },
+                ] as const
+              ).map((filter) => (
+                <motion.button
+                  key={filter.value}
+                  type="button"
+                  whileTap={tapScale}
+                  transition={SPRING_SNAPPY}
+                  onClick={() => setFilterStatus(filter.value)}
+                  className={cn(
+                    'flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 font-body text-sm font-bold transition-colors',
+                    filterStatus === filter.value
+                      ? 'bg-d60 text-wh'
+                      : 'border border-line bg-bg text-i2',
                   )}
+                >
+                  {filter.label}
+                  {filter.count > 0 ? (
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5 py-0.5 text-[10px] font-extrabold',
+                        filterStatus === filter.value ? 'bg-wh text-d60' : 'bg-d5 text-d60',
+                      )}
+                    >
+                      {filter.count}
+                    </span>
+                  ) : null}
+                </motion.button>
+              ))}
+            </div>
 
-                  {/* Proposed Rate & Actions */}
-                  <div className="flex items-center justify-between flex-wrap gap-4 mt-4 pt-4 border-t border-line/40">
-                    <div>
-                      {application.proposedRate && (
+            {filteredApplications.length === 0 ? (
+              <EmptyPanel
+                compact
+                icon={Users}
+                title={
+                  filterStatus === 'all'
+                    ? t('jobDetail.noApplicants')
+                    : t('jobDetail.noFiltered', { filter: filterEmptyLabel })
+                }
+              />
+            ) : (
+              <div className="space-y-3">
+                {filteredApplications.map((application) => (
+                  <div
+                    key={application.id}
+                    className="rounded-[20px] border border-line bg-bg p-4"
+                  >
+                    <div className="mb-3 flex items-start gap-3">
+                      <button
+                        type="button"
+                        onClick={() => onViewApplicantProfile(application.freelancerId)}
+                        className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-line bg-wh focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+                        aria-label={application.freelancerName}
+                      >
+                        {application.freelancerPhoto ? (
+                          <img
+                            src={application.freelancerPhoto}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-d60 font-brand text-lg font-bold text-wh">
+                            {application.freelancerName.charAt(0)}
+                          </div>
+                        )}
+                      </button>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onViewApplicantProfile(application.freelancerId)}
+                            className="truncate text-left font-brand text-base font-bold text-i0 hover:text-d60"
+                          >
+                            {application.freelancerName}
+                          </button>
+                          {appStatusBadge(application.status)}
+                        </div>
+                        <p className="mt-0.5 font-body text-xs text-i3">
+                          {t('jobDetail.appliedOn', {
+                            date: formatDate(application.appliedAt),
+                          })}
+                          {application.viewedAt && application.status !== 'pending'
+                            ? ` · ${t('jobDetail.reviewedOn', {
+                                date: formatDate(application.viewedAt),
+                              })}`
+                            : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    {application.coverLetter ? (
+                      <p className="mb-3 rounded-[12px] border border-line bg-wh px-3 py-2.5 font-body text-sm leading-relaxed text-i1">
+                        {application.coverLetter}
+                      </p>
+                    ) : null}
+
+                    <div className="flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
+                      {application.proposedRate ? (
                         <div>
-                          <p className="text-xs font-semibold text-i3 mb-1">Proposed rate</p>
+                          <p className="font-body text-[11px] font-semibold text-i3">
+                            {t('jobDetail.proposedRate')}
+                          </p>
                           <p className="font-brand text-lg font-extrabold text-g60">
                             {formatPHP(application.proposedRate)}
                           </p>
                         </div>
+                      ) : (
+                        <span />
                       )}
-                    </div>
 
-                    {/* Action Buttons */}
-                    <div className="flex gap-2 w-full sm:w-auto shrink-0 justify-end">
-                      {['pending', 'viewed', 'shortlisted'].includes(application.status) &&
-                        job.status === 'active' &&
-                        !job.hiredFreelancerId && (
-                          <>
-                            <motion.button
-                              whileHover={{ scale: 1.05 }}
-                              whileTap={{ scale: 0.95 }}
-                              className="flex min-h-[44px] items-center gap-2 rounded-xl border border-line px-4 py-3 text-sm font-bold text-i1 transition-all hover:bg-bg"
-                              onClick={() => onRejectApplicant(application.id)}
-                            >
-                              <X className="w-4 h-4" />
-                              Decline
-                            </motion.button>
-                            <motion.button
-                              whileHover={{ scale: 1.05 }}
-                              whileTap={{ scale: 0.95 }}
-                              className="flex min-h-[44px] items-center gap-2 rounded-xl border border-d30 px-4 py-3 text-sm font-bold text-d60 transition-all hover:bg-d5"
-                              onClick={() => onMessageApplicant(application.freelancerId)}
-                            >
-                              <MessageSquare className="w-4 h-4" />
-                              Message
-                            </motion.button>
-                            <motion.button
-                              whileHover={{ scale: 1.05 }}
-                              whileTap={{ scale: 0.95 }}
-                              className="flex min-h-[44px] items-center gap-2 rounded-xl bg-pos px-4 py-3 text-sm font-bold text-wh shadow-md transition-all hover:bg-pos-light"
-                              onClick={() => onAcceptApplicant(application.id)}
-                            >
-                              <CheckCircle className="w-4 h-4" />
-                              Accept
-                            </motion.button>
-                          </>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        {['pending', 'viewed', 'shortlisted'].includes(application.status) &&
+                          job.status === 'active' &&
+                          !job.hiredFreelancerId && (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => onRejectApplicant(application.id)}
+                              >
+                                {t('jobDetail.decline')}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => onMessageApplicant(application.freelancerId)}
+                                icon={<MessageSquare className="h-4 w-4" />}
+                              >
+                                {t('jobDetail.message')}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="primary"
+                                onClick={() => onAcceptApplicant(application.id)}
+                                icon={<CheckCircle className="h-4 w-4" />}
+                              >
+                                {t('jobDetail.accept')}
+                              </Button>
+                            </>
+                          )}
+
+                        {application.status === 'accepted' && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => onMessageApplicant(application.freelancerId)}
+                            icon={<MessageSquare className="h-4 w-4" />}
+                          >
+                            {t('jobDetail.sendMessage')}
+                          </Button>
                         )}
-
-                      {application.status === 'accepted' && (
-                        <motion.button
-                          whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.95 }}
-                          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-d30 px-4 py-3 text-sm font-bold text-d60 transition-all hover:bg-d5"
-                          onClick={() => onMessageApplicant(application.freelancerId)}
-                        >
-                          <MessageSquare className="w-4 h-4" />
-                          Send Message
-                        </motion.button>
-                      )}
+                      </div>
                     </div>
                   </div>
-                </motion.div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </motion.div>
       </div>
     </div>

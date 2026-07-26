@@ -8,6 +8,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Award, MapPin, X, Zap } from 'lucide-react';
 import React from 'react';
+import { SPRING_SOFT } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 import { LogoBadge } from '../ui/Logo';
 
@@ -71,7 +72,7 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+            transition={SPRING_SOFT}
             data-presence="focused"
             className="fixed inset-x-0 bottom-0 z-50 bg-wh rounded-t-[28px] shadow-toast max-h-[85vh] flex flex-col font-body"
           >

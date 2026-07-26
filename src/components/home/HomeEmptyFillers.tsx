@@ -3,7 +3,7 @@ import { ArrowRight, Lightbulb, Sparkles, Star, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import { FEATURE_FLAGS } from '../../lib/featureFlags';
-import { EASE_OUT, SPRING_SNAPPY, fadeUp } from '../../lib/motion';
+import { SHEET_TRANSITION, SPRING_SNAPPY, UI_TRANSITION, fadeUp } from '../../lib/motion';
 import type { TranslationKey } from '../../locales/translations';
 import { Button } from '../ui/Button';
 import type { HomeShortcutId } from './homeShortcuts';
@@ -126,7 +126,7 @@ export const HomeEmptyFillers: React.FC<HomeEmptyFillersProps> = ({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.28, ease: EASE_OUT }}
+          transition={UI_TRANSITION}
           className="rounded-[28px] border border-line bg-wh p-4 shadow-sm"
         >
           <p className="font-brand text-[17px] font-bold leading-snug text-i0">{t(tip.titleKey)}</p>
@@ -226,7 +226,7 @@ export const HomeEmptyFillers: React.FC<HomeEmptyFillersProps> = ({
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 16 }}
-              transition={{ duration: 0.32, ease: EASE_OUT }}
+              transition={SHEET_TRANSITION}
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-md rounded-[20px] border border-line bg-wh p-5 shadow-toast font-body"
               role="dialog"

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import React, { useRef, useState, useEffect } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
+import { SPRING_SNAPPY } from '../../lib/motion';
 import { cn, formatPHP } from '../../lib/utils';
 import { Avatar, BrandScreenHeader, EmptyPanel } from '../ui';
 
@@ -129,9 +130,9 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
 
     const swipeThreshold = SWIPE_THRESHOLD / 2;
     if (info.offset.x < swipeThreshold || x.get() < swipeThreshold) {
-      animate(x, SWIPE_THRESHOLD, { type: 'spring', stiffness: 400, damping: 32 });
+      animate(x, SWIPE_THRESHOLD, SPRING_SNAPPY);
     } else {
-      animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
+      animate(x, 0, SPRING_SNAPPY);
     }
   };
 
@@ -152,7 +153,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
         onTap={() => {
           if (isDraggingRef.current) return;
           if (x.get() < -10) {
-            animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
+            animate(x, 0, SPRING_SNAPPY);
           } else {
             onChat();
           }
@@ -279,7 +280,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               onPin();
-              animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
+              animate(x, 0, SPRING_SNAPPY);
             }}
             className={cn(
               'flex h-11 w-11 items-center justify-center rounded-xl border transition-colors active:scale-95',
@@ -298,7 +299,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               onArchive();
-              animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
+              animate(x, 0, SPRING_SNAPPY);
             }}
             className={cn(
               'flex h-11 w-11 items-center justify-center rounded-xl border transition-colors active:scale-95',
@@ -317,7 +318,7 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               onDelete();
-              animate(x, 0, { type: 'spring', stiffness: 400, damping: 32 });
+              animate(x, 0, SPRING_SNAPPY);
             }}
             className="flex h-11 w-11 items-center justify-center rounded-xl border border-neg/30 bg-neg-bg transition-colors active:scale-95 hover:bg-neg/10"
           >

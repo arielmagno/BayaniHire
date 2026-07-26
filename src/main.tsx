@@ -46,7 +46,7 @@ async function setupNativeChrome(): Promise<void> {
   document.documentElement.style.setProperty('--app-safe-top', '28px');
   try {
     const { StatusBar, Style } = await import('@capacitor/status-bar');
-    await StatusBar.setOverlaysWebView({ overlay: false });
+    await StatusBar.setOverlaysWebView({ overlay: true });
     const statusBarColor = getComputedStyle(document.documentElement)
       .getPropertyValue('--color-d90')
       .trim();

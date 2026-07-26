@@ -1,4 +1,4 @@
-import { AnimatePresence, animate, motion, useMotionValue, useTransform } from 'framer-motion';
+import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import {
   ArrowRight,
   Bell,
@@ -1254,7 +1254,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           duration: 6000,
         });
       }
-    } else {
+    } else if (notifications.length > 0) {
+      // Mark loaded only once we have real data so the first non-empty
+      // batch is treated as baseline (not shown as new toasts).
       notificationsLoadedRef.current = true;
     }
 
@@ -3411,6 +3413,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="relative min-h-screen bg-bg">
       {isBrowseOnly && currentUser && (
         <ProfileSetupDeferredBanner onPress={() => openProfileSetupWizard()} />
@@ -3950,6 +3953,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
       <InstallPWA />
     </div>
+    </MotionConfig>
   );
 }
 

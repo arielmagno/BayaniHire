@@ -1,24 +1,25 @@
+/**
+ * AllJobsScreen — client job list (Kapít operational)
+ */
+
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowLeft,
   Briefcase,
   Calendar,
   CheckCircle,
   ChevronRight,
-  Clock,
   Eye,
-  Filter,
   MapPin,
   Plus,
   TrendingUp,
   Users,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
-import { formatPHP } from '../../lib/utils';
-import { JobPosting } from '../../types/matching';
-import { Badge, EmptyPanel } from '../ui';
-import { LogoBadge } from '../ui/Logo';
+import { fadeUp, SPRING_SNAPPY, tapScale } from '../../lib/motion';
+import { cn, formatPHP } from '../../lib/utils';
+import type { JobPosting } from '../../types/matching';
+import { Badge, BrandScreenHeader, Button, EmptyPanel } from '../ui';
 
 interface AllJobsScreenProps {
   activeJobs: JobPosting[];
@@ -28,6 +29,17 @@ interface AllJobsScreenProps {
   onViewJob: (jobId: string) => void;
 }
 
+function formatJobLocation(job: JobPosting): string {
+  const city = job.location.city?.trim();
+  if (city) return city;
+  const address = job.location.address?.trim();
+  if (!address) return '';
+  // Prefer a short place label over a full geocoded string
+  const parts = address.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 2) return parts.slice(0, 2).join(', ');
+  return address.length > 42 ? `${address.slice(0, 40)}…` : address;
+}
+
 export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
   activeJobs,
   pastJobs,
@@ -35,11 +47,12 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
   onPostJob,
   onViewJob,
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [activeTab, setActiveTab] = useState<'active' | 'past'>('active');
   const [sortBy, setSortBy] = useState<'recent' | 'most-applicants' | 'most-viewed'>('recent');
 
-  const sortJobs = (jobs: JobPosting[]) => {
+  const displayedJobs = useMemo(() => {
+    const jobs = activeTab === 'active' ? activeJobs : pastJobs;
     return [...jobs].sort((a, b) => {
       switch (sortBy) {
         case 'recent':
@@ -52,28 +65,43 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
           return 0;
       }
     });
-  };
+  }, [activeTab, activeJobs, pastJobs, sortBy]);
 
-  const displayedJobs = sortJobs(activeTab === 'active' ? activeJobs : pastJobs);
-
-  const getStatusBadge = (status: JobPosting['status']) => {
+  const statusLabel = (status: JobPosting['status']) => {
     switch (status) {
       case 'active':
-        return (
-          <Badge variant="success" size="sm">
-            Active
-          </Badge>
-        );
+        return t('jobs.statusActive');
       case 'filled':
-        return (
-          <Badge size="sm" className="bg-d60 text-wh">
-            Filled
-          </Badge>
-        );
+        return t('jobs.statusFilled');
       case 'expired':
-        return <Badge size="sm">Expired</Badge>;
+        return t('jobs.statusExpired');
       case 'cancelled':
-        return <Badge size="sm">Cancelled</Badge>;
+        return t('jobs.statusCancelled');
+      default:
+        return status;
+    }
+  };
+
+  const statusVariant = (
+    status: JobPosting['status'],
+  ): 'success' | 'secondary' | 'default' => {
+    if (status === 'active') return 'success';
+    if (status === 'filled') return 'secondary';
+    return 'default';
+  };
+
+  const budgetTypeLabel = (type: JobPosting['budget']['type']) => {
+    switch (type) {
+      case 'hourly':
+        return t('jobs.budgetHourly');
+      case 'daily':
+        return t('jobs.budgetDaily');
+      case 'fixed':
+        return t('jobs.budgetFixed');
+      case 'negotiable':
+        return t('jobs.budgetNegotiable');
+      default:
+        return type;
     }
   };
 
@@ -82,94 +110,102 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
     const diff = now.getTime() - new Date(date).getTime();
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
 
-    if (days === 0) return 'Today';
-    if (days === 1) return 'Yesterday';
-    if (days < 7) return `${days} days ago`;
-    if (days < 30) return `${Math.floor(days / 7)} weeks ago`;
-    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (days === 0) return t('jobs.today');
+    if (days === 1) return t('jobs.yesterday');
+    if (days < 7) return t('jobs.daysAgo', { count: days });
+    const weeks = Math.floor(days / 7);
+    if (days < 30) {
+      return weeks === 1 ? t('jobs.weekAgo') : t('jobs.weeksAgo', { count: weeks });
+    }
+    const locale = language === 'tl' ? 'fil-PH' : 'en-PH';
+    return new Date(date).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
   };
 
-  return (
-    <div data-presence="operational" className="min-h-screen bg-bg pb-32 font-body">
-      {/* Header with Enhanced Gradient */}
-      <div className="sticky top-0 z-10 bg-d70 shadow-xl">
-        <div className="px-5 py-6">
-          <div className="flex items-center gap-3 mb-5">
-            <button
-              onClick={onBack}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-d80 text-wh transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-              aria-label="Back"
-            >
-              <ArrowLeft className="w-5 h-5 text-wh" />
-            </button>
-            <LogoBadge size={28} variant="white" />
-            <div className="flex-1 min-w-0">
-              <h1 className="flex items-center gap-2 font-brand text-2xl font-extrabold text-wh">
-                <Briefcase className="h-6 w-6" /> Aking mga Trabaho
-              </h1>
-              <p className="mt-1 text-sm font-medium text-wh/90">
-                {activeTab === 'active'
-                  ? `${activeJobs.length} active • Nag-hahanap ng workers`
-                  : `${pastJobs.length} completed • Tapos na!`}
-              </p>
-            </div>
-            <motion.button
-              whileTap={{ scale: 0.95 }}
-              onClick={onPostJob}
-              className={`flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 font-body text-sm font-bold text-wh transition-colors ${
-                displayedJobs.length === 0 ? 'bg-d60 hover:bg-d70' : 'bg-a50 shadow-apoy hover:bg-a60'
-              }`}
-            >
-              <Plus className="w-4 h-4" />
-              Post Job
-            </motion.button>
-          </div>
+  const applicantsLabel = (count: number) =>
+    count === 1 ? t('jobs.applicantOne') : t('jobs.applicantMany', { count });
 
-          {/* Modern Tab Design */}
-          <div className="flex gap-2 rounded-xl bg-d80 p-1 shadow-inner">
-            {[
-              { label: 'Active', value: 'active' as const, count: activeJobs.length },
-              { label: 'Past', value: 'past' as const, count: pastJobs.length },
-            ].map((tab) => (
-              <button
-                key={tab.value}
-                onClick={() => setActiveTab(tab.value)}
-                className={`flex-1 py-3 px-4 font-body font-bold text-sm transition-all rounded-lg ${
-                  activeTab === tab.value
-                    ? 'bg-wh text-d60 shadow-sm scale-105'
-                    : 'text-wh/80 hover:text-wh hover:bg-d60'
-                }`}
-              >
-                {tab.label} <span className="font-extrabold">({tab.count})</span>
-              </button>
-            ))}
-          </div>
+  const viewsLabel = (count: number) =>
+    count === 1 ? t('jobs.viewOne') : t('jobs.viewMany', { count });
+
+  const subtitle =
+    activeTab === 'active'
+      ? t('jobs.subtitleActive', { count: activeJobs.length })
+      : t('jobs.subtitlePast', { count: pastJobs.length });
+
+  return (
+    <div data-presence="operational" className="flex min-h-screen flex-col bg-bg pb-nav font-body">
+      <BrandScreenHeader
+        onBack={onBack}
+        subtitle={`${t('jobs.title')} · ${subtitle}`}
+        right={
+          <Button
+            type="button"
+            size="sm"
+            variant={displayedJobs.length === 0 ? 'outline' : 'primary'}
+            onClick={onPostJob}
+            icon={<Plus className="h-4 w-4" aria-hidden />}
+            className="!min-h-11 !px-3.5 !text-sm"
+          >
+            {t('jobs.post')}
+          </Button>
+        }
+      />
+
+      <div className="flex-shrink-0 border-b border-line bg-wh px-4 pb-3 pt-2">
+        <div
+          className="flex gap-1 rounded-2xl bg-bg p-1"
+          role="tablist"
+          aria-label={t('jobs.title')}
+        >
+          {(
+            [
+              { value: 'active' as const, label: t('jobs.tabActive'), count: activeJobs.length },
+              { value: 'past' as const, label: t('jobs.tabPast'), count: pastJobs.length },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.value}
+              onClick={() => setActiveTab(tab.value)}
+              className={cn(
+                'min-h-11 flex-1 rounded-xl font-body text-sm font-bold transition-all duration-150 active:scale-[0.98]',
+                activeTab === tab.value
+                  ? 'bg-d60 text-wh shadow-sm'
+                  : 'bg-transparent text-i2 hover:text-i0',
+              )}
+            >
+              {tab.label} ({tab.count})
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Enhanced Sort Options */}
-      <div className="sticky top-[156px] z-[9] border-b border-line bg-wh px-5 py-4">
+      <div className="flex-shrink-0 border-b border-line bg-wh px-4 py-2.5">
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide">
-          <div className="flex items-center gap-2 mr-2 flex-shrink-0">
-            <Filter className="w-4 h-4 text-d60" />
-            <span className="font-body text-xs font-extrabold text-i1 uppercase tracking-wide">
-              Sort:
-            </span>
-          </div>
-          {[
-            { label: 'Recent', value: 'recent' as const },
-            { label: 'Most Applicants', value: 'most-applicants' as const },
-            { label: 'Most Viewed', value: 'most-viewed' as const },
-          ].map((option) => (
+          <span className="shrink-0 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+            {t('jobs.sort')}
+          </span>
+          {(
+            [
+              { value: 'recent' as const, label: t('jobs.sortRecent') },
+              { value: 'most-applicants' as const, label: t('jobs.sortApplicants') },
+              { value: 'most-viewed' as const, label: t('jobs.sortViewed') },
+            ] as const
+          ).map((option) => (
             <motion.button
               key={option.value}
-              whileTap={{ scale: 0.95 }}
+              type="button"
+              whileTap={tapScale}
+              transition={SPRING_SNAPPY}
               onClick={() => setSortBy(option.value)}
-              className={`px-4 py-2.5 rounded-xl font-body text-sm font-bold whitespace-nowrap transition-all ${
+              className={cn(
+                'min-h-9 shrink-0 rounded-full px-3.5 py-1.5 font-body text-sm font-semibold transition-colors',
                 sortBy === option.value
-                  ? 'bg-d60 text-wh shadow-md scale-105'
-                  : 'bg-d5 text-d60 hover:bg-d10 border border-d30'
-              }`}
+                  ? 'bg-d60 text-wh'
+                  : 'border border-line bg-bg text-i2 hover:text-i0',
+              )}
             >
               {option.label}
             </motion.button>
@@ -177,15 +213,15 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
         </div>
       </div>
 
-      {/* Content */}
-      <div className="px-5 py-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <AnimatePresence mode="wait">
           {displayedJobs.length === 0 ? (
             <motion.div
               key="empty"
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
+              variants={fadeUp}
+              initial="hidden"
+              animate="show"
+              exit="hidden"
               className="py-8"
             >
               <EmptyPanel
@@ -206,117 +242,103 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
               />
             </motion.div>
           ) : (
-            <motion.div
-              key="jobs-list"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="space-y-4"
-            >
-              {displayedJobs.map((job, index) => (
-                <motion.button
-                  key={job.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                  whileHover={{ scale: 1.02, y: -4 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => onViewJob(job.id)}
-                  className="relative w-full overflow-hidden rounded-[28px] border border-line bg-wh p-5 text-left premium-shadow transition-all hover:border-d30 hover:shadow-card"
-                >
-                  {/* Gradient Accent on Hover */}
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-d60 opacity-0 hover:opacity-100 transition-opacity" />
-                  {/* Header */}
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1 pr-3">
-                      <h3 className="font-brand font-bold text-lg text-i0 mb-1 flex items-center gap-2">
-                        {job.title}
-                        {job.status === 'active' && job.viewsCount && job.viewsCount > 50 && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-a10 px-2 py-0.5 text-xs font-bold text-a60">
-                            <TrendingUp className="w-3 h-3" />
-                            HOT
-                          </span>
-                        )}
-                      </h3>
-                      {job.description && (
-                        <p className="font-body text-sm text-i2 line-clamp-2 mb-2">
-                          {job.description}
+            <motion.div key="jobs-list" className="space-y-2" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              {displayedJobs.map((job, index) => {
+                const locationLabel = formatJobLocation(job) || t('jobs.locationTbd');
+                const isHot =
+                  job.status === 'active' && (job.viewsCount ?? 0) > 50;
+
+                return (
+                  <motion.button
+                    key={job.id}
+                    type="button"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: Math.min(index, 8) * 0.03, duration: 0.2 }}
+                    whileTap={tapScale}
+                    onClick={() => onViewJob(job.id)}
+                    className="w-full rounded-[20px] border border-line bg-wh p-4 text-left shadow-sm transition-colors active:bg-d5"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-brand text-[17px] font-bold leading-snug tracking-tight text-i0">
+                            {job.title}
+                          </h3>
+                          <Badge variant={statusVariant(job.status)} size="sm" className="shrink-0">
+                            {statusLabel(job.status)}
+                          </Badge>
+                        </div>
+
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {job.skillsRequired.slice(0, 2).map((skill) => (
+                            <span
+                              key={skill}
+                              className="rounded-full bg-d5 px-2 py-0.5 font-body text-[11px] font-semibold text-d60"
+                            >
+                              {skill}
+                            </span>
+                          ))}
+                          {job.skillsRequired.length > 2 ? (
+                            <span className="font-body text-[11px] font-semibold text-i3">
+                              +{job.skillsRequired.length - 2}
+                            </span>
+                          ) : null}
+                          {isHot ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-a10 px-2 py-0.5 font-body text-[11px] font-bold text-a60">
+                              <TrendingUp className="h-3 w-3" aria-hidden />
+                              {t('jobs.hot')}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <p className="mt-2 flex items-center gap-1.5 font-body text-sm text-i2">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-i3" aria-hidden />
+                          <span className="truncate">{locationLabel}</span>
                         </p>
-                      )}
-                    </div>
-                    {getStatusBadge(job.status)}
-                  </div>
 
-                  {/* Skills */}
-                  <div className="flex flex-wrap gap-1.5 mb-3">
-                    {job.skillsRequired.slice(0, 3).map((skill) => (
-                      <Badge key={skill} size="sm" variant="secondary">
-                        {skill}
-                      </Badge>
-                    ))}
-                    {job.skillsRequired.length > 3 && (
-                      <Badge size="sm" variant="secondary">
-                        +{job.skillsRequired.length - 3}
-                      </Badge>
-                    )}
-                  </div>
-
-                  {/* Job Info */}
-                  <div className="space-y-2 mb-3">
-                    <div className="flex items-center gap-2 text-sm text-i2">
-                      <MapPin className="w-3 h-3 flex-shrink-0" />
-                      <span className="truncate">
-                        {job.location.address || job.location.city || 'Location TBD'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-sm text-i2">
-                      <Briefcase className="w-3 h-3 flex-shrink-0" />
-                      <span className="font-brand font-semibold text-g60">
-                        {formatPHP(job.budget.min)} - {formatPHP(job.budget.max)}
-                      </span>
-                      <span className="text-i3">/ {job.budget.type}</span>
-                    </div>
-
-                    {job.duration && (
-                      <div className="flex items-center gap-2 text-sm text-i2">
-                        <Clock className="w-3 h-3 flex-shrink-0" />
-                        <span>{job.duration}</span>
+                        <p className="mt-1 flex items-baseline gap-1.5 font-body text-sm">
+                          <span className="font-brand font-bold text-g60">
+                            {job.budget.type === 'negotiable'
+                              ? t('jobs.budgetNegotiable')
+                              : `${formatPHP(job.budget.min)}${
+                                  job.budget.max !== job.budget.min
+                                    ? ` – ${formatPHP(job.budget.max)}`
+                                    : ''
+                                }`}
+                          </span>
+                          {job.budget.type !== 'negotiable' ? (
+                            <span className="text-i3">/ {budgetTypeLabel(job.budget.type)}</span>
+                          ) : null}
+                        </p>
                       </div>
-                    )}
-                  </div>
+                      <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-i3" aria-hidden />
+                    </div>
 
-                  {/* Stats */}
-                  <div className="flex items-center justify-between border-t border-line pt-3">
-                    <div className="flex items-center gap-4 text-xs text-i3">
-                      <span className="flex items-center gap-1">
-                        <Users className="w-3 h-3" />
-                        {job.applicantsCount || 0} applicant
-                        {(job.applicantsCount || 0) !== 1 ? 's' : ''}
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3 font-body text-xs text-i3">
+                      <span className="inline-flex items-center gap-1">
+                        <Users className="h-3.5 w-3.5" aria-hidden />
+                        {applicantsLabel(job.applicantsCount || 0)}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <Eye className="w-3 h-3" />
-                        {job.viewsCount || 0} view{(job.viewsCount || 0) !== 1 ? 's' : ''}
+                      <span className="inline-flex items-center gap-1">
+                        <Eye className="h-3.5 w-3.5" aria-hidden />
+                        {viewsLabel(job.viewsCount || 0)}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5" aria-hidden />
                         {formatDate(job.postedAt)}
                       </span>
                     </div>
-                    <ChevronRight className="w-5 h-5 text-i3" />
-                  </div>
 
-                  {/* Hired Indicator */}
-                  {job.status === 'filled' && job.hiredFreelancerId && (
-                    <div className="mt-3 border-t border-line pt-3">
-                      <div className="flex items-center gap-2 text-sm text-pos">
-                        <CheckCircle className="w-4 h-4" />
-                        <span className="font-medium">Position filled</span>
+                    {job.status === 'filled' && job.hiredFreelancerId ? (
+                      <div className="mt-2.5 flex items-center gap-1.5 font-body text-sm font-semibold text-pos">
+                        <CheckCircle className="h-4 w-4" aria-hidden />
+                        {t('jobs.filled')}
                       </div>
-                    </div>
-                  )}
-                </motion.button>
-              ))}
+                    ) : null}
+                  </motion.button>
+                );
+              })}
             </motion.div>
           )}
         </AnimatePresence>

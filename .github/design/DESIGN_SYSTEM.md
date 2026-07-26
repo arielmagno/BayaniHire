@@ -68,9 +68,11 @@ Header: `immersive` → `<BrandScreenHeader dark />`; otherwise light.
 | Lucide icons | Consistent stroke; never emoji in system chrome. |
 
 ## Motion
-- Tap: `active:scale-[0.98]`, 150ms. Buttons `whileTap` 0.97; nav tabs 0.93.
-- Sheets 320ms `--ease-brand`. Fades 300ms. Springs stiffness 400–500, damping 20–35.
-- Transform/opacity only. Respect `prefers-reduced-motion`.
+- Source of truth: `src/lib/motion.ts` + `tokens.css` (`--dur-tap` 150ms, `--dur-ui` 200ms, `--dur-sheet` 320ms, `--ease-brand`).
+- Tap: `active:scale-[0.98]`, 150ms. Buttons `whileTap` 0.97 (`tapScale`); nav tabs 0.93 (`navTapScale`).
+- Sheets/drawers: `SHEET_TRANSITION` / `SPRING_SOFT` (320ms or spring 400/28).
+- Screen fades: `screenFade` (200ms). Section entrances: `fadeUp` / `fadeIn` (~300ms).
+- Transform/opacity only. App wraps UI in `MotionConfig reducedMotion="user"`. CSS also short-circuits transitions under `prefers-reduced-motion`.
 
 ## Accessibility
 - 44px minimum touch targets.
