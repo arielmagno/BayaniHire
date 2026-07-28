@@ -28,6 +28,7 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
 import { ALL_SKILLS } from '../../constants/skillsCatalog';
+import { defaultAvailabilityCalendar, applyToggleToCalendar } from '../../lib/availabilityTodaySync';
 import { uploadProfilePhoto } from '../../lib/userAPI';
 import { LocationMapPreview } from '../ui/LocationMapPreview';
 import type { AccountType, SkillRate, UserProfile } from '../../types/matching';
@@ -84,6 +85,8 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
   const [professionalHeadline, setProfessionalHeadline] = useState('');
   const [contactEmail, setContactEmail] = useState(initialEmail);
   const [contactPhone, setContactPhone] = useState('');
+  const [languages, setLanguages] = useState<string[]>(['Tagalog', 'English']);
+  const [availableNow, setAvailableNow] = useState(true);
 
   const isClient = accountType === 'hiring-manager';
   const premiumTierNormalized = premiumTier.toLowerCase();
@@ -242,6 +245,16 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
         photoURL: photoURL || undefined,
         skills: selectedSkills,
         skillsWithRates: isClient ? undefined : cleanSkillRates,
+        languages: languages.length > 0 ? languages : undefined,
+        isAvailable: isClient ? undefined : availableNow,
+        availability: isClient
+          ? undefined
+          : {
+              availableNow,
+            },
+        availabilityCalendar: isClient
+          ? undefined
+          : applyToggleToCalendar(defaultAvailabilityCalendar(), availableNow),
         location: {
           lat: location.lat,
           lng: location.lng,
@@ -337,10 +350,7 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
   return (
     <div data-presence="focused" className="min-h-screen bg-wh flex flex-col font-body">
       {/* ── Header progress bar ────────────────────────────────────── */}
-      <div
-        className="bg-wh border-b border-line px-5 py-4 flex-shrink-0"
-        style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}
-      >
+      <div className="bg-wh border-b border-line px-5 pb-4 flex-shrink-0 pt-safe">
         <div className="flex items-center justify-between mb-3">
           {stepIndex > 0 ? (
             <button
@@ -430,6 +440,10 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
                 setContactEmail={setContactEmail}
                 contactPhone={contactPhone}
                 setContactPhone={setContactPhone}
+                languages={languages}
+                setLanguages={setLanguages}
+                availableNow={availableNow}
+                setAvailableNow={setAvailableNow}
                 isClient={isClient}
               />
             )}
@@ -526,6 +540,8 @@ export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = ({
 };
 
 // ─── Step 1: Identity (Photo + Name) ─────────────────────────────────────────
+const LANGUAGE_OPTIONS = ['Tagalog', 'English', 'Cebuano', 'Bisaya', 'Ilocano', 'Hiligaynon'] as const;
+
 const IdentityStep: React.FC<{
   userId: string;
   photoURL: string;
@@ -538,6 +554,10 @@ const IdentityStep: React.FC<{
   setContactEmail: (v: string) => void;
   contactPhone: string;
   setContactPhone: (v: string) => void;
+  languages: string[];
+  setLanguages: React.Dispatch<React.SetStateAction<string[]>>;
+  availableNow: boolean;
+  setAvailableNow: (v: boolean) => void;
   isClient: boolean;
 }> = ({
   userId,
@@ -551,6 +571,10 @@ const IdentityStep: React.FC<{
   setContactEmail,
   contactPhone,
   setContactPhone,
+  languages,
+  setLanguages,
+  availableNow,
+  setAvailableNow,
   isClient,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -570,6 +594,12 @@ const IdentityStep: React.FC<{
     }
   };
 
+  const toggleLanguage = (lang: string) => {
+    setLanguages((prev) =>
+      prev.includes(lang) ? prev.filter((l) => l !== lang) : [...prev, lang],
+    );
+  };
+
   return (
     <div className="max-w-md mx-auto">
       <motion.h1
@@ -577,12 +607,12 @@ const IdentityStep: React.FC<{
         animate={{ opacity: 1, y: 0 }}
         className="font-brand font-extrabold text-[clamp(1.85rem,7vw,2.8rem)] leading-[1.05] tracking-tight text-i0 mb-2"
       >
-        {isClient ? 'Let workers know who you are' : 'Let your community know you'}
+        {isClient ? 'Let workers know who you are' : 'Show your skilled side'}
       </motion.h1>
-      <p className="font-body text-base text-i2 mb-8 leading-relaxed max-w-[30ch]">
+      <p className="font-body text-base text-i2 mb-8 leading-relaxed max-w-[34ch]">
         {isClient
-          ? 'Add a photo and name — workers will trust and respond to you faster.'
-          : 'Add a photo and name — people trust profiles with a face.'}
+          ? 'Photo, name, and what you need help with — workers respond faster to real faces.'
+          : 'Photo, name, and a clear trade headline help neighbors match you for the right job.'}
       </p>
 
       {/* Photo circle */}
@@ -604,7 +634,7 @@ const IdentityStep: React.FC<{
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
             className="absolute bottom-0 right-0 w-11 h-11 bg-d60 rounded-full flex items-center justify-center border-2 border-wh shadow-card disabled:opacity-60 active:scale-[0.98] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
-            aria-label="Pumili ng litrato"
+            aria-label="Choose photo"
           >
             {uploading ? (
               <Loader2 className="w-5 h-5 text-wh animate-spin" />
@@ -621,15 +651,12 @@ const IdentityStep: React.FC<{
           />
         </div>
         <p className="font-body text-xs text-i3 text-center">
-          {photoURL ? 'Photo added ✓' : 'Optional — you can skip this'}
+          {photoURL ? 'Photo added' : 'Optional — you can skip this'}
         </p>
       </div>
 
-      {/* Name input */}
       <div>
-        <label className="block font-body text-sm font-bold text-i0 mb-2">
-          Full name *
-        </label>
+        <label className="block font-body text-sm font-bold text-i0 mb-2">Full name *</label>
         <input
           type="text"
           value={name}
@@ -641,20 +668,27 @@ const IdentityStep: React.FC<{
       </div>
       <div className="mt-4">
         <label className="block font-body text-sm font-bold text-i0 mb-2">
-          Professional headline *
+          {isClient ? 'What are you hiring for? *' : 'Professional headline *'}
         </label>
         <input
           type="text"
           value={professionalHeadline}
           onChange={(e) => setProfessionalHeadline(e.target.value)}
-          placeholder="e.g. Painter and Finishing Specialist"
+          placeholder={
+            isClient
+              ? 'e.g. Home renovation · Quezon City'
+              : 'e.g. Master electrician · Quezon City'
+          }
           className="w-full px-4 py-4 bg-wh border-2 border-line rounded-2xl font-body text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm transition-colors"
         />
+        <p className="mt-1.5 font-body text-xs text-i3">
+          {isClient
+            ? 'Shown on your profile so workers know the kind of work you post.'
+            : 'Appears on your match card — lead with your trade and area.'}
+        </p>
       </div>
       <div className="mt-4">
-        <label className="block font-body text-sm font-bold text-i0 mb-2">
-          Email address *
-        </label>
+        <label className="block font-body text-sm font-bold text-i0 mb-2">Email address *</label>
         <input
           type="email"
           value={contactEmail}
@@ -666,17 +700,73 @@ const IdentityStep: React.FC<{
       </div>
       <div className="mt-4">
         <label className="block font-body text-sm font-bold text-i0 mb-2">
-          Mobile number
+          Mobile number <span className="font-normal text-i3">(private until you agree)</span>
         </label>
         <input
           type="tel"
           value={contactPhone}
           onChange={(e) => setContactPhone(e.target.value)}
-          placeholder="e.g. +639123456789"
+          placeholder="e.g. 0917 123 4567"
           autoComplete="tel"
           className="w-full px-4 py-4 bg-wh border-2 border-line rounded-2xl font-body text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none shadow-sm transition-colors"
         />
       </div>
+
+      <div className="mt-5">
+        <label className="block font-body text-sm font-bold text-i0 mb-2">Languages you speak</label>
+        <div className="flex flex-wrap gap-2">
+          {LANGUAGE_OPTIONS.map((lang) => {
+            const on = languages.includes(lang);
+            return (
+              <button
+                key={lang}
+                type="button"
+                onClick={() => toggleLanguage(lang)}
+                className={cn(
+                  'min-h-11 rounded-full border-2 px-3.5 font-body text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60',
+                  on
+                    ? 'border-d60 bg-d5 text-d60'
+                    : 'border-line bg-wh text-i2 hover:border-d30',
+                )}
+              >
+                {lang}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {!isClient ? (
+        <button
+          type="button"
+          onClick={() => setAvailableNow(!availableNow)}
+          className={cn(
+            'mt-5 flex w-full items-center justify-between gap-3 rounded-[20px] border-2 px-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60',
+            availableNow ? 'border-pos/40 bg-pos-bg' : 'border-line bg-bg',
+          )}
+        >
+          <div>
+            <p className="font-body text-sm font-bold text-i0">Available for work now</p>
+            <p className="mt-0.5 font-body text-xs text-i2">
+              Show on your card so nearby clients can find you faster.
+            </p>
+          </div>
+          <span
+            className={cn(
+              'relative h-7 w-12 shrink-0 rounded-full transition-colors',
+              availableNow ? 'bg-pos' : 'bg-line',
+            )}
+            aria-hidden
+          >
+            <span
+              className={cn(
+                'absolute top-0.5 h-6 w-6 rounded-full bg-wh shadow-sm transition-transform',
+                availableNow ? 'left-5' : 'left-0.5',
+              )}
+            />
+          </span>
+        </button>
+      ) : null}
     </div>
   );
 };

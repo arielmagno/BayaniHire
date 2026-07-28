@@ -37,6 +37,7 @@ import {
 import type { NominatimHit } from '../../lib/nominatimGeocode';
 import { reverseGeocodePhilippines, searchPhilippinesPlaces } from '../../lib/nominatimGeocode';
 import { getCurrentLocation } from '../../lib/jobPostingHelpers';
+import { scrollFieldIntoView, useKeyboardInset } from '../../hooks/useKeyboardInset';
 import { cn } from '../../lib/utils';
 import {
   Button,
@@ -166,6 +167,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
   // the footer whenever it grows taller than expected.
   const footerRef = useRef<HTMLDivElement>(null);
   const [footerHeight, setFooterHeight] = useState(160);
+  const keyboardInset = useKeyboardInset();
 
   useLayoutEffect(() => {
     const node = footerRef.current;
@@ -468,15 +470,20 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
               <button
                 type="button"
                 onClick={addCustomSkill}
-                className="px-2 py-1 bg-d60 text-wh text-xs font-bold rounded-md hover:bg-d70 transition-colors flex items-center gap-0.5"
+                className="flex min-h-11 min-w-11 items-center justify-center gap-0.5 rounded-xl bg-d60 px-3 py-2 text-xs font-bold text-wh transition-colors hover:bg-d70"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add
               </button>
             )}
             {skillSearchQuery && (
-              <button type="button" onClick={() => setSkillSearchQuery('')} className="p-0.5 hover:bg-line rounded-full" aria-label="Clear skill search">
-                <X className="w-3.5 h-3.5 text-i3" />
+              <button
+                type="button"
+                onClick={() => setSkillSearchQuery('')}
+                className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-line"
+                aria-label="Clear skill search"
+              >
+                <X className="w-4 h-4 text-i3" />
               </button>
             )}
           </div>
@@ -712,10 +719,11 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
               <span className="text-sm font-bold text-g60">₱</span>
               <input
                 type="number"
+                inputMode="numeric"
                 value={formData.rateMin || ''}
                 onChange={(e) => setFormData((prev) => ({ ...prev, rateMin: Number(e.target.value) }))}
                 placeholder="500"
-                className="flex-1 bg-transparent text-sm font-brand font-bold text-i0 focus:outline-none"
+                className="flex-1 bg-transparent text-base font-brand font-bold text-i0 focus:outline-none"
               />
             </div>
           </div>
@@ -725,10 +733,11 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
               <span className="text-sm font-bold text-g60">₱</span>
               <input
                 type="number"
+                inputMode="numeric"
                 value={formData.rateMax || ''}
                 onChange={(e) => setFormData((prev) => ({ ...prev, rateMax: Number(e.target.value) }))}
                 placeholder="1000"
-                className="flex-1 bg-transparent text-sm font-brand font-bold text-i0 focus:outline-none"
+                className="flex-1 bg-transparent text-base font-brand font-bold text-i0 focus:outline-none"
               />
             </div>
           </div>
@@ -809,7 +818,8 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
           type="button"
           onClick={detectCurrentLocation}
           disabled={detectingLocation}
-          className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-d10 bg-d5 px-3 py-2 text-xs font-bold text-d60 transition-colors hover:bg-d10 disabled:opacity-50"
+          aria-label={detectingLocation ? 'Detecting current location' : 'Use my current location'}
+          className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-d10 bg-d5 px-3 py-2 text-xs font-bold text-d60 transition-colors hover:bg-d10 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-d60"
         >
           {detectingLocation ? (
             <>
@@ -894,13 +904,13 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
   };
 
   return (
-    <div data-presence="focused" className="flex min-h-screen flex-col bg-d5 font-body">
-      <div className="sticky top-0 z-50 bg-d70 px-4 pb-3 pt-safe shadow-md">
+    <div data-presence="focused" data-tour="offer-skill-form" className="flex h-dvh flex-col overflow-hidden bg-bg font-body">
+      <header className="sticky top-0 z-50 shrink-0 bg-d70 px-4 pb-3 pt-safe shadow-md">
         <div className="flex items-center gap-2.5 pt-2">
           <button
             type="button"
             onClick={onBack}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-d90 transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-d90 transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:ring-offset-d70"
             aria-label="Go back"
           >
             <ArrowLeft className="w-4 h-4 text-wh" />
@@ -908,12 +918,12 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
           <LogoBadge size={28} variant="white" />
           <div className="flex-1 min-w-0">
             <h1 className="text-lg font-brand font-bold text-wh leading-tight">
-              {initialOffering ? 'Update your service' : 'Offer your skill'}
+              {initialOffering ? 'Update your service' : 'Sell Service'}
             </h1>
             <p className="text-xs text-wh/85 font-body leading-snug">
               {initialOffering
                 ? 'Keep your offering clear and up to date'
-                : 'Any trade, any talent — let your community find and hire you.'}
+                : "You're selling as a worker — let neighbors find and hire you."}
             </p>
           </div>
         </div>
@@ -940,11 +950,12 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
             </Tabs.Trigger>
           </Tabs.List>
         </Tabs.Root>
-      </div>
+      </header>
 
-      <div
-        className="flex-1 overflow-y-auto px-3.5 py-3 space-y-2.5"
+      <main
+        className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3.5 py-3"
         style={{ paddingBottom: footerHeight + 16 }}
+        onFocusCapture={(e) => scrollFieldIntoView(e.target)}
       >
         {mode === 'quick' ? (
           <>
@@ -1009,6 +1020,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
                       <label className="block text-xs font-bold text-i2 mb-1">Completed jobs (optional)</label>
                       <input
                         type="number"
+                        inputMode="numeric"
                         value={formData.completedJobs || ''}
                         onChange={(e) =>
                           setFormData((prev) => ({ ...prev, completedJobs: Number(e.target.value) }))
@@ -1062,14 +1074,14 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
                       placeholder="e.g. 8am – 6pm"
                       className={inputCls}
                     />
-                    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-a30 bg-a10 p-2.5">
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-a20 bg-a10/70 p-2.5">
                       <input
                         type="checkbox"
                         checked={formData.emergencyService}
                         onChange={(e) =>
                           setFormData((prev) => ({ ...prev, emergencyService: e.target.checked }))
                         }
-                        className="h-4 w-4 rounded border-2 border-a50 text-a50"
+                        className="h-4 w-4 rounded border-2 border-a40 text-a50"
                       />
                       <span className="text-sm font-body text-i0">
                         <span className="font-bold">Emergency jobs OK</span>
@@ -1105,14 +1117,17 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
               </Accordion.Root>
           </>
         )}
-      </div>
+      </main>
 
       <div
         ref={footerRef}
-        className="fixed bottom-0 left-0 right-0 border-t border-line bg-bg px-3.5 pt-3 shadow-nav"
-        style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
+        className="fixed left-0 right-0 z-20 border-t border-d10 bg-wh px-3.5 pt-3 shadow-nav"
+        style={{
+          bottom: keyboardInset,
+          paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+        }}
       >
-        {formData.title && formData.skills.length > 0 && (
+        {formData.title && formData.skills.length > 0 && keyboardInset === 0 && (
           <div className="mb-2 px-2.5 py-1.5 bg-wh rounded-lg border border-line text-center">
             <p className="text-xs text-i2 font-body leading-snug">
               <span className="font-bold text-d60">{formData.title}</span>
@@ -1137,20 +1152,34 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
           </div>
         )}
 
-        {!isValid && (
-          <div className="flex flex-wrap gap-x-2 gap-y-0.5 justify-center mb-2">
-            {!sectionDone.title && <span className="text-[11px] text-neg">Name your service</span>}
-            {!sectionDone.skills && <span className="text-[11px] text-neg">Add a skill</span>}
-            {!sectionDone.story && <span className="text-[11px] text-neg">Share why hire you (20+ chars)</span>}
-            {!sectionDone.rate && <span className="text-[11px] text-neg">Set your rate</span>}
-            {!sectionDone.area && <span className="text-[11px] text-neg">Add a service area</span>}
+        {!isValid && keyboardInset === 0 && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-2 flex flex-wrap justify-center gap-x-3 gap-y-1"
+          >
+            {!sectionDone.title && (
+              <span className="font-body text-xs font-medium text-neg">Name your service</span>
+            )}
+            {!sectionDone.skills && (
+              <span className="font-body text-xs font-medium text-neg">Add a skill</span>
+            )}
+            {!sectionDone.story && (
+              <span className="font-body text-xs font-medium text-neg">Share why hire you (20+ chars)</span>
+            )}
+            {!sectionDone.rate && (
+              <span className="font-body text-xs font-medium text-neg">Set your rate</span>
+            )}
+            {!sectionDone.area && (
+              <span className="font-body text-xs font-medium text-neg">Add a service area</span>
+            )}
           </div>
         )}
 
         <Button
           onClick={handleSubmit}
           disabled={!isValid || submitting}
-          variant="primary"
+          variant="secondary"
           size="lg"
           fullWidth
           loading={submitting}

@@ -8,7 +8,7 @@ import { type FC, useId } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import { cn } from '../../lib/utils';
 
-type MarkVariant = 'color' | 'white' | 'reverse' | 'mono' | 'mono-white';
+type MarkVariant = 'color' | 'white' | 'reverse' | 'mono' | 'mono-white' | 'dagat';
 
 const MARK_INK: Record<MarkVariant, [string, string]> = {
   color: ['#0D8073', '#E54D0D'],
@@ -16,6 +16,8 @@ const MARK_INK: Record<MarkVariant, [string, string]> = {
   reverse: ['#FFFFFF', '#FFD4C2'],
   mono: ['#1A1209', '#1A1209'],
   'mono-white': ['#FFFFFF', '#FFFFFF'],
+  /** Full Dagat mark — use on Apoy / orange surfaces for contrast */
+  dagat: ['#042E29', '#0D8073'],
 };
 
 interface LogoBadgeProps {
@@ -61,7 +63,13 @@ interface LogoProps {
   size?: number;
   showWordmark?: boolean;
   showTagline?: boolean;
-  variant?: 'color' | 'white' | 'dark' | 'mono';
+  /**
+   * - color: default on light
+   * - white: on Dagat / dark shells
+   * - on-apoy: full Dagat green wordmark + mark (contrast on Apoy orange)
+   * - dark / mono: utility
+   */
+  variant?: 'color' | 'white' | 'dark' | 'mono' | 'on-apoy';
   className?: string;
 }
 
@@ -74,11 +82,18 @@ export const Logo: FC<LogoProps> = ({
 }) => {
   const { t } = useTranslation();
   const onDark = variant === 'white';
-  const inkColor = onDark ? 'text-wh' : 'text-d90';
-  const accentColor = onDark ? 'text-a40' : 'text-a50';
-  const taglineColor = onDark ? 'text-wh/60' : 'text-i2';
+  const onApoy = variant === 'on-apoy';
+  const inkColor = onApoy ? 'text-d90' : onDark ? 'text-wh' : 'text-d90';
+  const accentColor = onApoy ? 'text-d60' : onDark ? 'text-a40' : 'text-a50';
+  const taglineColor = onDark ? 'text-wh/60' : onApoy ? 'text-d70/80' : 'text-i2';
   const markVariant: MarkVariant =
-    variant === 'white' ? 'white' : variant === 'mono' ? 'mono' : 'color';
+    variant === 'white'
+      ? 'white'
+      : variant === 'mono'
+        ? 'mono'
+        : variant === 'on-apoy'
+          ? 'dagat'
+          : 'color';
 
   return (
     <div className={cn('flex items-center gap-2.5 min-w-0', className)}>

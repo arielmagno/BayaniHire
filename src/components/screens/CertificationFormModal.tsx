@@ -317,11 +317,21 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-i2">Larawan ng certification (optional)</label>
+              <label className="text-xs font-semibold text-i2">
+                Certificate photo <span className="text-a50">(boosts hireability)</span>
+              </label>
+              <p className="mt-1 font-body text-[11px] leading-snug text-i3">
+                Upload a clear photo of your NC / TESDA / license. Profiles with a cert photo
+                score higher on Profile Strength.
+              </p>
               <label className="mt-2 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-d30 bg-d5/30 px-4 py-6 hover:bg-d10/50">
                 <Upload className="w-8 h-8 text-d60" />
                 <span className="text-sm text-i1 text-center">
-                  {imageFile ? imageFile.name : 'Pumili ng larawan'}
+                  {imageFile
+                    ? imageFile.name
+                    : existingImageUrl
+                      ? 'Replace certificate photo'
+                      : 'Choose certificate photo'}
                 </span>
                 <input
                   type="file"
@@ -331,7 +341,13 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
                 />
               </label>
               {existingImageUrl && !imageFile ? (
-                <p className="mt-2 text-xs text-i3">Mayroon nang naka-upload na larawan.</p>
+                <div className="mt-2 overflow-hidden rounded-xl border border-line">
+                  <img
+                    src={existingImageUrl}
+                    alt="Current certification"
+                    className="h-28 w-full object-cover"
+                  />
+                </div>
               ) : null}
             </div>
 

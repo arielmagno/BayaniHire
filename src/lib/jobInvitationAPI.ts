@@ -9,9 +9,11 @@ import {
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   query,
   serverTimestamp,
   Timestamp,
+  Unsubscribe,
   updateDoc,
   where,
 } from 'firebase/firestore';
@@ -273,7 +275,7 @@ export async function getPendingApplicationsForConversation(
     collection(db, APPLICATIONS_COLLECTION),
     where('freelancerId', '==', workerId),
     where('conversationId', '==', conversationId),
-    where('status', 'in', ['pending', 'approved', 'rejected']),
+    where('status', 'in', ['pending', 'approved', 'accepted', 'rejected']),
   );
 
   const snapshot = await getDocs(applicationsQuery);
@@ -485,4 +487,127 @@ export async function markInvitationAsViewed(invitationId: string): Promise<void
     viewedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+}
+
+export type ConversationApplication = {
+  id: string;
+  jobId: string;
+  jobTitle: string;
+  status: string;
+  appliedAt: Date;
+  negotiationMessage?: string;
+  freelancerId: string;
+};
+
+/** Normalize hire statuses so UI treats accepted === approved. */
+export function normalizeApplicationStatus(status: string): string {
+  if (status === 'accepted') return 'approved';
+  return status || 'pending';
+}
+
+/**
+ * Live applications between a client and a worker (for chat cards + profile CTA).
+ */
+export function subscribeToWorkerClientApplications(
+  clientId: string,
+  workerId: string,
+  callback: (apps: ConversationApplication[]) => void,
+): Unsubscribe {
+  const q = query(
+    collection(db, APPLICATIONS_COLLECTION),
+    where('freelancerId', '==', workerId),
+    where('clientId', '==', clientId),
+  );
+
+  return onSnapshot(
+    q,
+    async (snapshot) => {
+      const apps = await Promise.all(
+        snapshot.docs.map(async (appDoc) => {
+          const data = appDoc.data();
+          const jobDoc = await getDoc(doc(db, JOBS_COLLECTION, data.jobId));
+          const jobData = jobDoc.exists() ? (jobDoc.data() as { title?: string }) : null;
+          return {
+            id: appDoc.id,
+            jobId: data.jobId as string,
+            jobTitle: jobData?.title || 'Job Post',
+            status: normalizeApplicationStatus((data.status as string) || 'pending'),
+            appliedAt:
+              data.appliedAt instanceof Timestamp
+                ? data.appliedAt.toDate()
+                : new Date(data.appliedAt),
+            negotiationMessage: data.negotiationMessage as string | undefined,
+            freelancerId: (data.freelancerId as string) || workerId,
+          };
+        }),
+      );
+      callback(apps.sort((a, b) => b.appliedAt.getTime() - a.appliedAt.getTime()));
+    },
+    (error) => {
+      console.error('subscribeToWorkerClientApplications failed:', error);
+      callback([]);
+    },
+  );
+}
+
+/**
+ * Count pending applications across all of a client's jobs (home triage).
+ */
+export function subscribeToPendingApplicationCount(
+  clientId: string,
+  callback: (count: number) => void,
+): Unsubscribe {
+  const q = query(
+    collection(db, APPLICATIONS_COLLECTION),
+    where('clientId', '==', clientId),
+    where('status', '==', 'pending'),
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => callback(snapshot.size),
+    (error) => {
+      console.error('subscribeToPendingApplicationCount failed:', error);
+      callback(0);
+    },
+  );
+}
+
+/**
+ * Latest pending application from a worker to this client (profile hire CTA).
+ */
+export async function getLatestPendingApplicationFromWorker(
+  clientId: string,
+  workerId: string,
+): Promise<ConversationApplication | null> {
+  const q = query(
+    collection(db, APPLICATIONS_COLLECTION),
+    where('freelancerId', '==', workerId),
+    where('clientId', '==', clientId),
+    where('status', '==', 'pending'),
+  );
+  const snapshot = await getDocs(q);
+  if (snapshot.empty) return null;
+
+  const enriched = await Promise.all(
+    snapshot.docs.map(async (appDoc) => {
+      const data = appDoc.data();
+      const jobDoc = await getDoc(doc(db, JOBS_COLLECTION, data.jobId));
+      const jobData = jobDoc.exists() ? (jobDoc.data() as { title?: string }) : null;
+      return {
+        id: appDoc.id,
+        jobId: data.jobId as string,
+        jobTitle: jobData?.title || 'Job Post',
+        status: 'pending',
+        appliedAt:
+          data.appliedAt instanceof Timestamp
+            ? data.appliedAt.toDate()
+            : new Date(data.appliedAt),
+        negotiationMessage: data.negotiationMessage as string | undefined,
+        freelancerId: (data.freelancerId as string) || workerId,
+      } satisfies ConversationApplication;
+    }),
+  );
+
+  return enriched.sort((a, b) => b.appliedAt.getTime() - a.appliedAt.getTime())[0] ?? null;
 }

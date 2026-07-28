@@ -25,6 +25,7 @@ import {
   Loader2,
   Locate,
   Plus,
+  Radio,
   Search,
   Sparkles,
   X,
@@ -35,6 +36,7 @@ import {
   SKILLS_DATABASE,
   type SkillCategory,
 } from '../../constants/skillsCatalog';
+import { scrollFieldIntoView, useKeyboardInset } from '../../hooks/useKeyboardInset';
 import {
   formatBudgetHint,
   getBudgetSuggestion,
@@ -102,7 +104,7 @@ const chipBase =
   'min-h-11 px-3 py-1.5 rounded-xl border text-sm font-body font-semibold transition-colors active:scale-[0.98]';
 /** Visible overflow so skill/location suggestion lists are not clipped. */
 const sectionCard =
-  'rounded-[28px] border border-d10 bg-wh premium-shadow';
+  'rounded-[28px] border border-a20/60 bg-wh premium-shadow';
 const sectionPad = 'px-3.5 py-3 space-y-2.5';
 
 interface PostJobScreenProps {
@@ -111,6 +113,14 @@ interface PostJobScreenProps {
   skipSuccessCelebration?: boolean;
   initialData?: Partial<JobFormData>;
   isEditMode?: boolean;
+  /** Secondary path: recommend a trusted person instead of posting publicly. */
+  onRecommendSomeone?: () => void;
+  /** Pro/Premier can broadcast Emergency Jobs to nearby workers. */
+  canEmergencyBroadcast?: boolean;
+  /** Called when user tries to enable Emergency without Pro. */
+  onRequirePremium?: () => void;
+  /** Open dedicated Emergency (Pasabog) composer. */
+  onOpenEmergencyComposer?: () => void;
 }
 
 export interface JobFormData {
@@ -128,6 +138,9 @@ export interface JobFormData {
   budgetType: 'hourly' | 'fixed' | 'daily' | 'negotiable';
   startDate?: string;
   duration?: string;
+  /** When true, job is fan-out as Emergency broadcast within radius. */
+  broadcastEmergency?: boolean;
+  broadcastRadiusKm?: number;
 }
 
 export const PostJobScreen: React.FC<PostJobScreenProps> = ({
@@ -136,6 +149,10 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
   skipSuccessCelebration = false,
   initialData,
   isEditMode = false,
+  onRecommendSomeone,
+  canEmergencyBroadcast = false,
+  onRequirePremium,
+  onOpenEmergencyComposer,
 }) => {
   // Form state
   const [formData, setFormData] = useState<JobFormData>({
@@ -153,6 +170,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
     budgetType: initialData?.budgetType || 'negotiable',
     startDate: initialData?.startDate,
     duration: initialData?.duration,
+    broadcastEmergency: initialData?.broadcastEmergency || false,
+    broadcastRadiusKm: initialData?.broadcastRadiusKm || 3,
   });
 
   // UI state
@@ -162,6 +181,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
   // area's bottom padding always clears it instead of a static guess.
   const footerRef = useRef<HTMLElement>(null);
   const [footerHeight, setFooterHeight] = useState(180);
+  const keyboardInset = useKeyboardInset();
 
   useLayoutEffect(() => {
     const node = footerRef.current;
@@ -373,7 +393,11 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
   }, [showSuccessModal]);
 
   return (
-    <div data-presence="focused" className="flex min-h-screen flex-col bg-d5 font-body">
+    <div
+      data-presence="focused"
+      data-tour="post-job-form"
+      className="flex h-dvh flex-col overflow-hidden bg-bg font-body"
+    >
       {/* Confetti */}
       <Confetti active={showConfetti} onComplete={() => setShowConfetti(false)} />
 
@@ -385,23 +409,23 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
         onSwipe={handleSuccessClose}
       />
 
-      {/* Header — mirrors Offer your skill chrome */}
-      <header className="sticky top-0 z-50 bg-d70 px-4 pb-3 pt-safe shadow-md">
+      {/* Header — Client / Apoy light chrome (subtle, not eye-straining) */}
+      <header className="sticky top-0 z-50 shrink-0 border-b border-a20 bg-a10 px-4 pb-3 pt-safe shadow-sm">
         <div className="flex items-center gap-2.5 pt-2">
           <button
             type="button"
             onClick={onBack}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-d90 transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-wh text-a60 shadow-sm transition-colors hover:bg-a20 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:ring-offset-a10"
             aria-label="Back"
           >
-            <ArrowLeft className="h-4 w-4 text-wh" />
+            <ArrowLeft className="h-4 w-4" />
           </button>
-          <LogoBadge size={28} variant="white" />
+          <LogoBadge size={28} />
           <div className="min-w-0 flex-1">
-            <h1 className="font-brand text-lg font-bold leading-tight text-wh">
+            <h1 className="font-brand text-lg font-bold leading-tight text-d90">
               {isEditMode ? 'Edit your hire request' : 'Hire from the community'}
             </h1>
-            <p className="font-body text-xs leading-snug text-wh/85">
+            <p className="font-body text-xs leading-snug text-i1">
               {isEditMode
                 ? 'Update what you need so nearby workers can respond'
                 : "You're posting as a client — tell skilled neighbors what to do."}
@@ -414,12 +438,12 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
           onValueChange={(v) => setMode(v as 'quick' | 'full')}
           className="mt-3"
         >
-          <Tabs.List className="flex gap-1 rounded-xl bg-d90 p-0.5">
+          <Tabs.List className="flex gap-1 rounded-xl border border-a20/80 bg-wh/70 p-0.5">
             <Tabs.Trigger
               value="quick"
               className={cn(
                 'min-h-[44px] flex-1 rounded-xl px-3 py-2 font-body text-sm font-bold transition-all',
-                mode === 'quick' ? 'bg-wh text-d60 shadow-sm' : 'text-wh/85 hover:bg-d60',
+                mode === 'quick' ? 'bg-wh text-a60 shadow-sm' : 'text-a60 hover:bg-a20/60',
               )}
             >
               Quick
@@ -428,7 +452,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
               value="full"
               className={cn(
                 'min-h-[44px] flex-1 rounded-xl px-3 py-2 font-body text-sm font-bold transition-all',
-                mode === 'full' ? 'bg-wh text-d60 shadow-sm' : 'text-wh/85 hover:bg-d60',
+                mode === 'full' ? 'bg-wh text-a60 shadow-sm' : 'text-a60 hover:bg-a20/60',
               )}
             >
               Full Details
@@ -437,19 +461,96 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
         </Tabs.Root>
       </header>
 
-      {/* Main Content */}
+      {/* Main Content — keyboard-safe scroll */}
       <main
-        className="flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3"
+        className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3.5 py-3"
         style={{ paddingBottom: footerHeight + 16 }}
+        onFocusCapture={(e) => scrollFieldIntoView(e.target)}
       >
-        {/* Client role cue */}
-        <div className="flex items-start gap-2.5 rounded-[20px] border border-d30 bg-wh px-3.5 py-2.5 shadow-sm">
-          <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-d60" aria-hidden />
+        {/* Client role cue — subtle Apoy */}
+        <div className="flex items-start gap-2.5 rounded-[20px] border border-a20 bg-a10/70 px-3.5 py-2.5 shadow-sm">
+          <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-a50" aria-hidden />
           <p className="font-body text-xs leading-snug text-i1">
-            <span className="font-bold text-d80">Hiring mode.</span> Post what you need done.
+            <span className="font-bold text-a60">Hiring mode.</span> Post what you need done.
             Nearby workers in your barangay can message you, negotiate, and take the job.
           </p>
         </div>
+
+        {/* Emergency broadcast — Pro; alerts nearby workers in radius */}
+        {!isEditMode && onOpenEmergencyComposer && (
+          <section className={sectionCard}>
+            <div className={sectionPad}>
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-a10 text-a60">
+                  <Radio className="h-5 w-5" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-brand text-sm font-bold text-i0">Emergency Job</p>
+                  <p className="mt-0.5 font-body text-xs leading-snug text-i2">
+                    Broadcast to nearby workers within a radius — for urgent fixes like a flat
+                    tire or leaking pipe. Pro feature.
+                  </p>
+                </div>
+              </div>
+
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-a20 bg-a10/50 px-3 py-2.5">
+                <input
+                  type="checkbox"
+                  checked={Boolean(formData.broadcastEmergency)}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    if (next && !canEmergencyBroadcast) {
+                      onRequirePremium?.();
+                      return;
+                    }
+                    setFormData((prev) => ({ ...prev, broadcastEmergency: next }));
+                  }}
+                  className="h-4 w-4 rounded border-2 border-a40 text-a50"
+                />
+                <span className="font-body text-sm text-i0">
+                  <span className="font-bold">Broadcast to nearby workers</span>
+                  <span className="mt-0.5 block text-xs text-i2">
+                    Alerts workers in range as soon as you post
+                  </span>
+                </span>
+              </label>
+
+              {formData.broadcastEmergency && (
+                <div className="space-y-2">
+                  <p className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Broadcast radius
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {([1, 3, 5] as const).map((km) => (
+                      <button
+                        key={km}
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({ ...prev, broadcastRadiusKm: km }))
+                        }
+                        className={cn(
+                          chipBase,
+                          formData.broadcastRadiusKm === km
+                            ? 'border-a50 bg-a20 text-a60'
+                            : 'border-a20 bg-wh text-a60 hover:bg-a10',
+                        )}
+                      >
+                        {km} km
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenEmergencyComposer}
+                    className="min-h-11 w-full text-left font-body text-xs font-semibold text-a60 underline-offset-2 hover:underline"
+                  >
+                    Need map pin + urgency details? Open full Emergency form
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Section 1: What do you need? (Title) */}
         <section className={sectionCard}>
@@ -466,13 +567,13 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
               onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
               placeholder='e.g., "Fix my leaking kitchen sink"'
               maxLength={60}
-              className="min-h-[44px] w-full border-0 border-b-2 border-d60/20 bg-transparent px-0 py-2 font-brand text-lg font-semibold text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
+              className="min-h-[44px] w-full border-0 border-b-2 border-a20 bg-transparent px-0 py-2 font-brand text-lg font-semibold text-i0 placeholder:text-i3 focus:border-a50 focus:outline-none"
             />
             <div className="flex items-center justify-between">
               <p className="font-body text-xs text-i3">
                 {formData.title.length < 5 ? 'Be specific (5+ chars)' : 'Looks good'}
               </p>
-              <p className="font-body text-xs font-medium text-d60">{formData.title.length}/60</p>
+              <p className="font-body text-xs font-medium text-a60">{formData.title.length}/60</p>
             </div>
           </div>
         </section>
@@ -495,7 +596,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                     key={skill}
                     type="button"
                     onClick={() => removeSkill(skill)}
-                    className={cn(chipBase, 'border-d60 bg-d60 text-wh')}
+                    className={cn(chipBase, 'border-a50 bg-a20 text-a60')}
                   >
                     {skill}
                     <X className="ml-1 inline h-3 w-3 opacity-90" />
@@ -506,7 +607,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
 
             {formData.skillsRequired.length < MAX_JOB_SKILLS && (
               <div className="space-y-2">
-                <div className="flex items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2 transition-colors focus-within:border-d60 focus-within:ring-2 focus-within:ring-d60/20">
+                <div className="flex items-center gap-2 rounded-xl border border-line bg-bg px-3 py-2 transition-colors focus-within:border-a50 focus-within:ring-2 focus-within:ring-a50/20">
                   <Search className="h-4 w-4 shrink-0 text-i3" />
                   <input
                     type="text"
@@ -522,7 +623,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                     <button
                       type="button"
                       onClick={addCustomSkill}
-                      className="flex items-center gap-0.5 rounded-md bg-d60 px-2 py-1 text-xs font-bold text-wh transition-colors hover:bg-d70"
+                      className="flex min-h-11 min-w-11 items-center justify-center gap-0.5 rounded-xl bg-a50 px-3 py-2 text-xs font-bold text-wh transition-colors hover:bg-a60"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Add
@@ -532,10 +633,10 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => setSkillSearchQuery('')}
-                      className="rounded-full p-0.5 hover:bg-line"
+                      className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-line"
                       aria-label="Clear skill search"
                     >
-                      <X className="h-3.5 w-3.5 text-i3" />
+                      <X className="h-4 w-4 text-i3" />
                     </button>
                   )}
                 </div>
@@ -571,7 +672,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                         e.preventDefault();
                         addCustomSkill();
                       }}
-                      className="flex w-full items-center gap-1.5 border-t border-d10 bg-wh px-3 py-2.5 text-left font-body text-sm font-medium text-d60 hover:bg-d5"
+                      className="flex w-full items-center gap-1.5 border-t border-a20 bg-wh px-3 py-2.5 text-left font-body text-sm font-medium text-a60 hover:bg-a10"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Add &quot;{skillSearchQuery.slice(0, 28)}
@@ -598,8 +699,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                               className={cn(
                                 chipBase,
                                 isSelected
-                                  ? 'border-d60 bg-d60 text-wh'
-                                  : 'border-line bg-bg text-i1 hover:border-d50 hover:bg-d5/40',
+                                  ? 'border-a50 bg-a20 text-a60'
+                                  : 'border-a20 bg-a10/80 text-a60 hover:border-a40 hover:bg-a20',
                               )}
                             >
                               {isSelected && <Check className="-mt-0.5 mr-1 inline h-3 w-3" />}
@@ -610,7 +711,10 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => setShowAllSkills((v) => !v)}
-                          className={cn(chipBase, 'border-line bg-wh font-bold text-d60')}
+                          className={cn(
+                            chipBase,
+                            'border-a20 bg-wh font-bold text-a60 hover:border-a40 hover:bg-a10',
+                          )}
                         >
                           {showAllSkills
                             ? 'Show less'
@@ -631,7 +735,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                             onClick={() => setSelectedCategory(cat)}
                             className={cn(
                               chipBase,
-                              'inline-flex items-center gap-1 border-d10 bg-wh text-d70 hover:border-d50 hover:bg-d5/40',
+                              'inline-flex items-center gap-1 border-a20 bg-wh text-a60 hover:border-a40 hover:bg-a10',
                             )}
                           >
                             <Search className="h-3 w-3" />
@@ -644,13 +748,13 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                 )}
 
                 {selectedCategory && !skillSearchQuery && (
-                  <div className="space-y-2 rounded-xl border border-d10 bg-d5/40 p-2.5">
+                  <div className="space-y-2 rounded-xl border border-a20 bg-a10/40 p-2.5">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-bold text-i2">{selectedCategory}</p>
                       <button
                         type="button"
                         onClick={() => setSelectedCategory(null)}
-                        className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-d60"
+                        className="inline-flex min-h-11 items-center gap-1 px-1 text-xs font-semibold text-a60"
                       >
                         <ArrowLeft className="h-3 w-3" /> Back
                       </button>
@@ -667,8 +771,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                             className={cn(
                               chipBase,
                               isSelected
-                                ? 'border-d60 bg-d60 text-wh'
-                                : 'border-line bg-wh text-i1 hover:border-d50',
+                                ? 'border-a50 bg-a20 text-a60'
+                                : 'border-line bg-wh text-i1 hover:border-a40',
                             )}
                           >
                             {isSelected && <Check className="-mt-0.5 mr-1 inline h-3 w-3" />}
@@ -699,19 +803,21 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                 type="button"
                 onClick={handleGPSLocation}
                 disabled={gpsLoading}
-                className="flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-xl bg-d60 px-4 py-3 text-sm font-bold text-wh transition-colors hover:bg-d70 disabled:opacity-50"
+                aria-label={gpsLoading ? 'Getting GPS location' : 'Use current GPS location'}
+                className="flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-a40 bg-a10 px-3 py-3 text-sm font-bold text-a60 transition-colors hover:bg-a20 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-d60"
               >
                 {gpsLoading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
                 ) : (
-                  <Locate className="h-5 w-5" />
+                  <Locate className="h-5 w-5" aria-hidden />
                 )}
-                <span className="hidden sm:inline">GPS</span>
+                <span className="sr-only sm:not-sr-only sm:inline">GPS</span>
               </button>
               <div className="relative flex-1">
                 <input
                   type="search"
                   autoComplete="off"
+                  enterKeyHint="search"
                   value={formData.location.address}
                   onChange={(e) => {
                     setLocationValidated(false);
@@ -721,7 +827,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                     }));
                   }}
                   placeholder="e.g. Brgy. Lahug, Cebu City"
-                  className="min-h-[48px] w-full rounded-xl border border-line bg-bg px-4 py-3 font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
+                  className="min-h-[48px] w-full rounded-xl border border-line bg-bg px-4 py-3 font-body text-base text-i0 placeholder:text-i3 focus:border-a50 focus:outline-none focus:ring-2 focus:ring-a50/20"
                 />
               </div>
             </div>
@@ -926,7 +1032,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                       }
                       placeholder="Describe the scope, materials, access instructions..."
                       rows={4}
-                      className="flex-1 px-4 py-3 bg-bg rounded-xl border border-line focus:border-d60 focus:outline-none text-base text-i0 placeholder:text-i3 resize-none"
+                      className="flex-1 px-4 py-3 bg-bg rounded-xl border border-line focus:border-a50 focus:outline-none focus:ring-2 focus:ring-a50/20 text-base text-i0 placeholder:text-i3 resize-none"
                     />
                     <MicDictationButton
                       className="shrink-0"
@@ -988,8 +1094,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                             new Date(Date.now() + preset.days * 86400000)
                               .toISOString()
                               .split('T')[0]
-                            ? 'bg-d60 text-wh border-d60'
-                            : 'bg-wh text-i1 border-line hover:border-d60',
+                            ? 'bg-a20 text-a60 border-a50'
+                            : 'bg-wh text-i1 border-line hover:border-a40',
                         )}
                       >
                         {preset.label}
@@ -1003,7 +1109,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                     onChange={(e) =>
                       setFormData((prev) => ({ ...prev, startDate: e.target.value }))
                     }
-                    className="min-h-[44px] w-full rounded-xl border border-line bg-bg px-4 py-3 text-base text-i0 focus:border-d60 focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-line bg-bg px-4 py-3 text-base text-i0 focus:border-a50 focus:outline-none focus:ring-2 focus:ring-a50/20"
                   />
 
                   <div className="flex items-center gap-2">
@@ -1015,7 +1121,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                         setFormData((prev) => ({ ...prev, duration: e.target.value }))
                       }
                       placeholder="Expected duration (e.g., 4 hours, 2 days)"
-                      className="min-h-[44px] flex-1 rounded-xl border border-line bg-bg px-4 py-3 text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
+                      className="min-h-[44px] flex-1 rounded-xl border border-line bg-bg px-4 py-3 text-base text-i0 placeholder:text-i3 focus:border-a50 focus:outline-none focus:ring-2 focus:ring-a50/20"
                     />
                   </div>
                 </div>
@@ -1028,28 +1134,31 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
           <button
             type="button"
             onClick={() => setMode('full')}
-            className="min-h-[44px] w-full py-2 text-center font-body text-sm font-medium text-d60 hover:underline"
+            className="min-h-[44px] w-full py-2 text-center font-body text-sm font-medium text-a60 hover:underline"
           >
             + Add description, timeline & more details
           </button>
         )}
       </main>
 
-      {/* Footer */}
+      {/* Footer — lifts above soft keyboard; compact while typing */}
       <footer
         ref={footerRef}
-        className="fixed bottom-0 left-0 right-0 z-20 border-t border-d10 bg-wh px-3.5 pt-3 shadow-nav"
-        style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
+        className="fixed left-0 right-0 z-20 border-t border-a20 bg-wh px-3.5 pt-3 shadow-nav"
+        style={{
+          bottom: keyboardInset,
+          paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+        }}
       >
-        {isValid && (
+        {isValid && keyboardInset === 0 && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             className="mb-2 rounded-lg border border-line bg-wh px-2.5 py-1.5 text-center"
           >
             <p className="font-body text-xs leading-snug text-i2">
-              Hiring for <span className="font-bold text-d60">{formData.skillsRequired[0]}</span> in{' '}
-              <span className="font-bold text-d60">{formData.location.city}</span> ·{' '}
+              Hiring for <span className="font-bold text-a60">{formData.skillsRequired[0]}</span> in{' '}
+              <span className="font-bold text-a60">{formData.location.city}</span> ·{' '}
               <span className="font-bold text-g60">
                 {formData.budgetType === 'negotiable'
                   ? 'Negotiable'
@@ -1059,17 +1168,23 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
           </motion.div>
         )}
 
-        {!isValid && (
-          <div className="mb-2 flex flex-wrap justify-center gap-x-2 gap-y-0.5">
+        {!isValid && keyboardInset === 0 && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-2 flex flex-wrap justify-center gap-x-3 gap-y-1"
+          >
             {formData.title.length < 5 && (
-              <span className="text-[11px] text-neg">Title needed</span>
+              <span className="font-body text-xs font-medium text-neg">Title needed</span>
             )}
             {formData.skillsRequired.length === 0 && (
-              <span className="text-[11px] text-neg">Add a skill</span>
+              <span className="font-body text-xs font-medium text-neg">Add a skill</span>
             )}
-            {!locationValidated && <span className="text-[11px] text-neg">Select location</span>}
+            {!locationValidated && (
+              <span className="font-body text-xs font-medium text-neg">Select location</span>
+            )}
             {formData.budgetType !== 'negotiable' && formData.budgetMin === 0 && (
-              <span className="text-[11px] text-neg">Set budget</span>
+              <span className="font-body text-xs font-medium text-neg">Set budget</span>
             )}
           </div>
         )}
@@ -1085,11 +1200,24 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
           {submitting
             ? isEditMode
               ? 'Updating...'
-              : 'Posting...'
+              : formData.broadcastEmergency
+                ? 'Broadcasting...'
+                : 'Posting...'
             : isEditMode
               ? 'Update hire request'
-              : 'Post hire request to the community'}
+              : formData.broadcastEmergency
+                ? 'Broadcast Emergency Job'
+                : 'Post hire request to the community'}
         </Button>
+        {!isEditMode && onRecommendSomeone && keyboardInset === 0 ? (
+          <button
+            type="button"
+            onClick={onRecommendSomeone}
+            className="mt-2 flex min-h-11 w-full items-center justify-center font-body text-sm font-semibold text-a60 transition-colors hover:text-a60/80 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+          >
+            Or recommend someone you trust
+          </button>
+        ) : null}
       </footer>
     </div>
   );

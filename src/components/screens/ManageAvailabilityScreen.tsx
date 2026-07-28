@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../context/TranslationContext';
 import { alignAvailableNowWithToday } from '../../lib/availabilityTodaySync';
 import { updateAvailabilityCalendar } from '../../lib/userAPI';
 import type { AvailabilityCalendar } from '../../types/matching';
@@ -21,16 +22,24 @@ function normalizeCalendar(cal?: Partial<AvailabilityCalendar> | null): Availabi
     blockedDates: Array.isArray(cal?.blockedDates) ? [...cal!.blockedDates] : [],
     weeklySchedule: {
       monday: cal?.weeklySchedule?.monday?.length ? [...cal!.weeklySchedule.monday] : DEFAULT_WEEKLY.monday,
-      tuesday: cal?.weeklySchedule?.tuesday?.length ? [...cal!.weeklySchedule.tuesday] : DEFAULT_WEEKLY.tuesday,
+      tuesday: cal?.weeklySchedule?.tuesday?.length
+        ? [...cal!.weeklySchedule.tuesday]
+        : DEFAULT_WEEKLY.tuesday,
       wednesday: cal?.weeklySchedule?.wednesday?.length
         ? [...cal!.weeklySchedule.wednesday]
         : DEFAULT_WEEKLY.wednesday,
       thursday: cal?.weeklySchedule?.thursday?.length
         ? [...cal!.weeklySchedule.thursday]
         : DEFAULT_WEEKLY.thursday,
-      friday: cal?.weeklySchedule?.friday?.length ? [...cal!.weeklySchedule.friday] : DEFAULT_WEEKLY.friday,
-      saturday: cal?.weeklySchedule?.saturday?.length ? [...cal!.weeklySchedule.saturday] : DEFAULT_WEEKLY.saturday,
-      sunday: cal?.weeklySchedule?.sunday?.length ? [...cal!.weeklySchedule.sunday] : DEFAULT_WEEKLY.sunday,
+      friday: cal?.weeklySchedule?.friday?.length
+        ? [...cal!.weeklySchedule.friday]
+        : DEFAULT_WEEKLY.friday,
+      saturday: cal?.weeklySchedule?.saturday?.length
+        ? [...cal!.weeklySchedule.saturday]
+        : DEFAULT_WEEKLY.saturday,
+      sunday: cal?.weeklySchedule?.sunday?.length
+        ? [...cal!.weeklySchedule.sunday]
+        : DEFAULT_WEEKLY.sunday,
     },
     availableNow: cal?.availableNow ?? true,
     lastUpdated: new Date(),
@@ -43,20 +52,34 @@ interface ManageAvailabilityScreenProps {
 
 export const ManageAvailabilityScreen: React.FC<ManageAvailabilityScreenProps> = ({ onBack }) => {
   const { user, profile, refreshProfile } = useAuth();
+  const { t } = useTranslation();
   const errorToast = useErrorToast();
   const saveTimer = useRef<number | null>(null);
+  const savedClearTimer = useRef<number | null>(null);
 
-  const [availability, setAvailability] = useState<AvailabilityCalendar>(() => normalizeCalendar(null));
+  const [availability, setAvailability] = useState<AvailabilityCalendar>(() =>
+    normalizeCalendar(null),
+  );
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   useEffect(() => {
     if (!profile) return;
     setAvailability(normalizeCalendar(profile.availabilityCalendar));
   }, [profile]);
 
+  useEffect(
+    () => () => {
+      if (saveTimer.current != null) window.clearTimeout(saveTimer.current);
+      if (savedClearTimer.current != null) window.clearTimeout(savedClearTimer.current);
+    },
+    [],
+  );
+
   const persist = useCallback(
     (next: AvailabilityCalendar) => {
       if (!user?.uid) return;
       if (saveTimer.current != null) window.clearTimeout(saveTimer.current);
+      setSaveState('saving');
       saveTimer.current = window.setTimeout(async () => {
         try {
           await updateAvailabilityCalendar(user.uid!, {
@@ -65,13 +88,17 @@ export const ManageAvailabilityScreen: React.FC<ManageAvailabilityScreenProps> =
             availableNow: next.availableNow,
           });
           await refreshProfile();
+          setSaveState('saved');
+          if (savedClearTimer.current != null) window.clearTimeout(savedClearTimer.current);
+          savedClearTimer.current = window.setTimeout(() => setSaveState('idle'), 1800);
         } catch (e) {
           console.error(e);
-          errorToast('Hindi na-save', 'Subukan ulit.');
+          setSaveState('idle');
+          errorToast(t('avail.saveFailTitle'), t('avail.saveFailDesc'));
         }
       }, 450);
     },
-    [user?.uid, errorToast, refreshProfile],
+    [user?.uid, errorToast, refreshProfile, t],
   );
 
   const handleChange = (next: AvailabilityCalendar) => {
@@ -81,13 +108,12 @@ export const ManageAvailabilityScreen: React.FC<ManageAvailabilityScreenProps> =
   };
 
   return (
-    <div data-presence="operational" className="min-h-screen bg-bg font-body text-i0">
-      <AvailabilityCalendarView
-        availability={availability}
-        isEditable={true}
-        onChange={handleChange}
-        onBack={onBack}
-      />
-    </div>
+    <AvailabilityCalendarView
+      availability={availability}
+      isEditable
+      onChange={handleChange}
+      onBack={onBack}
+      saveState={saveState}
+    />
   );
 };

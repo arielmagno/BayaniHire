@@ -4,6 +4,7 @@ import React from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import { fadeUp } from '../../lib/motion';
 import type { ProfileCompletionResult } from '../../lib/profileCompletion';
+import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
 
 export interface ProfileCompletionCardProps {
@@ -11,6 +12,7 @@ export interface ProfileCompletionCardProps {
   onContinue?: () => void;
   onItemAction?: (action: NonNullable<ProfileCompletionResult['items'][number]['action']>) => void;
   compact?: boolean;
+  isHirer?: boolean;
 }
 
 export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
@@ -18,10 +20,16 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
   onContinue,
   onItemAction,
   compact = false,
+  isHirer = false,
 }) => {
   const { t } = useTranslation();
   const { percent, isComplete, missing, items } = completion;
-  const shown = compact ? missing.slice(0, 3) : missing;
+  const shown = compact ? missing.slice(0, 2) : missing;
+  const accentText = isHirer ? 'text-a60' : 'text-d60';
+  const accentStroke = isHirer ? 'stroke-a50' : 'stroke-d60';
+  const accentSoftStroke = isHirer ? 'stroke-a10' : 'stroke-d5';
+  const chipClass = isHirer ? 'bg-a10 text-a60' : 'bg-d5 text-d60';
+  const hoverClass = isHirer ? 'hover:bg-a10' : 'hover:bg-d5';
 
   if (isComplete) {
     return (
@@ -52,7 +60,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-body text-[11px] font-bold uppercase tracking-wide text-d60">
+          <p className={cn('font-body text-[11px] font-bold uppercase tracking-wide', accentText)}>
             {t('completion.eyebrow')}
           </p>
           <h2 className="mt-0.5 font-brand text-base font-bold text-i0">
@@ -64,13 +72,13 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
         </div>
         <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
           <svg className="absolute inset-0 -rotate-90" viewBox="0 0 56 56" aria-hidden>
-            <circle cx="28" cy="28" r="24" fill="none" className="stroke-d5" strokeWidth="5" />
+            <circle cx="28" cy="28" r="24" fill="none" className={accentSoftStroke} strokeWidth="5" />
             <motion.circle
               cx="28"
               cy="28"
               r="24"
               fill="none"
-              className="stroke-d60"
+              className={accentStroke}
               strokeWidth="5"
               strokeLinecap="round"
               strokeDasharray={2 * Math.PI * 24}
@@ -81,7 +89,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
               transition={{ duration: 0.7, ease: 'easeOut' }}
             />
           </svg>
-          <span className="font-brand text-sm font-extrabold text-d60">{percent}%</span>
+          <span className={cn('font-brand text-sm font-extrabold', accentText)}>{percent}%</span>
         </div>
       </div>
 
@@ -92,7 +100,10 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
               type="button"
               disabled={!item.action || !onItemAction}
               onClick={() => item.action && onItemAction?.(item.action)}
-              className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors hover:bg-d5 disabled:cursor-default disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+              className={cn(
+                'flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors disabled:cursor-default disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+                hoverClass,
+              )}
             >
               <Circle className="h-4 w-4 shrink-0 text-i3" aria-hidden />
               <span className="min-w-0 flex-1">
@@ -117,7 +128,10 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
             .map((item) => (
               <span
                 key={item.id}
-                className="inline-flex items-center gap-1 rounded-full bg-d5 px-2.5 py-1 font-body text-[10px] font-bold text-d60"
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-body text-[10px] font-bold',
+                  chipClass,
+                )}
               >
                 <CheckCircle2 className="h-3 w-3" aria-hidden />
                 {t(item.labelKey)}
@@ -127,7 +141,14 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
       )}
 
       {onContinue && (
-        <Button type="button" variant="secondary" size="sm" fullWidth className="mt-3" onClick={onContinue}>
+        <Button
+          type="button"
+          variant={isHirer ? 'primary' : 'secondary'}
+          size="sm"
+          fullWidth
+          className="mt-3"
+          onClick={onContinue}
+        >
           {t('completion.continue')}
         </Button>
       )}

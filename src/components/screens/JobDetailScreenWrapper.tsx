@@ -36,6 +36,8 @@ import { AlertTriangle } from 'lucide-react';
 
 interface JobDetailScreenWrapperProps {
   jobId: string;
+  /** Scroll/highlight this freelancer's application card */
+  focusApplicantId?: string;
   onBack: () => void;
   onEdit: (jobId: string) => void;
   onViewApplicantProfile: (freelancerId: string) => void;
@@ -46,6 +48,7 @@ interface JobDetailScreenWrapperProps {
 
 export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   jobId,
+  focusApplicantId,
   onBack,
   onEdit,
   onViewApplicantProfile,
@@ -272,6 +275,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
       <JobDetailScreenV2
         job={job}
         applications={applications}
+        focusApplicantId={focusApplicantId}
         onBack={onBack}
         onEdit={() => onEdit(jobId)}
         onDelete={handleDelete}

@@ -7,13 +7,19 @@ import {
   Building2,
   Calendar,
   ChevronRight,
+  CreditCard,
   Eye,
   FileText,
   HelpCircle,
+  Home,
   Languages,
   LogOut,
+  MessageSquare,
   RefreshCcw,
+  Scale,
   Shield,
+  Sparkles,
+  Ticket,
   User,
   Users,
   Volume2,
@@ -22,19 +28,38 @@ import {
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useMatch } from '../../context/MatchContext';
 import { useTranslation } from '../../context/TranslationContext';
 import { FEATURE_FLAGS } from '../../lib/featureFlags';
+import { isDualRoleProfile } from '../../lib/roles';
 import { updateUserRoleSelection } from '../../lib/userAPI';
+import { cn } from '../../lib/utils';
+import { VoucherError, redeemVoucher } from '../../lib/voucherAPI';
+import { type PremiumTier, getTierOverride, setTierOverride } from '../../lib/tierAccess';
 import { LANGUAGE_OPTIONS } from '../../locales/translations';
 import { useSettingsStore } from '../../store';
 import { useErrorToast, useInfoToast, useSuccessToast } from '../ui';
+import { LegalTermsPanel } from '../ui/LegalTermsPanel';
 import { LogoBadge } from '../ui/Logo';
 import { ToggleSwitch } from '../ui/ToggleSwitch';
 import { ModeToggle, type UserMode } from './ModeToggle';
 import { PasswordSecuritySection } from './PasswordSecuritySection';
-import { ReferralProgramSection } from './ReferralProgramSection';
 
-type SettingsView = 'home' | 'profile' | 'privacy' | 'notifications' | 'help' | 'legal';
+type SettingsView =
+  | 'home'
+  | 'privacy'
+  | 'notifications'
+  | 'help'
+  | 'faqs'
+  | 'legal'
+  | 'language';
+
+type SettingsRow = {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  desc: string;
+  action: () => void;
+};
 
 interface SettingsScreenProps {
   onClose: () => void;
@@ -43,6 +68,10 @@ interface SettingsScreenProps {
   onOpenManageAvailability?: () => void;
   onOpenVerification?: () => void;
   onOpenNotifications?: () => void;
+  onOpenPricing?: () => void;
+  onOpenMatches?: () => void;
+  onOpenHome?: () => void;
+  onStartAppTour?: () => void;
   /** Active session mode for dual-role accounts */
   activeMode?: 'freelancer' | 'hiring-manager';
   onSwitchMode?: (mode: 'freelancer' | 'hiring-manager') => void;
@@ -55,25 +84,102 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onOpenManageAvailability,
   onOpenVerification,
   onOpenNotifications,
+  onOpenPricing,
+  onOpenMatches,
+  onOpenHome,
+  onStartAppTour,
   activeMode = 'freelancer',
   onSwitchMode,
 }) => {
   const { user, profile, signOut, refreshProfile } = useAuth();
+  const { boostsRemaining, boostActive, activateBoost } = useMatch();
   const showSuccessToast = useSuccessToast();
   const showInfoToast = useInfoToast();
   const showErrorToast = useErrorToast();
   const { language, setLanguage, t } = useTranslation();
 
   const [activeView, setActiveView] = useState<SettingsView>('home');
+  const [voucherCode, setVoucherCode] = useState('');
+  const [isRedeemingVoucher, setIsRedeemingVoucher] = useState(false);
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false);
+
+  const [isBoosting, setIsBoosting] = useState(false);
+  const tierOverride = getTierOverride();
+  const showTierSwitcher = import.meta.env.DEV || tierOverride !== null;
+
+  const applyTierOverride = (tier: PremiumTier | null) => {
+    setTierOverride(tier);
+    // Reload so the whole app (capabilities, gates, UI) picks up the new tier.
+    window.location.reload();
+  };
+
+  const tierLabel = (tier: string) => (tier === 'premier' ? 'Premier' : tier === 'pro' ? 'Pro' : tier);
+
+  const handleBoost = async () => {
+    if (isBoosting) return;
+    if (boostActive) {
+      showInfoToast(t('boost.activeTitle'), t('boost.activeDesc'));
+      return;
+    }
+    if (boostsRemaining <= 0) {
+      showInfoToast(t('boost.noneTitle'), t('boost.noneDesc'));
+      return;
+    }
+    setIsBoosting(true);
+    try {
+      const ok = await activateBoost();
+      await refreshProfile();
+      if (ok) showSuccessToast(t('boost.successTitle'), t('boost.successDesc'));
+      else showErrorToast(t('boost.noneTitle'), t('boost.noneDesc'));
+    } finally {
+      setIsBoosting(false);
+    }
+  };
+
+  const handleRedeemVoucher = async () => {
+    if (isRedeemingVoucher) return;
+    const code = voucherCode.trim();
+    if (!code) {
+      showErrorToast(t('voucher.errorTitle'), t('voucher.empty'));
+      return;
+    }
+    if (!user?.uid) return;
+    setIsRedeemingVoucher(true);
+    try {
+      const result = await redeemVoucher(user.uid, code);
+      await refreshProfile();
+      setVoucherCode('');
+      const date = new Date(result.premiumUntil).toLocaleDateString();
+      showSuccessToast(
+        t('voucher.successTitle', { tier: tierLabel(result.tier) }),
+        t('voucher.successDesc', { tier: tierLabel(result.tier), date }),
+      );
+    } catch (error) {
+      const code2 = error instanceof VoucherError ? error.code : 'invalid';
+      const messageKey =
+        code2 === 'alreadyUsed'
+          ? 'voucher.alreadyUsed'
+          : code2 === 'exhausted'
+            ? 'voucher.exhausted'
+            : code2 === 'expired'
+              ? 'voucher.expired'
+              : code2 === 'empty'
+                ? 'voucher.empty'
+                : 'voucher.invalid';
+      showErrorToast(t('voucher.errorTitle'), t(messageKey));
+    } finally {
+      setIsRedeemingVoucher(false);
+    }
+  };
   const [isEnablingBoth, setIsEnablingBoth] = useState(false);
+  const [openFaqId, setOpenFaqId] = useState<string | null>(null);
 
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
   const setNotificationsEnabled = useSettingsStore((s) => s.setNotificationsEnabled);
   const soundEnabled = useSettingsStore((s) => s.soundEnabled);
   const setSoundEnabled = useSettingsStore((s) => s.setSoundEnabled);
 
-  const isDualRole = profile?.type === 'both';
+  const isDualRole = isDualRoleProfile(profile);
   const canEnableBoth =
     FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED && !!profile && !isDualRole && !!user;
 
@@ -81,14 +187,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const viewTitle = useMemo(() => {
     switch (activeView) {
-      case 'profile':
-        return t('settings.profileSettings');
       case 'privacy':
-        return t('settings.privacySafety');
+        return t('settings.groupSecurity');
       case 'notifications':
         return t('settings.notifications');
+      case 'language':
+        return t('settings.language');
       case 'help':
         return t('settings.helpCenter');
+      case 'faqs':
+        return t('settings.faqs');
       case 'legal':
         return t('settings.termsPrivacy');
       case 'home':
@@ -148,20 +256,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const openNotificationsDrawer = () => {
     if (onOpenNotifications) {
       onOpenNotifications();
-      onClose();
-      return;
+    } else {
+      window.dispatchEvent(new Event('open-notifications'));
     }
-    window.dispatchEvent(new Event('open-notifications'));
+    // Leave Settings so the inbox drawer sits on the previous screen.
     onClose();
   };
 
+  /** Navigate to a live screen. Do not call onClose/goBack — that undoes navigateTo. */
   const runOrExplain = (action?: () => void) => {
     if (!action) {
       showInfoToast(t('settings.notWiredTitle'), t('settings.notWiredDesc'));
       return;
     }
     action();
-    onClose();
   };
 
   const handleModeChange = (mode: UserMode) => {
@@ -192,24 +300,89 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   };
 
-  const settingsGroups = [
+  const isWorkerMode = activeMode === 'freelancer';
+
+  const settingsGroups: Array<{ title: string; items: SettingsRow[] }> = [
     {
-      title: t('settings.account'),
+      title: t('settings.groupWorkflow'),
       items: [
         {
           icon: User,
-          label: t('settings.profileSettings'),
-          action: () => setActiveView('profile'),
+          label: t('settings.openProfile'),
+          desc: t('settings.openProfileDesc'),
+          action: () => runOrExplain(onOpenProfile),
+        },
+        {
+          icon: Calendar,
+          label: t('settings.manageAvailability'),
+          desc: isWorkerMode
+            ? t('settings.manageAvailabilityDesc')
+            : t('settings.manageAvailabilityClientDesc'),
+          action: () => runOrExplain(onOpenManageAvailability),
         },
         {
           icon: Shield,
-          label: t('settings.privacySafety'),
-          action: () => setActiveView('privacy'),
+          label: t('settings.verification'),
+          desc: t('settings.verificationDesc'),
+          action: () => runOrExplain(onOpenVerification),
+        },
+        {
+          icon: MessageSquare,
+          label: t('settings.openMatches'),
+          desc: t('settings.openMatchesDesc'),
+          action: () => runOrExplain(onOpenMatches),
+        },
+        {
+          icon: Home,
+          label: t('settings.openHome'),
+          desc: t('settings.openHomeDesc'),
+          action: () => runOrExplain(onOpenHome),
+        },
+        {
+          icon: CreditCard,
+          label: t('settings.plansBilling'),
+          desc: t('settings.plansBillingDesc'),
+          action: () => runOrExplain(onOpenPricing),
+        },
+      ],
+    },
+    {
+      title: t('settings.groupApp'),
+      items: [
+        {
+          icon: Languages,
+          label: t('settings.language'),
+          desc: t('settings.languageDesc'),
+          action: () => setActiveView('language'),
         },
         {
           icon: Bell,
           label: t('settings.notifications'),
+          desc: t('settings.enableNotificationsDesc'),
           action: () => setActiveView('notifications'),
+        },
+        {
+          icon: Eye,
+          label: t('settings.accessibility'),
+          desc: t('settings.accessibilityDesc'),
+          action: () => runOrExplain(onOpenAccessibility),
+        },
+        {
+          icon: Sparkles,
+          label: t('settings.appTour'),
+          desc: t('settings.appTourDesc'),
+          action: () => runOrExplain(onStartAppTour),
+        },
+      ],
+    },
+    {
+      title: t('settings.groupSecurity'),
+      items: [
+        {
+          icon: Shield,
+          label: t('settings.privacySafety'),
+          desc: t('settings.privacySecurityDesc'),
+          action: () => setActiveView('privacy'),
         },
       ],
     },
@@ -218,13 +391,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       items: [
         {
           icon: HelpCircle,
-          label: t('settings.helpCenter'),
-          action: () => setActiveView('help'),
+          label: t('settings.faqs'),
+          desc: t('settings.faqsDesc'),
+          action: () => {
+            setOpenFaqId(null);
+            setActiveView('faqs');
+          },
         },
         {
-          icon: FileText,
-          label: t('settings.termsPrivacy'),
-          action: () => setActiveView('legal'),
+          icon: Wrench,
+          label: t('settings.helpCenter'),
+          desc: t('settings.helpQuickTitle'),
+          action: () => setActiveView('help'),
         },
       ],
     },
@@ -232,6 +410,39 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const rowClass =
     'w-full min-h-11 px-4 py-4 rounded-[20px] border border-line bg-wh hover:bg-d5 transition-colors flex items-center gap-3 text-left focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2';
+
+  const renderGroup = (title: string, items: SettingsRow[], delay = 0) => (
+    <motion.div
+      key={title}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay }}
+      className="overflow-hidden rounded-[28px] border border-line bg-wh shadow-sm"
+    >
+      <div className="border-b border-line bg-wh px-4 py-3">
+        <h3 className="font-body text-xs font-bold uppercase tracking-wide text-i2">{title}</h3>
+      </div>
+      <div>
+        {items.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={item.action}
+            className="flex min-h-12 w-full items-center gap-3 border-b border-line px-4 py-3.5 text-left transition-colors last:border-b-0 hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-d60"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-d5 text-d60">
+              <item.icon className="h-5 w-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-body text-base font-semibold text-i0">{item.label}</span>
+              <span className="mt-0.5 block font-body text-sm text-i2">{item.desc}</span>
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-i3" aria-hidden />
+          </button>
+        ))}
+      </div>
+    </motion.div>
+  );
 
   const renderLanguageSetting = () => (
     <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
@@ -336,56 +547,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     );
   };
 
-  const renderProfileSettings = () => (
-    <div className="space-y-3">
-      {renderLanguageSetting()}
-      <button type="button" onClick={() => runOrExplain(onOpenProfile)} className={rowClass}>
-        <User className="h-5 w-5 text-d60" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="font-body font-semibold text-i0">{t('settings.openProfile')}</p>
-          <p className="font-body text-xs text-i2">{t('settings.openProfileDesc')}</p>
-        </div>
-        <ChevronRight className="h-5 w-5 text-i3" aria-hidden />
-      </button>
-      <button
-        type="button"
-        onClick={() => runOrExplain(onOpenManageAvailability)}
-        className={rowClass}
-      >
-        <Calendar className="h-5 w-5 text-d60" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="font-body font-semibold text-i0">{t('settings.manageAvailability')}</p>
-          <p className="font-body text-xs text-i2">{t('settings.manageAvailabilityDesc')}</p>
-        </div>
-        <ChevronRight className="h-5 w-5 text-i3" aria-hidden />
-      </button>
-      <button
-        type="button"
-        onClick={() => runOrExplain(onOpenAccessibility)}
-        className={rowClass}
-      >
-        <Eye className="h-5 w-5 text-d60" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="font-body font-semibold text-i0">{t('settings.accessibility')}</p>
-          <p className="font-body text-xs text-i2">{t('settings.accessibilityDesc')}</p>
-        </div>
-        <ChevronRight className="h-5 w-5 text-i3" aria-hidden />
-      </button>
-      <button
-        type="button"
-        onClick={() => runOrExplain(onOpenVerification)}
-        className={rowClass}
-      >
-        <Shield className="h-5 w-5 text-d60" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="font-body font-semibold text-i0">{t('settings.verification')}</p>
-          <p className="font-body text-xs text-i2">{t('settings.verificationDesc')}</p>
-        </div>
-        <ChevronRight className="h-5 w-5 text-i3" aria-hidden />
-      </button>
-    </div>
-  );
-
   const renderPrivacySafety = () => (
     <div className="space-y-3">
       <PasswordSecuritySection />
@@ -470,6 +631,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       </div>
       <button
         type="button"
+        onClick={() => {
+          setOpenFaqId(null);
+          setActiveView('faqs');
+        }}
+        className={rowClass}
+      >
+        <HelpCircle className="h-5 w-5 text-d60" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="font-body font-semibold text-i0">{t('settings.faqs')}</p>
+          <p className="font-body text-xs text-i2">{t('settings.faqsDesc')}</p>
+        </div>
+        <ChevronRight className="h-5 w-5 text-i3" aria-hidden />
+      </button>
+      <button
+        type="button"
         onClick={() => void handleRefreshProfile()}
         disabled={isRefreshingProfile}
         className={`${rowClass} disabled:opacity-60`}
@@ -493,126 +669,262 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     </div>
   );
 
-  const renderLegal = () => (
+  const faqItems = useMemo(
+    () =>
+      [
+        { id: 'roles', q: 'faq.roles.q', a: 'faq.roles.a' },
+        { id: 'switch', q: 'faq.switch.q', a: 'faq.switch.a' },
+        { id: 'postJob', q: 'faq.postJob.q', a: 'faq.postJob.a' },
+        { id: 'offer', q: 'faq.offer.q', a: 'faq.offer.a' },
+        { id: 'match', q: 'faq.match.q', a: 'faq.match.a' },
+        { id: 'book', q: 'faq.book.q', a: 'faq.book.a' },
+        { id: 'rate', q: 'faq.rate.q', a: 'faq.rate.a' },
+        { id: 'payment', q: 'faq.payment.q', a: 'faq.payment.a' },
+        { id: 'availability', q: 'faq.availability.q', a: 'faq.availability.a' },
+        { id: 'away', q: 'faq.away.q', a: 'faq.away.a' },
+        { id: 'qr', q: 'faq.qr.q', a: 'faq.qr.a' },
+        { id: 'verify', q: 'faq.verify.q', a: 'faq.verify.a' },
+        { id: 'productivity', q: 'faq.productivity.q', a: 'faq.productivity.a' },
+      ] as const,
+    [],
+  );
+
+  const renderFaqs = () => (
     <div className="space-y-3">
-      {(
-        [
-          ['settings.legalRoleTitle', 'settings.legalRoleBody'],
-          ['settings.legalCommissionTitle', 'settings.legalCommissionBody'],
-          ['settings.legalLiabilityTitle', 'settings.legalLiabilityBody'],
-        ] as const
-      ).map(([titleKey, bodyKey]) => (
-        <div key={titleKey} className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
-          <h3 className="mb-2 font-brand text-base font-bold text-i0">{t(titleKey)}</h3>
-          <p className="font-body text-sm leading-relaxed text-i1">{t(bodyKey)}</p>
-        </div>
-      ))}
-      <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
-        <h3 className="mb-2 font-brand text-base font-bold text-i0">
-          {t('settings.legalDisputesTitle')}
-        </h3>
-        <ul className="space-y-2 font-body text-sm text-i1">
-          <li>{t('settings.legalDisputes1')}</li>
-          <li>{t('settings.legalDisputes2')}</li>
-          <li>{t('settings.legalDisputes3')}</li>
-        </ul>
+      <div className="rounded-[28px] border border-d30/40 bg-d5 px-4 py-3.5">
+        <p className="font-body text-base leading-relaxed text-i0">{t('settings.faqsIntro')}</p>
       </div>
-      <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
-        <h3 className="mb-2 font-brand text-base font-bold text-i0">
-          {t('settings.legalRecordsTitle')}
-        </h3>
-        <p className="mb-2 font-body text-sm leading-relaxed text-i1">
-          {t('settings.legalRecordsBody')}
-        </p>
-        <ul className="space-y-2 font-body text-sm text-i1">
-          <li>{t('settings.legalRecords1')}</li>
-          <li>{t('settings.legalRecords2')}</li>
-          <li>{t('settings.legalRecords3')}</li>
-        </ul>
+      <div className="overflow-hidden rounded-[28px] border border-line bg-wh shadow-sm">
+        {faqItems.map((item, index) => {
+          const open = openFaqId === item.id;
+          return (
+            <div
+              key={item.id}
+              className={index > 0 ? 'border-t border-line' : undefined}
+            >
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpenFaqId(open ? null : item.id)}
+                className={cn(
+                  'flex min-h-12 w-full items-start gap-3 px-4 py-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-d60',
+                  open ? 'bg-d5' : 'hover:bg-d5/70',
+                )}
+              >
+                <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-d60" aria-hidden />
+                <span className="min-w-0 flex-1 font-body text-base font-semibold leading-snug text-i0">
+                  {t(item.q)}
+                </span>
+                <ChevronRight
+                  className={`mt-0.5 h-5 w-5 shrink-0 text-d60 transition-transform ${open ? 'rotate-90' : ''}`}
+                  aria-hidden
+                />
+              </button>
+              {open ? (
+                <div className="border-t border-d30/35 bg-d5 px-4 pb-4 pt-3">
+                  <p className="font-body text-base leading-relaxed text-i0">{t(item.a)}</p>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
-      <p className="text-center font-body text-xs text-i3">{t('settings.legalReviewed')}</p>
     </div>
   );
+
+  const renderLegal = () => <LegalTermsPanel />;
 
   const renderHome = () => (
     <>
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-[28px] bg-d60 p-5 text-wh shadow-sm"
+        className="overflow-hidden rounded-[28px] border border-line bg-wh shadow-sm"
       >
-        <div className="flex items-center gap-4">
-          <div className="h-14 w-14 overflow-hidden rounded-full border-2 border-wh/40 bg-wh/10">
-            {user?.photoURL ? (
-              <img
-                src={user.photoURL}
-                alt={user.displayName || 'User'}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center">
-                <User className="h-7 w-7 text-wh/80" aria-hidden />
-              </div>
-            )}
+        <div className="bg-d70 px-5 py-5 text-wh">
+          <div className="flex items-center gap-4">
+            <div className="h-14 w-14 overflow-hidden rounded-full border-2 border-wh/40 bg-wh/10">
+              {user?.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || 'User'}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center">
+                  <User className="h-7 w-7 text-wh/80" aria-hidden />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-body text-[11px] font-bold uppercase tracking-wide text-d30">
+                {t('settings.title')}
+              </p>
+              <h2 className="truncate font-brand text-lg font-extrabold tracking-tight">
+                {user?.displayName || profile?.name || 'Hero'}
+              </h2>
+              <p className="truncate font-body text-sm text-wh/80">{user?.email}</p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate font-brand text-lg font-bold">
-              {user?.displayName || profile?.name || 'Hero'}
-            </h2>
-            <p className="truncate font-body text-sm text-wh/85">{user?.email}</p>
-            <p className="mt-1 font-body text-[11px] font-bold uppercase tracking-wide text-d10">
-              {isDualRole
-                ? t('settings.badgeBoth')
-                : activeMode === 'hiring-manager'
-                  ? t('settings.badgeClient')
-                  : t('settings.badgeWorker')}
-            </p>
-          </div>
+          <p className="mt-3 font-body text-xs leading-relaxed text-wh/70">
+            {t('settings.enterpriseSubtitle')}
+          </p>
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
+          <span className="rounded-full bg-d5 px-2.5 py-1 font-body text-[11px] font-bold text-d60">
+            {isDualRole
+              ? t('settings.badgeBoth')
+              : activeMode === 'hiring-manager'
+                ? t('settings.badgeClient')
+                : t('settings.badgeWorker')}
+          </span>
+          <span className="font-body text-[11px] text-i3">{t('settings.versionLabel')}</span>
         </div>
       </motion.div>
 
       {renderRoleCard()}
 
-      {settingsGroups.map((group, groupIndex) => (
-        <motion.div
-          key={group.title}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.04 * (groupIndex + 1) }}
-          className="overflow-hidden rounded-[28px] border border-line bg-wh shadow-sm"
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex items-center gap-3 rounded-[28px] border border-line bg-wh p-4 shadow-sm"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-a50 text-wh">
+          <Sparkles className="h-5 w-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-brand text-[15px] font-bold text-i0">{t('boost.title')}</p>
+          <p className="mt-0.5 font-body text-xs leading-relaxed text-i2">
+            {boostActive
+              ? t('boost.activeDesc')
+              : t('boost.remaining', { count: String(boostsRemaining) })}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleBoost()}
+          disabled={isBoosting || boostActive}
+          className="shrink-0 rounded-[16px] bg-a50 px-4 py-2.5 font-brand text-sm font-extrabold text-wh transition-colors hover:bg-a60 focus:outline-none focus:ring-2 focus:ring-a50 focus:ring-offset-2 disabled:opacity-50"
         >
-          <div className="border-b border-line bg-bg px-4 py-3">
-            <h3 className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
-              {group.title}
-            </h3>
-          </div>
-          <div>
-            {group.items.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={item.action}
-                className="flex min-h-11 w-full items-center gap-3 border-b border-line px-4 py-4 text-left transition-colors last:border-b-0 hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-d60"
-              >
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-d5 text-d60">
-                  <item.icon className="h-5 w-5" aria-hidden />
-                </span>
-                <span className="flex-1 font-body font-semibold text-i0">{item.label}</span>
-                <ChevronRight className="h-5 w-5 text-i3" aria-hidden />
-              </button>
-            ))}
-          </div>
-        </motion.div>
-      ))}
+          {boostActive ? t('boost.activeShort') : t('boost.cta')}
+        </button>
+      </motion.div>
 
-      {profile ? (
-        <ReferralProgramSection
-          profileName={profile.name}
-          referralCodeStored={profile.referralCode}
-          totalReferrals={profile.totalReferrals}
-          referralCreditsEarned={profile.referralCreditsEarned}
-        />
-      ) : null}
+      {showTierSwitcher && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-[28px] border-2 border-dashed border-a30/60 bg-a10/40 p-4"
+        >
+          <p className="font-body text-[11px] font-bold uppercase tracking-wide text-a50">
+            Dev · Test as tier
+          </p>
+          <p className="mt-0.5 font-body text-xs leading-relaxed text-i2">
+            Preview gates per plan. Overrides your real tier until turned off.
+          </p>
+          <div className="mt-3 flex gap-2">
+            {(['free', 'pro', 'premier'] as const).map((tier) => {
+              const active = (tierOverride ?? 'off') === tier;
+              return (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => applyTierOverride(tier)}
+                  className={cn(
+                    'flex-1 rounded-[14px] border px-3 py-2.5 font-brand text-sm font-extrabold capitalize transition-colors',
+                    active
+                      ? 'border-d60 bg-d60 text-wh'
+                      : 'border-line bg-wh text-i1 hover:bg-d5',
+                  )}
+                >
+                  {tier}
+                </button>
+              );
+            })}
+          </div>
+          {tierOverride && (
+            <button
+              type="button"
+              onClick={() => applyTierOverride(null)}
+              className="mt-2 w-full rounded-[14px] border border-line bg-wh px-3 py-2 font-body text-xs font-bold text-i2 hover:bg-d5"
+            >
+              Turn off override (use real tier)
+            </button>
+          )}
+        </motion.div>
+      )}
+
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-[28px] border border-line bg-wh p-4 shadow-sm"
+      >
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-g50 text-wh">
+            <Ticket className="h-5 w-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-brand text-[15px] font-bold text-i0">{t('voucher.title')}</p>
+            <p className="mt-0.5 font-body text-xs leading-relaxed text-i2">
+              {t('voucher.subtitle')}
+            </p>
+          </div>
+        </div>
+        <div className="mt-3 flex gap-2">
+          <input
+            type="text"
+            inputMode="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            value={voucherCode}
+            onChange={(e) => setVoucherCode(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleRedeemVoucher();
+            }}
+            placeholder={t('voucher.placeholder')}
+            aria-label={t('voucher.placeholder')}
+            disabled={isRedeemingVoucher}
+            className="min-w-0 flex-1 rounded-[16px] border border-line bg-wh px-3.5 py-3 font-body text-sm font-semibold uppercase tracking-wide text-i0 placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-i3 focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60/40"
+          />
+          <button
+            type="button"
+            onClick={() => void handleRedeemVoucher()}
+            disabled={isRedeemingVoucher || !voucherCode.trim()}
+            className="shrink-0 rounded-[16px] bg-d60 px-5 py-3 font-brand text-sm font-extrabold text-wh transition-colors hover:bg-d70 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 disabled:opacity-50"
+          >
+            {isRedeemingVoucher ? t('voucher.redeeming') : t('voucher.redeem')}
+          </button>
+        </div>
+      </motion.div>
+
+      <motion.button
+        type="button"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        onClick={() => setActiveView('legal')}
+        className="flex w-full items-start gap-3 rounded-[28px] border-2 border-d30/40 bg-d5/40 px-4 py-4 text-left transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-d60 text-wh">
+          <Scale className="h-5 w-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-body text-[11px] font-bold uppercase tracking-wide text-d60">
+            {t('settings.legalCompliance')}
+          </p>
+          <p className="mt-0.5 font-brand text-[15px] font-bold text-i0">
+            {t('settings.legalHubTitle')}
+          </p>
+          <p className="mt-1 font-body text-xs leading-relaxed text-i2">
+            {t('settings.legalHubDesc')}
+          </p>
+        </div>
+        <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-d60" aria-hidden />
+      </motion.button>
+
+      {settingsGroups.map((group, groupIndex) =>
+        renderGroup(group.title, group.items, 0.04 * (groupIndex + 1)),
+      )}
 
       {user && (
         <motion.button
@@ -633,14 +945,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const renderActiveView = () => {
     switch (activeView) {
-      case 'profile':
-        return renderProfileSettings();
+      case 'language':
+        return renderLanguageSetting();
       case 'privacy':
         return renderPrivacySafety();
       case 'notifications':
         return renderNotificationSettings();
       case 'help':
         return renderHelpCenter();
+      case 'faqs':
+        return renderFaqs();
       case 'legal':
         return renderLegal();
       case 'home':
@@ -684,7 +998,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <div className="flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-lg space-y-4 p-4 pb-10">
           {renderActiveView()}
-          <p className="pt-2 text-center font-body text-xs text-i3">HireHero v1.0.0</p>
+          {activeView === 'home' ? (
+            <p className="pt-2 text-center font-body text-xs text-i3">{t('settings.versionLabel')}</p>
+          ) : null}
         </div>
       </div>
     </div>

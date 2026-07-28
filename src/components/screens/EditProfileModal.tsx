@@ -5,6 +5,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ChevronDown,
+  Copy,
   Crosshair,
   Loader,
   MapPin,
@@ -21,24 +22,49 @@ import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phL
 import { getCurrentLocation, reverseGeocode } from '../../lib/jobPostingHelpers';
 import type { NominatimHit } from '../../lib/nominatimGeocode';
 import { searchPhilippinesPlaces as nominatimSearch } from '../../lib/nominatimGeocode';
-import { updateUserProfile } from '../../lib/userAPI';
+import { updateUserProfile, NameLockedError } from '../../lib/userAPI';
+import { isNameLockedFields } from '../../lib/idNameMatch';
+import {
+  resolveClientBio,
+  resolveClientTagline,
+  resolveSeekingSkills,
+  resolveWorkerBio,
+  resolveWorkerTagline,
+} from '../../lib/roleProfileIntro';
 import { SkillRate, UserProfile } from '../../types/matching';
 import { cn } from '../../lib/utils';
+import { useTranslation } from '../../context/TranslationContext';
 import { useErrorToast, useSuccessToast } from '../ui';
+import { BrandScreenHeader } from '../ui/BrandScreenHeader';
 import { LocationMapPreview } from '../ui/LocationMapPreview';
 import { ALL_SKILLS } from '../../constants/skillsCatalog';
 import { publishSharedSkillLabel } from '../../lib/sharedSkills';
 
-interface EditProfileModalProps {
-  isOpen: boolean;
+export type EditProfileSectionKey = 'intro' | 'location' | 'skills' | 'contact';
+export type EditProfileFocusField = 'phone' | 'payment' | 'address';
+
+export interface EditProfileFormProps {
+  /** When omitted or true, form is active (page always mounts active). */
+  isOpen?: boolean;
   onClose: () => void;
   user: UserProfile;
   onSave: (updatedUser: Partial<UserProfile>) => void;
+  /** Full-screen focused page (preferred) vs legacy modal sheet. */
+  presentation?: 'modal' | 'page';
+  /** Open a specific accordion section (e.g. from profile strength). */
+  initialSection?: EditProfileSectionKey;
+  /** Scroll/focus a field inside the contact section. */
+  focusField?: EditProfileFocusField;
+  /** Force Worker / Client edit tab when dual-role. */
+  initialRoleTab?: 'worker' | 'employer';
 }
+
+/** @deprecated Prefer EditProfileScreen; kept for any residual modal mounts. */
+export type EditProfileModalProps = EditProfileFormProps;
 
 type ProfileEditTab = 'worker' | 'employer';
 
-type SectionKey = 'intro' | 'location' | 'skills' | 'contact';
+type SectionKey = EditProfileSectionKey;
 
 const PRO_SKILL_CAP = 999;
 const FREE_SKILL_CAP = 3;
@@ -68,7 +94,7 @@ function EditCollapsibleSection(props: {
   return (
     <div
       className={cn(
-        'rounded-2xl border transition-all duration-200',
+        'rounded-[28px] border transition-all duration-200',
         open ? 'border-d30 bg-d5/20 shadow-xs' : 'border-line bg-bg/20'
       )}
     >
@@ -76,7 +102,7 @@ function EditCollapsibleSection(props: {
         type="button"
         id={`edit-section-${sectionKey}`}
         onClick={onToggle}
-        className="flex w-full items-start justify-between gap-3.5 px-4.5 py-4 text-left transition-colors hover:bg-d5/10 cursor-pointer rounded-t-2xl"
+        className="flex w-full items-start justify-between gap-3.5 px-4.5 py-4 text-left transition-colors hover:bg-d5/10 cursor-pointer rounded-t-[28px]"
         aria-expanded={open}
       >
         <div className="flex gap-3 min-w-0 flex-1">
@@ -119,20 +145,95 @@ function EditCollapsibleSection(props: {
   );
 }
 
-export const EditProfileModal: React.FC<EditProfileModalProps> = ({
-  isOpen,
+/** Brand-aligned inline Add control — sits inside the field, never overflows. */
+function FieldWithAddButton(props: {
+  value: string;
+  onChange: (value: string) => void;
+  onAdd: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  placeholder?: string;
+  autoComplete?: string;
+  disabled?: boolean;
+  busy?: boolean;
+  'aria-label'?: string;
+}) {
+  const {
+    value,
+    onChange,
+    onAdd,
+    onFocus,
+    onBlur,
+    onKeyDown,
+    placeholder,
+    autoComplete,
+    disabled,
+    busy,
+  } = props;
+  return (
+    <div className="relative">
+      <input
+        type="text"
+        value={value}
+        disabled={disabled}
+        autoComplete={autoComplete}
+        aria-label={props['aria-label']}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
+        className="h-12 w-full rounded-xl border border-line bg-wh pl-4 pr-[5.75rem] font-body text-base text-i0 shadow-xs transition-all placeholder:text-i3 focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60 disabled:bg-bg/60 disabled:text-i3"
+        placeholder={placeholder}
+      />
+      {busy ? (
+        <div className="pointer-events-none absolute right-[5.25rem] top-1/2 -translate-y-1/2">
+          <Loader className="h-4 w-4 animate-spin text-d60" aria-hidden />
+        </div>
+      ) : null}
+      <button
+        type="button"
+        onClick={onAdd}
+        disabled={disabled}
+        className="absolute right-1.5 top-1/2 inline-flex h-9 min-h-9 -translate-y-1/2 items-center gap-1 rounded-xl bg-d60 px-3 font-body text-sm font-bold text-wh transition-colors hover:bg-d70 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 disabled:opacity-50"
+      >
+        <Plus className="h-4 w-4" aria-hidden />
+        Add
+      </button>
+    </div>
+  );
+}
+
+export const EditProfileModal: React.FC<EditProfileFormProps> = ({
+  isOpen = true,
   onClose,
   user,
   onSave,
+  presentation = 'modal',
+  initialSection,
+  focusField,
+  initialRoleTab,
 }) => {
+  const { t } = useTranslation();
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
+  const isPage = presentation === 'page';
+  const isActive = isPage || isOpen;
+  const nameLocked = isNameLockedFields({
+    nameEditCount: user.nameEditCount,
+    nameLockedAt: user.nameLockedAt ?? null,
+  });
 
   const onlyWorker =
     user.accountType === 'freelancer' && user.type !== 'both';
   const onlyEmployer = user.accountType === 'hiring-manager' && user.type !== 'both';
   const dual = user.type === 'both';
-  const initialProfileType: ProfileEditTab = onlyEmployer ? 'employer' : 'worker';
+  const initialProfileType: ProfileEditTab = (() => {
+    if (onlyEmployer) return 'employer';
+    if (onlyWorker) return 'worker';
+    if (initialRoleTab === 'employer' || initialRoleTab === 'worker') return initialRoleTab;
+    return 'worker';
+  })();
 
   const [profileType, setProfileType] = useState<ProfileEditTab>(() =>
     initialProfileType,
@@ -190,12 +291,15 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
   const [formData, setFormData] = useState({
     name: user.name || '',
-    bio: user.bio || '',
-    tagline: user.tagline || '',
+    workerTagline: resolveWorkerTagline(user),
+    workerBio: resolveWorkerBio(user),
+    clientTagline: resolveClientTagline(user),
+    clientBio: resolveClientBio(user),
     yearsOfExperience: user.yearsOfExperience || 0,
     dailyRate: user.dailyRate || user.hourlyRate || 0,
     skills: [...(user.skills || [])],
     skillsWithRates: makeInitialSkillRates(user),
+    seekingSkills: resolveSeekingSkills(user),
     languages: [...(user.languages || [])],
     serviceAreas: [...(user.serviceAreas || [])],
     email: user.email || '',
@@ -211,11 +315,14 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     mapLng: user.location?.lng ?? 123.8854,
   });
 
-  const [sectionOpen, setSectionOpen] = useState<Record<SectionKey, boolean>>({
-    intro: true,
-    location: false,
-    skills: profileType === 'worker',
-    contact: false,
+  const [sectionOpen, setSectionOpen] = useState<Record<SectionKey, boolean>>(() => {
+    const focus = initialSection ?? 'intro';
+    return {
+      intro: focus === 'intro',
+      location: focus === 'location',
+      skills: focus === 'skills',
+      contact: focus === 'contact',
+    };
   });
 
   const [areaInput, setAreaInput] = useState('');
@@ -245,7 +352,46 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const [detectingMeetupLocation, setDetectingMeetupLocation] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) {
+    if (!isActive) return;
+    if (!initialSection && !focusField && !initialRoleTab) return;
+
+    if (initialRoleTab === 'employer' || initialRoleTab === 'worker') {
+      if (!onlyWorker && !onlyEmployer) setProfileType(initialRoleTab);
+    }
+
+    if (initialSection) {
+      setSectionOpen({
+        intro: initialSection === 'intro',
+        location: initialSection === 'location',
+        skills: initialSection === 'skills',
+        contact: initialSection === 'contact',
+      });
+    }
+
+    const timer = window.setTimeout(() => {
+      const targetId = focusField
+        ? `edit-field-${focusField}`
+        : initialSection
+          ? `edit-section-${initialSection}`
+          : null;
+      if (!targetId) return;
+      document.getElementById(targetId)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [
+    isActive,
+    initialSection,
+    focusField,
+    initialRoleTab,
+    onlyWorker,
+    onlyEmployer,
+  ]);
+
+  useEffect(() => {
+    if (!isActive) {
       wasOpenRef.current = false;
       return;
     }
@@ -255,12 +401,15 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     setProfileType(initialProfileType);
     setFormData({
       name: user.name || '',
-      bio: user.bio || '',
-      tagline: user.tagline || '',
+      workerTagline: resolveWorkerTagline(user),
+      workerBio: resolveWorkerBio(user),
+      clientTagline: resolveClientTagline(user),
+      clientBio: resolveClientBio(user),
       yearsOfExperience: user.yearsOfExperience || 0,
       dailyRate: user.dailyRate || user.hourlyRate || 0,
       skills: [...(user.skills || [])],
       skillsWithRates: makeInitialSkillRates(user),
+      seekingSkills: resolveSeekingSkills(user),
       languages: [...(user.languages || [])],
       serviceAreas: [...(user.serviceAreas || [])],
       email: user.email || '',
@@ -287,12 +436,12 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     setAreaSuggestions([]);
     setAreaFieldFocused(false);
     setSectionOpen({
-      intro: true,
-      location: false,
-      skills: initialProfileType === 'worker',
-      contact: false,
+      intro: (initialSection ?? 'intro') === 'intro',
+      location: initialSection === 'location',
+      skills: initialSection === 'skills' || (!initialSection && initialProfileType === 'worker'),
+      contact: initialSection === 'contact',
     });
-  }, [isOpen, user.id, user.tagline, initialProfileType, makeInitialSkillRates]);
+  }, [isActive, user.id, user.tagline, user.workerTagline, user.clientTagline, user.bio, user.workerBio, user.clientBio, initialProfileType, initialSection, makeInitialSkillRates]);
 
   useEffect(() => {
     const q = formData.locationCity.trim();
@@ -484,9 +633,17 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   };
 
   const handleSave = async () => {
-    const professionalHeadline = formData.tagline.trim();
+    const isWorkerTab = profileType === 'worker';
+    const professionalHeadline = (
+      isWorkerTab ? formData.workerTagline : formData.clientTagline
+    ).trim();
     if (!professionalHeadline) {
-      errorToast('Professional headline required', 'Please add a professional headline.');
+      errorToast(
+        isWorkerTab ? 'Worker headline required' : 'Client headline required',
+        isWorkerTab
+          ? 'Add a professional headline for your worker profile.'
+          : 'Add a headline for your hiring profile (what you hire for).',
+      );
       setSectionOpen((prev) => ({ ...prev, intro: true }));
       return;
     }
@@ -500,13 +657,20 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
         address: formData.locationCity.trim() || user.location?.address,
       };
 
+      const workerTagline = formData.workerTagline.trim();
+      const workerBio = formData.workerBio.trim();
+      const clientTagline = formData.clientTagline.trim();
+      const clientBio = formData.clientBio.trim();
+
       let payload: Partial<UserProfile> = {
-        name: formData.name,
-        bio: formData.bio,
-        tagline: professionalHeadline,
+        name: nameLocked ? user.name : formData.name,
         email: formData.email.trim() || undefined,
         phone: formData.phone.trim() || undefined,
         location,
+        workerTagline: workerTagline || undefined,
+        workerBio: workerBio || undefined,
+        clientTagline: clientTagline || undefined,
+        clientBio: clientBio || undefined,
       };
 
       if (profileType === 'worker') {
@@ -567,6 +731,9 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
         payload = {
           ...payload,
+          // Legacy mirrors for older consumers — worker story when saving Offer mode
+          tagline: workerTagline || undefined,
+          bio: workerBio || undefined,
           yearsOfExperience: derivedYearsOfExperience,
           dailyRate: derivedDailyRate,
           hourlyRate: derivedHourlyRate,
@@ -578,10 +745,15 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       } else {
         payload = {
           ...payload,
-          skills: formData.skills,
+          seekingSkills: formData.seekingSkills,
           preferredPaymentMethod: formData.preferredPaymentMethod,
           contactAddress: formData.contactAddress.trim() || undefined,
         };
+        // Single-role clients: keep legacy mirrors in sync with client intro
+        if (!dual) {
+          payload.tagline = clientTagline || undefined;
+          payload.bio = clientBio || undefined;
+        }
       }
 
       await updateUserProfile(user.id, payload);
@@ -602,18 +774,37 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       onClose();
     } catch (error) {
       console.error('Error updating profile:', error);
-      errorToast('Save failed', 'Please try again.');
+      if (error instanceof NameLockedError) {
+        errorToast(t('editProfile.nameLockedTitle'), t('editProfile.nameLockedBody'));
+      } else {
+        errorToast('Save failed', 'Please try again.');
+      }
     } finally {
       setIsSaving(false);
     }
   };
 
-  if (!isOpen) return null;
+  if (!isActive) return null;
 
-  const addTag = (list: string[], value: string, field: 'serviceAreas' | 'skills' | 'languages') => {
+  const addTag = (
+    list: string[],
+    value: string,
+    field: 'serviceAreas' | 'skills' | 'languages' | 'seekingSkills',
+  ) => {
     const t = value.trim();
     if (!t || list.includes(t)) return;
     handleChange(field, [...list, t]);
+  };
+
+  const removeTag = (
+    list: string[],
+    item: string,
+    field: 'serviceAreas' | 'skills' | 'languages' | 'seekingSkills',
+  ) => {
+    handleChange(
+      field,
+      list.filter((x) => x !== item),
+    );
   };
 
   const addServiceableArea = (value: string) => {
@@ -635,43 +826,29 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     setAreaFieldFocused(false);
   };
 
-  const removeTag = (list: string[], item: string, field: 'serviceAreas' | 'skills' | 'languages') => {
-    handleChange(
-      field,
-      list.filter((x) => x !== item),
-    );
-  };
+  const header = isPage ? (
+    <BrandScreenHeader subtitle="Edit profile" onBack={onClose} />
+  ) : (
+    <div className="flex items-center justify-between px-6 py-4 border-b border-line">
+      <h2 className="font-brand text-2xl font-bold text-i0">Edit Profile</h2>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close edit profile"
+        className="w-11 h-11 flex items-center justify-center hover:bg-bg rounded-full transition-colors cursor-pointer"
+      >
+        <X className="w-5 h-5 text-i2" />
+      </button>
+    </div>
+  );
 
-  return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-i0 z-50"
-          />
+  const panelClassName = isPage
+    ? 'flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-bg font-body text-i0'
+    : 'fixed inset-x-4 top-1/2 z-50 flex max-h-[85vh] w-auto -translate-y-1/2 flex-col overflow-hidden rounded-modal bg-wh font-body text-i0 shadow-toast md:inset-x-auto md:left-1/2 md:w-full md:max-w-2xl md:-translate-x-1/2';
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            data-presence="focused"
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-2xl bg-wh rounded-modal shadow-toast z-50 max-h-[85vh] overflow-hidden flex flex-col font-body text-i0"
-          >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-line">
-              <h2 className="font-brand text-2xl font-bold text-i0">Edit Profile</h2>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close edit profile"
-                className="w-11 h-11 flex items-center justify-center hover:bg-bg rounded-full transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5 text-i2" />
-              </button>
-            </div>
+  const panel = (
+          <div data-presence="focused" className={panelClassName}>
+            {header}
 
             {dual ? (
               <div className="px-6 pt-4 pb-2">
@@ -718,40 +895,131 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
               <EditCollapsibleSection
                 sectionKey="intro"
                 icon={<User className="w-5 h-5 text-d60 shrink-0" />}
-                title="Name & Intro"
-                summary="Appears at the top of your profile: name, professional headline, and bio."
+                title={
+                  profileType === 'worker' ? 'Name & Worker Intro' : 'Name & Client Intro'
+                }
+                summary={
+                  profileType === 'worker'
+                    ? 'Shown on your worker profile: name, offer headline, and worker bio.'
+                    : 'Shown on your client profile: name, hiring headline, and client bio.'
+                }
                 open={sectionOpen.intro}
                 onToggle={() => toggleSection('intro')}
               >
                 <div>
-                  <label className="block text-sm font-body font-semibold text-i0 mb-2">Full Name</label>
+                  <label className="mb-2 block font-body text-sm font-semibold text-i0">
+                    Full Name
+                  </label>
                   <input
                     type="text"
                     value={formData.name}
                     onChange={(e) => handleChange('name', e.target.value)}
-                    className="w-full pl-4.5 pr-4 h-12 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3"
+                    disabled={nameLocked}
+                    readOnly={nameLocked}
+                    aria-readonly={nameLocked}
+                    className={cn(
+                      'h-12 w-full rounded-xl border border-line bg-wh pl-4.5 pr-4 font-body text-base text-i0 shadow-xs transition-all placeholder:text-i3 focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60',
+                      nameLocked && 'cursor-not-allowed bg-d5/40 text-i1',
+                    )}
                   />
+                  <p className="mt-2 font-body text-sm leading-relaxed text-i2">
+                    {nameLocked
+                      ? t('editProfile.nameLockedHint')
+                      : t('editProfile.nameOnceHint')}
+                  </p>
                 </div>
+
+                {dual ? (
+                  <div className="rounded-xl border border-line bg-bg px-3.5 py-3">
+                    <p className="font-body text-xs leading-relaxed text-i2">
+                      Worker and client intros are separate so hirers don’t see your worker bio (and
+                      vice versa). You can copy from the other role when it helps.
+                    </p>
+                    {(profileType === 'worker'
+                      ? formData.clientTagline.trim() || formData.clientBio.trim()
+                      : formData.workerTagline.trim() || formData.workerBio.trim()) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (profileType === 'worker') {
+                            setFormData((prev) => ({
+                              ...prev,
+                              workerTagline: prev.clientTagline,
+                              workerBio: prev.clientBio,
+                            }));
+                            successToast(
+                              'Copied from Client',
+                              'Worker headline and bio updated from your client intro.',
+                            );
+                          } else {
+                            setFormData((prev) => ({
+                              ...prev,
+                              clientTagline: prev.workerTagline,
+                              clientBio: prev.workerBio,
+                            }));
+                            successToast(
+                              'Copied from Worker',
+                              'Client headline and bio updated from your worker intro.',
+                            );
+                          }
+                        }}
+                        className="mt-2.5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-d30 bg-wh px-3.5 py-2 font-body text-sm font-bold text-d60 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                      >
+                        <Copy className="h-4 w-4" aria-hidden />
+                        {profileType === 'worker'
+                          ? 'Copy from Client intro'
+                          : 'Copy from Worker intro'}
+                      </button>
+                    )}
+                  </div>
+                ) : null}
+
                 <div>
-                  <label className="block text-sm font-body font-semibold text-i0 mb-2">
-                    Professional Headline *
+                  <label className="mb-2 block font-body text-sm font-semibold text-i0">
+                    {profileType === 'worker'
+                      ? 'Professional Headline *'
+                      : 'Hiring Headline *'}
                   </label>
                   <input
                     type="text"
-                    value={formData.tagline}
-                    onChange={(e) => handleChange('tagline', e.target.value)}
-                    className="w-full pl-4.5 pr-4 h-12 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3"
-                    placeholder="e.g. Painter and Finishing Specialist"
+                    value={
+                      profileType === 'worker'
+                        ? formData.workerTagline
+                        : formData.clientTagline
+                    }
+                    onChange={(e) =>
+                      handleChange(
+                        profileType === 'worker' ? 'workerTagline' : 'clientTagline',
+                        e.target.value,
+                      )
+                    }
+                    className="h-12 w-full rounded-xl border border-line bg-wh pl-4.5 pr-4 font-body text-base text-i0 shadow-xs transition-all placeholder:text-i3 focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60"
+                    placeholder={
+                      profileType === 'worker'
+                        ? 'e.g. Painter and Finishing Specialist'
+                        : 'e.g. Looking for home cleaning help'
+                    }
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-body font-semibold text-i0 mb-2">Bio (About)</label>
+                  <label className="mb-2 block font-body text-sm font-semibold text-i0">
+                    {profileType === 'worker' ? 'Worker Bio (About)' : 'Client Bio (About)'}
+                  </label>
                   <textarea
-                    value={formData.bio}
-                    onChange={(e) => handleChange('bio', e.target.value)}
+                    value={profileType === 'worker' ? formData.workerBio : formData.clientBio}
+                    onChange={(e) =>
+                      handleChange(
+                        profileType === 'worker' ? 'workerBio' : 'clientBio',
+                        e.target.value,
+                      )
+                    }
                     rows={4}
-                    className="w-full p-4 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3 resize-none"
-                    placeholder="Write a brief intro about yourself..."
+                    className="w-full resize-none rounded-xl border border-line bg-wh p-4 font-body text-base text-i0 shadow-xs transition-all placeholder:text-i3 focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60"
+                    placeholder={
+                      profileType === 'worker'
+                        ? 'Write a brief intro about your skills and experience…'
+                        : 'Write a brief intro about what you hire for and how you work with people…'
+                    }
                   />
                 </div>
               </EditCollapsibleSection>
@@ -853,28 +1121,26 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                     </div>
 
                     <div className="relative mt-4">
-                      <input
-                        type="text"
+                      <FieldWithAddButton
                         value={skillLookup}
-                        onChange={(e) => {
-                          setSkillLookup(e.target.value);
+                        onChange={(v) => {
+                          setSkillLookup(v);
                           setShowSkillLookup(true);
                         }}
                         onFocus={() => setShowSkillLookup(true)}
                         onBlur={() => window.setTimeout(() => setShowSkillLookup(false), 160)}
-                        className="h-12 w-full rounded-2xl border border-line bg-wh pl-4 pr-24 font-body text-base text-i0 shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3"
+                        onAdd={() => addSkillRate(skillLookup)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addSkillRate(skillLookup);
+                          }
+                        }}
                         placeholder="Search the skills catalog or add your own"
+                        aria-label="Add skill"
                       />
-                      <button
-                        type="button"
-                        onClick={() => addSkillRate(skillLookup)}
-                        className="absolute right-2 top-1/2 inline-flex h-11 -translate-y-1/2 items-center gap-1.5 rounded-xl bg-d60 px-4 text-sm font-bold text-wh transition-colors hover:bg-d70 min-h-[44px]"
-                      >
-                        <Plus className="w-4 h-4" />
-                        Add
-                      </button>
                       {showSkillLookup && (
-                        <div className="absolute z-20 mt-1 w-full max-h-52 overflow-auto rounded-2xl border border-line bg-wh shadow-lg">
+                        <div className="absolute z-20 mt-1 w-full max-h-52 overflow-auto rounded-xl border border-line bg-wh shadow-lg">
                           {skillLookupOptions.map((skill) => (
                             <button
                               key={skill}
@@ -1068,20 +1334,21 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-sm font-body font-semibold text-i0 mb-2">
-                      Skills
+                    <label className="mb-2 block font-body text-sm font-semibold text-i0">
+                      Skills needed
                     </label>
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {formData.skills.map((s) => (
+                    <div className="mb-3 flex flex-wrap gap-1.5">
+                      {formData.seekingSkills.map((s) => (
                         <span
                           key={s}
-                          className="px-4 py-2.5 bg-d5 border border-d30/45 text-d70 rounded-full text-sm font-body font-bold flex items-center gap-1.5 shadow-xs transition-colors hover:bg-d10 min-h-[44px]"
+                          className="flex min-h-11 items-center gap-1.5 rounded-full border border-d30/45 bg-d5 px-4 py-2.5 font-body text-sm font-bold text-d70 shadow-xs transition-colors hover:bg-d10"
                         >
                           {s}
                           <button
                             type="button"
-                            onClick={() => removeTag(formData.skills, s, 'skills')}
-                            className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-d60 hover:text-wh text-d70 transition-colors cursor-pointer text-sm font-semibold"
+                            onClick={() => removeTag(formData.seekingSkills, s, 'seekingSkills')}
+                            className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-sm font-semibold text-d70 transition-colors hover:bg-d60 hover:text-wh"
+                            aria-label={`Remove ${s}`}
                           >
                             ×
                           </button>
@@ -1089,45 +1356,37 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                       ))}
                     </div>
                     <div className="relative">
-                      <input
-                        type="text"
+                      <FieldWithAddButton
                         value={skillInput}
-                        onChange={(e) => {
-                          setSkillInput(e.target.value);
+                        onChange={(v) => {
+                          setSkillInput(v);
                           setShowSkillInput(true);
                         }}
                         onFocus={() => setShowSkillInput(true)}
                         onBlur={() => window.setTimeout(() => setShowSkillInput(false), 180)}
+                        onAdd={() => {
+                          addTag(formData.seekingSkills, skillInput, 'seekingSkills');
+                          setSkillInput('');
+                        }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            addTag(formData.skills, skillInput, 'skills');
+                            addTag(formData.seekingSkills, skillInput, 'seekingSkills');
                             setSkillInput('');
                           }
                         }}
-                        className="w-full pl-4.5 pr-20 h-12 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3"
                         placeholder="Search the skills catalog or add your own"
+                        aria-label="Add skill needed"
                       />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          addTag(formData.skills, skillInput, 'skills');
-                          setSkillInput('');
-                        }}
-                        className="absolute right-2 px-4 py-2.5 bg-d5 hover:bg-d10 text-d70 font-body font-bold text-sm rounded-xl flex items-center gap-1 transition-colors cursor-pointer min-h-[44px]"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>Add</span>
-                      </button>
                       {showSkillInput && skillInputOptions.length > 0 && (
-                        <div className="absolute z-20 mt-1 w-full max-h-52 overflow-auto rounded-2xl border border-line bg-wh shadow-lg">
+                        <div className="absolute z-20 mt-1 max-h-52 w-full overflow-auto rounded-xl border border-line bg-wh shadow-lg">
                           {skillInputOptions.map((skill) => (
                             <button
                               key={skill}
                               type="button"
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => {
-                                addTag(formData.skills, skill, 'skills');
+                                addTag(formData.seekingSkills, skill, 'seekingSkills');
                                 setSkillInput('');
                                 setShowSkillInput(false);
                               }}
@@ -1145,7 +1404,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                                 type="button"
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => {
-                                  addTag(formData.skills, skillInput, 'skills');
+                                  addTag(formData.seekingSkills, skillInput, 'seekingSkills');
                                   setSkillInput('');
                                   setShowSkillInput(false);
                                 }}
@@ -1157,8 +1416,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                         </div>
                       )}
                     </div>
-                    <p className="mt-1 text-xs text-i2 font-body">
-                      Type and press Enter (or click + Add) to add.
+                    <p className="mt-2 font-body text-xs text-i2">
+                      Type and press Enter (or tap Add). These stay separate from your worker skills.
                     </p>
                   </div>
                 )}
@@ -1197,12 +1456,12 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                         ))}
                       </div>
                       <div className="relative mt-3">
-                        <input
-                          type="text"
+                        <FieldWithAddButton
                           value={areaInput}
-                          onChange={(e) => setAreaInput(e.target.value)}
+                          onChange={setAreaInput}
                           onFocus={() => setAreaFieldFocused(true)}
                           onBlur={() => window.setTimeout(() => setAreaFieldFocused(false), 160)}
+                          onAdd={() => addServiceableArea(areaInput)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
                               e.preventDefault();
@@ -1210,29 +1469,16 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                             }
                           }}
                           disabled={formData.serviceAreas.length >= 3}
-                          className="w-full pl-4.5 pr-24 h-12 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3 disabled:bg-bg/60 disabled:text-i3"
+                          busy={areaSuggestBusy}
                           placeholder={
                             formData.serviceAreas.length >= 3
                               ? 'Maximum of 3 cities added'
                               : 'Search city or municipality'
                           }
+                          aria-label="Add serviceable area"
                         />
-                        <button
-                          type="button"
-                          onClick={() => addServiceableArea(areaInput)}
-                          disabled={formData.serviceAreas.length >= 3}
-                          className="absolute right-2 top-1/2 inline-flex h-11 -translate-y-1/2 items-center gap-1.5 rounded-xl bg-d5 px-4 text-sm font-bold text-d70 transition-colors hover:bg-d10 disabled:opacity-50 min-h-[44px]"
-                        >
-                          <Plus className="w-4 h-4" />
-                          Add
-                        </button>
-                        {areaSuggestBusy ? (
-                          <div className="pointer-events-none absolute right-20 top-1/2 -translate-y-1/2">
-                            <Loader className="h-4 w-4 animate-spin text-d60" />
-                          </div>
-                        ) : null}
                         {areaFieldFocused && areaSuggestions.length > 0 && formData.serviceAreas.length < 3 && (
-                          <div className="absolute z-20 mt-1 w-full max-h-52 overflow-auto rounded-2xl border border-line bg-wh shadow-lg">
+                          <div className="absolute z-20 mt-1 max-h-52 w-full overflow-auto rounded-xl border border-line bg-wh shadow-lg">
                             {areaSuggestions
                               .filter(
                                 (suggestion) =>
@@ -1257,60 +1503,53 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                           </div>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-i2 font-body">
+                      <p className="mt-2 font-body text-xs text-i2">
                         Choose the cities you can actively serve.
                       </p>
                     </div>
 
                     <div className="mt-4 border-t border-line/60 pt-4">
-                      <label className="block text-sm font-body font-semibold text-i0 mb-2">
+                      <label className="mb-2 block font-body text-sm font-semibold text-i0">
                         Languages
                       </label>
-                      <div className="flex flex-wrap gap-1.5 mb-3">
+                      <div className="mb-3 flex flex-wrap gap-1.5">
                         {formData.languages.map((s) => (
                           <span
                             key={s}
-                            className="px-4 py-2.5 bg-d5 border border-d30/45 text-d70 rounded-full text-sm font-body font-bold flex items-center gap-1.5 shadow-xs transition-colors hover:bg-d10 min-h-[44px]"
+                            className="flex min-h-11 items-center gap-1.5 rounded-full border border-d30/45 bg-d5 px-4 py-2.5 font-body text-sm font-bold text-d70 shadow-xs transition-colors hover:bg-d10"
                           >
                             {s}
                             <button
                               type="button"
                               onClick={() => removeTag(formData.languages, s, 'languages')}
-                              className="w-5 h-5 rounded-full flex items-center justify-center hover:bg-d60 hover:text-wh text-d70 transition-colors cursor-pointer text-sm font-semibold"
+                              className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-sm font-semibold text-d70 transition-colors hover:bg-d60 hover:text-wh"
+                              aria-label={`Remove ${s}`}
                             >
                               ×
                             </button>
                           </span>
                         ))}
                       </div>
-                      <div className="relative flex items-center">
-                        <input
-                          type="text"
-                          value={langInput}
-                          onChange={(e) => setLangInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              addTag(formData.languages, langInput, 'languages');
-                              setLangInput('');
-                            }
-                          }}
-                          className="w-full pl-4.5 pr-20 h-12 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3"
-                          placeholder="Type language name..."
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
+                      <FieldWithAddButton
+                        value={langInput}
+                        onChange={setLangInput}
+                        onAdd={() => {
+                          addTag(formData.languages, langInput, 'languages');
+                          setLangInput('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
                             addTag(formData.languages, langInput, 'languages');
                             setLangInput('');
-                          }}
-                          className="absolute right-2 px-4 py-2.5 bg-d5 hover:bg-d10 text-d70 font-body font-bold text-sm rounded-xl flex items-center gap-1 transition-colors cursor-pointer min-h-[44px]"
-                        >
-                          <Plus className="w-4 h-4" />
-                          <span>Add</span>
-                        </button>
-                      </div>
-                      <p className="mt-1 text-xs text-i2 font-body">Type and press Enter (or click + Add) to add.</p>
+                          }
+                        }}
+                        placeholder="Type language name…"
+                        aria-label="Add language"
+                      />
+                      <p className="mt-2 font-body text-xs text-i2">
+                        Type and press Enter (or tap Add).
+                      </p>
                     </div>
                   </>
                 )}
@@ -1336,7 +1575,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                     placeholder="e.g. juan.delacruz@email.com"
                   />
                 </div>
-                <div>
+                <div id="edit-field-phone">
                   <label className="block text-sm font-body font-semibold text-i0 mb-2">
                     Mobile Number
                   </label>
@@ -1350,7 +1589,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                 </div>
                 {profileType === 'employer' && !onlyWorker && (
                   <>
-                    <div>
+                    <div id="edit-field-payment">
                       <label className="block text-sm font-body font-semibold text-i0 mb-2">
                         Preferred Payment Method
                       </label>
@@ -1370,7 +1609,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                         <option value="maya">Maya</option>
                       </select>
                     </div>
-                    <div className="relative">
+                    <div id="edit-field-address" className="relative">
                       <label className="block text-sm font-body font-semibold text-i0 mb-2">
                         Meet-up location / address (optional)
                       </label>
@@ -1436,7 +1675,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
               </EditCollapsibleSection>
             </div>
 
-            <div className="flex gap-3 px-6 py-4 border-t border-line bg-bg/50">
+            <div className="flex gap-3 border-t border-line bg-wh px-6 py-4 pb-safe">
               <button
                 type="button"
                 onClick={onClose}
@@ -1449,7 +1688,12 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                 type="button"
                 onClick={() => void handleSave()}
                 disabled={isSaving}
-                className="flex-1 h-12 bg-d60 text-wh font-brand font-bold text-base rounded-2xl hover:shadow-lg transition-all flex items-center justify-center gap-2 active:scale-[0.98] shadow-md disabled:opacity-50 cursor-pointer"
+                className={cn(
+                  'flex-1 h-12 text-wh font-brand font-bold text-base rounded-2xl hover:shadow-lg transition-all flex items-center justify-center gap-2 active:scale-[0.98] shadow-md disabled:opacity-50 cursor-pointer border-2',
+                  isPage
+                    ? 'border-a50 bg-a50'
+                    : 'border-d60 bg-d60',
+                )}
               >
                 {isSaving ? (
                   <>
@@ -1464,9 +1708,31 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                 )}
               </button>
             </div>
-          </motion.div>
+          </div>
+  );
+
+  if (isPage) {
+    return (
+      <div className="fixed inset-0 z-40 flex h-dvh flex-col bg-bg">
+        {panel}
+      </div>
+    );
+  }
+
+  return (
+    <AnimatePresence>
+      {isOpen ? (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="fixed inset-0 z-50 bg-i0"
+          />
+          {panel}
         </>
-      )}
+      ) : null}
     </AnimatePresence>
   );
 };

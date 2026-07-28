@@ -4,7 +4,7 @@
  */
 
 import { Loader2 } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from '../../context/TranslationContext';
 import {
@@ -48,18 +48,36 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
   const [completedBookings, setCompletedBookings] = useState<BookingRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const loadGenerationRef = useRef(0);
+  const tRef = useRef(t);
+  tRef.current = t;
+  const profileId = profile?.id;
+  const profileMetaRef = useRef({ name: profile?.name || 'You', photo: profile?.photoURL || undefined });
+  profileMetaRef.current = {
+    name: profile?.name || 'You',
+    photo: profile?.photoURL || undefined,
+  };
 
   const load = useCallback(async () => {
-    if (!profile?.id) return;
+    if (!profileId) {
+      setIsLoading(false);
+      setError(null);
+      setSummary(null);
+      return;
+    }
+
+    const generation = ++loadGenerationRef.current;
     setIsLoading(true);
     setError(null);
 
     try {
       const [workerBookings, clientBookings, transactionsData] = await Promise.all([
-        fetchWorkerCompletedBookingsForEarnings(profile.id),
-        fetchClientCompletedBookingsForEarnings(profile.id),
-        getTransactions(profile.id),
+        fetchWorkerCompletedBookingsForEarnings(profileId),
+        fetchClientCompletedBookingsForEarnings(profileId),
+        getTransactions(profileId),
       ]);
+
+      if (generation !== loadGenerationRef.current) return;
 
       const bookingMap = new Map<string, BookingRecord>();
       for (const b of [...workerBookings, ...clientBookings]) {
@@ -67,7 +85,7 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
       }
       const allBookings = Array.from(bookingMap.values());
 
-      const freelancerLegacy = transactionsData.filter((tx) => tx.freelancerId === profile.id);
+      const freelancerLegacy = transactionsData.filter((tx) => tx.freelancerId === profileId);
 
       const clientIds = [...new Set(workerBookings.map((b) => b.clientId))];
       const hirerProfilesEntries = await Promise.all(
@@ -82,18 +100,21 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
         }),
       );
 
+      if (generation !== loadGenerationRef.current) return;
+
       const hirerProfiles = Object.fromEntries(hirerProfilesEntries) as Record<
         string,
         { name: string; photoURL?: string }
       >;
+      const { name: freelancerName, photo: freelancerPhoto } = profileMetaRef.current;
 
       const { summary: merged, transactions: ledger } =
         buildFreelancerEarningsFromBookingsAndLegacyTransactions({
           completedBookings: workerBookings,
           hirerProfiles,
-          freelancerId: profile.id,
-          freelancerName: profile.name || 'You',
-          freelancerPhoto: profile.photoURL || undefined,
+          freelancerId: profileId,
+          freelancerName,
+          freelancerPhoto,
           freelancerLegacyTransactions: freelancerLegacy,
         });
 
@@ -102,7 +123,7 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
       const extra = transactionsData.filter(
         (tx) =>
           !ledgerIds.has(tx.id) &&
-          (tx.hirerId === profile.id || tx.freelancerId === profile.id),
+          (tx.hirerId === profileId || tx.freelancerId === profileId),
       );
       const combined = [...ledger, ...extra].sort(
         (a, b) =>
@@ -113,27 +134,30 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
       setSummary(merged);
       setTransactions(combined);
     } catch (err) {
+      if (generation !== loadGenerationRef.current) return;
       console.error('Error fetching earnings data:', err);
-      setError(t('earnings.loadError'));
+      setError(tRef.current('earnings.loadError'));
     } finally {
-      setIsLoading(false);
+      if (generation === loadGenerationRef.current) {
+        setIsLoading(false);
+      }
     }
-  }, [profile?.id, profile?.name, profile?.photoURL, t]);
+  }, [profileId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   useEffect(() => {
-    if (!profile?.id) return;
+    if (!profileId) return;
     const interval = window.setInterval(() => {
       void load();
     }, 30000);
     return () => window.clearInterval(interval);
-  }, [profile?.id, load]);
+  }, [profileId, load]);
 
   const handleReport = async (bookingId: string, amount: number) => {
-    if (!profile?.id) return;
+    if (!profileId) return;
     const booking = completedBookings.find((b) => b.id === bookingId);
     if (!booking) {
       errorToast(t('earnings.reportFailed'), t('earnings.bookingMissing'));
@@ -143,7 +167,7 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
       await createUserReportedEarning({
         booking,
         amount,
-        reporterUserId: profile.id,
+        reporterUserId: profileId,
       });
       successToast(t('earnings.reportOk'), t('earnings.reportOkDesc'));
       await load();
@@ -159,11 +183,11 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
   };
 
   const handleVerify = async (transactionId: string) => {
-    if (!profile?.id) return;
+    if (!profileId) return;
     try {
       await verifyUserReportedEarning({
         transactionId,
-        verifierUserId: profile.id,
+        verifierUserId: profileId,
       });
       successToast(t('earnings.verifyOk'), t('earnings.verifyOkDesc'));
       await load();
@@ -187,7 +211,7 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
     );
   }
 
-  if (error || !summary || !profile?.id) {
+  if (error || !summary || !profileId) {
     return (
       <div
         data-presence="value"
@@ -210,7 +234,7 @@ export const EarningsScreenWrapper: React.FC<EarningsScreenWrapperProps> = ({
     <EarningsScreen
       summary={summary}
       transactions={transactions}
-      currentUserId={profile.id}
+      currentUserId={profileId}
       completedBookings={completedBookings}
       highlightTransactionId={
         highlightBookingId ? bookingSyntheticTransactionId(highlightBookingId) : null

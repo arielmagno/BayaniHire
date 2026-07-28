@@ -1,14 +1,26 @@
 /**
- * PricingPage (Grab-style)
- * Clean pricing tiers with Filipino-friendly pricing
+ * PricingPage — HireHero Pro / Premier value page.
+ * Framed for low-budget PH users: clear savings, one Apoy CTA path, GCash/Maya trust.
  */
 
-import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, X, Zap, Crown, ShieldCheck, ArrowLeft } from 'lucide-react';
-import { LogoBadge } from '../ui/Logo';
-import { GrabBtn } from '../ui/GrabUI';
+import {
+  ArrowLeft,
+  Check,
+  Crown,
+  ShieldCheck,
+  Sparkles,
+  X,
+  Zap,
+} from 'lucide-react';
+import React, { useState } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
+import { EASE_OUT } from '../../lib/motion';
+import { PAYMENT_METHODS, SUBSCRIPTION_TIERS } from '../../lib/payments/constants';
+import { TIER_FEATURE_MATRIX } from '../../lib/tierAccess';
 import { cn } from '../../lib/utils';
+import { Button } from '../ui/Button';
+import { Logo } from '../ui/Logo';
 
 type BillingPeriod = 'monthly' | 'yearly';
 
@@ -17,221 +29,259 @@ interface PricingPageProps {
   onClose: () => void;
 }
 
+const PLAN_META = {
+  free: {
+    name: 'HireHero Free',
+    Icon: ShieldCheck,
+    badge: null as string | null,
+    featured: false,
+  },
+  pro: {
+    name: 'HireHero Pro',
+    Icon: Zap,
+    badge: 'Best for most',
+    featured: true,
+  },
+  premier: {
+    name: 'HireHero Premier',
+    Icon: Crown,
+    badge: 'Max reach',
+    featured: false,
+  },
+} as const;
+
 export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose }) => {
+  const { t } = useTranslation();
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly');
 
-  const plans = [
-    {
-      id: 'free' as const,
-      name: 'BayaniFree',
-      Icon: ShieldCheck,
-      price: 0,
-      yearlyPrice: 0,
-      color: 'var(--color-i2)',
-      badge: null,
-      features: [
-        '10 likes/day',
-        'Basic profile',
-        'Match notifications',
-      ],
-      unavailable: [
-        'See who liked you',
-        'Unlimited likes',
-        'Priority search',
-      ],
-    },
-    {
-      id: 'pro' as const,
-      name: 'BayaniPro',
-      Icon: Zap,
-      price: 129,
-      yearlyPrice: 1316,
-      color: 'var(--color-a50)',
-      badge: 'Most Popular',
-      featured: true,
-      features: [
-        'Unlimited likes',
-        'See who liked you',
-        'Priority search',
-        'Undo swipes',
-        '1 boost/month',
-        'Advanced filters',
-      ],
-      unavailable: ['Read receipts'],
-    },
-    {
-      id: 'premier' as const,
-      name: 'BayaniPremier',
-      Icon: Crown,
-      price: 219,
-      yearlyPrice: 2233,
-      color: 'var(--color-g50)',
-      badge: 'Best Value',
-      features: [
-        'All Pro features',
-        '5 boosts/month',
-        'Read receipts',
-        'Featured profile',
-        '5 super likes/day',
-        'Priority support',
-      ],
-      unavailable: [],
-    },
-  ];
+  const proMonthly = SUBSCRIPTION_TIERS.pro.price;
+  const premierMonthly = SUBSCRIPTION_TIERS.premier.price;
+  const proYearlyPerMo = Math.round(1316 / 12);
+  const premierYearlyPerMo = Math.round(2233 / 12);
+  const proYearlySave = proMonthly * 12 - 1316;
+  const premierYearlySave = premierMonthly * 12 - 2233;
+
+  const priceFor = (id: 'free' | 'pro' | 'premier') => {
+    if (id === 'free') return 0;
+    if (id === 'pro') return billingPeriod === 'yearly' ? proYearlyPerMo : proMonthly;
+    return billingPeriod === 'yearly' ? premierYearlyPerMo : premierMonthly;
+  };
 
   return (
-    <div data-presence="value" className="absolute inset-0 bg-g10 flex flex-col overflow-hidden font-body text-i0">
-      {/* Header */}
-      <div className="relative flex-shrink-0 bg-gradient-to-br from-d90 to-d60 px-4.5 pb-5 pt-[52px] text-center">
-        <button
-          onClick={onClose}
-          className="absolute left-3.5 top-[54px] flex min-h-[44px] items-center gap-1.5 rounded-xl border border-wh/30 bg-wh/15 px-3 font-body text-[12px] font-semibold text-wh focus-visible:ring-2 focus-visible:ring-wh"
+    <div
+      data-presence="value"
+      className="absolute inset-0 flex flex-col overflow-hidden bg-bg font-body text-i0"
+    >
+      <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-d90 via-d70 to-d60 px-5 pb-6 pt-safe">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-16 -top-10 h-48 w-48 rounded-full bg-a50/20 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-20 left-0 h-40 w-40 rounded-full bg-wh/10 blur-2xl"
+        />
+
+        <div className="relative mb-4 flex items-center justify-between gap-3 pt-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-wh/25 bg-wh/10 px-3 font-body text-xs font-bold text-wh focus:outline-none focus:ring-2 focus:ring-wh/60"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+            {t('common.back')}
+          </button>
+          <Logo size={18} showWordmark variant="white" />
+        </div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: EASE_OUT }}
+          className="relative text-center"
         >
-          <ArrowLeft size={14} strokeWidth={2} />
-          Back
-        </button>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-wh/15 px-3 py-1 font-body text-[11px] font-bold uppercase tracking-wide text-wh/90">
+            <Sparkles className="h-3.5 w-3.5 text-a30" aria-hidden />
+            {t('pricing.eyebrow')}
+          </span>
+          <h1 className="mt-3 font-brand text-[28px] font-extrabold leading-tight tracking-tight text-wh">
+            {t('pricing.title')}
+          </h1>
+          <p className="mx-auto mt-2 max-w-sm font-body text-sm leading-relaxed text-wh/75">
+            {t('pricing.subtitle')}
+          </p>
 
-        <div className="mb-2.5">
-          <LogoBadge size={36} />
-        </div>
-        <h1 className="font-brand font-bold text-[28px] text-wh tracking-[-0.04em] mb-1.5">
-          Choose Your Plan
-        </h1>
-        <p className="font-body text-[13.5px] text-wh/70 mb-4.5">
-          Affordable for Filipino workers
-        </p>
-
-        {/* Toggle */}
-        <div className="inline-flex bg-wh/15 rounded-full p-1 gap-1">
-          {['Monthly', 'Yearly'].map((label, i) => {
-            const isActive = (i === 0 && billingPeriod === 'monthly') || (i === 1 && billingPeriod === 'yearly');
-            return (
-              <button
-                key={label}
-                onClick={() => setBillingPeriod(i === 0 ? 'monthly' : 'yearly')}
-                className={cn(
-                  'min-h-[44px] font-body font-bold text-[13px] px-5 py-2 rounded-full transition-all duration-200',
-                  isActive ? 'bg-wh text-d60' : 'text-wh/85'
-                )}
-              >
-                {label}
-                {i === 1 && (
-                  <span className="text-a30 ml-1 text-[10px]">−17%</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+          <div className="mt-5 inline-flex rounded-full border border-wh/20 bg-wh/10 p-1">
+            {(['monthly', 'yearly'] as const).map((period) => {
+              const active = billingPeriod === period;
+              return (
+                <button
+                  key={period}
+                  type="button"
+                  onClick={() => setBillingPeriod(period)}
+                  className={cn(
+                    'min-h-11 rounded-full px-4 font-body text-sm font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-wh/50',
+                    active ? 'bg-wh text-d70 shadow-sm' : 'text-wh/80 hover:text-wh',
+                  )}
+                >
+                  {period === 'monthly' ? t('pricing.monthly') : t('pricing.yearly')}
+                  {period === 'yearly' ? (
+                    <span className="ml-1.5 text-[10px] font-extrabold text-a50">
+                      {t('pricing.savePct')}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </motion.div>
       </div>
 
-      {/* Plans */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-4 pb-8">
-        {plans.map((plan, i) => (
-          <motion.div
-            key={plan.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className={cn(
-              'bg-wh rounded-card p-4.5 mb-3 relative',
-              plan.featured
-                ? 'border-2 border-g50 shadow-premium'
-                : 'border border-line shadow-sm'
-            )}
-          >
-            {plan.badge && (
-              <div
-                className="absolute -top-3 right-4 font-body font-bold text-[11.5px] px-3.5 py-1 rounded-full text-wh"
-                style={{
-                  background: plan.color,
-                  color: plan.id === 'premier' ? 'var(--color-i0)' : 'var(--color-wh)',
-                }}
-              >
-                {plan.badge}
-              </div>
-            )}
+      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 pb-10">
+        <div className="rounded-[20px] border border-a20 bg-a10/60 px-4 py-3">
+          <p className="font-brand text-sm font-extrabold text-a60">{t('pricing.budgetHook')}</p>
+          <p className="mt-0.5 font-body text-xs leading-snug text-i1">{t('pricing.budgetHookDesc')}</p>
+        </div>
 
-            <div className="flex justify-between items-start mb-3.5">
-              <div>
-                <div
-                  className="w-11 h-11 rounded-xl flex items-center justify-center mb-2"
-                  style={{
-                    background: plan.featured ? 'var(--color-a10)' : 'var(--color-bg)',
-                  }}
-                >
-                  <plan.Icon size={22} strokeWidth={2} style={{ color: plan.color }} />
-                </div>
-                <div className="font-brand font-bold text-[19px] text-i0">
-                  {plan.name}
-                </div>
-              </div>
+        {(['free', 'pro', 'premier'] as const).map((id, index) => {
+          const meta = PLAN_META[id];
+          const price = priceFor(id);
+          const Icon = meta.Icon;
+          const yearlySave =
+            id === 'pro' ? proYearlySave : id === 'premier' ? premierYearlySave : 0;
 
-              <div className="text-right">
-                <div
-                  className="font-brand font-bold text-[28px] leading-none"
-                  style={{ color: plan.featured ? 'var(--color-d60)' : 'var(--color-i0)' }}
-                >
-                  {plan.price === 0 ? (
-                    'Free'
-                  ) : (
-                    <>
-                      ₱{billingPeriod === 'yearly' ? Math.round(plan.yearlyPrice / 12) : plan.price}
-                    </>
+          return (
+            <motion.section
+              key={id}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.06 * index, duration: 0.3, ease: EASE_OUT }}
+              className={cn(
+                'relative overflow-hidden rounded-[28px] border bg-wh p-4 shadow-sm',
+                meta.featured ? 'border-a50 shadow-apoy' : 'border-line',
+              )}
+            >
+              {meta.badge ? (
+                <span
+                  className={cn(
+                    'absolute right-4 top-0 -translate-y-1/2 rounded-full px-3 py-1 font-body text-[10px] font-extrabold uppercase tracking-wide text-wh',
+                    meta.featured ? 'bg-a50' : 'bg-g50',
                   )}
+                >
+                  {meta.badge}
+                </span>
+              ) : null}
+
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span
+                    className={cn(
+                      'mb-2 flex h-11 w-11 items-center justify-center rounded-2xl',
+                      meta.featured ? 'bg-a10 text-a60' : id === 'premier' ? 'bg-g10 text-g60' : 'bg-d5 text-d60',
+                    )}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden />
+                  </span>
+                  <h2 className="font-brand text-lg font-extrabold tracking-tight text-i0">
+                    {meta.name}
+                  </h2>
                 </div>
-                {plan.price > 0 && (
-                  <div className="font-body text-[11.5px] text-i2 mt-0.5">
-                    {billingPeriod === 'yearly' ? '/ mo, billed yearly' : '/ month'}
-                  </div>
-                )}
+                <div className="text-right">
+                  <p
+                    className={cn(
+                      'font-brand text-[28px] font-extrabold leading-none',
+                      meta.featured ? 'text-a60' : 'text-d90',
+                    )}
+                  >
+                    {price === 0 ? t('pricing.free') : `₱${price}`}
+                  </p>
+                  {price > 0 ? (
+                    <p className="mt-1 font-body text-[11px] text-i2">
+                      {billingPeriod === 'yearly'
+                        ? t('pricing.perMoYearly')
+                        : t('pricing.perMonth')}
+                    </p>
+                  ) : (
+                    <p className="mt-1 font-body text-[11px] text-i2">{t('pricing.forever')}</p>
+                  )}
+                  {billingPeriod === 'yearly' && yearlySave > 0 ? (
+                    <p className="mt-1 font-body text-[11px] font-bold text-pos">
+                      {t('pricing.saveAmount', { amount: yearlySave })}
+                    </p>
+                  ) : null}
+                </div>
               </div>
-            </div>
 
-            <div className="mb-4">
-              {plan.features.map((feature) => (
-                <div key={feature} className="flex items-center gap-2 mb-1.5">
-                  <div className="w-[18px] h-[18px] rounded-full bg-pos-bg flex items-center justify-center flex-shrink-0">
-                    <Check size={11} strokeWidth={3} className="text-pos-light" />
-                  </div>
-                  <span className="font-body text-[13.5px] text-i1">{feature}</span>
-                </div>
-              ))}
-              {plan.unavailable.map((feature) => (
-                <div key={feature} className="flex items-center gap-2 mb-1.5 opacity-38">
-                  <div className="w-[18px] h-[18px] rounded-full bg-bg flex items-center justify-center flex-shrink-0">
-                    <X size={11} strokeWidth={2.5} className="text-i2" />
-                  </div>
-                  <span className="font-body text-[13.5px] text-i2">{feature}</span>
-                </div>
-              ))}
-            </div>
+              <ul className="mt-4 space-y-2 border-t border-line/60 pt-3">
+                {TIER_FEATURE_MATRIX.filter((row) => {
+                  const val = row[id];
+                  return val !== false;
+                })
+                  .slice(0, id === 'free' ? 4 : 6)
+                  .map((row) => {
+                    const val = row[id];
+                    return (
+                      <li key={row.label} className="flex items-start gap-2">
+                        <span className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-pos-bg text-pos">
+                          <Check className="h-2.5 w-2.5" strokeWidth={3} aria-hidden />
+                        </span>
+                        <span className="font-body text-sm leading-snug text-i1">
+                          {row.label}
+                          {typeof val === 'string' ? (
+                            <span className="font-semibold text-i0"> — {val}</span>
+                          ) : null}
+                        </span>
+                      </li>
+                    );
+                  })}
+                {id === 'free'
+                  ? TIER_FEATURE_MATRIX.filter((row) => row.free === false)
+                      .slice(0, 2)
+                      .map((row) => (
+                        <li key={`no-${row.label}`} className="flex items-start gap-2 opacity-55">
+                          <span className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-bg text-i3">
+                            <X className="h-2.5 w-2.5" strokeWidth={3} aria-hidden />
+                          </span>
+                          <span className="font-body text-sm text-i2">{row.label}</span>
+                        </li>
+                      ))
+                  : null}
+              </ul>
 
-            <GrabBtn
-              label={plan.price === 0 ? 'Current Plan' : `Choose ${plan.name}`}
-              onClick={() => onSelectPlan(plan.id, billingPeriod)}
-              color={plan.featured ? 'var(--color-a50)' : plan.id === 'premier' ? 'var(--color-g50)' : 'var(--color-bg)'}
-              outline={plan.price === 0}
-            />
-          </motion.div>
-        ))}
-
-        {/* Payment methods */}
-        <div className="text-center mt-2">
-          <div className="font-body text-[12px] text-i2 mb-2.5">
-            Accepted payments
-          </div>
-          <div className="flex justify-center gap-2">
-            {['GCash', 'PayMaya', 'Visa/MC'].map((pm) => (
-              <span
-                key={pm}
-                className="font-body font-semibold text-[12px] bg-wh border border-line rounded-xl px-3 py-1.5 text-i1"
+              <Button
+                type="button"
+                variant={meta.featured ? 'primary' : id === 'free' ? 'ghost' : 'secondary'}
+                fullWidth
+                className="mt-4"
+                onClick={() => onSelectPlan(id, billingPeriod)}
               >
-                {pm}
-              </span>
-            ))}
+                {id === 'free'
+                  ? t('pricing.stayFree')
+                  : meta.featured
+                    ? t('pricing.unlockPro')
+                    : t('pricing.choosePremier')}
+              </Button>
+            </motion.section>
+          );
+        })}
+
+        <div className="rounded-[20px] border border-line bg-wh px-4 py-3.5 text-center">
+          <p className="font-body text-[11px] font-bold uppercase tracking-[0.14em] text-i3">
+            {t('pricing.accepted')}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <span className="rounded-full bg-a50 px-3.5 py-1.5 font-brand text-xs font-extrabold text-wh">
+              {PAYMENT_METHODS.gcash.name}
+            </span>
+            <span className="rounded-full border-2 border-d60 bg-wh px-3.5 py-1.5 font-brand text-xs font-extrabold text-d60">
+              {PAYMENT_METHODS.maya.name}
+            </span>
           </div>
+          <p className="mt-2 font-body text-[11px] leading-snug text-i2">{t('pricing.secureNote')}</p>
         </div>
       </div>
     </div>
   );
 };
+
+export default PricingPage;

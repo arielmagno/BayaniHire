@@ -1,13 +1,8 @@
 /**
- * QR Check-in Component (Enhanced V2)
+ * QR Check-in — trust presence (Kapít)
  *
- * Physical presence verification with GPS proximity and PIN backup
- * Features:
- * - QR code generation with 1-hour expiration
- * - GPS proximity check (within 300m)
- * - 6-digit PIN backup for accessibility
- * - Both parties check-in tracking
- * - Visual feedback for validation status
+ * Physical presence verification with GPS proximity and shared booking PIN backup.
+ * Canvas: d5 · accent: d60 · one Apoy CTA (Scan QR).
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
@@ -23,10 +18,12 @@ import {
 } from 'lucide-react';
 import { type FC, useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'react-qr-code';
+import { ensureBookingCheckInPin } from '../../lib/bookingAPI';
 import { cn } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
 import { Avatar } from '../ui/Avatar';
-import { LogoBadge } from '../ui/Logo';
+import { Button } from '../ui/Button';
+import { Logo } from '../ui/Logo';
 import { VerificationBadge } from '../ui/VerificationBadge';
 import { ClientPinVerifyModal } from './ClientPinVerifyModal';
 
@@ -35,6 +32,8 @@ interface QRCheckinProps {
   bookingId: string;
   type: 'start' | 'complete';
   viewerRole?: 'client' | 'worker';
+  /** Logged-in user id (needed to load/create shared booking PIN). */
+  viewerUserId: string;
   expectedLocation?: { lat: number; lng: number };
   onSuccess: (checkInData: CheckInData) => void;
   onBack: () => void;
@@ -56,16 +55,6 @@ interface GPSStatus {
   error: string | null;
 }
 
-/**
- * Generate 6-digit PIN for backup check-in
- */
-function generatePIN(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-}
-
-/**
- * Build QR code payload with expiration
- */
 function buildQRPayload(
   bookingId: string,
   userId: string,
@@ -83,11 +72,8 @@ function buildQRPayload(
   });
 }
 
-/**
- * Calculate distance between two coordinates (Haversine formula)
- */
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371e3; // Earth radius in meters
+  const R = 6371e3;
   const φ1 = (lat1 * Math.PI) / 180;
   const φ2 = (lat2 * Math.PI) / 180;
   const Δφ = ((lat2 - lat1) * Math.PI) / 180;
@@ -98,7 +84,7 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
     Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
-  return R * c; // Distance in meters
+  return R * c;
 }
 
 export const QRCheckin: FC<QRCheckinProps> = ({
@@ -106,14 +92,17 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   bookingId,
   type,
   viewerRole = 'client',
+  viewerUserId,
   expectedLocation,
   onSuccess,
   onBack,
 }) => {
   const [phase, setPhase] = useState<'idle' | 'scanning' | 'validating' | 'done'>('idle');
-  const [pin] = useState(generatePIN());
-  const [expiresAt] = useState(Date.now() + 60 * 60 * 1000); // 1 hour
-  const [timeRemaining, setTimeRemaining] = useState(60 * 60); // seconds
+  const [pin, setPin] = useState('');
+  const [pinLoading, setPinLoading] = useState(true);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [expiresAt, setExpiresAt] = useState(Date.now() + 60 * 60 * 1000);
+  const [timeRemaining, setTimeRemaining] = useState(60 * 60);
   const [showPIN, setShowPIN] = useState(false);
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [gpsStatus, setGPSStatus] = useState<GPSStatus>({
@@ -125,10 +114,31 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   const [proximityDistance, setProximityDistance] = useState<number | null>(null);
   const [proximityVerified, setProximityVerified] = useState(false);
 
-  const qrValue = buildQRPayload(bookingId, profile.id, type, pin, expiresAt);
-  const intervalRef = useRef<NodeJS.Timeout | undefined>(undefined);
+  const qrValue = pin ? buildQRPayload(bookingId, profile.id, type, pin, expiresAt) : '';
+  const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
-  // Request GPS location on mount
+  useEffect(() => {
+    let cancelled = false;
+    setPinLoading(true);
+    setPinError(null);
+    void ensureBookingCheckInPin(bookingId, viewerUserId)
+      .then((sharedPin) => {
+        if (cancelled) return;
+        setPin(sharedPin);
+        setExpiresAt(Date.now() + 60 * 60 * 1000);
+        setPinLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error(err);
+        setPinError('Could not load check-in PIN. Check your connection and try again.');
+        setPinLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bookingId, viewerUserId]);
+
   useEffect(() => {
     if ('geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
@@ -145,7 +155,6 @@ export const QRCheckin: FC<QRCheckinProps> = ({
             error: null,
           });
 
-          // Calculate proximity if expected location provided
           if (expectedLocation) {
             const distance = calculateDistance(
               userPos.lat,
@@ -154,9 +163,9 @@ export const QRCheckin: FC<QRCheckinProps> = ({
               expectedLocation.lng,
             );
             setProximityDistance(Math.round(distance));
-            setProximityVerified(distance <= 300); // Within 300m
+            setProximityVerified(distance <= 300);
           } else {
-            setProximityVerified(true); // No expected location = auto-verified
+            setProximityVerified(true);
           }
         },
         (error) => {
@@ -183,12 +192,11 @@ export const QRCheckin: FC<QRCheckinProps> = ({
     }
   }, [expectedLocation]);
 
-  // Countdown timer for expiration
   useEffect(() => {
     intervalRef.current = setInterval(() => {
       const remaining = Math.floor((expiresAt - Date.now()) / 1000);
       if (remaining <= 0) {
-        clearInterval(intervalRef.current);
+        if (intervalRef.current) clearInterval(intervalRef.current);
         setTimeRemaining(0);
       } else {
         setTimeRemaining(remaining);
@@ -208,25 +216,30 @@ export const QRCheckin: FC<QRCheckinProps> = ({
 
   const handleScan = useCallback(() => {
     if (!gpsStatus.granted || !gpsStatus.position) {
-      alert('GPS location required for check-in. Please enable location services.');
+      alert('Turn on location so we can confirm you’re at the job site.');
       return;
     }
 
     if (!proximityVerified && expectedLocation) {
-      alert(`You must be within 300m of the job location. Current distance: ${proximityDistance}m`);
+      alert(
+        `Move closer to the job site (within 300m). You’re about ${proximityDistance ?? '—'}m away.`,
+      );
+      return;
+    }
+
+    if (!pin) {
+      alert('Check-in code is still loading. Wait a moment and try again.');
       return;
     }
 
     setPhase('scanning');
 
-    // Simulate QR scan + validation
     setTimeout(() => {
       setPhase('validating');
 
       setTimeout(() => {
         setPhase('done');
 
-        // Call success callback with check-in data
         setTimeout(() => {
           onSuccess({
             qrCode: qrValue,
@@ -250,8 +263,20 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   };
 
   const isExpired = timeRemaining <= 0;
-  const isNearExpiry = timeRemaining <= 300; // 5 minutes
+  const isNearExpiry = timeRemaining <= 300;
   const isWorkerPresenter = viewerRole === 'worker';
+
+  const title = isWorkerPresenter
+    ? type === 'start'
+      ? 'Ready to start work'
+      : 'Ready to complete work'
+    : type === 'start'
+      ? 'Confirm start'
+      : 'Confirm complete';
+
+  const subtitle = isWorkerPresenter
+    ? 'Stay near the client. Show QR or PIN when they ask.'
+    : 'Confirm you’re both at the job site';
 
   return (
     <motion.div
@@ -260,325 +285,339 @@ export const QRCheckin: FC<QRCheckinProps> = ({
       exit={{ y: '100%' }}
       transition={{ type: 'spring', stiffness: 350, damping: 35 }}
       data-presence="trust"
-      className="absolute inset-0 flex flex-col items-center overflow-hidden bg-gradient-to-b from-d90 via-d80 to-d60 font-body"
+      data-tour="qr-checkin"
+      className="absolute inset-0 flex flex-col overflow-hidden bg-d5 font-body text-i0"
     >
-      {/* Header */}
-      <div className="w-full flex items-center gap-3 px-4 pt-14 pb-4">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line bg-wh px-4 pb-3.5 pt-safe">
         <button
           type="button"
           onClick={onBack}
-          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-wh/15 border border-wh/25
-                     flex items-center justify-center hover:bg-wh/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d30"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-wh text-i0 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
           aria-label="Back"
         >
-          <ArrowLeft size={18} className="text-wh" strokeWidth={2} />
+          <ArrowLeft size={18} strokeWidth={2} aria-hidden />
         </button>
-        <LogoBadge size={28} variant="white" />
-        <div className="flex-1">
-          <h1 className="font-brand font-bold text-wh text-[18px] leading-tight">
-            {isWorkerPresenter
-              ? type === 'start'
-                ? 'Worker Check-In Ready'
-                : 'Worker Completion Check-In'
-              : type === 'start'
-                ? 'Check In to Start'
-                : 'Check In to Complete'}
-          </h1>
-          <p className="font-body text-wh/70 text-sm mt-0.5">
-            {isWorkerPresenter
-              ? 'Show this QR or PIN to the client to verify your presence'
-              : 'Both parties must be present'}
-          </p>
+        <div className="min-w-0 flex-1">
+          <Logo size={20} showWordmark showTagline={false} variant="color" />
+          <p className="mt-0.5 truncate font-body text-xs font-medium text-i2">{subtitle}</p>
         </div>
-        {profile.verificationTier && (
+        {profile.verificationTier ? (
           <VerificationBadge tier={profile.verificationTier as 1 | 2 | 3 | 4} />
-        )}
-      </div>
+        ) : null}
+      </header>
 
-      {/* Worker Info */}
-      <div className="mx-4 mb-4 w-[calc(100%-32px)] bg-wh/10 border border-wh/15 rounded-card px-4 py-3 flex items-center gap-3">
-        <Avatar
-          src={profile.photoURL}
-          initials={profile.initials}
-          accentColor={profile.accentColor || 'var(--color-d60)'}
-          size={44}
-        />
-        <div className="flex-1">
-          <p className="font-brand font-bold text-wh text-[15px]">{profile.name}</p>
-          <p className="font-body text-d30 text-sm mt-0.5">
-            {profile.skill || (profile.skills && profile.skills[0]) || 'Skilled Worker'}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3">
+        <div className="mb-3 px-1">
+          <h1 className="font-brand text-[22px] font-extrabold tracking-tight text-i0">{title}</h1>
+          <p className="mt-1 font-body text-sm leading-relaxed text-i2">
+            {isWorkerPresenter
+              ? 'Simple steps: stay nearby → show this screen → client scans or types your PIN.'
+              : 'Simple steps: stand near the worker → scan their QR, or type their PIN.'}
           </p>
         </div>
-        {profile.isAvailable && (
-          <div className="bg-pos-light text-wh font-body font-bold text-sm px-3 py-1.5 rounded-full flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-wh" />
-            Available
-          </div>
-        )}
-      </div>
 
-      {/* Expiration Timer */}
-      <div
-        className={cn(
-          'mx-4 mb-4 w-[calc(100%-32px)] rounded-xl px-4 py-2.5 flex items-center justify-between',
-          isExpired
-            ? 'bg-neg/20 border border-neg/40'
-            : isNearExpiry
-              ? 'bg-a50/20 border border-a50/40'
-              : 'bg-wh/10 border border-wh/15',
-        )}
-      >
-        <div className="flex items-center gap-2">
-          <Clock
-            size={16}
-            className={isExpired ? 'text-neg' : isNearExpiry ? 'text-a50' : 'text-wh/80'}
+        <div className="mb-3 flex items-center gap-3 rounded-[20px] border border-line bg-wh px-4 py-3 shadow-sm">
+          <Avatar
+            src={profile.photoURL}
+            initials={profile.initials}
+            accentColor={profile.accentColor || 'var(--color-d60)'}
+            size={44}
           />
-          <span
-            className={cn(
-              'font-body text-base font-semibold',
-              isExpired ? 'text-neg' : isNearExpiry ? 'text-a50' : 'text-wh/80',
-            )}
-          >
-            {isExpired ? 'Expired' : `Expires in ${formatTime(timeRemaining)}`}
-          </span>
-        </div>
-        {isExpired && (
-          <button
-            onClick={() => window.location.reload()}
-            className="text-sm font-body font-bold text-neg underline min-h-[44px] px-3 flex items-center justify-center"
-          >
-            Refresh
-          </button>
-        )}
-      </div>
-
-      {/* GPS Status */}
-      <div className="mx-4 mb-6 w-[calc(100%-32px)] bg-wh/10 border border-wh/15 rounded-xl px-4 py-3 space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Navigation
-              size={14}
-              className={gpsStatus.granted ? 'text-pos-light' : 'text-a50'}
-              strokeWidth={2}
-            />
-            <span className="font-body text-base font-semibold text-wh/90">GPS Location</span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-brand text-[15px] font-bold text-i0">{profile.name}</p>
+            <p className="mt-0.5 font-body text-sm text-d60">
+              {profile.skill || (profile.skills && profile.skills[0]) || 'Skilled Worker'}
+            </p>
           </div>
-          {gpsStatus.loading ? (
-            <span className="font-body text-sm text-wh/70">Loading...</span>
-          ) : gpsStatus.granted ? (
-            <Shield size={14} className="text-pos-light" strokeWidth={2.5} />
-          ) : (
-            <AlertTriangle size={14} className="text-a50" strokeWidth={2} />
-          )}
-        </div>
-
-        {expectedLocation && gpsStatus.position && (
-          <div className="flex items-center justify-between pt-2 border-t border-wh/10">
-            <span className="font-body text-sm text-wh/70">Distance to job site</span>
-            <div className="flex items-center gap-1.5">
-              <span
-                className={cn(
-                  'font-body text-sm font-bold',
-                  proximityVerified ? 'text-pos' : 'text-a50',
-                )}
-              >
-                {proximityDistance !== null ? `${proximityDistance}m` : '—'}
-              </span>
-              {proximityVerified && <CheckCircle2 size={12} className="text-pos-light" strokeWidth={2.5} />}
+          {profile.isAvailable ? (
+            <div className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-pos/30 bg-pos-bg px-3 py-1.5 font-body text-sm font-bold text-pos">
+              <span className="h-1.5 w-1.5 rounded-full bg-pos" aria-hidden />
+              Available
             </div>
-          </div>
-        )}
-
-        {gpsStatus.error && (
-          <p className="text-sm font-body text-a50 pt-2 border-t border-wh/10">
-            {gpsStatus.error}. Please enable location in settings.
-          </p>
-        )}
-      </div>
-
-      {/* QR Code Display */}
-      <div className="relative mb-6">
-        {/* Glow ring */}
-        <AnimatePresence>
-          {phase === 'scanning' && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="absolute -inset-4 rounded-3xl border-2 border-d50 animate-pulse-ring"
-            />
-          )}
-        </AnimatePresence>
+          ) : null}
+        </div>
 
         <div
           className={cn(
-            'bg-wh rounded-modal p-4 shadow-card relative overflow-hidden',
-            isExpired && 'opacity-40',
+            'mb-3 flex items-center justify-between rounded-xl border px-4 py-2.5',
+            isExpired
+              ? 'border-neg/30 bg-neg-bg'
+              : isNearExpiry
+                ? 'border-a30/40 bg-a10'
+                : 'border-line bg-wh',
           )}
         >
-          <QRCode value={qrValue} size={176} fgColor="var(--color-d90)" bgColor="transparent" level="M" />
-
-          {/* Scan line */}
-          {phase === 'scanning' && (
-            <motion.div
-              animate={{ y: [0, 168, 0] }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: 'linear' }}
-              className="absolute left-4 right-4 top-4 h-0.5 bg-gradient-to-r from-transparent via-d50 to-transparent"
+          <div className="flex items-center gap-2">
+            <Clock
+              size={16}
+              className={isExpired ? 'text-neg' : isNearExpiry ? 'text-a50' : 'text-d60'}
+              aria-hidden
             />
-          )}
+            <span
+              className={cn(
+                'font-body text-base font-semibold',
+                isExpired ? 'text-neg' : isNearExpiry ? 'text-a60' : 'text-i1',
+              )}
+            >
+              {isExpired ? 'Expired' : `Code expires in ${formatTime(timeRemaining)}`}
+            </span>
+          </div>
+          {isExpired ? (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="flex min-h-11 items-center justify-center px-3 font-body text-sm font-bold text-neg underline focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+            >
+              Refresh
+            </button>
+          ) : null}
+        </div>
 
-          {/* Validating overlay */}
+        <div className="mb-5 space-y-2 rounded-[20px] border border-line bg-wh px-4 py-3 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Navigation
+                size={14}
+                className={gpsStatus.granted ? 'text-pos' : 'text-a50'}
+                strokeWidth={2}
+                aria-hidden
+              />
+              <span className="font-body text-base font-semibold text-i0">Near the job site?</span>
+            </div>
+            {gpsStatus.loading ? (
+              <span className="font-body text-sm text-i2">Checking…</span>
+            ) : gpsStatus.granted ? (
+              <Shield size={14} className="text-pos" strokeWidth={2.5} aria-hidden />
+            ) : (
+              <AlertTriangle size={14} className="text-a50" strokeWidth={2} aria-hidden />
+            )}
+          </div>
+
+          {expectedLocation && gpsStatus.position ? (
+            <div className="flex items-center justify-between border-t border-line pt-2">
+              <span className="font-body text-sm text-i2">Distance to job</span>
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    'font-brand text-sm font-extrabold',
+                    proximityVerified ? 'text-pos' : 'text-a50',
+                  )}
+                >
+                  {proximityDistance !== null ? `${proximityDistance}m` : '—'}
+                </span>
+                {proximityVerified ? (
+                  <CheckCircle2 size={12} className="text-pos" strokeWidth={2.5} aria-hidden />
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {gpsStatus.error ? (
+            <p className="border-t border-line pt-2 font-body text-sm text-a60">
+              {gpsStatus.error}. Enable location, or use PIN if you are standing together.
+            </p>
+          ) : null}
+        </div>
+
+        <div className="relative mb-5 flex justify-center">
           <AnimatePresence>
-            {phase === 'validating' && (
+            {phase === 'scanning' ? (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="absolute inset-0 rounded-modal bg-d60 flex flex-col items-center justify-center gap-2"
-              >
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                  className="w-12 h-12 border-4 border-wh/30 border-t-wh rounded-full"
-                />
-                <p className="font-body font-semibold text-wh text-sm mt-2">
-                  Verifying location...
-                </p>
-              </motion.div>
-            )}
+                className="absolute -inset-3 animate-pulse rounded-[28px] border-2 border-d60"
+              />
+            ) : null}
           </AnimatePresence>
 
-          {/* Done overlay */}
-          <AnimatePresence>
-            {phase === 'done' && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-                className="absolute inset-0 rounded-modal bg-pos flex flex-col items-center justify-center gap-2"
-              >
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
-                >
-                  <CheckCircle2 size={56} className="text-wh" strokeWidth={1.8} />
-                </motion.div>
-                <p className="font-brand font-bold text-wh text-xl">Check-in Verified!</p>
-                <p className="font-body text-wh/80 text-sm">
-                  {type === 'start' ? 'Starting job...' : 'Completing job...'}
-                </p>
-              </motion.div>
+          <div
+            className={cn(
+              'relative overflow-hidden rounded-[20px] border border-line bg-wh p-4 shadow-sm',
+              (isExpired || !pin) && 'opacity-40',
             )}
-          </AnimatePresence>
-
-          {/* Expired overlay */}
-          {isExpired && (
-            <div className="absolute inset-0 rounded-modal bg-i0 flex items-center justify-center">
-              <p className="font-brand font-bold text-wh text-sm">QR Code Expired</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* PIN Display (collapsed by default) */}
-      <AnimatePresence>
-        {showPIN && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="mx-4 mb-4 w-[calc(100%-32px)] overflow-hidden"
           >
-            <div className="bg-wh/10 border border-wh/15 rounded-xl px-4 py-4">
-              <div className="flex items-center gap-2 mb-3">
-                <KeyRound size={16} color="rgba(255,255,255,.9)" />
-                <span className="font-body text-sm font-semibold text-wh/90">Backup PIN</span>
+            {pin ? (
+              <QRCode
+                value={qrValue}
+                size={176}
+                fgColor="var(--color-d90)"
+                bgColor="transparent"
+                level="M"
+              />
+            ) : (
+              <div className="flex h-[176px] w-[176px] items-center justify-center">
+                <p className="font-body text-sm text-i2">
+                  {pinLoading ? 'Preparing code…' : 'Code unavailable'}
+                </p>
               </div>
-              <div className="flex justify-center gap-2 mb-3">
-                {pin.split('').map((digit, i) => (
-                  <div
-                    key={i}
-                    className="w-11 h-12 bg-wh/20 border border-wh/30 rounded-xl flex items-center justify-center font-brand text-2xl font-bold text-wh min-w-[44px]"
+            )}
+
+            {phase === 'scanning' ? (
+              <motion.div
+                animate={{ y: [0, 168, 0] }}
+                transition={{ duration: 1.8, repeat: Infinity, ease: 'linear' }}
+                className="absolute left-4 right-4 top-4 h-0.5 bg-d60"
+              />
+            ) : null}
+
+            <AnimatePresence>
+              {phase === 'validating' ? (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-[20px] bg-d60"
+                >
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                    className="h-12 w-12 rounded-full border-4 border-wh/30 border-t-wh"
+                  />
+                  <p className="mt-2 font-body text-sm font-semibold text-wh">Verifying location...</p>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {phase === 'done' ? (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-[20px] bg-pos"
+                >
+                  <motion.div
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
                   >
-                    {digit}
-                  </div>
-                ))}
+                    <CheckCircle2 size={56} className="text-wh" strokeWidth={1.8} />
+                  </motion.div>
+                  <p className="font-brand text-xl font-bold text-wh">Check-in Verified!</p>
+                  <p className="font-body text-sm text-wh/90">
+                    {type === 'start' ? 'Starting job...' : 'Completing job...'}
+                  </p>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+
+            {isExpired ? (
+              <div className="absolute inset-0 flex items-center justify-center rounded-[20px] bg-i0/80">
+                <p className="font-brand text-sm font-bold text-wh">QR Code Expired</p>
               </div>
-              <p className="font-body text-sm text-wh/70 text-center">
-                Share this PIN with the other party for manual check-in
+            ) : null}
+          </div>
+        </div>
+
+        {pinError ? (
+          <p
+            className="mb-4 rounded-[20px] border border-neg/25 bg-neg-bg px-4 py-3 font-body text-sm text-neg"
+            role="alert"
+          >
+            {pinError}
+          </p>
+        ) : null}
+
+        <AnimatePresence>
+          {showPIN ? (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="mb-4 overflow-hidden"
+            >
+              <div className="rounded-[20px] border border-d30/40 bg-wh px-4 py-4 shadow-sm">
+                <div className="mb-3 flex items-center gap-2">
+                  <KeyRound size={16} className="text-d60" aria-hidden />
+                  <span className="font-body text-sm font-semibold text-i0">
+                    Show this PIN to the client
+                  </span>
+                </div>
+                <div className="mb-3 flex justify-center gap-2">
+                  {(pin || '------').split('').map((digit, i) => (
+                    <div
+                      key={i}
+                      className="flex h-14 w-11 min-w-[44px] items-center justify-center rounded-xl border border-d30/40 bg-d5 font-brand text-2xl font-extrabold text-d90"
+                    >
+                      {digit === '-' ? '·' : digit}
+                    </div>
+                  ))}
+                </div>
+                <p className="text-center font-body text-sm text-i2">
+                  Client taps “Enter PIN” on their phone and types these digits.
+                </p>
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+
+        <div className="space-y-3">
+          {isWorkerPresenter ? (
+            <div className="rounded-[20px] border border-d30/40 bg-d5 px-4 py-4 text-center">
+              <p className="font-brand text-base font-bold text-i0">Keep this screen open</p>
+              <p className="mt-1 font-body text-sm text-i2">
+                Let the client scan the QR, or tap Show PIN if scanning is hard.
               </p>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          ) : (
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              fullWidth
+              onClick={phase === 'idle' ? handleScan : undefined}
+              disabled={phase !== 'idle' || isExpired || !gpsStatus.granted || !pin}
+              icon={
+                phase === 'idle' ? (
+                  <QrCode size={20} strokeWidth={2} aria-hidden />
+                ) : phase === 'done' ? (
+                  <CheckCircle2 size={20} strokeWidth={2} aria-hidden />
+                ) : undefined
+              }
+              loading={phase === 'scanning' || phase === 'validating'}
+              className={cn(phase === 'done' && 'border-pos bg-pos hover:border-pos hover:bg-pos')}
+            >
+              {phase === 'idle' && 'Scan worker QR'}
+              {phase === 'scanning' && 'Scanning...'}
+              {phase === 'validating' && 'Verifying Location...'}
+              {phase === 'done' && 'Check-in Complete!'}
+            </Button>
+          )}
 
-      {/* Primary CTA */}
-      {isWorkerPresenter ? (
-        <div className="w-[calc(100%-72px)] rounded-modal mb-3 border border-wh/15 bg-wh/10 px-4 py-4 text-center">
-          <p className="font-brand text-base font-bold text-wh">Ready for Client Verification</p>
-          <p className="mt-1 font-body text-sm text-wh/70">
-            Keep this screen open so the client can scan the QR or ask for your 6-digit PIN.
+          {phase === 'idle' && !isExpired ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              fullWidth
+              disabled={pinLoading || !pin}
+              onClick={handlePINCheckIn}
+              icon={<KeyRound size={16} aria-hidden />}
+            >
+              {isWorkerPresenter
+                ? showPIN
+                  ? 'Hide PIN'
+                  : pinLoading
+                    ? 'Loading PIN…'
+                    : 'Show PIN'
+                : 'Enter PIN instead'}
+            </Button>
+          ) : null}
+        </div>
+
+        <p className="mt-4 px-2 text-center font-body text-sm leading-relaxed text-i2">
+          {isWorkerPresenter
+            ? 'Goal: prove you are both nearby before work starts or ends.'
+            : proximityVerified
+              ? 'You’re close enough. Scan or enter PIN to lock in attendance.'
+              : 'Get within 300m of the job site, or use PIN if you are standing together.'}
+        </p>
+
+        <div className="mt-4 flex items-start gap-2 rounded-xl border border-d30/40 bg-wh px-3 py-2.5">
+          <Shield size={14} strokeWidth={2} className="mt-0.5 shrink-0 text-d60" aria-hidden />
+          <p className="font-body text-sm leading-relaxed text-i2">
+            GPS distance and check-in time are saved for safety if there’s a dispute.
           </p>
         </div>
-      ) : (
-        <motion.button
-          whileTap={{ scale: 0.97 }}
-          onClick={phase === 'idle' ? handleScan : undefined}
-          disabled={phase !== 'idle' || isExpired || !gpsStatus.granted}
-          className={cn(
-            'w-[calc(100%-72px)] py-[18px] rounded-[18px] mb-3',
-            'font-brand font-bold text-wh text-base',
-            'transition-all duration-300',
-            phase === 'idle' && !isExpired && gpsStatus.granted
-              ? 'bg-gradient-to-r from-a50 to-a50 shadow-[0_6px_20px_rgba(255,95,31,.40)] active:scale-[.98]'
-              : phase === 'scanning' || phase === 'validating'
-                ? 'bg-wh/10'
-                : phase === 'done'
-                  ? 'bg-pos'
-                  : 'bg-wh/10 opacity-50 cursor-not-allowed',
-          )}
-        >
-          {phase === 'idle' && (
-            <span className="flex items-center justify-center gap-2">
-              <QrCode size={20} strokeWidth={2} />
-              Scan QR Code
-            </span>
-          )}
-          {phase === 'scanning' && 'Scanning...'}
-          {phase === 'validating' && 'Verifying Location...'}
-          {phase === 'done' && (
-            <span className="flex items-center justify-center gap-2">
-              <CheckCircle2 size={20} strokeWidth={2} />
-              Check-in Complete!
-            </span>
-          )}
-        </motion.button>
-      )}
-
-      {/* PIN Backup Button */}
-      {phase === 'idle' && !isExpired && (
-        <button
-          onClick={handlePINCheckIn}
-          className="w-[calc(100%-72px)] py-3 min-h-[44px] rounded-xl bg-wh/10 border border-wh/20 font-body font-semibold text-wh text-base hover:bg-wh/15 transition-colors flex items-center justify-center gap-2"
-        >
-          <KeyRound size={16} />
-          {isWorkerPresenter ? (showPIN ? 'Hide PIN' : 'Show PIN') : 'Use PIN Instead'}
-        </button>
-      )}
-
-      <p className="font-body text-sm text-wh/60 mt-3.5 text-center px-10 leading-relaxed">
-        {isWorkerPresenter
-          ? 'If scanning fails, tap Show PIN and let the client enter the code on their device.'
-          : proximityVerified
-            ? `Both parties scan to officially ${type === 'start' ? 'begin' : 'complete'} the job.`
-            : `You must be within 300m of the job location to check in.`}
-      </p>
-
-      {/* Safety Notice */}
-      <div className="absolute bottom-4 left-4 right-4 bg-d60/20 border border-d60/30 rounded-xl px-3 py-2 flex items-start gap-2">
-        <Shield size={14} strokeWidth={2} className="flex-shrink-0 mt-0.5 text-pos-light" />
-        <p className="font-body text-sm text-wh/80 leading-relaxed">
-          GPS verification and check-in logs are stored for safety and dispute resolution.
-        </p>
       </div>
 
       {!isWorkerPresenter ? (
@@ -586,6 +625,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
           isOpen={isPinModalOpen}
           onClose={() => setIsPinModalOpen(false)}
           correctPin={pin}
+          proximityOk={proximityVerified}
           onSuccess={() => {
             setPhase('done');
             setTimeout(() => {

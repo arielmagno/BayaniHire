@@ -1,11 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Lightbulb, Sparkles, Star, X } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from '../../context/TranslationContext';
 import { FEATURE_FLAGS } from '../../lib/featureFlags';
-import { SHEET_TRANSITION, SPRING_SNAPPY, UI_TRANSITION, fadeUp } from '../../lib/motion';
+import { SHEET_TRANSITION, SPRING_SNAPPY, SPRING_SOFT, UI_TRANSITION, fadeUp } from '../../lib/motion';
 import type { TranslationKey } from '../../locales/translations';
+import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
+import { LogoBadge } from '../ui/Logo';
 import type { HomeShortcutId } from './homeShortcuts';
 
 export interface HomeEmptyFillersProps {
@@ -23,6 +26,8 @@ interface TipDef {
   enabled?: boolean;
 }
 
+const TIPS_DISMISS_KEY = 'hh-home-tips-dismissed';
+
 const HIRER_TIPS: TipDef[] = [
   {
     id: 'match',
@@ -37,6 +42,13 @@ const HIRER_TIPS: TipDef[] = [
     bodyKey: 'home.tips.postBody',
     ctaKey: 'home.tips.postCta',
     action: 'post',
+  },
+  {
+    id: 'recommend',
+    titleKey: 'home.tips.recommendTitle',
+    bodyKey: 'home.tips.recommendBody',
+    ctaKey: 'home.tips.recommendCta',
+    action: 'recommend',
   },
   {
     id: 'verify',
@@ -71,6 +83,13 @@ const WORKER_TIPS: TipDef[] = [
     action: 'post',
   },
   {
+    id: 'recommend',
+    titleKey: 'home.tips.recommendTitle',
+    bodyKey: 'home.tips.recommendBody',
+    ctaKey: 'home.tips.recommendCta',
+    action: 'recommend',
+  },
+  {
     id: 'avail',
     titleKey: 'home.tips.availTitle',
     bodyKey: 'home.tips.availBody',
@@ -92,6 +111,14 @@ const DEMO_SAMPLES = [
   { id: 'demo-3', name: 'Liza S.', skill: 'Electrical', rate: '₱1,200/day', rating: 5.0 },
 ] as const;
 
+function readTipsDismissed(): boolean {
+  try {
+    return localStorage.getItem(TIPS_DISMISS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const HomeEmptyFillers: React.FC<HomeEmptyFillersProps> = ({
   isHirer,
   isGuest,
@@ -101,40 +128,176 @@ export const HomeEmptyFillers: React.FC<HomeEmptyFillersProps> = ({
   const tips = (isHirer ? HIRER_TIPS : WORKER_TIPS).filter((tip) => tip.enabled !== false);
   const [activeTip, setActiveTip] = useState(0);
   const [demoOpen, setDemoOpen] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [confirmDismiss, setConfirmDismiss] = useState(false);
   const tip = tips[activeTip] ?? tips[0];
   const showDemo = FEATURE_FLAGS.SHOW_HOME_DEMO_SAMPLES;
+  const accentIcon = isHirer ? 'text-a50' : 'text-d60';
+  const accentSoft = isHirer ? 'bg-a10 text-a60' : 'bg-d5 text-d60';
+  const accentDot = isHirer ? 'bg-a50' : 'bg-d60';
+  const accentDotIdle = isHirer ? 'bg-a20 hover:bg-a30' : 'bg-d10 hover:bg-d30';
+  const hoverSoft = isHirer ? 'hover:bg-a10 hover:text-i0' : 'hover:bg-d5 hover:text-i0';
 
-  if (!tip) return null;
+  useEffect(() => {
+    setDismissed(readTipsDismissed());
+  }, []);
+
+  useEffect(() => {
+    if (!confirmDismiss) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [confirmDismiss]);
+
+  const persistDismiss = () => {
+    try {
+      localStorage.setItem(TIPS_DISMISS_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+    setDismissed(true);
+    setConfirmDismiss(false);
+  };
+
+  if (dismissed || !tip) return null;
+
+  const dismissSheet =
+    typeof document !== 'undefined'
+      ? createPortal(
+          <AnimatePresence>
+            {confirmDismiss ? (
+              <div className="fixed inset-0 z-[220]">
+                <motion.button
+                  type="button"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onClick={() => setConfirmDismiss(false)}
+                  className="absolute inset-0 bg-i0/70"
+                  aria-label={t('common.close')}
+                />
+
+                <motion.div
+                  initial={{ y: '100%' }}
+                  animate={{ y: 0 }}
+                  exit={{ y: '100%' }}
+                  transition={SPRING_SOFT}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="home-tips-dismiss-title"
+                  className="absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-[28px] border-t border-line bg-wh font-body shadow-toast"
+                >
+                  <div className="flex shrink-0 justify-center pb-1.5 pt-2.5">
+                    <div className="h-1.5 w-12 rounded-full bg-line" aria-hidden />
+                  </div>
+
+                  <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <LogoBadge size={32} />
+                      <div className="min-w-0">
+                        <h2
+                          id="home-tips-dismiss-title"
+                          className="font-brand text-lg font-extrabold tracking-tight text-i0"
+                        >
+                          {t('home.tips.dismissTitle')}
+                        </h2>
+                        <p className="font-body text-[11px] text-i2">{t('home.tips.heading')}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDismiss(false)}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-i1 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                      aria-label={t('common.close')}
+                    >
+                      <X className="h-5 w-5" aria-hidden />
+                    </button>
+                  </div>
+
+                  <div className="px-4 pb-3">
+                    <p className="font-body text-sm leading-snug text-i2">
+                      {t('home.tips.dismissBody')}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 gap-2 border-t border-line bg-wh px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="md"
+                      fullWidth
+                      onClick={() => setConfirmDismiss(false)}
+                    >
+                      {t('home.tips.dismissKeep')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      fullWidth
+                      onClick={persistDismiss}
+                    >
+                      {t('home.tips.dismissConfirm')}
+                    </Button>
+                  </div>
+                </motion.div>
+              </div>
+            ) : null}
+          </AnimatePresence>,
+          document.body,
+        )
+      : null;
 
   return (
-    <motion.section variants={fadeUp} className="space-y-4">
+    <motion.section variants={fadeUp} className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 font-brand text-base font-bold text-i0">
-          <Lightbulb className="h-4 w-4 text-d60" aria-hidden />
-          {t('home.tips.heading')}
+        <h2 className="flex min-w-0 items-center gap-1.5 font-brand text-base font-bold text-i0">
+          <Lightbulb className={cn('h-4 w-4 shrink-0', accentIcon)} aria-hidden />
+          <span className="truncate">{t('home.tips.heading')}</span>
         </h2>
-        {isGuest && (
-          <span className="rounded-full bg-d5 px-2.5 py-1 font-body text-[11px] font-bold text-d60">
-            {t('home.tips.guestBadge')}
-          </span>
-        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isGuest ? (
+            <span
+              className={cn(
+                'rounded-full px-2 py-0.5 font-body text-[11px] font-bold',
+                accentSoft,
+              )}
+            >
+              {t('home.tips.guestBadge')}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setConfirmDismiss(true)}
+            aria-label={t('home.tips.dismiss')}
+            className={cn(
+              'flex h-11 w-11 items-center justify-center rounded-full text-i2 transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+              hoverSoft,
+            )}
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
       </div>
 
       <AnimatePresence mode="wait">
         <motion.div
           key={tip.id}
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
+          exit={{ opacity: 0, y: -6 }}
           transition={UI_TRANSITION}
-          className="rounded-[28px] border border-line bg-wh p-4 shadow-sm"
+          className="rounded-[28px] border border-line bg-wh px-4 py-3.5 shadow-sm"
         >
-          <p className="font-brand text-[17px] font-bold leading-snug text-i0">{t(tip.titleKey)}</p>
-          <p className="mt-2 font-body text-sm leading-relaxed text-i2">{t(tip.bodyKey)}</p>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <p className="font-brand text-[15px] font-bold leading-snug text-i0">{t(tip.titleKey)}</p>
+          <p className="mt-1.5 font-body text-sm leading-snug text-i2">{t(tip.bodyKey)}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="secondary"
+              variant={isHirer ? 'primary' : 'secondary'}
               size="sm"
               onClick={() => onAction(tip.action)}
               icon={<ArrowRight className="h-4 w-4" />}
@@ -159,20 +322,21 @@ export const HomeEmptyFillers: React.FC<HomeEmptyFillersProps> = ({
                 aria-selected={index === activeTip}
                 aria-label={t(item.titleKey)}
                 onClick={() => setActiveTip(index)}
-                className={`h-2 min-h-0 rounded-full transition-all duration-200 ${
-                  index === activeTip ? 'w-6 bg-d60' : 'w-2 bg-d10 hover:bg-d30'
-                }`}
+                className={cn(
+                  'h-1.5 min-h-0 rounded-full transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-d60',
+                  index === activeTip ? cn('w-5', accentDot) : cn('w-1.5', accentDotIdle),
+                )}
               />
             ))}
           </div>
         </motion.div>
       </AnimatePresence>
 
-      {showDemo && (
+      {showDemo ? (
         <div>
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 font-brand text-sm font-bold text-i0">
-              <Sparkles className="h-3.5 w-3.5 text-d60" aria-hidden />
+              <Sparkles className={cn('h-3.5 w-3.5', accentIcon)} aria-hidden />
               {t('home.demo.heading')}
             </h3>
             <span className="rounded-full border border-line bg-bg px-2 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-i2">
@@ -189,9 +353,17 @@ export const HomeEmptyFillers: React.FC<HomeEmptyFillersProps> = ({
                 transition={{ ...SPRING_SNAPPY, delay: 0.05 * index }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setDemoOpen(sample.id)}
-                className="min-h-11 w-[140px] shrink-0 snap-start overflow-hidden rounded-[28px] border border-dashed border-d30 bg-d5 text-left"
+                className={cn(
+                  'min-h-11 w-[140px] shrink-0 snap-start overflow-hidden rounded-[28px] border border-dashed text-left',
+                  isHirer ? 'border-a30 bg-a10' : 'border-d30 bg-d5',
+                )}
               >
-                <div className="flex aspect-square w-full items-center justify-center bg-d70 font-brand text-2xl font-extrabold text-wh">
+                <div
+                  className={cn(
+                    'flex aspect-square w-full items-center justify-center font-brand text-2xl font-extrabold text-wh',
+                    isHirer ? 'bg-a50' : 'bg-d70',
+                  )}
+                >
                   {sample.name.charAt(0)}
                 </div>
                 <div className="p-2.5">
@@ -209,10 +381,12 @@ export const HomeEmptyFillers: React.FC<HomeEmptyFillersProps> = ({
             ))}
           </div>
         </div>
-      )}
+      ) : null}
+
+      {dismissSheet}
 
       <AnimatePresence>
-        {demoOpen && (
+        {demoOpen ? (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -228,57 +402,45 @@ export const HomeEmptyFillers: React.FC<HomeEmptyFillersProps> = ({
               exit={{ opacity: 0, y: 16 }}
               transition={SHEET_TRANSITION}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-[20px] border border-line bg-wh p-5 shadow-toast font-body"
+              className="w-full max-w-md rounded-[20px] border border-line bg-wh p-4 font-body shadow-toast"
               role="dialog"
               aria-modal="true"
               aria-labelledby="home-demo-title"
             >
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
-                  <p
-                    id="home-demo-title"
-                    className="font-brand text-lg font-bold text-i0"
-                  >
+                  <p id="home-demo-title" className="font-brand text-lg font-bold text-i0">
                     {t('home.demo.modalTitle')}
                   </p>
-                  <p className="mt-1 font-body text-sm text-i2">{t('home.demo.modalBody')}</p>
+                  <p className="mt-1 font-body text-sm leading-snug text-i2">
+                    {t('home.demo.modalBody')}
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDemoOpen(null)}
                   aria-label={t('common.close')}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line text-i1 hover:bg-bg"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-i2 transition-colors hover:bg-d5 hover:text-i0 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-5 w-5" aria-hidden />
                 </button>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  fullWidth
-                  onClick={() => {
-                    setDemoOpen(null);
-                    onAction('browse');
-                  }}
-                >
-                  {t('home.demo.explore')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  fullWidth
-                  onClick={() => {
-                    setDemoOpen(null);
-                    onAction('post');
-                  }}
-                >
-                  {isHirer ? t('home.lookingFor') : t('home.offerService')}
-                </Button>
-              </div>
+              <Button
+                type="button"
+                variant={isHirer ? 'primary' : 'secondary'}
+                size="md"
+                fullWidth
+                onClick={() => {
+                  setDemoOpen(null);
+                  onAction('swipe');
+                }}
+                icon={<ArrowRight className="h-4 w-4" />}
+              >
+                {t('home.demo.cta')}
+              </Button>
             </motion.div>
           </motion.div>
-        )}
+        ) : null}
       </AnimatePresence>
     </motion.section>
   );

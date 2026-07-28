@@ -2,13 +2,20 @@ import { Capacitor } from '@capacitor/core';
 
 export interface AppRouteState {
   screen: string;
+  /** Discover sub-mode: list (workers), map, or jobs/offers feed */
+  discoverMode?: 'grid' | 'map' | 'feed';
   jobId?: string;
+  /** Focus this applicant on job detail (freelancer user id) */
+  applicantId?: string;
+  /** /jobs list filter (e.g. needs-review from home triage) */
+  jobsFilter?: 'all' | 'needs-review' | 'no-applicants';
   profileId?: string;
   conversationId?: string;
   otherUserId?: string;
   workerId?: string;
   bookingId?: string;
   applicationId?: string;
+  claimToken?: string;
 }
 
 function safeSegment(value?: string): string | undefined {
@@ -21,6 +28,8 @@ export function buildAppPath(route: AppRouteState): string {
     case 'home-dashboard':
       return '/';
     case 'grid-map':
+      if (route.discoverMode === 'map') return '/discover/map';
+      if (route.discoverMode === 'feed') return '/discover/jobs';
       return '/discover';
     case 'card-stack':
       return '/swipe';
@@ -38,12 +47,21 @@ export function buildAppPath(route: AppRouteState): string {
       return '/profile';
     case 'worker-detail':
       return route.profileId ? `/profiles/${safeSegment(route.profileId)}` : '/discover';
-    case 'all-jobs':
+    case 'all-jobs': {
+      if (route.jobsFilter && route.jobsFilter !== 'all') {
+        return `/jobs?filter=${encodeURIComponent(route.jobsFilter)}`;
+      }
       return '/jobs';
+    }
     case 'post-job':
       return '/jobs/new';
-    case 'job-detail':
-      return route.jobId ? `/jobs/${safeSegment(route.jobId)}` : '/jobs';
+    case 'job-detail': {
+      if (!route.jobId) return '/jobs';
+      const base = `/jobs/${safeSegment(route.jobId)}`;
+      return route.applicantId
+        ? `${base}?applicant=${safeSegment(route.applicantId)}`
+        : base;
+    }
     case 'edit-job':
       return route.jobId ? `/jobs/${safeSegment(route.jobId)}/edit` : '/jobs';
     case 'booking':
@@ -68,6 +86,18 @@ export function buildAppPath(route: AppRouteState): string {
       return '/invitations/sent';
     case 'pricing':
       return '/pricing';
+    case 'earnings':
+      return '/earnings';
+    case 'past-jobs':
+      return '/past-jobs';
+    case 'recommend-someone':
+      return '/recommend/new';
+    case 'community-referrals':
+      return '/recommend';
+    case 'claim-community-referral':
+      return route.claimToken
+        ? `/recommend/claim/${safeSegment(route.claimToken)}`
+        : '/recommend';
     default:
       return '/';
   }
@@ -80,7 +110,13 @@ export function parseAppPath(pathname: string): AppRouteState {
   if (parts.length === 0) return { screen: 'home-dashboard' };
   // Capacitor / WebView sometimes boots at /index.html instead of /
   if (parts[0] === 'index.html' || parts[0] === 'home') return { screen: 'home-dashboard' };
-  if (parts[0] === 'discover') return { screen: 'grid-map' };
+  if (parts[0] === 'discover') {
+    if (parts[1] === 'map') return { screen: 'grid-map', discoverMode: 'map' };
+    if (parts[1] === 'jobs' || parts[1] === 'feed') {
+      return { screen: 'grid-map', discoverMode: 'feed' };
+    }
+    return { screen: 'grid-map', discoverMode: 'grid' };
+  }
   if (parts[0] === 'swipe') return { screen: 'card-stack' };
   if (parts[0] === 'messages') {
     if (parts[1]) {
@@ -121,13 +157,42 @@ export function parseAppPath(pathname: string): AppRouteState {
     return { screen: 'sent-invitations' };
   }
   if (parts[0] === 'pricing') return { screen: 'pricing' };
+  if (parts[0] === 'earnings') return { screen: 'earnings' };
+  if (parts[0] === 'past-jobs') return { screen: 'past-jobs' };
+  if (parts[0] === 'recommend') {
+    if (parts[1] === 'new') return { screen: 'recommend-someone' };
+    if (parts[1] === 'claim' && parts[2]) {
+      return { screen: 'claim-community-referral', claimToken: parts[2] };
+    }
+    return { screen: 'community-referrals' };
+  }
 
   // Unknown paths → new Home lobby (not the old map Discover screen)
   return { screen: 'home-dashboard' };
 }
 
+/** Merge path + query (applicant focus, jobs filter). */
+export function parseAppLocation(pathname: string, search = ''): AppRouteState {
+  const route = parseAppPath(pathname);
+  const raw = search.startsWith('?') ? search.slice(1) : search;
+  if (!raw) return route;
+  const params = new URLSearchParams(raw);
+
+  if (route.screen === 'job-detail') {
+    const applicant = params.get('applicant');
+    if (applicant) route.applicantId = applicant;
+  }
+  if (route.screen === 'all-jobs') {
+    const filter = params.get('filter');
+    if (filter === 'needs-review' || filter === 'no-applicants' || filter === 'all') {
+      route.jobsFilter = filter;
+    }
+  }
+  return route;
+}
+
 const NATIVE_DEEP_LINK =
-  /^\/(messages|jobs|profiles|book|work|settings|invitations|pricing|swipe)(\/|$)/;
+  /^\/(messages|jobs|profiles|book|work|settings|invitations|pricing|earnings|past-jobs|swipe|recommend|discover)(\/|$)/;
 
 function isNativeShell(): boolean {
   if (import.meta.env.VITE_CAPACITOR === 'true') return true;
@@ -139,15 +204,15 @@ function isNativeShell(): boolean {
  * (old map Home) from persisted session state — always open the new dashboard
  * unless the user landed on a real deep link.
  */
-export function resolveBootRoute(pathname: string): AppRouteState {
+export function resolveBootRoute(pathname: string, search = ''): AppRouteState {
   if (isNativeShell()) {
     const path = pathname.replace(/\/+$/, '') || '/';
     if (NATIVE_DEEP_LINK.test(path)) {
-      return parseAppPath(pathname);
+      return parseAppLocation(pathname, search);
     }
     return { screen: 'home-dashboard' };
   }
-  return parseAppPath(pathname);
+  return parseAppLocation(pathname, search);
 }
 
 export function isNativeDeepLinkPath(pathname: string): boolean {

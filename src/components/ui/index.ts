@@ -3,6 +3,7 @@ export { Badge, Card, type BadgeProps, type CardProps } from './Card';
 export { Input, type InputProps } from './Input';
 export {
   ToastProvider,
+  useApoyToast,
   useErrorToast,
   useInfoToast,
   useSuccessToast,
@@ -25,3 +26,5 @@ export { ScreenSkeleton, type ScreenSkeletonVariant } from './ScreenSkeleton';
 export { EmptyPanel, type EmptyPanelProps, type EmptyPanelTone } from './EmptyPanel';
 export { ErrorPanel, type ErrorPanelProps } from './ErrorPanel';
 export { BiometricLockGate } from './BiometricLockGate';
+export { NativePermissionGate } from './NativePermissionGate';
+export { ImageLightbox } from './ImageLightbox';

@@ -1,130 +1,222 @@
-import { ChevronRight, CheckCircle2, Clock, FileText, XCircle } from 'lucide-react';
-import React from 'react';
+/**
+ * JobApplicationCard — in-chat apply event (Kapít).
+ * Hirer: Accept & hire / Decline. Applicant: waiting / outcome only — never hire actions.
+ */
+
+import { ChevronRight, CheckCircle2, Clock, FileText, Loader2, XCircle } from 'lucide-react';
+import React, { useState } from 'react';
 import { cn, formatJobBudget } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
+import { Button } from './Button';
+import { ChatStatusPill, ChatSystemCard } from './ChatSystemCard';
+
+export type ApplicationViewerRole = 'hirer' | 'applicant';
 
 interface JobApplicationCardProps {
-  /** Job post ID that was applied to */
   jobPostId: string;
-  /** Application status */
+  applicationId?: string;
   status?: string;
-  /** Optional negotiation message from worker */
   negotiationMessage?: string;
-  /** Job post details (to show title and rate) */
   jobPost?: JobPosting;
-  /** View job post details */
-  onViewJobPost?: (jobPostId: string) => void;
-  /** Whether current user is the worker (sender) */
-  isSender?: boolean;
+  onViewJobPost?: (
+    jobPostId: string,
+    options?: { applicantId?: string; applicationId?: string },
+  ) => void;
+  onAccept?: (applicationId: string) => Promise<void> | void;
+  onDecline?: (applicationId: string) => Promise<void> | void;
+  applicantId?: string;
+  /**
+   * Who is looking at this card. Never infer from system message sender —
+   * system msgs are always `sender: 'system'`.
+   */
+  viewerRole: ApplicationViewerRole;
   className?: string;
 }
 
-/**
- * JobApplicationCard
- *
- * Displays a system message card when a worker applies to a job post.
- * Shows the job post title, optional negotiation message, status badge, and view button.
- */
+function normalizeStatus(status: string): 'pending' | 'approved' | 'rejected' {
+  if (status === 'accepted' || status === 'approved') return 'approved';
+  if (status === 'rejected') return 'rejected';
+  return 'pending';
+}
+
 export const JobApplicationCard: React.FC<JobApplicationCardProps> = ({
   jobPostId,
+  applicationId,
   status = 'pending',
   negotiationMessage,
   jobPost,
   onViewJobPost,
-  isSender,
+  onAccept,
+  onDecline,
+  applicantId,
+  viewerRole,
   className,
 }) => {
-  const getStatusBadge = () => {
-    switch (status) {
-      case 'approved':
-        return (
-          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-pos/10 rounded-full text-pos font-body text-xs font-bold">
-            <CheckCircle2 size={12} />
-            Approved
-          </div>
-        );
-      case 'rejected':
-        return (
-          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-neg/10 rounded-full text-neg font-body text-xs font-bold">
-            <XCircle size={12} />
-            Rejected
-          </div>
-        );
-      case 'pending':
-      default:
-        return (
-          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-a50/10 rounded-full text-a50 font-body text-xs font-bold">
-            <Clock size={12} />
-            <div className="w-1.5 h-1.5 bg-a50 rounded-full animate-pulse" />
-            Pending Review
-          </div>
-        );
+  const [acting, setActing] = useState<'accept' | 'decline' | null>(null);
+  const normalized = normalizeStatus(status);
+  const isHirer = viewerRole === 'hirer';
+  const isApplicant = viewerRole === 'applicant';
+
+  const canDecide =
+    isHirer &&
+    normalized === 'pending' &&
+    Boolean(applicationId) &&
+    Boolean(onAccept) &&
+    Boolean(onDecline);
+
+  const openJobDetail = () => onViewJobPost?.(jobPostId, { applicantId, applicationId });
+
+  const runAccept = async () => {
+    if (!applicationId || !onAccept || acting || !isHirer) return;
+    setActing('accept');
+    try {
+      await onAccept(applicationId);
+    } finally {
+      setActing(null);
     }
   };
 
-  return (
-    <div
-      className={cn(
-        'w-full max-w-md mx-auto p-4 bg-wh border border-line rounded-[28px] shadow-sm font-body',
-        className,
-      )}
-    >
-      {/* Header */}
-      <div className="flex items-start gap-3 mb-3">
-        <div className="w-10 h-10 rounded-full bg-a50 flex items-center justify-center flex-shrink-0">
-          <FileText className="w-5 h-5 text-wh" />
-        </div>
-        <div className="flex-1">
-          <p className="font-brand text-sm font-bold text-i0 mb-1">
-            {isSender ? 'You applied to job post' : 'Worker applied to your job post'}
-          </p>
-          {getStatusBadge()}
-        </div>
-      </div>
+  const runDecline = async () => {
+    if (!applicationId || !onDecline || acting || !isHirer) return;
+    setActing('decline');
+    try {
+      await onDecline(applicationId);
+    } finally {
+      setActing(null);
+    }
+  };
 
-      {/* Job Post */}
+  const statusPill =
+    normalized === 'approved' ? (
+      <ChatStatusPill tone="success" icon={<CheckCircle2 size={12} aria-hidden />}>
+        Approved
+      </ChatStatusPill>
+    ) : normalized === 'rejected' ? (
+      <ChatStatusPill tone="danger" icon={<XCircle size={12} aria-hidden />}>
+        Not selected
+      </ChatStatusPill>
+    ) : (
+      <ChatStatusPill tone="pending" pulse icon={<Clock size={12} aria-hidden />}>
+        Pending review
+      </ChatStatusPill>
+    );
+
+  const title = isApplicant
+    ? 'You applied to this job'
+    : 'New application on your job';
+
+  const footer = (() => {
+    if (isApplicant) {
+      return (
+        <p className="text-center font-body text-xs leading-relaxed text-i2">
+          {normalized === 'approved' ? (
+            <span className="inline-flex items-center gap-1.5 font-semibold text-pos">
+              <CheckCircle2 size={14} aria-hidden />
+              You were hired — check chat for next steps
+            </span>
+          ) : null}
+          {normalized === 'rejected'
+            ? 'This application was not selected. You can still apply to other posts.'
+            : null}
+          {normalized === 'pending'
+            ? 'Waiting for the client to review your application.'
+            : null}
+        </p>
+      );
+    }
+
+    if (canDecide) {
+      return (
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              fullWidth
+              disabled={acting !== null}
+              onClick={() => void runDecline()}
+            >
+              {acting === 'decline' ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                'Decline'
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              fullWidth
+              disabled={acting !== null}
+              onClick={() => void runAccept()}
+            >
+              {acting === 'accept' ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                'Accept & hire'
+              )}
+            </Button>
+          </div>
+          <button
+            type="button"
+            onClick={openJobDetail}
+            className="flex min-h-10 w-full items-center justify-center gap-1 font-body text-xs font-bold text-d60 hover:underline focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+          >
+            Review all applicants
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        </div>
+      );
+    }
+
+    // Hirer, already decided or missing handlers
+    return (
+      <Button type="button" variant="secondary" size="md" fullWidth onClick={openJobDetail}>
+        {normalized === 'pending' ? 'Review on job detail' : 'Open job detail'}
+        <ChevronRight className="ml-1 h-4 w-4" aria-hidden />
+      </Button>
+    );
+  })();
+
+  return (
+    <ChatSystemCard
+      className={className}
+      tone="apoy"
+      icon={<FileText className="h-5 w-5" aria-hidden />}
+      title={title}
+      subtitle={statusPill}
+      footer={footer}
+    >
       <button
         type="button"
-        onClick={() => onViewJobPost?.(jobPostId)}
-        className="w-full min-h-11 p-3 bg-wh border border-line rounded-xl flex items-center justify-between hover:border-d60 transition-colors duration-150 group mb-3 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
+        onClick={openJobDetail}
+        className="group mb-3 flex min-h-11 w-full items-center justify-between rounded-2xl border border-line bg-bg px-3 py-2.5 text-left transition-colors hover:border-d60/50 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
       >
-        <div className="flex-1 text-left">
-          <p className="font-brand text-sm font-bold text-i0 mb-0.5">
-            {jobPost?.title || 'Job Post'}
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-brand text-sm font-bold tracking-tight text-i0">
+            {jobPost?.title || 'Job post'}
           </p>
-          {jobPost?.budget && (
-            <p className="font-body text-xs text-a50 font-bold">
+          {jobPost?.budget ? (
+            <p className="mt-0.5 font-brand text-xs font-extrabold text-g60">
               {formatJobBudget(jobPost.budget)}
             </p>
-          )}
+          ) : null}
         </div>
-        <ChevronRight className="w-4 h-4 text-i2 group-hover:text-a50 transition-colors" />
+        <ChevronRight
+          className="h-4 w-4 shrink-0 text-i3 transition-colors group-hover:text-d60"
+          aria-hidden
+        />
       </button>
 
-      {/* Negotiation Message */}
-      {negotiationMessage && (
-        <div className="p-3 bg-bg border border-line rounded-xl">
-          <p className="font-body text-xs text-i3 mb-1 font-bold">
-            {isSender ? 'Your message:' : 'Worker message:'}
+      {negotiationMessage ? (
+        <div className="rounded-2xl border border-line bg-d5/60 px-3 py-2.5">
+          <p className="mb-1 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+            {isApplicant ? 'Your note' : 'Applicant note'}
           </p>
-          <p className="font-body text-sm text-i1 leading-relaxed">{negotiationMessage}</p>
+          <p className="font-body text-sm leading-relaxed text-i1">{negotiationMessage}</p>
         </div>
-      )}
-
-      {/* Footer */}
-      <div className="mt-3 pt-3 border-t border-a50/10">
-        <p className="font-body text-xs text-i2 text-center">
-          {isSender && status === 'approved' && (
-            <span className="inline-flex items-center gap-1.5 text-pos">
-              <CheckCircle2 size={14} />
-              Congratulations! Your application was approved
-            </span>
-          )}
-          {isSender && status === 'rejected' && 'This application was not selected'}
-          {isSender && status !== 'approved' && status !== 'rejected' && 'Waiting for client response'}
-          {!isSender && 'View full details on job posting page'}
-        </p>
-      </div>
-    </div>
+      ) : null}
+    </ChatSystemCard>
   );
 };

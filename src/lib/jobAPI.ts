@@ -23,7 +23,7 @@ import { db } from './firebase';
 import { getOrCreateConversation, sendMessage } from './messagingAPI';
 import { getUserProfile } from './userAPI';
 import { createNotification } from './notificationAPI';
-import { createWorkThread } from './workThreadAPI';
+import { WORK_ORDER_VERSION } from '../types/workOrder';
 
 /**
  * Create a new job posting
@@ -499,6 +499,12 @@ async function sendJobApplicationSystemLine(
   body: string,
   jobId: string,
   bookingId?: string,
+  extraMeta?: {
+    hireEvent?: 'hired' | 'not_selected';
+    jobTitle?: string;
+    workerId?: string;
+    hirerId?: string;
+  },
 ): Promise<void> {
   const [hirer, peer] = await Promise.all([getUserProfile(hirerId), getUserProfile(peerId)]);
   if (!hirer || !peer) return;
@@ -521,7 +527,12 @@ async function sendJobApplicationSystemLine(
     peerDetails,
   );
 
-  await sendMessage(conversationId, hirerId, peerId, body, 'system', { jobId, bookingId });
+  await sendMessage(conversationId, hirerId, peerId, body, 'system', {
+    jobId,
+    bookingId,
+    ...extraMeta,
+    actorName: hirer.name,
+  });
 }
 
 /**
@@ -646,6 +657,12 @@ export async function hireApplicantForJob(
     status: 'confirmed',
     jobId,
     applicationId,
+    workOrderVersion: WORK_ORDER_VERSION,
+    source: 'jobPost',
+    sourceJobId: jobId,
+    addressVisibility: 'shared',
+    progress: { stage: 'confirmed' },
+    paymentConfirmation: { status: 'none' },
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -656,9 +673,8 @@ export async function hireApplicantForJob(
     const hirer = await getUserProfile(hirerId);
     const worker = await getUserProfile(hiredFreelancerId);
 
-    let conversationId: string | undefined;
     if (hirer && worker) {
-      conversationId = await getOrCreateConversation(
+      await getOrCreateConversation(
         hirerId,
         hiredFreelancerId,
         {
@@ -672,23 +688,23 @@ export async function hireApplicantForJob(
           skills: worker.skills ?? [],
         },
       );
+
+      await updateDoc(doc(db, 'bookings', bookingId), {
+        clientSnapshot: {
+          id: hirerId,
+          name: hirer.name || 'Client',
+          photoURL: hirer.photoURL || '',
+        },
+        providerSnapshot: {
+          id: hiredFreelancerId,
+          name: worker.name || 'Worker',
+          photoURL: worker.photoURL || '',
+        },
+        updatedAt: serverTimestamp(),
+      });
     }
-
-    const workThreadId = await createWorkThread(
-      bookingId,
-      hirerId,
-      hiredFreelancerId,
-      title,
-      jobLocation.address || jobLocation.city || 'See job details',
-      conversationId,
-    );
-
-    await updateDoc(doc(db, 'bookings', bookingId), {
-      workThreadId,
-      updatedAt: serverTimestamp(),
-    });
   } catch (error) {
-    console.error('Failed to create work thread for hired applicant booking:', error);
+    console.error('Failed to attach work-order snapshots for hired applicant booking:', error);
   }
 
   // Real-time Notification Trigger for the hired worker
@@ -713,9 +729,15 @@ export async function hireApplicantForJob(
   await sendJobApplicationSystemLine(
     hirerId,
     hiredFreelancerId,
-    `HireHero: Congratulations! You were hired for "${title}". The client can message you now and will start the work using QR verification when it is time to begin.`,
+    `HireHero: Hired for "${title}".`,
     jobId,
     bookingId,
+    {
+      hireEvent: 'hired',
+      jobTitle: title,
+      workerId: hiredFreelancerId,
+      hirerId,
+    },
   );
 
   for (const app of rejectApplicants) {

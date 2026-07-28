@@ -1,5 +1,8 @@
 export { HomeEmptyFillers } from './HomeEmptyFillers';
+export { HomeNearbyMatchCard } from './HomeNearbyMatchCard';
+export { HomeNearbyPreviewSheet } from './HomeNearbyPreviewSheet';
 export { HomeQuickLinks } from './HomeQuickLinks';
+export { HomeRecommendedJobs } from './HomeRecommendedJobs';
 export { HomeShortcutsSidebar } from './HomeShortcutsSidebar';
 export { ProfileCompletionCard } from './ProfileCompletionCard';
 export {

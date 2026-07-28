@@ -1,6 +1,6 @@
 /**
  * SplashScreen — HireHero Brand 2026
- * Real worker photo · subtle teal wash · side-hustle community pitch
+ * Skilled worker hero · safe-area · side-hustle community pitch
  */
 
 import { motion } from 'framer-motion';
@@ -37,15 +37,15 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onContinue }) => {
       className="absolute inset-0 flex flex-col overflow-hidden bg-d90 font-body"
     >
       <img
-        src="/onboarding1.jpg"
+        src="/onboarding/worker-carpenter.jpg"
         alt=""
-        className="absolute inset-0 w-full h-full object-cover object-[center_18%]"
+        className="absolute inset-0 w-full h-full object-cover object-[center_20%]"
         draggable={false}
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-d90/20 via-d90/40 to-d90" />
+      <div className="absolute inset-0 bg-gradient-to-b from-d90/30 via-d90/45 to-d90" />
 
       <motion.div
-        className="relative z-10 flex-1 flex flex-col items-center justify-end px-8 text-center pb-6"
+        className="relative z-10 flex-1 flex flex-col items-center justify-end px-8 text-center pb-6 pt-safe"
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: ready ? 1 : 0, y: ready ? 0 : 16 }}
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
@@ -56,10 +56,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onContinue }) => {
           className="font-brand font-extrabold text-wh tracking-[-0.04em] leading-[1.08] mb-3 max-w-[18ch]"
           style={{ fontSize: 'clamp(28px, 7.5vw, 36px)' }}
         >
-          Side hustle on your free time
+          Skilled work on your free time
         </h1>
-        <p className="font-body text-sm text-wh/72 leading-relaxed max-w-[30ch]">
-          No pressure — offer gigs to neighbors, swipe to match, pay after the job.
+        <p className="font-body text-sm text-wh/80 leading-relaxed max-w-[30ch]">
+          No pressure — offer trades to neighbors, swipe to match, pay after the job.
         </p>
       </motion.div>
 
@@ -74,11 +74,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onContinue }) => {
           type="button"
           whileTap={{ scale: 0.97 }}
           onClick={handleGetStarted}
-          className="min-h-14 w-full flex items-center justify-between rounded-2xl bg-a40 px-5 py-3 font-body font-bold text-[15px] text-wh shadow-apoy transition-colors hover:bg-a50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
+          className="min-h-14 w-full flex items-center justify-between rounded-2xl bg-a50 px-5 py-3 font-body font-bold text-[15px] text-wh shadow-apoy transition-colors hover:bg-a60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
         >
           <span>Enter the community</span>
-          <span className="w-9 h-9 rounded-xl bg-wh/20 flex items-center justify-center">
-            <ChevronRight className="w-5 h-5" />
+          <span className="w-9 h-9 rounded-xl bg-wh/25 flex items-center justify-center text-wh">
+            <ChevronRight className="w-5 h-5" aria-hidden />
           </span>
         </motion.button>
       </motion.div>

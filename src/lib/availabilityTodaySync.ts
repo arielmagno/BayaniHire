@@ -96,10 +96,15 @@ export function alignAvailableNowWithToday(cal: AvailabilityCalendar): Availabil
  */
 export function describeNextAvailableBookingDay(
   cal: AvailabilityCalendar | undefined | null,
+  language: 'en' | 'tl' = 'en',
 ): string | null {
   if (!cal) return null;
+  const locale = language === 'tl' ? 'fil-PH' : 'en-PH';
+
   if (effectiveOpenForWorkToday(cal)) {
-    return 'Available ngayon — handa tumanggap ng booking ayon sa kalendaryo.';
+    return language === 'tl'
+      ? 'Available ngayon — handa tumanggap ng booking ayon sa kalendaryo.'
+      : 'Available today — ready for bookings per your calendar.';
   }
   const blocked = new Set(cal.blockedDates);
   const start = new Date();
@@ -111,14 +116,19 @@ export function describeNextAvailableBookingDay(
     const slots = cal.weeklySchedule[key];
     const iso = localISODate(d);
     if (slots && slots.length > 0 && !blocked.has(iso)) {
-      const nice = d.toLocaleDateString('fil-PH', {
+      const nice = d.toLocaleDateString(locale, {
         weekday: 'long',
         month: 'short',
         day: 'numeric',
       });
-      if (i === 0) return `Susunod na bukas na araw: ngayon (${nice})`;
-      if (i === 1) return `Susunod na bukas na araw: bukas (${nice})`;
-      return `Susunod na bukas na araw: ${nice}`;
+      if (language === 'tl') {
+        if (i === 0) return `Susunod na bukas na araw: ngayon (${nice})`;
+        if (i === 1) return `Susunod na bukas na araw: bukas (${nice})`;
+        return `Susunod na bukas na araw: ${nice}`;
+      }
+      if (i === 0) return `Next open day: today (${nice})`;
+      if (i === 1) return `Next open day: tomorrow (${nice})`;
+      return `Next open day: ${nice}`;
     }
   }
   return null;

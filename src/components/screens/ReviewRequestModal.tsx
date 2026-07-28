@@ -1,10 +1,19 @@
+/**
+ * ReviewRequestModal — worker asks a past client for a profile review via HireHero chat.
+ * Strings follow app language (EN / TL). Brand: half-sheet, Dagat chrome, one Apoy send CTA.
+ */
+
 import { AnimatePresence, motion } from 'framer-motion';
 import { Copy, Loader2, MessageSquare, Send, X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { fetchWorkerCompletedBookingsForEarnings } from '../../lib/bookingAPI';
 import { getOrCreateConversation, sendMessage } from '../../lib/messagingAPI';
+import { SHEET_TRANSITION, UI_TRANSITION } from '../../lib/motion';
 import { getUserProfile } from '../../lib/userAPI';
+import { cn } from '../../lib/utils';
 import { Avatar, useErrorToast, useSuccessToast } from '../ui';
+import { Button } from '../ui/Button';
 
 export interface ReviewRequestModalProps {
   isOpen: boolean;
@@ -31,19 +40,38 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
   draftMessage,
   onOpenExistingChat,
 }) => {
-  const successToast = useSuccessToast();
+  const { t } = useTranslation();
+  const tRef = useRef(t);
+  tRef.current = t;
   const errorToast = useErrorToast();
+  const errorToastRef = useRef(errorToast);
+  errorToastRef.current = errorToast;
+  const successToast = useSuccessToast();
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [items, setItems] = useState<ClientPick[]>([]);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [body, setBody] = useState(draftMessage);
+  const wasOpenRef = useRef(false);
+  const draftRef = useRef(draftMessage);
+  draftRef.current = draftMessage;
 
+  // Load clients only when the sheet opens (or worker changes while open).
+  // Avoid depending on `t` / toast fns — those historically caused update-depth loops.
   useEffect(() => {
-    if (!isOpen) return;
-    setBody(draftMessage);
-    setSelectedClientId(null);
-    setLoading(true);
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      return;
+    }
+
+    const justOpened = !wasOpenRef.current;
+    wasOpenRef.current = true;
+    if (justOpened) {
+      setBody(draftRef.current);
+      setSelectedClientId(null);
+      setLoading(true);
+      setItems([]);
+    }
 
     let cancelled = false;
 
@@ -56,15 +84,16 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
         }
         const uniqueIds = [...byClient.keys()];
         const rows: ClientPick[] = [];
+        const translate = tRef.current;
         for (const clientId of uniqueIds) {
           const booking = byClient.get(clientId);
           const prof = await getUserProfile(clientId);
           if (cancelled) return;
-          const name = prof?.name?.trim() || 'Kliyente';
+          const name = prof?.name?.trim() || translate('reviewRequest.clientFallback');
           const when = booking?.jobCompletedAt?.toDate?.() ?? booking?.updatedAt?.toDate?.();
           const subtitle = when
-            ? `Natapos ang booking · ${when.toLocaleDateString()}`
-            : 'Natapos na ang booking';
+            ? translate('reviewRequest.completedOn', { date: when.toLocaleDateString() })
+            : translate('reviewRequest.completed');
           rows.push({
             clientId,
             name,
@@ -76,7 +105,10 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
       } catch (e) {
         console.error(e);
         if (!cancelled) {
-          errorToast('Hindi makakuha ng data', 'Tingnan ang koneksyon o Firestore rules.');
+          errorToastRef.current(
+            tRef.current('reviewRequest.loadFailTitle'),
+            tRef.current('reviewRequest.loadFailDesc'),
+          );
           setItems([]);
         }
       } finally {
@@ -87,20 +119,26 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, workerId, draftMessage, errorToast]);
+  }, [isOpen, workerId]);
+
+  // Keep draft text in sync if parent updates it while the sheet is open.
+  useEffect(() => {
+    if (!isOpen) return;
+    setBody(draftMessage);
+  }, [isOpen, draftMessage]);
 
   const copyDraftOnly = async () => {
     try {
       await navigator.clipboard.writeText(body);
-      successToast('Nakopya ang draft', 'Maaaring i-paste sa ibang app.');
+      successToast(t('reviewRequest.copyOkTitle'), t('reviewRequest.copyOkDesc'));
     } catch {
-      errorToast('Hindi nakopya', 'Subukan nang mano-mano.');
+      errorToast(t('reviewRequest.copyFailTitle'), t('reviewRequest.copyFailDesc'));
     }
   };
 
   const handleSend = async () => {
     if (!selectedClientId || !body.trim()) {
-      errorToast('Kulang ang detalye', 'Pumili ng kliyente at lagyan ng mensahe.');
+      errorToast(t('reviewRequest.missingTitle'), t('reviewRequest.missingDesc'));
       return;
     }
 
@@ -109,7 +147,7 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
       const worker = await getUserProfile(workerId);
       const client = await getUserProfile(selectedClientId);
       if (!worker || !client) {
-        errorToast('Hindi makuha ang profile', 'Subukan ulit.');
+        errorToast(t('reviewRequest.profileFailTitle'), t('reviewRequest.profileFailDesc'));
         return;
       }
       const conversationId = await getOrCreateConversation(
@@ -127,152 +165,168 @@ export const ReviewRequestModal: React.FC<ReviewRequestModalProps> = ({
         },
       );
       await sendMessage(conversationId, workerId, selectedClientId, body.trim(), 'text');
-      successToast('Naipadala na', 'Makikita sa Mensahe ang review request.');
+      successToast(t('reviewRequest.sentTitle'), t('reviewRequest.sentDesc'));
       onClose();
       onOpenExistingChat?.(conversationId, selectedClientId);
     } catch (e) {
       console.error(e);
-      errorToast('Hindi naipadala', 'Subukan ulit.');
+      errorToast(t('reviewRequest.sendFailTitle'), t('reviewRequest.sendFailDesc'));
     } finally {
       setSending(false);
     }
   };
 
-  if (!isOpen) return null;
-
   return (
     <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[1000] bg-i0/65 flex items-end sm:items-center justify-center p-4"
-        onClick={onClose}
-      >
-        <motion.div
-          initial={{ y: '100%' }}
-          animate={{ y: 0 }}
-          exit={{ y: '100%' }}
-          transition={{ type: 'spring', damping: 28 }}
-          data-presence="focused"
-          className="w-full max-w-md bg-wh rounded-t-[28px] sm:rounded-[20px] shadow-toast max-h-[90vh] overflow-hidden flex flex-col border border-line font-body"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="px-5 py-4 border-b border-line flex items-center justify-between shrink-0 bg-wh">
-            <div className="flex items-center gap-2 min-w-0">
-              <MessageSquare className="w-6 h-6 text-d60 shrink-0" />
-              <div className="min-w-0">
-                <h2 className="font-brand font-bold text-xl text-i0 truncate">Humiling ng review</h2>
-                <p className="text-sm text-i2 truncate font-body mt-0.5">Mula kay {workerName}</p>
+      {isOpen ? (
+        <>
+          <motion.button
+            type="button"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={UI_TRANSITION}
+            className="fixed inset-0 z-[1000] bg-i0/50"
+            aria-label={t('common.close')}
+            onClick={onClose}
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="review-request-title"
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={SHEET_TRANSITION}
+            className="fixed inset-x-0 bottom-0 z-[1001] mx-auto flex max-h-[min(88dvh,640px)] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] border border-line bg-wh shadow-toast sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-[20px]"
+            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mt-3 h-1.5 w-10 shrink-0 rounded-full bg-line sm:hidden" aria-hidden />
+
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 pb-3 pt-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-d5 text-d60">
+                  <MessageSquare className="h-5 w-5" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <h2
+                    id="review-request-title"
+                    className="truncate font-brand text-lg font-extrabold tracking-tight text-i0"
+                  >
+                    {t('reviewRequest.title')}
+                  </h2>
+                  <p className="mt-0.5 truncate font-body text-sm text-i2">
+                    {t('reviewRequest.from', { name: workerName })}
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-bg text-i2 transition-colors hover:bg-d5 hover:text-i0 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                aria-label={t('common.close')}
+              >
+                <X className="h-5 w-5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-11 min-w-11 p-2 rounded-full hover:bg-bg text-i2 flex items-center justify-center"
-              aria-label="Isara"
-            >
-              <X className="w-6 h-6" />
-            </button>
-          </div>
 
-          <div className="p-5 flex-1 overflow-y-auto space-y-4 bg-wh">
-            <p className="text-base text-i2 font-body leading-relaxed">
-              Piliin ang kliyente kung saan <strong className="text-i0">natapos na</strong> ang booking.
-              Puwede mong baguhin ang text bago ipadala sa HireHero chat.
-            </p>
+            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+              <p className="font-body text-sm leading-relaxed text-i2">{t('reviewRequest.intro')}</p>
 
-            {loading ? (
-              <div className="flex items-center justify-center py-12 gap-2 text-i2">
-                <Loader2 className="w-6 h-6 animate-spin text-d60" />
-                <span className="font-body text-base">Kinukuha ang mga kliyente…</span>
-              </div>
-            ) : items.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-line bg-d5 p-6 text-center">
-                <p className="text-base text-i1 font-body leading-relaxed">
-                  Walang natapos na booking pa. Kapag may <strong className="text-i0">completed</strong> na
-                  trabaho sa pamamagitan ng booking flow, lalabas dito ang kliyente para mabigyan mo ng
-                  review request.
-                </p>
-              </div>
-            ) : (
-              <ul className="space-y-2 max-h-48 overflow-y-auto">
-                {items.map((c) => {
-                  const active = c.clientId === selectedClientId;
-                  return (
-                    <li key={c.clientId}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedClientId(c.clientId)}
-                        className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-colors ${
-                          active ? 'border-d60 bg-d5' : 'border-line bg-wh hover:bg-bg'
-                        }`}
-                      >
-                        <Avatar
-                          src={c.photoURL}
-                          initials={c.name.slice(0, 2).toUpperCase()}
-                          size={44}
-                          alt={c.name}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p className="font-body font-semibold text-base text-i0 truncate">{c.name}</p>
-                          <p className="text-sm text-i3 truncate font-body mt-0.5">{c.subtitle}</p>
-                        </div>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            <div>
-              <label className="block text-sm font-semibold text-i0 mb-2 font-body">
-                Mensaheng ipapadala
-              </label>
-              <textarea
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                rows={5}
-                className="w-full px-4 py-3.5 bg-wh border border-line rounded-xl text-base text-i0 font-body focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 resize-none"
-              />
-            </div>
-          </div>
-
-          <div className="px-5 pb-2 bg-wh">
-            <button
-              type="button"
-              onClick={() => void copyDraftOnly()}
-              className="w-full min-h-11 py-3 rounded-xl border border-line font-body text-base font-semibold text-i0 hover:bg-bg flex items-center justify-center gap-2"
-            >
-              <Copy className="w-4 h-4 text-d60" />
-              Kopyahin lang ang draft
-            </button>
-          </div>
-
-          <div className="p-5 pt-0 flex gap-2 pb-8 bg-wh border-t border-line">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 min-h-11 py-3.5 rounded-2xl bg-bg font-body font-semibold text-base text-i0 hover:bg-d5"
-            >
-              Kanselahin
-            </button>
-            <button
-              type="button"
-              disabled={sending || !selectedClientId || items.length === 0}
-              onClick={() => void handleSend()}
-              className="flex-1 min-h-11 py-3.5 rounded-2xl bg-a50 text-wh font-body font-bold text-base hover:bg-a60 shadow-apoy disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {sending ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+              {loading ? (
+                <div className="flex items-center justify-center gap-2 py-10 text-i2">
+                  <Loader2 className="h-5 w-5 animate-spin text-d60" aria-hidden />
+                  <span className="font-body text-sm">{t('reviewRequest.loading')}</span>
+                </div>
+              ) : items.length === 0 ? (
+                <div className="rounded-[20px] border border-dashed border-d30 bg-d5/50 px-4 py-5 text-center">
+                  <p className="font-body text-sm leading-relaxed text-i1">
+                    {t('reviewRequest.empty')}
+                  </p>
+                </div>
               ) : (
-                <Send className="w-5 h-5" />
+                <ul className="max-h-48 space-y-2 overflow-y-auto">
+                  {items.map((c) => {
+                    const active = c.clientId === selectedClientId;
+                    return (
+                      <li key={c.clientId}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedClientId(c.clientId)}
+                          className={cn(
+                            'flex min-h-11 w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+                            active
+                              ? 'border-d60 bg-d5'
+                              : 'border-line bg-wh hover:bg-bg',
+                          )}
+                        >
+                          <Avatar src={c.photoURL} name={c.name} size={44} />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-body text-sm font-semibold text-i0">
+                              {c.name}
+                            </p>
+                            <p className="mt-0.5 truncate font-body text-xs text-i3">{c.subtitle}</p>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
-              Ipadala sa chat
-            </button>
-          </div>
-        </motion.div>
-      </motion.div>
+
+              <div>
+                <label
+                  htmlFor="review-request-message"
+                  className="mb-2 block font-body text-sm font-semibold text-i0"
+                >
+                  {t('reviewRequest.messageLabel')}
+                </label>
+                <textarea
+                  id="review-request-message"
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  rows={4}
+                  className="w-full resize-none rounded-[16px] border border-line bg-bg px-4 py-3 font-body text-base text-i0 focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60"
+                />
+              </div>
+            </div>
+
+            <div className="shrink-0 space-y-2 border-t border-line bg-wh px-5 pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                fullWidth
+                icon={<Copy className="h-4 w-4" />}
+                onClick={() => void copyDraftOnly()}
+              >
+                {t('reviewRequest.copyDraft')}
+              </Button>
+              <div className="flex gap-2 pb-1">
+                <Button type="button" variant="ghost" className="flex-1" onClick={onClose}>
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  className="flex-1"
+                  disabled={sending || !selectedClientId || items.length === 0}
+                  icon={
+                    sending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )
+                  }
+                  onClick={() => void handleSend()}
+                >
+                  {t('reviewRequest.send')}
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        </>
+      ) : null}
     </AnimatePresence>
   );
 };

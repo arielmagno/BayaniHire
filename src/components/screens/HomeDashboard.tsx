@@ -17,13 +17,12 @@ import {
   Briefcase,
   ChevronRight,
   Flame,
-  MapPin,
   MessageCircle,
   PanelRight,
   Plus,
   Search,
   Sparkles,
-  Star,
+  UserPlus,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -31,6 +30,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import {
   ACTIVE_BOOKING_STATUSES,
+  formatBookingWorkSummary,
   subscribeUserActiveBookings,
   type BookingRecord,
   type BookingStatus,
@@ -38,20 +38,28 @@ import {
 import { calculateDistance } from '../../lib/matchingAlgorithm';
 import { EASE_OUT, fadeUp, SPRING_SNAPPY } from '../../lib/motion';
 import { getProfileCompletion } from '../../lib/profileCompletion';
-import { formatPublicDisplayName } from '../../lib/profileDisplayName';
+import { isDualRoleProfile } from '../../lib/roles';
 import { recordDailyOpen, type StreakState } from '../../lib/streak';
 import type { TranslationKey } from '../../locales/translations';
 import type { UserProfile } from '../../types/matching';
 import {
   HomeEmptyFillers,
+  HomeNearbyMatchCard,
+  HomeNearbyPreviewSheet,
   HomeQuickLinks,
+  HomeRecommendedJobs,
   HomeShortcutsSidebar,
   ProfileCompletionCard,
   type HomeShortcutId,
 } from '../home';
+import { ModeToggle, type UserMode } from './ModeToggle';
+import { BookingCountdown } from '../ui/BookingCountdown';
+import { Button } from '../ui/Button';
 import { CountUp } from '../ui/CountUp';
 import { Logo } from '../ui/Logo';
 import { ScreenSkeleton } from '../ui/ScreenSkeleton';
+import { bookingStartDate } from '../../lib/bookingCountdown';
+import { cn } from '../../lib/utils';
 
 type ProfileCompletionAction = NonNullable<
   ReturnType<typeof getProfileCompletion>['items'][number]['action']
@@ -62,18 +70,23 @@ interface HomeDashboardProps {
   profiles: UserProfile[];
   accountType: 'freelancer' | 'hiring-manager';
   unreadMessages?: number;
+  pendingApplicationsToReview?: number;
   isGuest?: boolean;
   onPrimaryPost: () => void; // Post a Job (hirer) / Offer a Service (worker)
   onFindWork: () => void; // Browse discovery
   onOpenSearch: () => void;
   onStartSwiping: () => void;
   onViewProfile: (profileId: string) => void;
+  onViewJob?: (jobId: string) => void;
   onOpenBooking: (booking: BookingRecord) => void;
   onOpenMessages: () => void;
+  onReviewApplications?: () => void;
   onOpenNotifications: () => void;
   onShortcut: (id: HomeShortcutId) => void;
   /** Open own profile / edit / offering / post from completion checklist */
   onCompletionAction?: (action: ProfileCompletionAction) => void;
+  /** Dual-role: switch Client ↔ Worker without leaving Home */
+  onSwitchRole?: (mode: 'freelancer' | 'hiring-manager') => void;
 }
 
 const STATUS_TONE: Record<string, string> = {
@@ -87,16 +100,6 @@ const STATUS_TONE: Record<string, string> = {
 
 function statusToneClass(status: BookingStatus): string {
   return STATUS_TONE[status] ?? 'bg-bg text-i2';
-}
-
-function rateLabel(profile: UserProfile, t: (k: TranslationKey) => string): string | null {
-  if (profile.dailyRate && profile.dailyRate > 0) {
-    return `₱${profile.dailyRate.toLocaleString()}${t('common.perDay')}`;
-  }
-  if (profile.hourlyRate && profile.hourlyRate > 0) {
-    return `₱${profile.hourlyRate.toLocaleString()}${t('common.perHr')}`;
-  }
-  return null;
 }
 
 const heroEnter = {
@@ -120,25 +123,35 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   profiles,
   accountType,
   unreadMessages = 0,
+  pendingApplicationsToReview = 0,
   isGuest = false,
   onPrimaryPost,
   onFindWork,
   onOpenSearch,
   onStartSwiping,
-  onViewProfile,
+  onViewProfile: _onViewProfile,
+  onViewJob,
   onOpenBooking,
   onOpenMessages,
+  onReviewApplications,
   onOpenNotifications,
   onShortcut,
   onCompletionAction,
+  onSwitchRole,
 }) => {
   const { t } = useTranslation();
   const [activeBookings, setActiveBookings] = useState<BookingRecord[]>([]);
   const [streak, setStreak] = useState<StreakState | null>(null);
   const [ready, setReady] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [nearbyPreview, setNearbyPreview] = useState<{
+    profile: UserProfile;
+    distanceKm?: number;
+  } | null>(null);
 
   const isHirer = accountType === 'hiring-manager';
+  const isDualRole = Boolean(currentUser && !isGuest && isDualRoleProfile(currentUser));
+  const roleMode: UserMode = isHirer ? 'client' : 'worker';
   const firstName = (currentUser?.name || 'Hero').trim().split(/\s+/)[0];
 
   const profileCompletion = useMemo(() => {
@@ -213,6 +226,29 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       .slice(0, 10);
   }, [profiles, currentUser?.id, currentUser?.location?.lat, currentUser?.location?.lng]);
 
+  /** Soonest first — countdown and next work matter more than last-updated. */
+  const sortedBookings = useMemo(() => {
+    return [...activeBookings].sort((a, b) => {
+      const ta = bookingStartDate(a)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      const tb = bookingStartDate(b)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      if (ta !== tb) return ta - tb;
+      return (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0);
+    });
+  }, [activeBookings]);
+
+  const bookingsNeedingReply = useMemo(
+    () =>
+      sortedBookings.filter((b) =>
+        ['pending_worker', 'pending', 'changes_requested'].includes(b.status),
+      ),
+    [sortedBookings],
+  );
+
+  const showProfileStrength =
+    !!profileCompletion &&
+    !!onCompletionAction &&
+    profileCompletion.percent < 100;
+
   const communityCount = profiles.length;
   const availableCount = Math.min(
     profiles.filter((p) => p.availability?.availableNow ?? p.isAvailable).length,
@@ -224,29 +260,395 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const showFillers =
     isGuest || isFirstSession || profiles.length < 5 || nearbyWorkers.length === 0;
 
+  const primaryActions = (
+    <motion.div
+      variants={fadeUp}
+      data-tour="home-primary-actions"
+      className="grid grid-cols-2 gap-3"
+    >
+      <motion.button
+        type="button"
+        onClick={onPrimaryPost}
+        whileTap={{ scale: 0.97 }}
+        className={cn(
+          'flex min-h-11 flex-col gap-2 rounded-[28px] p-4 text-left transition-transform active:scale-[0.98]',
+          isHirer
+            ? 'border border-a30/40 bg-a50 text-wh shadow-sm'
+            : 'bg-d60 text-wh shadow-sm',
+        )}
+      >
+        <span
+          className={cn(
+            'flex h-9 w-9 items-center justify-center rounded-xl',
+            isHirer ? 'bg-wh/20' : 'bg-d70',
+          )}
+        >
+          {isHirer ? <Plus className="h-5 w-5" /> : <Wrench className="h-5 w-5" />}
+        </span>
+        <span className="font-brand text-[15px] font-bold leading-tight">
+          {isHirer ? t('home.lookingFor') : t('home.offerService')}
+        </span>
+      </motion.button>
+      <motion.button
+        type="button"
+        onClick={onFindWork}
+        whileTap={{ scale: 0.97 }}
+        className="flex min-h-11 flex-col gap-2 rounded-[28px] border border-line bg-wh p-4 text-left shadow-sm transition-transform active:scale-[0.98]"
+      >
+        <span
+          className={cn(
+            'flex h-9 w-9 items-center justify-center rounded-xl',
+            isHirer ? 'bg-a10 text-a50' : 'bg-d5 text-d60',
+          )}
+        >
+          {isHirer ? <Users className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
+        </span>
+        <span className="font-brand text-[15px] font-bold leading-tight text-i0">
+          {isHirer ? t('home.findAWorker') : t('home.findWork')}
+        </span>
+      </motion.button>
+    </motion.div>
+  );
+
+  const attentionUnread =
+    unreadMessages > 0 ? (
+      <motion.button
+        variants={fadeUp}
+        type="button"
+        onClick={onOpenMessages}
+        whileTap={{ scale: 0.98 }}
+        className="flex w-full min-h-11 items-center gap-3 rounded-[28px] border border-a20 bg-a10/70 px-4 py-3 text-left shadow-sm transition-colors hover:bg-a10 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+      >
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-a20 text-a60">
+          <MessageCircle className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-body text-sm font-bold text-i0">{t('home.messages')}</p>
+          <p className="font-body text-xs text-i2">
+            {t('home.unreadMessages', { count: unreadMessages })}
+          </p>
+        </div>
+        <ChevronRight className="h-5 w-5 text-a60" />
+      </motion.button>
+    ) : null;
+
+  const attentionApplications =
+    isHirer && pendingApplicationsToReview > 0 && onReviewApplications ? (
+      <motion.button
+        variants={fadeUp}
+        type="button"
+        onClick={onReviewApplications}
+        whileTap={{ scale: 0.98 }}
+        className="flex w-full min-h-11 items-center gap-3 rounded-[28px] border border-a20 bg-a10/70 px-4 py-3 text-left shadow-sm transition-colors hover:bg-a10 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+      >
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-a20 text-a60">
+          <Briefcase className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-body text-sm font-bold text-i0">
+            {t('home.applicationsReviewTitle')}
+          </p>
+          <p className="font-body text-xs text-i2">
+            {t('home.applicationsReviewDesc', { count: pendingApplicationsToReview })}
+          </p>
+        </div>
+        <ChevronRight className="h-5 w-5 text-a60" />
+      </motion.button>
+    ) : null;
+
+  const attentionBookingReply =
+    !isHirer && bookingsNeedingReply.length > 0 ? (
+      <motion.button
+        variants={fadeUp}
+        type="button"
+        onClick={() => onOpenBooking(bookingsNeedingReply[0])}
+        whileTap={{ scale: 0.98 }}
+        className="flex w-full min-h-11 items-center gap-3 rounded-[28px] border border-d30/40 bg-d5 px-4 py-3 text-left shadow-sm transition-colors hover:bg-d10/60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+      >
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-d60 text-wh">
+          <Briefcase className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-body text-sm font-bold text-i0">
+            {bookingsNeedingReply.length === 1
+              ? 'Booking needs your reply'
+              : `${bookingsNeedingReply.length} bookings need your reply`}
+          </p>
+          <p className="truncate font-body text-xs text-i2">
+            {formatBookingWorkSummary(bookingsNeedingReply[0], {
+              fallback: t('home.bookingSummaryFallback'),
+            })}
+            {bookingsNeedingReply[0].location
+              ? ` · ${bookingsNeedingReply[0].location}`
+              : ''}
+          </p>
+        </div>
+        <ChevronRight className="h-5 w-5 text-d60" />
+      </motion.button>
+    ) : null;
+
+  const activeWorkSection = (
+    <motion.section variants={fadeUp}>
+      <div className="mb-2.5 flex items-center justify-between">
+        <h2 className="font-brand text-base font-bold text-i0">
+          {isHirer ? t('home.activeJobs') : t('home.activeJob')}
+        </h2>
+      </div>
+      {sortedBookings.length === 0 ? (
+        <div className="rounded-[28px] border border-dashed border-line bg-wh px-4 py-4 text-center">
+          <div
+            className={cn(
+              'mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full',
+              isHirer ? 'bg-a10 text-a60' : 'bg-d5 text-d60',
+            )}
+          >
+            {isHirer ? <Plus className="h-5 w-5" /> : <Wrench className="h-5 w-5" />}
+          </div>
+          <p className="font-body text-sm font-semibold text-i1">
+            {isHirer ? t('home.noActiveJobsClient') : t('home.noActiveJobs')}
+          </p>
+          <p className="mt-1 font-body text-xs leading-snug text-i2">
+            {isHirer ? t('home.noActiveJobsClientDesc') : t('home.noActiveJobsDesc')}
+          </p>
+          <Button
+            type="button"
+            variant={isHirer ? 'primary' : 'secondary'}
+            size="sm"
+            fullWidth
+            className="mt-3"
+            icon={isHirer ? <Plus className="h-4 w-4" /> : <Wrench className="h-4 w-4" />}
+            onClick={onPrimaryPost}
+          >
+            {isHirer ? t('home.quickPostJob') : t('home.quickAddService')}
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {sortedBookings.slice(0, 3).map((booking) => {
+            const scheduled = bookingStartDate(booking);
+            const showCountdown = ['confirmed', 'check_in_pending', 'in_progress'].includes(
+              booking.status,
+            );
+            const statusLabel = ACTIVE_BOOKING_STATUSES.includes(booking.status)
+              ? t(`status.${booking.status}` as TranslationKey)
+              : booking.status;
+            const whenLabel = scheduled
+              ? scheduled.toLocaleString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })
+              : '';
+            return (
+              <button
+                key={booking.id}
+                type="button"
+                onClick={() => onOpenBooking(booking)}
+                className="flex min-h-11 w-full items-start gap-3 rounded-[28px] border border-line bg-wh px-3.5 py-3 text-left shadow-sm transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+              >
+                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-d5 text-d60">
+                  <Wrench className="h-[18px] w-[18px]" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-brand text-[15px] font-bold leading-snug text-i0">
+                    {formatBookingWorkSummary(booking, {
+                      fallback: t('home.bookingSummaryFallback'),
+                    })}
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {showCountdown ? <BookingCountdown target={scheduled} active /> : null}
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 font-body text-[11px] font-bold ${statusToneClass(
+                        booking.status,
+                      )}`}
+                    >
+                      {statusLabel}
+                    </span>
+                  </div>
+                  {(whenLabel || booking.location) && (
+                    <p className="mt-1.5 truncate font-body text-xs leading-snug text-i2">
+                      {whenLabel}
+                      {whenLabel && booking.location ? ' · ' : ''}
+                      {booking.location ?? ''}
+                    </p>
+                  )}
+                </div>
+                <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-i3" aria-hidden />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </motion.section>
+  );
+
+  const nearbyRail =
+    nearbyWorkers.length > 0 ? (
+      <motion.section variants={fadeUp}>
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <h2 className="flex min-w-0 items-center gap-1.5 font-brand text-base font-bold text-i0">
+            <Sparkles
+              className={cn('h-4 w-4 shrink-0', isHirer ? 'text-a50' : 'text-d60')}
+              aria-hidden
+            />
+            <span className="truncate">
+              {isHirer ? t('home.pickedForYouClient') : t('home.pickedForYouWorker')}
+            </span>
+          </h2>
+          <button
+            type="button"
+            onClick={onFindWork}
+            className={cn(
+              'flex shrink-0 items-center gap-0.5 font-body text-xs font-bold focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+              isHirer ? 'text-a60' : 'text-d60',
+            )}
+          >
+            {t('home.viewAll')}
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+        <div className="-mx-5 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {nearbyWorkers.map(({ profile, distance }, index) => (
+            <HomeNearbyMatchCard
+              key={profile.id}
+              profile={profile}
+              distanceKm={distance}
+              index={index}
+              tone={isHirer ? 'client' : 'worker'}
+              onOpen={() => setNearbyPreview({ profile, distanceKm: distance })}
+            />
+          ))}
+          <motion.button
+            type="button"
+            onClick={onStartSwiping}
+            whileTap={{ scale: 0.97 }}
+            className={cn(
+              'flex w-[min(44vw,168px)] min-w-[148px] max-w-[176px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[24px] border border-dashed p-3 text-center transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+              isHirer
+                ? 'border-a30 bg-a10 hover:bg-a20/60'
+                : 'border-d30 bg-d5 hover:bg-d10/70',
+            )}
+          >
+            <span
+              className={cn(
+                'flex h-10 w-10 items-center justify-center rounded-full text-wh',
+                isHirer ? 'bg-a50' : 'bg-d60',
+              )}
+            >
+              <ArrowRight className="h-4 w-4" />
+            </span>
+            <span
+              className={cn(
+                'font-body text-[11px] font-bold leading-snug',
+                isHirer ? 'text-a60' : 'text-d60',
+              )}
+            >
+              {t('home.startSwiping')}
+            </span>
+          </motion.button>
+        </div>
+      </motion.section>
+    ) : null;
+
+  const recommendCard = (
+    <motion.button
+      type="button"
+      variants={fadeUp}
+      whileTap={{ scale: 0.98 }}
+      onClick={() => onShortcut('recommend')}
+      className="flex w-full min-h-12 items-center gap-3 rounded-[28px] border border-g30/50 bg-g10 px-4 py-3.5 text-left transition-colors hover:bg-g10/80 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-wh text-g60 shadow-sm">
+        <UserPlus className="h-5 w-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-brand text-[15px] font-bold text-i0">
+          {t('home.shortcuts.recommend')}
+        </span>
+        <span className="mt-0.5 block font-body text-xs text-i2">
+          {t('home.shortcuts.recommendDesc')}
+        </span>
+      </span>
+    </motion.button>
+  );
+
+  const communityPulse = (
+    <motion.button
+      variants={fadeUp}
+      type="button"
+      onClick={onFindWork}
+      whileTap={{ scale: 0.98 }}
+      className="flex min-h-11 w-full items-center gap-3 rounded-[28px] border border-line bg-wh px-4 py-3.5 text-left shadow-sm transition-colors hover:bg-d5"
+    >
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-d5 text-d60">
+        <Users className="h-5 w-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+          {t('home.community')}
+        </p>
+        <p className="font-body text-sm font-semibold text-i0">
+          <CountUp value={communityCount} className="font-bold text-i0" />{' '}
+          {isHirer ? t('home.communityWorkers') : t('home.communityMembers')}
+        </p>
+      </div>
+      <ChevronRight className="h-5 w-5 text-i3" />
+    </motion.button>
+  );
+
+  useEffect(() => {
+    if (!nearbyPreview) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  }, [nearbyPreview]);
+
   if (!ready) {
     return <ScreenSkeleton variant="home" />;
   }
 
   return (
     <MotionConfig reducedMotion="user">
-      <div data-presence="operational" className="h-screen overflow-y-auto bg-bg pb-28 font-body">
-        {/* ── Hero: greeting + live status + search ── */}
+      <div className="relative h-screen">
+        <div
+          data-presence="operational"
+          {...(nearbyPreview ? ({ inert: true } as React.HTMLAttributes<HTMLDivElement>) : {})}
+          className={cn(
+            'h-screen overflow-y-auto bg-bg pb-28 font-body',
+            nearbyPreview ? 'pointer-events-none select-none' : undefined,
+          )}
+        >
+        {/* ── Hero: Client = warm Apoy light · Worker = cool Dagat light ── */}
         <motion.div
           variants={heroEnter}
           initial="hidden"
           animate="show"
-          className="bg-d70 px-5 pb-6 pt-safe text-wh"
+          data-tour="home-hero"
+          className={cn(
+            'relative overflow-hidden px-5 pb-5 pt-safe text-d90',
+            isHirer ? 'bg-a10' : 'bg-d5',
+          )}
         >
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <Logo size={18} showWordmark variant="white" />
+          <div
+            aria-hidden
+            className={cn(
+              'pointer-events-none absolute inset-0 bg-gradient-to-b via-transparent',
+              isHirer ? 'from-wh/40 to-a10' : 'from-d10/80 to-d5',
+            )}
+          />
+
+          <div className="relative mb-3 flex items-center justify-between gap-3">
+            <Logo size={18} showWordmark variant={isHirer ? 'on-apoy' : 'color'} />
             <div className="flex shrink-0 items-center gap-2">
               {showStreak && (
                 <motion.span
                   initial={{ scale: 0.6, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ ...SPRING_SNAPPY, delay: 0.2 }}
-                  className="flex items-center gap-1 rounded-full bg-a50 px-2.5 py-1.5 font-body text-xs font-extrabold text-wh shadow-sm"
+                  className={cn(
+                    'flex items-center gap-1 rounded-full px-2.5 py-1.5 font-body text-xs font-extrabold shadow-sm',
+                    isHirer ? 'bg-a50 text-wh' : 'bg-d60 text-wh',
+                  )}
                   aria-label={
                     streak!.current > 1
                       ? t('home.streakDay', { count: streak!.current })
@@ -257,7 +659,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     animate={{ scale: [1, 1.18, 1] }}
                     transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
                   >
-                    <Flame className="h-3.5 w-3.5 fill-g30 text-g30" />
+                    <Flame
+                      className={cn(
+                        'h-3.5 w-3.5',
+                        isHirer ? 'fill-a20 text-a20' : 'fill-d10 text-d10',
+                      )}
+                    />
                   </motion.span>
                   {streak!.current > 1 ? streak!.current : ''}
                 </motion.span>
@@ -270,7 +677,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 whileTap={{ scale: 0.94 }}
                 onClick={() => setShortcutsOpen(true)}
                 aria-label={t('home.shortcuts.sidebarTitle')}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-wh text-d70 shadow-sm transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:ring-offset-d70"
+                className={cn(
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-wh text-d70 shadow-sm transition-colors hover:bg-wh/90 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+                  isHirer ? 'focus:ring-offset-a10' : 'focus:ring-offset-d5',
+                )}
               >
                 <PanelRight className="h-5 w-5" />
               </motion.button>
@@ -282,19 +692,22 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 whileTap={{ scale: 0.94 }}
                 onClick={onOpenNotifications}
                 aria-label={t('home.messages')}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-wh text-d70 shadow-sm transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:ring-offset-d70"
+                className={cn(
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-wh text-d70 shadow-sm transition-colors hover:bg-wh/90 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+                  isHirer ? 'focus:ring-offset-a10' : 'focus:ring-offset-d5',
+                )}
               >
                 <Bell className="h-5 w-5" />
               </motion.button>
             </div>
           </div>
 
-          <div className="min-w-0">
+          <div className="relative min-w-0">
             <motion.p
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, delay: 0.05, ease: EASE_OUT }}
-              className="font-body text-sm text-d10"
+              className="font-body text-sm text-d70/85"
             >
               {t(greetingKey)},
             </motion.p>
@@ -302,7 +715,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 0.1, ease: EASE_OUT }}
-              className="font-brand text-2xl font-extrabold leading-tight text-wh"
+              className="font-brand text-2xl font-extrabold leading-tight text-d90"
             >
               {firstName}!
             </motion.h1>
@@ -310,7 +723,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.4, delay: 0.18, ease: EASE_OUT }}
-              className="mt-1 font-body text-[13px] leading-snug text-d10"
+              className="mt-0.5 font-body text-[13px] leading-snug text-d90/70"
             >
               {isHirer
                 ? availableCount > 0
@@ -322,6 +735,73 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </motion.p>
           </div>
 
+          {!isGuest && currentUser ? (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.2, ease: EASE_OUT }}
+              className={cn(
+                'relative mt-3 overflow-hidden rounded-[20px] border bg-wh p-3 shadow-sm',
+                isHirer ? 'border-a20' : 'border-d30/40',
+              )}
+              aria-label={`${t('home.roleLabel')} ${isHirer ? t('home.roleClient') : t('home.roleWorker')}`}
+            >
+              <div className="flex items-start gap-2.5">
+                <span
+                  className={cn(
+                    'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+                    isHirer ? 'bg-a10 text-a60' : 'bg-d5 text-d70',
+                  )}
+                  aria-hidden
+                >
+                  {isHirer ? <Users className="h-4 w-4" /> : <Wrench className="h-4 w-4" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-body text-[10px] font-bold uppercase tracking-wide text-i3">
+                      {t('home.roleLabel')}
+                    </p>
+                    {isDualRole ? (
+                      <span
+                        className={cn(
+                          'rounded-full px-2 py-0.5 font-body text-[10px] font-extrabold',
+                          isHirer ? 'bg-a10 text-a60' : 'bg-d5 text-d70',
+                        )}
+                      >
+                        {t('home.roleDualBadge')}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-0.5 font-brand text-base font-extrabold leading-none tracking-tight text-d90">
+                    {isHirer ? t('home.roleClient') : t('home.roleWorker')}
+                  </p>
+                  <p className="mt-1 font-body text-xs leading-snug text-i1">
+                    {isHirer ? t('home.roleClientHint') : t('home.roleWorkerHint')}
+                  </p>
+                </div>
+              </div>
+
+              {isDualRole && onSwitchRole ? (
+                <div
+                  className={cn(
+                    'mt-2.5 space-y-1.5 border-t pt-2.5',
+                    isHirer ? 'border-a10' : 'border-d10',
+                  )}
+                >
+                  <p className="font-body text-[11px] font-semibold text-i2">
+                    {t('home.roleSwitchAsk')}
+                  </p>
+                  <ModeToggle
+                    currentMode={roleMode}
+                    onChange={(mode) => {
+                      onSwitchRole(mode === 'client' ? 'hiring-manager' : 'freelancer');
+                    }}
+                  />
+                </div>
+              ) : null}
+            </motion.div>
+          ) : null}
+
           <motion.button
             type="button"
             initial={{ opacity: 0, y: 8 }}
@@ -329,270 +809,103 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             transition={{ duration: 0.4, delay: 0.22, ease: EASE_OUT }}
             whileTap={{ scale: 0.98 }}
             onClick={onOpenSearch}
-            className="mt-4 flex w-full min-h-11 items-center gap-3 rounded-xl bg-wh px-4 py-3 text-left shadow-sm transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+            className={cn(
+              'relative mt-3 flex min-h-11 w-full items-center gap-3 rounded-xl border bg-wh px-4 py-3 text-left shadow-sm transition-colors hover:bg-wh/90 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+              isHirer
+                ? 'border-a20 focus:ring-offset-a10'
+                : 'border-d30/35 focus:ring-offset-d5',
+            )}
           >
             <Search className="h-5 w-5 text-d60" />
             <span className="font-body text-sm text-i2">{t('home.searchPlaceholder')}</span>
           </motion.button>
         </motion.div>
 
+        {/*
+          Fixed top: primary actions + quick links.
+          Below: role-aware value stack (attention → active work → discovery → rest).
+        */}
         <motion.div
           variants={bodyStagger}
           initial="hidden"
           animate="show"
-          className="space-y-6 px-5 pt-5"
+          className="space-y-5 px-5 pt-5"
         >
-          {/* ── Two honest primary actions ── */}
-          <motion.div variants={fadeUp} className="grid grid-cols-2 gap-3">
-            <motion.button
-              type="button"
-              onClick={onPrimaryPost}
-              whileTap={{ scale: 0.97 }}
-              className="flex min-h-11 flex-col gap-2 rounded-[28px] bg-a50 p-4 text-left text-wh shadow-apoy transition-transform active:scale-[0.98]"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-a60">
-                {isHirer ? <Plus className="h-5 w-5" /> : <Wrench className="h-5 w-5" />}
-              </span>
-              <span className="font-brand text-[15px] font-bold leading-tight">
-                {isHirer ? t('home.lookingFor') : t('home.offerService')}
-              </span>
-            </motion.button>
-            <motion.button
-              type="button"
-              onClick={onFindWork}
-              whileTap={{ scale: 0.97 }}
-              className="flex min-h-11 flex-col gap-2 rounded-[28px] border border-line bg-wh p-4 text-left shadow-sm transition-transform active:scale-[0.98]"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-d5 text-d60">
-                {isHirer ? <Users className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
-              </span>
-              <span className="font-brand text-[15px] font-bold leading-tight text-i0">
-                {isHirer ? t('home.findAWorker') : t('home.findWork')}
-              </span>
-            </motion.button>
-          </motion.div>
-
-          <HomeQuickLinks
-            isHirer={isHirer}
-            onOpenAll={() => setShortcutsOpen(true)}
-            onSelect={onShortcut}
-          />
-
-          {profileCompletion && onCompletionAction && (
-            <ProfileCompletionCard
-              completion={profileCompletion}
-              compact
-              onContinue={() => onCompletionAction('edit-profile')}
-              onItemAction={onCompletionAction}
-            />
+          {isHirer ? (
+            <>
+              {primaryActions}
+              <HomeQuickLinks
+                isHirer={isHirer}
+                onOpenAll={() => setShortcutsOpen(true)}
+                onSelect={onShortcut}
+              />
+              {attentionApplications}
+              {attentionUnread}
+              {sortedBookings.length > 0 ? activeWorkSection : null}
+              {nearbyRail}
+              {onViewJob ? (
+                <HomeRecommendedJobs
+                  currentUser={currentUser}
+                  isHirer={isHirer}
+                  isGuest={isGuest}
+                  onViewJob={onViewJob}
+                  onViewAll={() => onShortcut('all-jobs')}
+                />
+              ) : null}
+              {sortedBookings.length === 0 ? activeWorkSection : null}
+              {showProfileStrength ? (
+                <ProfileCompletionCard
+                  completion={profileCompletion!}
+                  compact
+                  isHirer={isHirer}
+                  onContinue={() => onCompletionAction!('edit-profile')}
+                  onItemAction={onCompletionAction!}
+                />
+              ) : null}
+              {recommendCard}
+              {showFillers ? (
+                <HomeEmptyFillers isHirer={isHirer} isGuest={isGuest} onAction={onShortcut} />
+              ) : null}
+              {communityPulse}
+            </>
+          ) : (
+            <>
+              {primaryActions}
+              <HomeQuickLinks
+                isHirer={isHirer}
+                onOpenAll={() => setShortcutsOpen(true)}
+                onSelect={onShortcut}
+              />
+              {attentionBookingReply}
+              {attentionUnread}
+              {sortedBookings.length > 0 ? activeWorkSection : null}
+              {onViewJob ? (
+                <HomeRecommendedJobs
+                  currentUser={currentUser}
+                  isHirer={isHirer}
+                  isGuest={isGuest}
+                  onViewJob={onViewJob}
+                  onViewAll={() => onShortcut('browse')}
+                />
+              ) : null}
+              {showProfileStrength ? (
+                <ProfileCompletionCard
+                  completion={profileCompletion!}
+                  compact
+                  isHirer={isHirer}
+                  onContinue={() => onCompletionAction!('edit-profile')}
+                  onItemAction={onCompletionAction!}
+                />
+              ) : null}
+              {nearbyRail}
+              {sortedBookings.length === 0 ? activeWorkSection : null}
+              {recommendCard}
+              {showFillers ? (
+                <HomeEmptyFillers isHirer={isHirer} isGuest={isGuest} onAction={onShortcut} />
+              ) : null}
+              {communityPulse}
+            </>
           )}
-
-          {showFillers && (
-            <HomeEmptyFillers isHirer={isHirer} isGuest={isGuest} onAction={onShortcut} />
-          )}
-
-          {/* ── Messages shortcut when there are unread ── */}
-          {unreadMessages > 0 && (
-            <motion.button
-              variants={fadeUp}
-              type="button"
-              onClick={onOpenMessages}
-              whileTap={{ scale: 0.98 }}
-              className="flex w-full min-h-11 items-center gap-3 rounded-[28px] border border-line bg-wh px-4 py-3 text-left shadow-sm transition-colors hover:bg-d5"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-d60 text-wh">
-                <MessageCircle className="h-5 w-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-body text-sm font-bold text-i0">{t('home.messages')}</p>
-                <p className="font-body text-xs text-i2">
-                  {t('home.unreadMessages', { count: unreadMessages })}
-                </p>
-              </div>
-              <ChevronRight className="h-5 w-5 text-i3" />
-            </motion.button>
-          )}
-
-          {/* ── Active work / jobs ── */}
-          <motion.section variants={fadeUp}>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="font-brand text-base font-bold text-i0">
-                {isHirer ? t('home.activeJobs') : t('home.activeJob')}
-              </h2>
-            </div>
-            {activeBookings.length === 0 ? (
-              <div className="rounded-[28px] border border-dashed border-line bg-wh px-4 py-6 text-center">
-                <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-d5 text-d60">
-                  <Briefcase className="h-5 w-5" />
-                </div>
-                <p className="font-body text-sm font-semibold text-i1">
-                  {isHirer ? t('home.noActiveJobsClient') : t('home.noActiveJobs')}
-                </p>
-                <p className="mt-0.5 font-body text-xs text-i2">
-                  {isHirer ? t('home.noActiveJobsClientDesc') : t('home.noActiveJobsDesc')}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {activeBookings.slice(0, 3).map((booking) => {
-                  const scheduled = booking.scheduledAt?.toDate?.();
-                  return (
-                    <button
-                      key={booking.id}
-                      type="button"
-                      onClick={() => onOpenBooking(booking)}
-                      className="flex min-h-11 w-full items-center gap-3 rounded-[28px] border border-line bg-wh px-4 py-3.5 text-left shadow-sm transition-colors hover:bg-d5"
-                    >
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-d5 text-d60">
-                        <Wrench className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-brand text-[15px] font-bold text-i0">
-                          {booking.jobTitle?.trim() || t('home.activeJob')}
-                        </p>
-                        <p className="truncate font-body text-xs text-i2">
-                          {scheduled
-                            ? scheduled.toLocaleDateString(undefined, {
-                                month: 'short',
-                                day: 'numeric',
-                              })
-                            : ''}
-                          {booking.location ? ` · ${booking.location}` : ''}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-1 font-body text-[11px] font-bold ${statusToneClass(
-                          booking.status,
-                        )}`}
-                      >
-                        {ACTIVE_BOOKING_STATUSES.includes(booking.status)
-                          ? t(`status.${booking.status}` as TranslationKey)
-                          : booking.status}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </motion.section>
-
-          {/* ── Picked for you: nearby worker rail ── */}
-          {nearbyWorkers.length > 0 && (
-            <motion.section variants={fadeUp}>
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="flex items-center gap-1.5 font-brand text-base font-bold text-i0">
-                  <Sparkles className="h-4 w-4 text-d60" />
-                  {isHirer ? t('home.pickedForYouClient') : t('home.pickedForYouWorker')}
-                </h2>
-                <button
-                  type="button"
-                  onClick={onFindWork}
-                  className="flex items-center gap-0.5 font-body text-xs font-bold text-d60"
-                >
-                  {t('home.viewAll')}
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {nearbyWorkers.map(({ profile, distance }, index) => {
-                  const rate = rateLabel(profile, t);
-                  const verified = (profile.verificationTier ?? 0) >= 2;
-                  return (
-                    <motion.button
-                      key={profile.id}
-                      type="button"
-                      onClick={() => onViewProfile(profile.id)}
-                      initial={{ opacity: 0, x: 16 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.35, delay: 0.2 + index * 0.05, ease: EASE_OUT }}
-                      whileTap={{ scale: 0.97 }}
-                      className="min-h-11 w-[136px] shrink-0 snap-start overflow-hidden rounded-[28px] border border-line bg-wh text-left shadow-sm"
-                    >
-                      <div className="relative aspect-square w-full bg-d70">
-                        {profile.photoURL ? (
-                          <img
-                            src={profile.photoURL}
-                            alt={formatPublicDisplayName(profile.name)}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center font-brand text-2xl font-extrabold text-wh">
-                            {formatPublicDisplayName(profile.name).charAt(0)}
-                          </div>
-                        )}
-                        {verified && (
-                          <span className="absolute right-1.5 top-1.5 rounded-full bg-wh px-1.5 py-0.5 font-body text-[9px] font-bold text-d60 shadow-sm">
-                            ✓ {t('common.verified')}
-                          </span>
-                        )}
-                      </div>
-                      <div className="p-2.5">
-                        <p className="truncate font-brand text-[13px] font-bold text-i0">
-                          {formatPublicDisplayName(profile.name)}
-                        </p>
-                        <p className="truncate font-body text-[11px] text-i2">
-                          {profile.skills?.[0] || 'Skilled Worker'}
-                        </p>
-                        <div className="mt-1.5 flex items-center gap-2 font-body text-[11px]">
-                          {profile.rating ? (
-                            <span className="flex items-center gap-0.5 font-bold text-i0">
-                              <Star className="h-3 w-3 fill-g50 text-g50" />
-                              {profile.rating.toFixed(1)}
-                            </span>
-                          ) : null}
-                          {distance != null && (
-                            <span className="flex items-center gap-0.5 text-i2">
-                              <MapPin className="h-3 w-3" />
-                              {distance.toFixed(1)}km
-                            </span>
-                          )}
-                        </div>
-                        {rate && (
-                          <p className="mt-1 font-brand text-[13px] font-extrabold text-g50">{rate}</p>
-                        )}
-                      </div>
-                    </motion.button>
-                  );
-                })}
-                <motion.button
-                  type="button"
-                  onClick={onStartSwiping}
-                  whileTap={{ scale: 0.97 }}
-                  className="flex w-[136px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[28px] border border-dashed border-d30 bg-d5 p-4 text-center transition-colors hover:bg-d10"
-                >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-d60 text-wh">
-                    <ArrowRight className="h-5 w-5" />
-                  </span>
-                  <span className="font-body text-xs font-bold text-d60">
-                    {t('home.startSwiping')}
-                  </span>
-                </motion.button>
-              </div>
-            </motion.section>
-          )}
-
-          {/* ── Community pulse ── */}
-          <motion.button
-            variants={fadeUp}
-            type="button"
-            onClick={onFindWork}
-            whileTap={{ scale: 0.98 }}
-            className="flex min-h-11 w-full items-center gap-3 rounded-[28px] border border-line bg-wh px-4 py-3.5 text-left shadow-sm transition-colors hover:bg-d5"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-d5 text-d60">
-              <Users className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
-                {t('home.community')}
-              </p>
-              <p className="font-body text-sm font-semibold text-i0">
-                <CountUp value={communityCount} className="font-bold text-i0" />{' '}
-                {isHirer ? t('home.communityWorkers') : t('home.communityMembers')}
-              </p>
-            </div>
-            <ChevronRight className="h-5 w-5 text-i3" />
-          </motion.button>
         </motion.div>
 
         <HomeShortcutsSidebar
@@ -600,6 +913,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           isHirer={isHirer}
           onClose={() => setShortcutsOpen(false)}
           onSelect={onShortcut}
+        />
+        </div>
+
+        <HomeNearbyPreviewSheet
+          profile={nearbyPreview?.profile ?? null}
+          distanceKm={nearbyPreview?.distanceKm}
+          tone={isHirer ? 'client' : 'worker'}
+          onClose={() => setNearbyPreview(null)}
+          onSwipeToMatch={() => {
+            setNearbyPreview(null);
+            onStartSwiping();
+          }}
         />
       </div>
     </MotionConfig>

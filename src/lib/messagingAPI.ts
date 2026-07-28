@@ -137,15 +137,17 @@ export async function sendMessage(
 
   // Update conversation
   const conversationRef = doc(db, CONVERSATIONS_COLLECTION, conversationId);
+  const existingUnread =
+    (await getDoc(conversationRef)).data()?.unreadCount?.[receiverId] || 0;
   batch.update(conversationRef, {
     lastMessage: {
       text,
       timestamp: serverTimestamp(),
       senderId,
     },
-    [`unreadCount.${receiverId}`]: (await getDoc(conversationRef)).data()?.unreadCount?.[receiverId]
-      ? (await getDoc(conversationRef)).data()!.unreadCount[receiverId] + 1
-      : 1,
+    // Receiver gains one unread; sender's unread clears (they just engaged).
+    [`unreadCount.${receiverId}`]: existingUnread + 1,
+    [`unreadCount.${senderId}`]: 0,
     updatedAt: serverTimestamp(),
   });
 
@@ -176,6 +178,52 @@ export async function sendMessage(
 
   return messageDoc.id;
 }
+
+/**
+ * Update rate-offer message status (accept / decline).
+ * Either conversation participant may resolve a pending offer.
+ */
+export async function updateRateOfferStatus(
+  messageId: string,
+  actorId: string,
+  status: 'accepted' | 'declined',
+): Promise<RateOfferResponseResult> {
+  const messageRef = doc(db, MESSAGES_COLLECTION, messageId);
+  const snap = await getDoc(messageRef);
+  if (!snap.exists()) throw new Error('Message not found.');
+  const data = snap.data();
+  if (data.type !== 'rate-offer') throw new Error('Not a rate-offer message.');
+  if (data.senderId !== actorId && data.receiverId !== actorId) {
+    throw new Error('Not a participant of this message.');
+  }
+  const prevMeta =
+    data.metadata && typeof data.metadata === 'object'
+      ? (data.metadata as Record<string, unknown>)
+      : {};
+  if (prevMeta.status && prevMeta.status !== 'pending') {
+    throw new Error('This offer was already resolved.');
+  }
+  await updateDoc(messageRef, {
+    metadata: {
+      ...prevMeta,
+      status,
+      respondedBy: actorId,
+      respondedAt: new Date().toISOString(),
+    },
+  });
+
+  return {
+    amount: typeof prevMeta.amount === 'number' ? prevMeta.amount : 0,
+    rateUnit: typeof prevMeta.rateUnit === 'string' ? prevMeta.rateUnit : undefined,
+    text: typeof data.text === 'string' ? data.text : '',
+  };
+}
+
+export type RateOfferResponseResult = {
+  amount: number;
+  rateUnit?: string;
+  text: string;
+};
 
 /**
  * Subscribe to messages in a conversation (real-time)
@@ -474,6 +522,38 @@ export async function deleteConversation(conversationId: string, userId: string)
   });
 }
 
+/** Locally soft-deleted chats should not drive badges or "unread" UI. */
+function getLocallyDeletedConversationIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem('deletedConversations');
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? new Set(parsed.filter((id): id is string => typeof id === 'string'))
+      : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Effective unread for a user — ignores stale counters (e.g. last message is yours).
+ */
+export function getEffectiveUnreadCount(
+  conversation: {
+    unreadCount?: Record<string, number>;
+    lastMessage?: { senderId?: string } | null;
+  },
+  userId: string,
+): number {
+  const raw = conversation.unreadCount?.[userId] || 0;
+  if (raw <= 0) return 0;
+  const lastSender = conversation.lastMessage?.senderId;
+  // You sent the last message → nothing left unread for you.
+  if (lastSender && lastSender === userId) return 0;
+  return raw;
+}
+
 /**
  * Get total unread message count for user
  */
@@ -482,18 +562,20 @@ export async function getTotalUnreadCount(userId: string): Promise<number> {
   const q = query(conversationsRef, where('participants', 'array-contains', userId));
 
   const snapshot = await getDocs(q);
+  const deleted = getLocallyDeletedConversationIds();
 
   let totalUnread = 0;
-  snapshot.docs.forEach((doc) => {
-    const data = doc.data();
-    totalUnread += data.unreadCount?.[userId] || 0;
+  snapshot.docs.forEach((docSnap) => {
+    if (deleted.has(docSnap.id)) return;
+    totalUnread += getEffectiveUnreadCount(docSnap.data(), userId);
   });
 
   return totalUnread;
 }
 
 /**
- * Subscribe to unread conversation count for badge
+ * Subscribe to unread conversation count for badge / home shortcut.
+ * Counts conversations with real unread for this user (not stale counters).
  */
 export function subscribeToConversationCount(
   userId: string,
@@ -505,16 +587,26 @@ export function subscribeToConversationCount(
   return onSnapshot(
     q,
     (snapshot) => {
-      // Count only conversations with unread messages for this user
-      let unreadCount = 0;
-      snapshot.forEach((doc) => {
-        const data = doc.data();
-        const userUnreadCount = data.unreadCount?.[userId] || 0;
-        if (userUnreadCount > 0) {
-          unreadCount++;
+      const deleted = getLocallyDeletedConversationIds();
+      let unreadConversations = 0;
+
+      snapshot.forEach((docSnap) => {
+        if (deleted.has(docSnap.id)) return;
+        const data = docSnap.data();
+        const raw = data.unreadCount?.[userId] || 0;
+        const effective = getEffectiveUnreadCount(data, userId);
+
+        // Heal stale Firestore counters so badges stay honest.
+        if (raw > 0 && effective === 0) {
+          void updateDoc(docSnap.ref, { [`unreadCount.${userId}`]: 0 }).catch(() => {
+            /* non-blocking */
+          });
         }
+
+        if (effective > 0) unreadConversations += 1;
       });
-      callback(unreadCount);
+
+      callback(unreadConversations);
     },
     (error) => {
       console.error('❌ Error in conversation count subscription:', error);

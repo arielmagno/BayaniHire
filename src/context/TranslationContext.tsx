@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useCallback } from 'react';
 
 import { Language, TranslationKey, translations } from '../locales/translations';
 import { useSettingsStore } from '../store';
@@ -21,13 +21,16 @@ export function useTranslation(): {
   const language = useSettingsStore((s) => s.language);
   const setLanguage = useSettingsStore((s) => s.setLanguage);
 
-  const t = (key: TranslationKey, params?: TranslateParams): string => {
-    const template = translations[language][key] || translations.en[key] || key;
-    if (!params) return template;
-    return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-      name in params ? String(params[name]) : match,
-    );
-  };
+  const t = useCallback(
+    (key: TranslationKey, params?: TranslateParams): string => {
+      const template = translations[language][key] || translations.en[key] || key;
+      if (!params) return template;
+      return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+        name in params ? String(params[name]) : match,
+      );
+    },
+    [language],
+  );
 
   return { language, setLanguage, t };
 }

@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowUpDown,
@@ -6,6 +6,7 @@ import {
   Briefcase,
   Building2,
   CheckCircle2,
+  ChevronDown,
   Clock,
   DollarSign,
   Flame,
@@ -14,13 +15,15 @@ import {
   MapPin,
   Monitor,
   Search,
+  SlidersHorizontal,
   Star,
   X,
   Zap,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { getSkillSuggestions } from '../../constants/skillsCatalog';
+import { useTranslation } from '../../context/TranslationContext';
 import { applyToJob, getAllActiveJobs, getWorkerAppliedJobIds } from '../../lib/jobAPI';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
 import { getPassedUserIds, recordSwipe } from '../../lib/matchingAPI';
@@ -31,8 +34,7 @@ import {
 } from '../../lib/skillOfferingAPI';
 import { cn, formatPHP } from '../../lib/utils';
 import type { JobPosting, SkillOffering, UserProfile } from '../../types/matching';
-import { Avatar, useErrorToast, useSuccessToast } from '../ui';
-import { BrandScreenHeader } from '../ui/BrandScreenHeader';
+import { Avatar, EmptyPanel, useErrorToast, useSuccessToast } from '../ui';
 import { FeedDetailModal, FeedItemData } from './FeedDetailModal';
 
 interface FeedViewProps {
@@ -42,12 +44,14 @@ interface FeedViewProps {
   onRequireCompleteProfile?: () => void;
   onMatchDetected?: (matchedProfile: UserProfile) => void;
   browseOnlyMode?: boolean;
+  /** Open own job post as hirer (applications / status). */
+  onViewOwnJob?: (jobId: string) => void;
 }
 
 const QUICK_FILTERS = [
   {
     id: 'posted-recently',
-    label: 'Recent',
+    labelKey: 'feed.filterRecent' as const,
     icon: Clock,
     bg: 'bg-d5',
     text: 'text-d60',
@@ -55,7 +59,7 @@ const QUICK_FILTERS = [
   },
   {
     id: 'popular',
-    label: 'Popular',
+    labelKey: 'feed.filterPopular' as const,
     icon: Flame,
     bg: 'bg-d5',
     text: 'text-d60',
@@ -63,7 +67,7 @@ const QUICK_FILTERS = [
   },
   {
     id: 'near-me',
-    label: 'Near Me',
+    labelKey: 'feed.filterNear' as const,
     icon: MapPin,
     bg: 'bg-d5',
     text: 'text-d60',
@@ -71,15 +75,15 @@ const QUICK_FILTERS = [
   },
   {
     id: 'budget-friendly',
-    label: 'Budget',
+    labelKey: 'feed.filterBudget' as const,
     icon: DollarSign,
     bg: 'bg-g10',
-    text: 'text-g50',
-    activeBorder: 'border-g50',
+    text: 'text-g60',
+    activeBorder: 'border-g60',
   },
   {
     id: 'quick-gigs',
-    label: 'Quick',
+    labelKey: 'feed.filterQuick' as const,
     icon: Zap,
     bg: 'bg-d5',
     text: 'text-d60',
@@ -87,15 +91,15 @@ const QUICK_FILTERS = [
   },
   {
     id: 'top-rated',
-    label: 'Top Rated',
+    labelKey: 'feed.filterTopRated' as const,
     icon: Award,
     bg: 'bg-g10',
-    text: 'text-g50',
-    activeBorder: 'border-g50',
+    text: 'text-g60',
+    activeBorder: 'border-g60',
   },
   {
     id: 'urgent',
-    label: 'Urgent',
+    labelKey: 'feed.filterUrgent' as const,
     icon: AlertCircle,
     bg: 'bg-neg-bg',
     text: 'text-neg',
@@ -103,7 +107,7 @@ const QUICK_FILTERS = [
   },
   {
     id: 'remote-only',
-    label: 'Remote',
+    labelKey: 'feed.filterRemote' as const,
     icon: Monitor,
     bg: 'bg-d5',
     text: 'text-d60',
@@ -111,7 +115,7 @@ const QUICK_FILTERS = [
   },
   {
     id: 'full-time',
-    label: 'Full-Time',
+    labelKey: 'feed.filterFullTime' as const,
     icon: Building2,
     bg: 'bg-d5',
     text: 'text-d60',
@@ -126,7 +130,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
   onRequireCompleteProfile,
   onMatchDetected,
   browseOnlyMode = false,
+  onViewOwnJob,
 }) => {
+  const { t, language } = useTranslation();
   const [offerings, setOfferings] = useState<SkillOffering[]>([]);
   const [jobs, setJobs] = useState<JobPosting[]>([]);
   const [loading, setLoading] = useState(true);
@@ -140,6 +146,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
   const [sortBy, setSortBy] = useState<
     'recent' | 'price-low' | 'price-high' | 'distance' | 'rating'
   >('recent');
+  /** Collapsed by default so listings get the screen; expand to filter/sort. */
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const collapseTimer = useRef<number | null>(null);
 
   // Track client's interested offering IDs or worker's applied job IDs locally
   const [myInterestedOfferingIds, setMyInterestedOfferingIds] = useState<Set<string>>(new Set());
@@ -199,12 +208,26 @@ export const FeedView: React.FC<FeedViewProps> = ({
     loadFeedData();
   }, [isClient, currentUser?.id, isGuest]);
 
+  useEffect(
+    () => () => {
+      if (collapseTimer.current != null) window.clearTimeout(collapseTimer.current);
+    },
+    [],
+  );
+
+  const scheduleFilterCollapse = () => {
+    if (collapseTimer.current != null) window.clearTimeout(collapseTimer.current);
+    collapseTimer.current = window.setTimeout(() => setFiltersOpen(false), 450);
+  };
+
   const handleFilterClick = (filterId: string) => {
-    if (selectedFilter === filterId) {
-      setSelectedFilter(null);
-    } else {
-      setSelectedFilter(filterId);
-    }
+    setSelectedFilter((prev) => (prev === filterId ? null : filterId));
+    scheduleFilterCollapse();
+  };
+
+  const handleSortClick = (value: typeof sortBy) => {
+    setSortBy(value);
+    scheduleFilterCollapse();
   };
 
   // Map and filter raw feed documents into normalized FeedItemData
@@ -447,6 +470,10 @@ export const FeedView: React.FC<FeedViewProps> = ({
       return;
     }
     if (!currentUser) return;
+    if (item.type === 'job' && item.posterId === currentUser.id) {
+      onViewOwnJob?.(item.id);
+      return;
+    }
 
     setActionLoading(item.id);
     try {
@@ -497,50 +524,91 @@ export const FeedView: React.FC<FeedViewProps> = ({
 
   if (loading) {
     return (
-      <div data-presence="operational" className="flex flex-1 flex-col items-center justify-center bg-bg p-8 font-body">
-        <Loader2 className="w-10 h-10 text-d60 animate-spin mb-2" />
-        <p className="font-body text-sm text-i2">Loading listings near you...</p>
+      <div className="flex flex-1 flex-col items-center justify-center bg-bg p-8 font-body">
+        <Loader2 className="mb-2 h-10 w-10 animate-spin text-d60" />
+        <p className="font-body text-sm text-i2">{t('feed.loading')}</p>
       </div>
     );
   }
 
+  const sortOptions = [
+    { label: t('feed.sortRecent'), value: 'recent' as const },
+    { label: t('feed.sortPriceLow'), value: 'price-low' as const },
+    { label: t('feed.sortPriceHigh'), value: 'price-high' as const },
+    { label: t('feed.sortNear'), value: 'distance' as const },
+    { label: t('feed.sortRated'), value: 'rating' as const },
+  ];
+  const locale = language === 'tl' ? 'fil-PH' : 'en-PH';
+  const activeFilterDef = QUICK_FILTERS.find((f) => f.id === selectedFilter);
+  const activeSortLabel =
+    sortOptions.find((o) => o.value === sortBy)?.label ?? t('feed.sortRecent');
+  const filterBadgeCount = (selectedFilter ? 1 : 0) + (sortBy !== 'recent' ? 1 : 0);
+
   return (
-    <div data-presence="operational" className="flex h-full flex-1 flex-col overflow-hidden bg-bg font-body">
-      {/* Feed Page Header */}
-      <div className="flex-shrink-0 bg-wh border-b border-line shadow-xs z-20">
-        <BrandScreenHeader
-          subtitle={isClient ? 'Service offerings near you' : 'Job postings near you'}
-          className="!pb-2"
-        />
-        <div className="relative px-4 pb-3">
-          <div className="relative h-11 flex items-center">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-i3 pointer-events-none" />
+    <div className="flex h-full flex-1 flex-col overflow-hidden bg-bg font-body">
+      <div className="z-20 flex-shrink-0 border-b border-line bg-wh">
+        <div className="flex items-start gap-3 px-4 pb-2 pt-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-brand text-[17px] font-extrabold tracking-tight text-i0">
+              {isClient ? t('feed.titleOffers') : t('feed.titleJobs')}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-label={t('feed.toggleFilters')}
+            className={cn(
+              'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 px-3.5 font-body text-sm font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+              filtersOpen || filterBadgeCount > 0
+                ? 'border-d60 bg-d5 text-d60'
+                : 'border-line bg-bg text-i1',
+            )}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            <span>{t('feed.filters')}</span>
+            {filterBadgeCount > 0 ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-d60 px-1.5 font-body text-[10px] font-bold text-wh">
+                {filterBadgeCount}
+              </span>
+            ) : (
+              <ChevronDown
+                className={cn(
+                  'h-4 w-4 transition-transform duration-200',
+                  filtersOpen ? 'rotate-180' : '',
+                )}
+                aria-hidden
+              />
+            )}
+          </button>
+        </div>
+
+        <div className="relative px-4 pb-2.5">
+          <div className="relative flex h-12 items-center">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-i3" />
             <input
               type="text"
-              placeholder={
-                isClient ? 'Search worker service offerings...' : 'Search job postings...'
-              }
+              placeholder={isClient ? t('feed.searchOffers') : t('feed.searchJobs')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => setActiveSearchFocus(true)}
               onBlur={() => setTimeout(() => setActiveSearchFocus(false), 200)}
-              className="w-full h-full pl-10 pr-10 bg-i0/5 border border-transparent shadow-inner rounded-full font-body text-base text-i0 placeholder:text-i3 focus:outline-none focus:bg-wh focus:border-line focus:ring-2 focus:ring-d60 transition-all"
+              className="h-full w-full rounded-xl border-2 border-line bg-wh pl-10 pr-10 font-body text-[16px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
             />
-            {searchQuery && (
+            {searchQuery ? (
               <button
                 type="button"
-                aria-label="Clear search"
+                aria-label={t('feed.clearSearch')}
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-i3/25 hover:bg-i3/45 flex items-center justify-center transition-colors"
+                className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-i2 hover:bg-d5"
               >
-                <X className="w-3 h-3 text-i1" />
+                <X className="h-4 w-4" />
               </button>
-            )}
+            ) : null}
           </div>
 
-          {/* Search suggestions */}
-          {activeSearchFocus && searchSuggestions.length > 0 && (
-            <div className="absolute top-full left-4 right-4 z-[130] bg-wh border border-line rounded-[20px] shadow-xl mt-1.5 overflow-hidden">
+          {activeSearchFocus && searchSuggestions.length > 0 ? (
+            <div className="absolute left-4 right-4 top-full z-[130] mt-1.5 overflow-hidden rounded-[20px] border border-line bg-wh shadow-xl">
               {searchSuggestions.map((suggestion) => (
                 <button
                   key={suggestion}
@@ -549,168 +617,182 @@ export const FeedView: React.FC<FeedViewProps> = ({
                     setSearchQuery(suggestion);
                     setActiveSearchFocus(false);
                   }}
-                  className="w-full text-left px-4 py-2.5 hover:bg-d5 border-b border-line/30 last:border-b-0 font-body text-xs text-i1 flex items-center gap-2 transition-colors"
+                  className="flex w-full items-center gap-2 border-b border-line/30 px-4 py-2.5 text-left font-body text-sm text-i1 transition-colors last:border-b-0 hover:bg-d5"
                 >
-                  <Search className="w-3.5 h-3.5 text-i3" />
+                  <Search className="h-3.5 w-3.5 text-i3" />
                   <span>{suggestion}</span>
                 </button>
               ))}
             </div>
-          )}
+          ) : null}
         </div>
 
-        {/* Quick Filter Buttons */}
-        <div className="flex gap-3 overflow-x-auto scrollbar-hide py-3 mt-2 px-4">
-          {QUICK_FILTERS.map((filter) => {
-            const isActive = selectedFilter === filter.id;
-            const Icon = filter.icon;
-            return (
-              <button
-                key={filter.id}
-                type="button"
-                onClick={() => handleFilterClick(filter.id)}
-                className="flex-shrink-0 flex flex-col items-center gap-1.5 active:scale-95 transition-transform group cursor-pointer"
-              >
-                <div
-                  className={cn(
-                    'w-12 h-12 rounded-full flex items-center justify-center shadow-xs transition-all border-2 border-transparent',
-                    filter.bg,
-                    filter.text,
-                    isActive
-                      ? filter.activeBorder + ' scale-105 shadow-md border-current'
-                      : 'group-hover:scale-102',
-                  )}
-                >
-                  <Icon size={18} strokeWidth={2.5} />
-                </div>
-                <span
-                  className={cn(
-                    'font-body text-[10px] transition-colors',
-                    isActive ? 'font-bold text-i0' : 'font-medium text-i2',
-                  )}
-                >
-                  {filter.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Sort Options */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide px-4 py-2 mt-1 border-t border-line/30">
-          <div className="flex items-center gap-1.5 mr-1 flex-shrink-0">
-            <ArrowUpDown className="w-3.5 h-3.5 text-i3" />
-            <span className="font-body text-[10px] font-bold text-i2 uppercase tracking-wide">
-              Sort:
-            </span>
-          </div>
-          {[
-            { label: 'Recent', value: 'recent' as const },
-            { label: 'Price: Low', value: 'price-low' as const },
-            { label: 'Price: High', value: 'price-high' as const },
-            { label: 'Near Me', value: 'distance' as const },
-            { label: 'Top Rated', value: 'rating' as const },
-          ].map((option) => (
-            <motion.button
-              key={option.value}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setSortBy(option.value)}
-              className={cn(
-                'px-3 py-1.5 rounded-full font-body text-[11px] font-bold whitespace-nowrap transition-all flex-shrink-0',
-                sortBy === option.value
-                  ? 'bg-d60 text-wh shadow-sm'
-                  : 'bg-wh border border-line text-i2 hover:bg-d5 hover:border-d60/30',
-              )}
-            >
-              {option.label}
-            </motion.button>
-          ))}
-        </div>
-
-        {/* Sub-Navigation Tabs */}
-        <div className="flex border-b border-line/50 mt-2">
+        <div className="flex gap-1 px-4 pb-1">
           <button
             type="button"
             onClick={() => setActiveTab('for-you')}
-            className="flex-1 py-2.5 font-brand text-sm relative text-center transition-colors cursor-pointer"
-          >
-            <span
-              className={cn(
-                'font-extrabold text-xs tracking-wider uppercase',
-                activeTab === 'for-you' ? 'text-d60' : 'text-i2',
-              )}
-            >
-              For You
-            </span>
-            {activeTab === 'for-you' && (
-              <motion.div
-                layoutId="activeFeedTab"
-                className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60"
-                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-              />
+            className={cn(
+              'relative min-h-10 flex-1 rounded-xl px-2 font-brand text-xs font-extrabold uppercase tracking-wider transition-colors',
+              activeTab === 'for-you' ? 'bg-d5 text-d60' : 'text-i2 hover:bg-bg',
             )}
+          >
+            {t('feed.tabForYou')}
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('all')}
-            className="flex-1 py-2.5 font-brand text-sm relative text-center transition-colors cursor-pointer"
-          >
-            <span
-              className={cn(
-                'font-extrabold text-xs tracking-wider uppercase',
-                activeTab === 'all' ? 'text-d60' : 'text-i2',
-              )}
-            >
-              {isClient ? 'All Offerings' : 'All Jobs'}
-            </span>
-            {activeTab === 'all' && (
-              <motion.div
-                layoutId="activeFeedTab"
-                className="absolute bottom-0 left-0 right-0 h-0.5 bg-d60"
-                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-              />
+            className={cn(
+              'relative min-h-10 flex-1 rounded-xl px-2 font-brand text-xs font-extrabold uppercase tracking-wider transition-colors',
+              activeTab === 'all' ? 'bg-d5 text-d60' : 'text-i2 hover:bg-bg',
             )}
+          >
+            {isClient ? t('feed.tabAllOffers') : t('feed.tabAllJobs')}
           </button>
         </div>
+
+        {!filtersOpen && filterBadgeCount > 0 ? (
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            className="mx-4 mb-2.5 flex min-h-10 w-[calc(100%-2rem)] items-center gap-2 rounded-full border border-d30 bg-d5/60 px-3.5 text-left"
+          >
+            <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-d60" aria-hidden />
+            <span className="min-w-0 flex-1 truncate font-body text-xs font-semibold text-d70">
+              {[activeFilterDef ? t(activeFilterDef.labelKey) : null, activeSortLabel]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+            <span className="shrink-0 font-body text-[11px] font-bold text-d60">
+              {t('feed.editFilters')}
+            </span>
+          </button>
+        ) : null}
+
+        <AnimatePresence initial={false}>
+          {filtersOpen ? (
+            <motion.div
+              key="filters"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="overflow-hidden border-t border-line/50"
+            >
+              <div className="flex gap-3 overflow-x-auto px-4 py-3 scrollbar-hide">
+                {QUICK_FILTERS.map((filter) => {
+                  const isActive = selectedFilter === filter.id;
+                  const Icon = filter.icon;
+                  return (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      onClick={() => handleFilterClick(filter.id)}
+                      className="group flex flex-shrink-0 cursor-pointer flex-col items-center gap-1.5 transition-transform active:scale-95"
+                    >
+                      <div
+                        className={cn(
+                          'flex h-11 w-11 items-center justify-center rounded-full border-2 border-transparent shadow-sm transition-all',
+                          filter.bg,
+                          filter.text,
+                          isActive ? `${filter.activeBorder} scale-105 shadow-md` : '',
+                        )}
+                      >
+                        <Icon size={17} strokeWidth={2.5} aria-hidden />
+                      </div>
+                      <span
+                        className={cn(
+                          'font-body text-[10px] transition-colors',
+                          isActive ? 'font-bold text-i0' : 'font-medium text-i2',
+                        )}
+                      >
+                        {t(filter.labelKey)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 overflow-x-auto px-4 pb-2 scrollbar-hide">
+                <div className="mr-1 flex flex-shrink-0 items-center gap-1.5">
+                  <ArrowUpDown className="h-3.5 w-3.5 text-i3" aria-hidden />
+                  <span className="font-body text-[10px] font-bold uppercase tracking-wide text-i2">
+                    {t('feed.sort')}
+                  </span>
+                </div>
+                {sortOptions.map((option) => (
+                  <motion.button
+                    key={option.value}
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => handleSortClick(option.value)}
+                    className={cn(
+                      'flex-shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 font-body text-xs font-bold transition-all',
+                      sortBy === option.value
+                        ? 'bg-d60 text-wh shadow-sm'
+                        : 'border border-line bg-bg text-i2 hover:border-d60/30 hover:bg-d5',
+                    )}
+                  >
+                    {option.label}
+                  </motion.button>
+                ))}
+              </div>
+
+              <div className="px-4 pb-3">
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen(false)}
+                  className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-bg font-body text-sm font-bold text-i1 transition-colors hover:bg-d5"
+                >
+                  <ChevronDown className="h-4 w-4 rotate-180" aria-hidden />
+                  {t('feed.hideFilters')}
+                </button>
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
       </div>
 
-      {/* Main List */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-28">
+      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3 pb-28">
         {feedItems.length === 0 ? (
-          <div className="flex flex-col items-center justify-center text-center px-6 py-16">
-            <div className="w-20 h-20 bg-d10 rounded-full flex items-center justify-center mb-5">
-              <Briefcase className="w-10 h-10 text-d60" />
-            </div>
-            <h3 className="font-brand text-lg font-bold text-i0 mb-1.5">
-              {activeTab === 'for-you' ? 'No Matching Gigs' : 'No listings found'}
-            </h3>
-            <p className="font-body text-sm text-i2 max-w-xs leading-relaxed">
-              {activeTab === 'for-you'
+          <EmptyPanel
+            icon={Briefcase}
+            title={activeTab === 'for-you' ? t('feed.emptyForYouTitle') : t('feed.emptyAllTitle')}
+            description={
+              activeTab === 'for-you'
                 ? (currentUser?.skills || []).length > 0
-                  ? 'No matching gigs found for your skills yet. Try adding more skills in your Profile Settings to see customized recommendations!'
-                  : 'Set up your skills in your Profile Settings to get personalized job recommendations!'
-                : `There are no active ${isClient ? 'service offerings' : 'job postings'} matching your criteria in this view.`}
-            </p>
-          </div>
+                  ? t('feed.emptyForYouDescSkills')
+                  : t('feed.emptyForYouDescNoSkills')
+                : isClient
+                  ? t('feed.emptyAllDescOffers')
+                  : t('feed.emptyAllDescJobs')
+            }
+          />
         ) : (
           feedItems.map((item, idx) => {
+            const isOwnJob =
+              !isClient &&
+              item.type === 'job' &&
+              Boolean(currentUser?.id) &&
+              item.posterId === currentUser?.id;
             const isInterested = isClient
               ? myInterestedOfferingIds.has(item.id)
               : myAppliedJobIds.has(item.id);
-
             const posterRating = item.posterRating ?? 0;
 
-            // Format rate text
             let rateText = '';
             let rateSuffix = '';
             if (item.type === 'offering') {
               if (item.rateType === 'negotiable') {
-                rateText = 'Nego';
+                rateText = t('feed.nego');
               } else if (item.rate) {
                 rateText = formatPHP(item.rate);
                 rateSuffix =
-                  item.rateType === 'hourly' ? '/hr' : item.rateType === 'daily' ? '/day' : '';
-                if (item.isNegotiable) rateSuffix += ' · nego';
+                  item.rateType === 'hourly'
+                    ? t('feed.perHour')
+                    : item.rateType === 'daily'
+                      ? t('feed.perDay')
+                      : '';
+                if (item.isNegotiable) rateSuffix += ` · ${t('feed.nego').toLowerCase()}`;
               }
             } else {
               if (item.budgetMin && item.budgetMax) {
@@ -718,32 +800,48 @@ export const FeedView: React.FC<FeedViewProps> = ({
               } else if (item.budgetMin) {
                 rateText = formatPHP(item.budgetMin);
               } else {
-                rateText = 'Nego';
+                rateText = t('feed.nego');
               }
               rateSuffix =
                 item.budgetType === 'hourly'
-                  ? '/hr'
+                  ? t('feed.perHour')
                   : item.budgetType === 'daily'
-                    ? '/day'
-                    : '/project';
+                    ? t('feed.perDay')
+                    : t('feed.perProject');
             }
 
+            const postedLabel = item.postedAtDate
+              ? item.postedAtDate.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
+              : '—';
+
             return (
-              <motion.div
+              <motion.button
                 key={item.id}
+                type="button"
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(idx * 0.04, 0.3), duration: 0.2 }}
                 whileTap={{ scale: 0.985 }}
                 onClick={() => {
+                  if (isOwnJob && onViewOwnJob) {
+                    onViewOwnJob(item.id);
+                    return;
+                  }
                   setSelectedItem(item);
                   setIsDetailOpen(true);
                 }}
-                className="relative flex cursor-pointer flex-col gap-3.5 overflow-hidden rounded-[28px] border border-line bg-wh p-5 premium-shadow transition-all hover:shadow-card active:shadow-sm"
+                className={cn(
+                  'relative flex w-full cursor-pointer flex-col gap-3 overflow-hidden rounded-[28px] border bg-wh p-4 text-left shadow-sm transition-colors hover:bg-d5/30 active:bg-d5',
+                  isOwnJob ? 'border-a30' : 'border-line',
+                )}
               >
-                {/* Header Row: Avatar, Name, Rating + Rate Highlight */}
+                {isOwnJob ? (
+                  <span className="absolute right-3 top-3 rounded-full bg-a10 px-2 py-0.5 font-body text-[10px] font-extrabold uppercase tracking-wide text-a60">
+                    {t('feed.yourPost')}
+                  </span>
+                ) : null}
                 <div className="flex items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <Avatar
                       src={item.posterPhoto}
                       name={item.posterName}
@@ -751,107 +849,89 @@ export const FeedView: React.FC<FeedViewProps> = ({
                       verified={item.posterVerified}
                       className="rounded-full border border-line/30"
                     />
-                    <div className="min-w-0 flex flex-col">
-                      <span className="font-body font-semibold text-xs text-i2 truncate">
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate font-body text-xs font-semibold text-i2">
                         {item.posterName}
                       </span>
-                      {posterRating > 0 && (
-                        <div className="flex items-center gap-0.5 mt-0.5">
-                          <Star className="w-2.5 h-2.5 fill-g50 text-g50" />
-                          <span className="font-body font-bold text-[9px] text-i1">
+                      {posterRating > 0 ? (
+                        <div className="mt-0.5 flex items-center gap-0.5">
+                          <Star className="h-2.5 w-2.5 fill-g50 text-g50" aria-hidden />
+                          <span className="font-body text-[10px] font-bold text-i1">
                             {posterRating.toFixed(1)}
                           </span>
                         </div>
-                      )}
+                      ) : null}
                     </div>
                   </div>
-
-                  {rateText && (
-                    <div className="font-brand font-black text-base text-d60 whitespace-nowrap bg-d5 px-3 py-1 rounded-xl">
+                  {rateText ? (
+                    <div className="whitespace-nowrap rounded-xl bg-g10 px-3 py-1 font-brand text-base font-extrabold text-g60">
                       {rateText}
-                      <span className="text-[10px] font-body font-bold text-d70/80 ml-0.5">
+                      <span className="ml-0.5 font-body text-[10px] font-bold text-g60/80">
                         {rateSuffix}
                       </span>
                     </div>
-                  )}
+                  ) : null}
                 </div>
 
-                {/* Title */}
-                <div>
-                  <h4 className="font-brand font-extrabold text-base text-i0 leading-snug truncate">
-                    {item.title}
-                  </h4>
-                </div>
+                <h4 className="truncate font-brand text-[17px] font-extrabold leading-snug tracking-tight text-i0">
+                  {item.title}
+                </h4>
 
-                {/* Details Grid */}
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2 mt-0.5 border-t border-b border-line/40 py-3">
-                  {/* Date */}
-                  <div className="flex items-center gap-2 text-i2 min-w-0">
-                    <Clock size={14} className="text-i3 flex-shrink-0" />
-                    <span className="font-body text-xs text-i2 truncate font-medium">
-                      {item.postedAtDate
-                        ? item.postedAtDate.toISOString().split('T')[0]
-                        : '2026-03-01'}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line/40 pt-3">
+                  <div className="flex min-w-0 items-center gap-2 text-i2">
+                    <Clock size={14} className="flex-shrink-0 text-i3" aria-hidden />
+                    <span className="truncate font-body text-xs font-medium">{postedLabel}</span>
+                  </div>
+                  <div className="flex min-w-0 items-center gap-2 text-i2">
+                    <Briefcase size={14} className="flex-shrink-0 text-i3" aria-hidden />
+                    <span className="truncate font-body text-xs font-medium">
+                      {item.skills?.[0] || t('feed.general')}
                     </span>
                   </div>
-
-                  {/* Category */}
-                  <div className="flex items-center gap-2 text-i2 min-w-0">
-                    <Briefcase size={14} className="text-i3 flex-shrink-0" />
-                    <span className="font-body text-xs text-i2 truncate font-medium">
-                      {item.skills[0] || 'Services'}
+                  <div className="flex min-w-0 items-center gap-2 text-i2">
+                    <Laptop size={14} className="flex-shrink-0 text-i3" aria-hidden />
+                    <span className="truncate font-body text-xs font-medium uppercase">
+                      {item.isRemote ? t('feed.remote') : t('feed.onSite')}
                     </span>
                   </div>
-
-                  {/* Work Mode */}
-                  <div className="flex items-center gap-2 text-i2 min-w-0">
-                    <Laptop size={14} className="text-i3 flex-shrink-0" />
-                    <span className="font-body text-xs text-i2 truncate font-bold text-d60">
-                      {item.isRemote ? 'REMOTE' : 'ON-SITE'}
-                    </span>
-                  </div>
-
-                  {/* Location */}
-                  <div className="flex items-center gap-2 text-i2 min-w-0">
-                    <MapPin size={14} className="text-i3 flex-shrink-0" />
-                    <span className="font-body text-xs text-i2 truncate font-medium">
-                      {item.city}
+                  <div className="flex min-w-0 items-center gap-2 text-i2">
+                    <MapPin size={14} className="flex-shrink-0 text-i3" aria-hidden />
+                    <span className="truncate font-body text-xs font-medium">
+                      {item.city || t('feed.nearby')}
                     </span>
                   </div>
                 </div>
 
-                {/* Skill badges + Action status */}
-                <div className="flex items-center justify-between gap-2 mt-1">
-                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     {item.skills.slice(0, 3).map((skill) => (
                       <span
                         key={skill}
-                        className="text-[9px] font-brand font-black px-2 py-0.5 rounded bg-d5 border border-d30/20 text-d70 tracking-wider uppercase whitespace-nowrap"
+                        className="whitespace-nowrap rounded-full bg-d5 px-2 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-d60"
                       >
                         {skill}
                       </span>
                     ))}
-                    {item.skills.length > 3 && (
-                      <span className="text-[10px] font-bold text-i3 font-body">
+                    {item.skills.length > 3 ? (
+                      <span className="font-body text-[10px] font-bold text-i3">
                         +{item.skills.length - 3}
                       </span>
-                    )}
+                    ) : null}
                   </div>
-
-                  <div>
-                    {isInterested ? (
-                      <div className="flex items-center gap-1 px-2.5 py-1 bg-pos/10 border border-pos/25 text-pos rounded-lg text-[10px] font-brand font-black">
-                        <CheckCircle2 size={10} className="fill-pos text-wh" />
-                        <span>{isClient ? 'Sent' : 'Applied'}</span>
-                      </div>
-                    ) : (
-                      <span className="text-xs font-brand font-bold text-d60 flex items-center gap-1 hover:underline">
-                        View details →
-                      </span>
-                    )}
-                  </div>
+                  {isOwnJob ? (
+                    <span className="inline-flex items-center gap-1 font-body text-xs font-bold text-a60">
+                      {t('feed.viewApplications')}
+                    </span>
+                  ) : isInterested ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-pos/30 bg-pos/10 px-2.5 py-1 font-body text-[11px] font-bold text-pos">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                      {isClient ? t('feed.interested') : t('feed.applied')}
+                    </span>
+                  ) : (
+                    <span className="font-body text-xs font-bold text-d60">{t('feed.viewDetails')}</span>
+                  )}
                 </div>
-              </motion.div>
+              </motion.button>
             );
           })
         )}
@@ -866,6 +946,11 @@ export const FeedView: React.FC<FeedViewProps> = ({
             setSelectedItem(null);
           }}
           item={selectedItem}
+          isOwnPost={
+            selectedItem.type === 'job' &&
+            Boolean(currentUser?.id) &&
+            selectedItem.posterId === currentUser?.id
+          }
           hasExpressedInterest={
             selectedItem.type === 'offering'
               ? myInterestedOfferingIds.has(selectedItem.id)
@@ -874,6 +959,15 @@ export const FeedView: React.FC<FeedViewProps> = ({
           isGuest={isGuest}
           isActionLoading={actionLoading === selectedItem.id}
           onAction={() => handleExpressInterest(selectedItem)}
+          onViewOwnPost={
+            onViewOwnJob
+              ? () => {
+                  setIsDetailOpen(false);
+                  setSelectedItem(null);
+                  onViewOwnJob(selectedItem.id);
+                }
+              : undefined
+          }
         />
       )}
     </div>

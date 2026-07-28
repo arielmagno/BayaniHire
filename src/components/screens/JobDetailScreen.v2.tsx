@@ -17,7 +17,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import { fadeUp, SPRING_SNAPPY, tapScale } from '../../lib/motion';
 import { cn, formatPHP } from '../../lib/utils';
@@ -27,6 +27,7 @@ import { Badge, BrandScreenHeader, Button, EmptyPanel } from '../ui';
 interface JobDetailScreenProps {
   job: JobPosting;
   applications: JobApplication[];
+  focusApplicantId?: string;
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -51,6 +52,7 @@ function formatJobLocation(job: JobPosting): string {
 export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
   job,
   applications,
+  focusApplicantId,
   onBack,
   onEdit,
   onDelete,
@@ -66,6 +68,16 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
   const [filterStatus, setFilterStatus] = useState<
     'all' | 'pending' | 'viewed' | 'shortlisted' | 'accepted' | 'rejected'
   >('all');
+  const focusedRowRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!focusApplicantId) return;
+    setFilterStatus('all');
+    const timer = window.setTimeout(() => {
+      focusedRowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [focusApplicantId, applications]);
 
   const filteredApplications = applications.filter((app) => {
     if (filterStatus === 'all') return true;
@@ -490,10 +502,18 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
               />
             ) : (
               <div className="space-y-3">
-                {filteredApplications.map((application) => (
+                {filteredApplications.map((application) => {
+                  const isFocused = Boolean(
+                    focusApplicantId && application.freelancerId === focusApplicantId,
+                  );
+                  return (
                   <div
                     key={application.id}
-                    className="rounded-[20px] border border-line bg-bg p-4"
+                    ref={isFocused ? focusedRowRef : undefined}
+                    className={cn(
+                      'rounded-[20px] border bg-bg p-4',
+                      isFocused ? 'border-d60 ring-2 ring-d60/30' : 'border-line',
+                    )}
                   >
                     <div className="mb-3 flex items-start gap-3">
                       <button
@@ -607,7 +627,8 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

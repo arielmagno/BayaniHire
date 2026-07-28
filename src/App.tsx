@@ -54,6 +54,11 @@ const CompleteProfilePrompt = React.lazy(() =>
     default: m.CompleteProfilePrompt,
   })),
 );
+const PostSignInTour = React.lazy(() =>
+  import('./components/screens/PostSignInTour').then((m) => ({
+    default: m.PostSignInTour,
+  })),
+);
 const DailyLimitReached = React.lazy(() =>
   import('./components/screens/DailyLimitReached').then((m) => ({ default: m.DailyLimitReached })),
 );
@@ -92,6 +97,26 @@ const JobSelectionModal = React.lazy(() =>
 const ManageAvailabilityScreen = React.lazy(() =>
   import('./components/screens/ManageAvailabilityScreen').then((m) => ({
     default: m.ManageAvailabilityScreen,
+  })),
+);
+const EditProfileScreen = React.lazy(() =>
+  import('./components/screens/EditProfileScreen').then((m) => ({
+    default: m.EditProfileScreen,
+  })),
+);
+const RecommendSomeoneScreen = React.lazy(() =>
+  import('./components/screens/RecommendSomeoneScreen').then((m) => ({
+    default: m.RecommendSomeoneScreen,
+  })),
+);
+const CommunityReferralsScreen = React.lazy(() =>
+  import('./components/screens/CommunityReferralsScreen').then((m) => ({
+    default: m.CommunityReferralsScreen,
+  })),
+);
+const ClaimCommunityReferralScreen = React.lazy(() =>
+  import('./components/screens/ClaimCommunityReferralScreen').then((m) => ({
+    default: m.ClaimCommunityReferralScreen,
   })),
 );
 const MatchesListWrapperV2 = React.lazy(() =>
@@ -168,6 +193,11 @@ const PublicUserProfileScreen = React.lazy(() =>
 const QRCheckin = React.lazy(() =>
   import('./components/screens/QRCheckin').then((m) => ({ default: m.QRCheckin })),
 );
+const QRCheckinBookingPicker = React.lazy(() =>
+  import('./components/screens/QRCheckinBookingPicker').then((m) => ({
+    default: m.QRCheckinBookingPicker,
+  })),
+);
 const ReviewPromptModal = React.lazy(() =>
   import('./components/screens/ReviewPromptModal').then((m) => ({ default: m.ReviewPromptModal })),
 );
@@ -185,6 +215,11 @@ const SentInvitationsScreen = React.lazy(() =>
 );
 const TrabahoTracker = React.lazy(() =>
   import('./components/screens/TrabahoTracker').then((m) => ({ default: m.TrabahoTracker })),
+);
+const TrabahoTrackerBookingPicker = React.lazy(() =>
+  import('./components/screens/TrabahoTrackerBookingPicker').then((m) => ({
+    default: m.TrabahoTrackerBookingPicker,
+  })),
 );
 const TutorialOverlay = React.lazy(() =>
   import('./components/screens/TutorialOverlay').then((m) => ({ default: m.TutorialOverlay })),
@@ -207,16 +242,20 @@ const WorkerBookingRequestsScreen = React.lazy(() =>
 import type { UserMode } from './components/screens/ModeToggle';
 import {
   BrandScreenHeader,
-  EmptyPanel,
   GlobalLoader,
   LogoBadge,
   ScreenSkeleton,
   useErrorToast,
   useSuccessToast,
+  useApoyToast,
   useToast,
 } from './components/ui';
 import type { ScreenSkeletonVariant } from './components/ui';
 import { screenFade } from './lib/motion';
+import {
+  clearPostSignInTourDismissed,
+  type AppTourNavigateTarget,
+} from './components/screens/PostSignInTour';
 import { UpgradeSheet } from './components/ui/UpgradeSheet';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { useTranslation } from './context/TranslationContext';
@@ -227,7 +266,7 @@ import {
   useNotifications,
   type GroupedNotification,
 } from './context/NotificationsContext';
-import { buildAppPath, parseAppPath, resolveBootRoute, isNativeDeepLinkPath, type AppRouteState } from './lib/appRoutes';
+import { buildAppPath, parseAppLocation, resolveBootRoute, isNativeDeepLinkPath, type AppRouteState } from './lib/appRoutes';
 import { isProfileActuallyComplete, isProfileComplete, needsRoleSelection } from './lib/authGuards';
 import { effectiveOpenForWorkToday } from './lib/availabilityTodaySync';
 import {
@@ -238,13 +277,15 @@ import {
   subscribeBookingById,
   type BookingRecord,
 } from './lib/bookingAPI';
+import { bookingPrefillFromOffer, type BookingRatePrefill } from './lib/bookingPrefill';
 import {
   clientInitiateBookingCheckInLifecycle,
   clientVerifiedStartWorkflow,
   pingWorkerChatForNewBooking,
 } from './lib/bookingChatNotifications';
 import { isBookingSyntheticLedgerId } from './lib/bookingEarnings';
-import { FEATURE_FLAGS } from './lib/featureFlags';
+import { FEATURE_FLAGS, resolveActiveTier } from './lib/featureFlags';
+import { getTierOverride, resolveCapabilities } from './lib/tierAccess';
 import {
   clearGuestState,
   getRemainingSwipes,
@@ -252,7 +293,12 @@ import {
   recordPromptShown,
 } from './lib/guestMode';
 import { createJobInvitation } from './lib/invitationAPI';
+import {
+  getLatestPendingApplicationFromWorker,
+  subscribeToPendingApplicationCount,
+} from './lib/jobInvitationAPI';
 import { createJobPosting, getJobApplication, getJobPosting } from './lib/jobAPI';
+import { createEmergencyBroadcast } from './lib/emergencyBroadcastAPI';
 import {
   calculateDistance,
   getAlreadySeenIds,
@@ -271,6 +317,7 @@ import {
   markNotificationAsRead,
 } from './lib/notificationAPI';
 import { formatPublicDisplayName } from './lib/profileDisplayName';
+import { withSyncedWorkerSkills } from './lib/profileSkills';
 import { submitReview } from './lib/reviewAPI';
 import {
   createSkillOffering,
@@ -280,7 +327,8 @@ import {
   updateSkillOffering,
 } from './lib/skillOfferingAPI';
 import { formatSkillOfferingRate } from './lib/skillOfferingFormat';
-import { getUserProfile, updateUserProfile, updateUserRoleSelection } from './lib/userAPI';
+import { getUserProfile, switchActiveView, updateUserProfile, updateUserRoleSelection } from './lib/userAPI';
+import { activeViewToAccountType, accountTypeToActiveView, isDualRoleProfile, resolveActiveView } from './lib/roles';
 import { cn } from './lib/utils';
 import type {
   AccountType,
@@ -326,6 +374,10 @@ type Screen =
   | 'booking'
   | 'booking-requests'
   | 'manage-availability'
+  | 'edit-profile'
+  | 'recommend-someone'
+  | 'community-referrals'
+  | 'claim-community-referral'
   | 'job-invitations'
   | 'earnings'
   | 'past-jobs'
@@ -398,10 +450,16 @@ const ROUTE_MANAGED_SCREENS: Screen[] = [
   'settings',
   'accessibility-settings',
   'manage-availability',
+  'edit-profile',
+  'recommend-someone',
+  'community-referrals',
+  'claim-community-referral',
   'verification',
   'worker-job-detail',
   'sent-invitations',
   'pricing',
+  'earnings',
+  'past-jobs',
 ];
 
 const ROUTE_MANAGED_SCREEN_SET = new Set<Screen>(ROUTE_MANAGED_SCREENS);
@@ -526,6 +584,15 @@ interface AppProps {
   availableProfiles?: UserProfile[]; // Profiles loaded from Firestore
 }
 
+const GUEST_MATCH_USER = {
+  id: 'guest',
+  name: 'Guest',
+  location: { lat: 14.5995, lng: 120.9842, address: 'Manila, Philippines' },
+  skills: [] as string[],
+  bio: '',
+  photoURL: '',
+} as UserProfile;
+
 function App({ currentUser }: AppProps) {
   // Guest mode check - allow browsing without authentication
   const isGuestUser = !currentUser;
@@ -597,12 +664,12 @@ function App({ currentUser }: AppProps) {
     };
 
     loadProfiles();
-  }, [currentUser, isGuestUser, devMockDeck]);
+  }, [currentUser?.id, isGuestUser, devMockDeck]);
 
   const availableProfiles = useMemo(() => {
-    if (devMockDeck) return mockProfiles;
+    if (devMockDeck) return mockProfiles.map(withSyncedWorkerSkills);
     if (loadingProfiles) return [];
-    return firestoreProfiles;
+    return firestoreProfiles.map(withSyncedWorkerSkills);
   }, [devMockDeck, mockProfiles, loadingProfiles, firestoreProfiles]);
 
   console.log(
@@ -617,18 +684,8 @@ function App({ currentUser }: AppProps) {
   return (
     <AccessibilityProvider>
       <MatchProvider
-        currentUser={
-          currentUser ||
-          ({
-            id: 'guest',
-            name: 'Guest',
-            location: { lat: 14.5995, lng: 120.9842, address: 'Manila, Philippines' },
-            skills: [],
-            bio: '',
-            photoURL: '',
-          } as UserProfile)
-        }
-        premiumTier={currentUser?.premiumTier ?? 'free'}
+        currentUser={currentUser || GUEST_MATCH_USER}
+        premiumTier={getTierOverride() ?? resolveActiveTier(currentUser)}
         demoMode={matchDemoModeDevOnly}
         availableProfiles={availableProfiles}
       >
@@ -659,6 +716,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     isLoadingStack,
   } = useMatch();
   const successToast = useSuccessToast();
+  const apoyToast = useApoyToast();
   const errorToast = useErrorToast();
   const { showToast } = useToast();
   const { t } = useTranslation();
@@ -678,6 +736,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
   const [showGuestPrompt, setShowGuestPrompt] = useState(false);
   const [showCompleteProfilePrompt, setShowCompleteProfilePrompt] = useState(false);
+  const [showPostSignInTour, setShowPostSignInTour] = useState(false);
   const [guestPromptTrigger, setGuestPromptTrigger] = useState<
     'swipe-limit' | 'view-profile' | 'message' | 'booking' | 'post-job'
   >('swipe-limit');
@@ -692,6 +751,12 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
   // Real-time conversation count for badge
   const [conversationCount, setConversationCount] = useState(0);
+  const [pendingApplicationsToReview, setPendingApplicationsToReview] = useState(0);
+  const [profilePendingApplication, setProfilePendingApplication] = useState<{
+    jobId: string;
+    applicationId: string;
+    jobTitle: string;
+  } | null>(null);
 
   // Subscribe to conversation count for matches badge
   useEffect(() => {
@@ -713,20 +778,31 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     if (!isGuest) return;
     if (localStorage.getItem('bayani_open_auth_after_intro') === 'true') {
       localStorage.removeItem('bayani_open_auth_after_intro');
-      setAuthModalMode('signup');
+      setAuthModalMode('login');
       setShowAuthModal(true);
     }
   }, [isGuest]);
 
-  // Account type state: 'freelancer' = offers services, 'hiring-manager' = posts jobs
+  // Account type state mirrors persisted activeView (Hire / Offer)
   const [accountType, setAccountType] = useState<'freelancer' | 'hiring-manager'>(() =>
-    currentUser?.accountType === 'hiring-manager' ? 'hiring-manager' : 'freelancer',
+    currentUser
+      ? activeViewToAccountType(resolveActiveView(currentUser))
+      : 'freelancer',
   );
 
   useEffect(() => {
     if (!currentUser) return;
-    setAccountType(currentUser.accountType === 'hiring-manager' ? 'hiring-manager' : 'freelancer');
-  }, [currentUser?.id, currentUser?.accountType]);
+    setAccountType(activeViewToAccountType(resolveActiveView(currentUser)));
+  }, [currentUser?.id, currentUser?.activeView, currentUser?.accountType, currentUser?.roles]);
+
+  // Hirer: pending applications across all jobs (home triage)
+  useEffect(() => {
+    if (!user || accountType !== 'hiring-manager') {
+      setPendingApplicationsToReview(0);
+      return;
+    }
+    return subscribeToPendingApplicationCount(user.uid, setPendingApplicationsToReview);
+  }, [user, accountType]);
 
   // Full candidate list (swipe stack + lookups). Home/map hide passed & matched via excludedBrowseIds.
   const profiles = availableProfiles;
@@ -797,14 +873,53 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const initialRouteRef = useRef<AppRouteState>(
     typeof window === 'undefined'
       ? { screen: FALLBACK_ROUTE_SCREEN }
-      : resolveBootRoute(window.location.pathname),
+      : resolveBootRoute(window.location.pathname, window.location.search),
   );
   const [routeContext, setRouteContext] = useState<AppRouteState>(initialRouteRef.current);
   const [currentScreen, setCurrentScreen] = useState<Screen>(
     coerceRouteScreen(initialRouteRef.current.screen),
   );
+
+  // Post-sign-in / Settings app tour (once per account until hide forever)
+  useEffect(() => {
+    if (isGuest || !user?.uid || !currentUser) {
+      setShowPostSignInTour(false);
+      return;
+    }
+    if (currentScreen !== 'home-dashboard') return;
+    if (currentUser.profileSetupDeferred === undefined) return;
+    if (showCompleteProfilePrompt || showGuestPrompt || showAuthModal) return;
+    try {
+      if (localStorage.getItem(`hh-post-signin-tour-dismissed_${user.uid}`) === '1') {
+        return;
+      }
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => setShowPostSignInTour(true), 700);
+    return () => window.clearTimeout(timer);
+  }, [
+    isGuest,
+    user?.uid,
+    currentUser?.id,
+    currentUser?.profileSetupDeferred,
+    currentScreen,
+    showCompleteProfilePrompt,
+    showGuestPrompt,
+    showAuthModal,
+  ]);
+
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [skillOfferingEdit, setSkillOfferingEdit] = useState<SkillOffering | null>(null);
+  const [editProfileFocus, setEditProfileFocus] = useState<{
+    section?: 'intro' | 'location' | 'skills' | 'contact';
+    field?: 'phone' | 'payment' | 'address';
+    roleTab?: 'worker' | 'employer';
+  } | null>(null);
+  const [profileTabFocus, setProfileTabFocus] = useState<
+    'portfolio' | 'certifications' | null
+  >(null);
+  const clearProfileTabFocus = useCallback(() => setProfileTabFocus(null), []);
   const [offeringsRefreshTick, setOfferingsRefreshTick] = useState(0);
   const [selectedSkillOffering, setSelectedSkillOffering] = useState<SkillOffering | null>(null);
   const [selectedSkillOfferingInterest, setSelectedSkillOfferingInterest] = useState<number>(0);
@@ -812,8 +927,12 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const [selectedBookingEmployerName, setSelectedBookingEmployerName] =
     useState<string>('Employer');
   const [qrCheckinViewerRole, setQrCheckinViewerRole] = useState<'client' | 'worker'>('client');
+  const [qrCheckinFromPicker, setQrCheckinFromPicker] = useState(false);
+  const [trackerClientProfile, setTrackerClientProfile] = useState<UserProfile | null>(null);
+  const [trackerFromPicker, setTrackerFromPicker] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState<JobApplication | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
+  const [bookingRatePrefill, setBookingRatePrefill] = useState<BookingRatePrefill | null>(null);
   const [selectedProfileTab, setSelectedProfileTab] = useState<string>('overview');
   const [profileDetailBrowseRole, setProfileDetailBrowseRole] = useState<
     'freelancer' | 'hiring-manager' | undefined
@@ -826,6 +945,31 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const [isViewingMatchedProfile, setIsViewingMatchedProfile] = useState(false);
   const screenHistoryRef = useRef<Screen[]>([]);
 
+  // When viewing a worker profile as a client, surface pending application CTA
+  useEffect(() => {
+    if (
+      currentScreen !== 'worker-detail' ||
+      !currentUser?.id ||
+      !selectedProfile?.id ||
+      !canUserActAsClientForBooking(currentUser)
+    ) {
+      setProfilePendingApplication(null);
+      return;
+    }
+    let cancelled = false;
+    void getLatestPendingApplicationFromWorker(currentUser.id, selectedProfile.id).then((app) => {
+      if (cancelled) return;
+      setProfilePendingApplication(
+        app
+          ? { jobId: app.jobId, applicationId: app.id, jobTitle: app.jobTitle }
+          : null,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentScreen, currentUser, selectedProfile?.id]);
+
   const clearScreenHistory = useCallback(() => {
     screenHistoryRef.current = [];
   }, []);
@@ -837,11 +981,16 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const createRouteState = useCallback(
     (screen: Screen, overrides: Partial<AppRouteState> = {}): AppRouteState => ({
       screen,
+      discoverMode:
+        overrides.discoverMode ??
+        (screen === 'grid-map' ? routeContext.discoverMode : undefined),
       jobId:
         overrides.jobId ??
         (screen === 'job-detail' || screen === 'edit-job'
           ? (selectedJobId ?? undefined)
           : undefined),
+      applicantId: screen === 'job-detail' ? overrides.applicantId : undefined,
+      jobsFilter: screen === 'all-jobs' ? overrides.jobsFilter : undefined,
       profileId:
         overrides.profileId ??
         (screen === 'worker-detail' ? (selectedProfile?.id ?? undefined) : undefined),
@@ -860,6 +1009,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       applicationId:
         overrides.applicationId ??
         (screen === 'worker-job-detail' ? (selectedApplication?.id ?? undefined) : undefined),
+      claimToken:
+        overrides.claimToken ??
+        (screen === 'claim-community-referral' ? routeContext.claimToken : undefined),
     }),
     [
       selectedApplication?.id,
@@ -868,6 +1020,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       selectedJobId,
       selectedOtherUserId,
       selectedProfile?.id,
+      routeContext.claimToken,
+      routeContext.discoverMode,
     ],
   );
 
@@ -966,7 +1120,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         screenHistoryRef.current.pop();
       }
       const state = event.state as BrowserHistoryState | null;
-      const nextRoute = state?.bhRoute ?? parseAppPath(window.location.pathname);
+      const nextRoute = state?.bhRoute ?? parseAppLocation(window.location.pathname, window.location.search);
       applyRouteContext(nextRoute, { replace: true, fromPopState: true });
     };
 
@@ -995,7 +1149,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     };
   }, []);
 
-  // Watcher effect: Auto-redirect on Profile Setup Completion from EditProfileModal
+  // Watcher effect: Auto-redirect on Profile Setup Completion from Edit Profile
   useEffect(() => {
     if (!currentUser || isGuest) return;
 
@@ -1108,6 +1262,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         'past-jobs',
         'qr-checkin',
         'trabaho-tracker',
+        'recommend',
+        'my-referrals',
       ].includes(id);
 
       if (isBrowseOnly && needsProfile) {
@@ -1117,13 +1273,15 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
       switch (id) {
         case 'browse':
-          navigateTo('grid-map');
+          navigateTo('grid-map', {
+            discoverMode: accountType === 'hiring-manager' ? 'grid' : 'feed',
+          });
           break;
         case 'swipe':
           navigateTo('card-stack');
           break;
         case 'komunidad':
-          navigateTo('komunidad');
+          navigateTo('grid-map', { discoverMode: 'map' });
           break;
         case 'post':
           handleBottomCenterMagPost();
@@ -1152,13 +1310,26 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         case 'skill-inbox':
           navigateTo('skill-interest-inbox');
           break;
-        case 'pasabog':
-          navigateTo('pasabog-broadcast');
+        case 'who-liked-you':
+          navigateTo('see-who-liked');
           break;
+        case 'pasabog': {
+          const caps = resolveCapabilities(getTierOverride() ?? resolveActiveTier(currentUser));
+          if (caps.emergencyBroadcast) navigateTo('pasabog-broadcast');
+          else setShowUpgradeSheet(true);
+          break;
+        }
         case 'qr-checkin':
+          setSelectedBooking(null);
+          setSelectedProfile(null);
+          setQrCheckinFromPicker(true);
           navigateTo('qr-checkin');
           break;
         case 'trabaho-tracker':
+          setSelectedBooking(null);
+          setSelectedProfile(null);
+          setTrackerClientProfile(null);
+          setTrackerFromPicker(true);
           navigateTo('trabaho-tracker');
           break;
         case 'verification':
@@ -1173,11 +1344,18 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         case 'settings':
           navigateTo('settings');
           break;
+        case 'recommend':
+          navigateTo('recommend-someone');
+          break;
+        case 'my-referrals':
+          navigateTo('community-referrals');
+          break;
         default:
           break;
       }
     },
     [
+      accountType,
       handleBottomCenterMagPost,
       handleGuestMessage,
       handleGuestPostJob,
@@ -1403,6 +1581,10 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       navigateTo('skill-interest-inbox');
       navigated = true;
       targetScreen = 'skill-interest-inbox';
+    } else if (notification.type === 'community_referral') {
+      navigateTo('community-referrals');
+      navigated = true;
+      targetScreen = 'community-referrals';
     }
 
     if (navigated && targetScreen) {
@@ -1587,6 +1769,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       'booking',
       'booking-requests',
       'manage-availability',
+      'edit-profile',
+      'recommend-someone',
+      'community-referrals',
       'verification',
       'job-invitations',
       'sent-invitations',
@@ -1877,6 +2062,17 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   setAuthModalMode('signup');
                   setShowAuthModal(true);
                 }}
+                onRecommendSomeone={() => {
+                  if (isGuest) {
+                    handleGuestViewProfile();
+                    return;
+                  }
+                  if (isBrowseOnly) {
+                    setShowCompleteProfilePrompt(true);
+                    return;
+                  }
+                  navigateTo('recommend-someone');
+                }}
                 onRequireCompleteProfile={() => setShowCompleteProfilePrompt(true)}
                 allowJobApply={Boolean(
                   currentUser && !isBrowseOnly && !isGuest && accountType === 'freelancer',
@@ -1990,7 +2186,17 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
                   // CASE 2 & 3: Match list reflects Firestore subscriptions (MatchesListWrapper).
                 }}
-                onSOSClick={() => navigateTo('pasabog-broadcast')}
+                onSOSClick={
+                  FEATURE_FLAGS.ENABLE_PASABOG_BROADCAST
+                    ? () => {
+                        const caps = resolveCapabilities(
+                          getTierOverride() ?? resolveActiveTier(currentUser),
+                        );
+                        if (caps.emergencyBroadcast) navigateTo('pasabog-broadcast');
+                        else setShowUpgradeSheet(true);
+                      }
+                    : undefined
+                }
               />
             </div>
 
@@ -2096,6 +2302,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 navigateTo('worker-detail', { profileId: profile.id });
               }
             }}
+            onViewJob={(jobId, options) => {
+              setSelectedJobId(jobId);
+              navigateTo('job-detail', {
+                jobId,
+                applicantId: options?.applicantId,
+              });
+            }}
             onViewPortfolio={() => {
               // Show current user's portfolio
               setIsPortfolioModalOpen(true);
@@ -2103,6 +2316,31 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             onSchedule={() => setIsScheduleModalOpen(true)}
             onShareLocation={() => {
               setIsLocationModalOpen(true);
+            }}
+            onOpenBooking={(prefill) => {
+              if (!selectedOtherUserId) return;
+              if (isBrowseOnly) {
+                setShowCompleteProfilePrompt(true);
+                return;
+              }
+              void (async () => {
+                let profile =
+                  availableProfiles.find((p) => p.id === selectedOtherUserId) ??
+                  (selectedProfile?.id === selectedOtherUserId ? selectedProfile : null);
+                if (!profile) {
+                  profile = (await getUserProfile(selectedOtherUserId)) ?? null;
+                }
+                if (profile) setSelectedProfile(profile);
+                setBookingRatePrefill(
+                  prefill
+                    ? bookingPrefillFromOffer({
+                        amount: prefill.amount,
+                        rateUnit: prefill.rateUnit,
+                      })
+                    : null,
+                );
+                navigateTo('booking', { workerId: selectedOtherUserId });
+              })();
             }}
             onCall={() => errorToast(t('toast.callSoon'), t('toast.callSoonDesc'))}
             onOpenVerifiedStartFromBooking={async (bookingId) => {
@@ -2125,6 +2363,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
                 setQrCheckinViewerRole('worker');
                 setSelectedProfile(workerProfile);
+                setQrCheckinFromPicker(false);
                 navigateTo('qr-checkin');
                 return;
               }
@@ -2150,6 +2389,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   setSelectedBooking(refreshedBooking);
                 }
               }
+              setQrCheckinFromPicker(false);
               navigateTo('qr-checkin');
             }}
           />
@@ -2169,8 +2409,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             currentUser={currentUser ?? null}
             viewerHasMutualMatch={profilePeekIsMatch}
             allowSkillInterestActions={!isGuest && !isBrowseOnly}
-            onLiveProfileSync={(p) => setSelectedProfile(p)}
+            onLiveProfileSync={(p) => setSelectedProfile(withSyncedWorkerSkills(p))}
             onBack={goBack}
+            onSwipeToMatch={() => navigateTo('card-stack')}
             onInviteToJob={
               currentUser && canUserActAsClientForBooking(currentUser)
                 ? () => {
@@ -2180,6 +2421,18 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     }
                     if (!selectedProfile) return;
                     setShowInviteWorkerModal(true);
+                  }
+                : undefined
+            }
+            pendingApplicationJobTitle={profilePendingApplication?.jobTitle}
+            onReviewPendingApplication={
+              profilePendingApplication
+                ? () => {
+                    setSelectedJobId(profilePendingApplication.jobId);
+                    navigateTo('job-detail', {
+                      jobId: profilePendingApplication.jobId,
+                      applicantId: selectedProfile.id,
+                    });
                   }
                 : undefined
             }
@@ -2273,6 +2526,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   console.warn('Failed to record automatic skill interest:', interestErr);
                 }
 
+                setBookingRatePrefill(null);
                 navigateTo('booking', { workerId: otherId });
               } catch (err) {
                 console.error('Auto-swipe & booking redirect failed:', err);
@@ -2365,8 +2619,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       case 'booking':
         return selectedProfile ? (
           <BookingScreen
+            key={`booking-${selectedProfile.id}-${bookingRatePrefill?.agreedTotal ?? 'default'}`}
             worker={selectedProfile}
-            onBack={goBack}
+            initialAgreedTotal={bookingRatePrefill?.agreedTotal}
+            initialAgreedRateUnit={bookingRatePrefill?.rateUnit}
+            onBack={() => {
+              setBookingRatePrefill(null);
+              goBack();
+            }}
             onConfirmBooking={async (booking) => {
               if (!currentUser || !selectedProfile) return;
               if (isBrowseOnly) {
@@ -2387,6 +2647,12 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   attachmentPhotoURL: booking.attachmentPhotoURL,
                   locationLat: booking.locationLat,
                   locationLng: booking.locationLng,
+                  sourceListingId: booking.sourceListingId,
+                  jobTitle: booking.jobTitle,
+                  serviceCategory: booking.serviceCategory,
+                  proposedTotal: booking.estimatedTotalClient,
+                  proposedRate: booking.proposedRate,
+                  proposedRateUnit: booking.proposedRateUnit,
                 });
                 try {
                   await pingWorkerChatForNewBooking({
@@ -2418,16 +2684,92 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 );
                 return;
               }
+              setBookingRatePrefill(null);
               goBack();
             }}
           />
         ) : null;
 
       case 'booking-requests':
-        return <WorkerBookingRequestsScreen onBack={goBack} />;
+        return (
+          <WorkerBookingRequestsScreen
+            onBack={goBack}
+            onOpenBooking={(booking, clientName) => {
+              setSelectedBooking(booking);
+              setSelectedBookingEmployerName(clientName);
+              setSelectedApplication(null);
+              navigateTo('worker-job-detail', { bookingId: booking.id });
+            }}
+            onOpenInterests={() => {
+              if (accountType === 'freelancer') {
+                navigateTo('skill-interest-inbox', { replace: true });
+              }
+            }}
+          />
+        );
 
       case 'manage-availability':
         return <ManageAvailabilityScreen onBack={goBack} />;
+
+      case 'edit-profile':
+        if (!currentUser) return null;
+        return (
+          <EditProfileScreen
+            user={currentUser}
+            initialSection={editProfileFocus?.section}
+            focusField={editProfileFocus?.field}
+            initialRoleTab={editProfileFocus?.roleTab}
+            onBack={() => {
+              setEditProfileFocus(null);
+              goBack();
+            }}
+            onSaved={async () => {
+              await refreshProfile();
+            }}
+          />
+        );
+
+      case 'recommend-someone':
+        if (!currentUser) return null;
+        return (
+          <RecommendSomeoneScreen
+            onBack={goBack}
+            onViewList={() => navigateTo('community-referrals', { replace: true })}
+          />
+        );
+
+      case 'community-referrals':
+        if (!currentUser) return null;
+        return (
+          <CommunityReferralsScreen
+            onBack={goBack}
+            onRecommend={() => navigateTo('recommend-someone')}
+            onOpenClaimedProfile={(userId) => {
+              navigateTo('worker-detail', { profileId: userId });
+            }}
+          />
+        );
+
+      case 'claim-community-referral':
+        if (!routeContext.claimToken) {
+          return (
+            <ClaimCommunityReferralScreen
+              token=""
+              onBack={() => navigateTo('home-dashboard', { replace: true, clearHistory: true })}
+            />
+          );
+        }
+        return (
+          <ClaimCommunityReferralScreen
+            token={routeContext.claimToken}
+            onBack={() => navigateTo('home-dashboard', { replace: true, clearHistory: true })}
+            onSignedOutNeedAuth={() => {
+              setAuthModalMode('signup');
+              setShowAuthModal(true);
+            }}
+            onOpenProfile={() => navigateTo('user-profile')}
+          />
+        );
 
       case 'job-invitations':
         if (!currentUser?.id) return null;
@@ -2549,6 +2891,23 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         return (
           <PostJobScreen
             skipSuccessCelebration
+            canEmergencyBroadcast={
+              FEATURE_FLAGS.ENABLE_PASABOG_BROADCAST &&
+              resolveCapabilities(getTierOverride() ?? resolveActiveTier(currentUser))
+                .emergencyBroadcast
+            }
+            onRequirePremium={() => setShowUpgradeSheet(true)}
+            onOpenEmergencyComposer={
+              FEATURE_FLAGS.ENABLE_PASABOG_BROADCAST
+                ? () => {
+                    const caps = resolveCapabilities(
+                      getTierOverride() ?? resolveActiveTier(currentUser),
+                    );
+                    if (caps.emergencyBroadcast) navigateTo('pasabog-broadcast');
+                    else setShowUpgradeSheet(true);
+                  }
+                : undefined
+            }
             onBack={goBack}
             onSubmit={async (jobData) => {
               if (!currentUser?.id) {
@@ -2556,33 +2915,78 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 throw new Error('No user ID');
               }
 
-              type JobCreatePayload = Omit<
-                JobPosting,
-                'id' | 'hirerId' | 'postedAt' | 'status' | 'applicantsCount' | 'viewsCount'
-              >;
-
-              const jobPayload: JobCreatePayload = {
-                hirerName: currentUser.name || 'Anonymous User',
-                title: jobData.title,
-                description: jobData.description || '',
-                skillsRequired: jobData.skillsRequired,
-                location: jobData.location,
-                budget: {
-                  min: jobData.budgetMin,
-                  max: jobData.budgetMax,
-                  currency: 'PHP',
-                  type: jobData.budgetType,
-                },
+              const budget = {
+                min: jobData.budgetMin,
+                max: jobData.budgetMax,
+                currency: 'PHP' as const,
+                type: jobData.budgetType,
               };
 
-              if (currentUser.photoURL) jobPayload.hirerPhoto = currentUser.photoURL;
-              if (currentUser.name?.trim()) {
-                jobPayload.hirerCompany = currentUser.name.trim();
-              }
-              if (jobData.startDate) jobPayload.startDate = new Date(jobData.startDate);
-              if (jobData.duration) jobPayload.duration = jobData.duration;
-
               try {
+                if (jobData.broadcastEmergency) {
+                  const caps = resolveCapabilities(
+                    getTierOverride() ?? resolveActiveTier(currentUser),
+                  );
+                  if (!caps.emergencyBroadcast) {
+                    setShowUpgradeSheet(true);
+                    throw new Error('Emergency broadcast requires Pro');
+                  }
+
+                  const result = await createEmergencyBroadcast({
+                    hirerId: currentUser.id,
+                    hirerName: currentUser.name || 'Anonymous User',
+                    hirerPhoto: currentUser.photoURL,
+                    hirerCompany: currentUser.name?.trim() || undefined,
+                    title: jobData.title,
+                    description: jobData.description || jobData.title,
+                    skillsRequired: jobData.skillsRequired,
+                    location: jobData.location,
+                    budget,
+                    radiusKm: jobData.broadcastRadiusKm ?? 3,
+                    urgency: 'emergency',
+                  });
+
+                  try {
+                    sessionStorage.setItem('bh_profile_focus_my_jobs', '1');
+                  } catch {
+                    /* private mode / quota */
+                  }
+                  void refreshProfile?.();
+                  successToast(
+                    'Emergency Job broadcast',
+                    result.notifiedCount > 0
+                      ? `Alert sent to ${result.notifiedCount} nearby worker${result.notifiedCount === 1 ? '' : 's'}.`
+                      : 'Job posted — no workers in range yet. Keep the listing active.',
+                  );
+                  navigateTo('job-detail', {
+                    jobId: result.jobId,
+                    replace: true,
+                    clearHistory: true,
+                  });
+                  return;
+                }
+
+                type JobCreatePayload = Omit<
+                  JobPosting,
+                  'id' | 'hirerId' | 'postedAt' | 'status' | 'applicantsCount' | 'viewsCount'
+                >;
+
+                const jobPayload: JobCreatePayload = {
+                  hirerName: currentUser.name || 'Anonymous User',
+                  title: jobData.title,
+                  description: jobData.description || '',
+                  skillsRequired: jobData.skillsRequired,
+                  location: jobData.location,
+                  budget,
+                };
+
+                if (currentUser.photoURL) jobPayload.hirerPhoto = currentUser.photoURL;
+                if (currentUser.name?.trim()) {
+                  jobPayload.hirerCompany = currentUser.name.trim();
+                }
+                if (jobData.startDate) jobPayload.startDate = new Date(jobData.startDate);
+                if (jobData.duration) jobPayload.duration = jobData.duration;
+
                 const jobId = await createJobPosting(currentUser.id, jobPayload);
                 console.log('✅ Job posted successfully with ID:', jobId);
                 try {
@@ -2598,12 +3002,26 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 navigateTo('job-detail', { jobId, replace: true, clearHistory: true });
               } catch (error) {
                 console.error('❌ Failed to post job:', error);
+                if (error instanceof Error && error.message.includes('requires Pro')) {
+                  return;
+                }
                 errorToast(
                   'Hindi na-post',
                   error instanceof Error ? error.message : 'Subukan ulit.',
                 );
                 throw error;
               }
+            }}
+            onRecommendSomeone={() => {
+              if (isGuest) {
+                handleGuestViewProfile();
+                return;
+              }
+              if (isBrowseOnly) {
+                setShowCompleteProfilePrompt(true);
+                return;
+              }
+              navigateTo('recommend-someone');
             }}
           />
         );
@@ -2674,6 +3092,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         return (
           <JobDetailScreenWrapper
             jobId={selectedJobId}
+            focusApplicantId={routeContext.applicantId}
             onBack={goBack}
             onEdit={(jobId) => {
               setSelectedJobId(jobId);
@@ -2752,6 +3171,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       case 'all-jobs':
         return (
           <AllJobsScreenWrapper
+            initialFilter={routeContext.jobsFilter ?? 'all'}
             onBack={goBack}
             onPostJob={() => navigateTo('post-job')}
             onViewJob={(jobId) => {
@@ -2796,6 +3216,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               profiles={browseProfiles}
               accountType={accountType}
               unreadMessages={conversationCount}
+              pendingApplicationsToReview={pendingApplicationsToReview}
               isGuest={isGuest}
               onOpenNotifications={() => {
                 if (isGuest) {
@@ -2810,14 +3231,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   handleGuestViewProfile();
                   return;
                 }
-                navigateTo('grid-map');
+                navigateTo('grid-map', { discoverMode: 'grid' });
               }}
               onOpenSearch={() => {
                 if (isGuest) {
                   handleGuestViewProfile();
                   return;
                 }
-                navigateTo('grid-map');
+                navigateTo('grid-map', { discoverMode: 'grid' });
               }}
               onStartSwiping={() => {
                 if (isGuest) {
@@ -2837,14 +3258,32 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
                 const profile = profiles.find((p) => p.id === id);
                 if (profile) {
+                  setProfileDetailBrowseRole(
+                    profile.accountType === 'hiring-manager' ? 'hiring-manager' : 'freelancer',
+                  );
                   setSelectedProfile(profile);
-                  navigateTo('worker-detail', { profileId: profile.id });
+                  setShowProfileDetail(true);
                 }
+              }}
+              onViewJob={(jobId) => {
+                if (isGuest) {
+                  handleGuestViewProfile();
+                  return;
+                }
+                if (isBrowseOnly) {
+                  setShowCompleteProfilePrompt(true);
+                  return;
+                }
+                setSelectedJobId(jobId);
+                navigateTo('job-detail', { jobId });
               }}
               onOpenBooking={(booking) => {
                 setSelectedApplication(null);
                 setSelectedBooking(booking);
                 navigateTo('worker-job-detail', { bookingId: booking.id });
+              }}
+              onReviewApplications={() => {
+                navigateTo('all-jobs', { jobsFilter: 'needs-review' });
               }}
               onOpenMessages={() => {
                 if (isGuest) {
@@ -2858,18 +3297,101 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 navigateTo('matches-list');
               }}
               onShortcut={handleHomeShortcut}
+              onSwitchRole={
+                currentUser && isDualRoleProfile(currentUser)
+                  ? (mode) => {
+                      setAccountType(mode);
+                      if (mode === 'hiring-manager') {
+                        apoyToast(t('settings.modeClientTitle'), t('settings.modeClientDesc'));
+                      } else {
+                        successToast(
+                          t('settings.modeWorkerTitle'),
+                          t('settings.modeWorkerDesc'),
+                        );
+                      }
+                      void (async () => {
+                        if (user?.uid) {
+                          try {
+                            await switchActiveView(user.uid, accountTypeToActiveView(mode));
+                            await refreshProfile();
+                          } catch (err) {
+                            console.error('Failed to persist active view:', err);
+                          }
+                        }
+                      })();
+                    }
+                  : undefined
+              }
               onCompletionAction={(action) => {
                 if (isGuest) {
                   handleGuestViewProfile();
                   return;
                 }
-                if (isBrowseOnly && action !== 'edit-profile') {
+                if (
+                  isBrowseOnly &&
+                  action !== 'edit-profile' &&
+                  !action.startsWith('edit-')
+                ) {
                   setShowCompleteProfilePrompt(true);
                   return;
                 }
                 switch (action) {
                   case 'edit-profile':
+                    setEditProfileFocus(null);
+                    navigateTo('edit-profile');
+                    break;
+                  case 'edit-intro':
+                  case 'edit-photo':
+                    setEditProfileFocus({
+                      section: 'intro',
+                      roleTab:
+                        accountType === 'hiring-manager' ? 'employer' : 'worker',
+                    });
+                    navigateTo('edit-profile');
+                    break;
+                  case 'edit-location':
+                    setEditProfileFocus({
+                      section: 'location',
+                      roleTab:
+                        accountType === 'hiring-manager' ? 'employer' : 'worker',
+                    });
+                    navigateTo('edit-profile');
+                    break;
+                  case 'edit-skills':
+                    setEditProfileFocus({ section: 'skills', roleTab: 'worker' });
+                    navigateTo('edit-profile');
+                    break;
+                  case 'edit-phone':
+                    setEditProfileFocus({
+                      section: 'contact',
+                      field: 'phone',
+                      roleTab:
+                        accountType === 'hiring-manager' ? 'employer' : 'worker',
+                    });
+                    navigateTo('edit-profile');
+                    break;
+                  case 'edit-payment':
+                    setEditProfileFocus({
+                      section: 'contact',
+                      field: 'payment',
+                      roleTab: 'employer',
+                    });
+                    navigateTo('edit-profile');
+                    break;
+                  case 'edit-address':
+                    setEditProfileFocus({
+                      section: 'contact',
+                      field: 'address',
+                      roleTab: 'employer',
+                    });
+                    navigateTo('edit-profile');
+                    break;
                   case 'portfolio':
+                    setProfileTabFocus('portfolio');
+                    navigateTo('user-profile');
+                    break;
+                  case 'certifications':
+                    setProfileTabFocus('certifications');
                     navigateTo('user-profile');
                     break;
                   case 'offering':
@@ -2909,7 +3431,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           rating: profile.rating || 0,
           hourlyRate: profile.hourlyRate,
           dailyRate: profile.dailyRate,
-          skills: profile.skills,
+          skills: withSyncedWorkerSkills(profile).skills,
           available: profile.availabilityCalendar
             ? effectiveOpenForWorkToday(profile.availabilityCalendar)
             : Boolean(profile.availability?.availableNow ?? profile.isAvailable),
@@ -2932,11 +3454,20 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               currentUser={currentUser}
               filterViewer={currentUser}
               isGuest={isGuest}
+              initialViewMode={routeContext.discoverMode ?? 'grid'}
+              onViewModeChange={(mode) => {
+                navigateTo('grid-map', { discoverMode: mode, replace: true });
+              }}
+              onBack={goBack}
               onGuestSignUp={() => {
                 setAuthModalMode('signup');
                 setShowAuthModal(true);
               }}
               onUpgrade={() => setShowUpgradeSheet(true)}
+              onViewOwnJob={(jobId) => {
+                setSelectedJobId(jobId);
+                navigateTo('job-detail', { jobId });
+              }}
               browseOnlyMode={isBrowseOnly}
               onRequireCompleteProfile={() => setShowCompleteProfilePrompt(true)}
               onProfileClick={(id) => {
@@ -2952,13 +3483,21 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   navigateTo('worker-detail', { profileId: profile.id });
                 }
               }}
-              onSOSClick={() => {
-                if (isBrowseOnly) {
-                  setShowCompleteProfilePrompt(true);
-                  return;
-                }
-                navigateTo('pasabog-broadcast');
-              }}
+              onSOSClick={
+                FEATURE_FLAGS.ENABLE_PASABOG_BROADCAST
+                  ? () => {
+                      if (isBrowseOnly) {
+                        setShowCompleteProfilePrompt(true);
+                        return;
+                      }
+                      const caps = resolveCapabilities(
+                        getTierOverride() ?? resolveActiveTier(currentUser),
+                      );
+                      if (caps.emergencyBroadcast) navigateTo('pasabog-broadcast');
+                      else setShowUpgradeSheet(true);
+                    }
+                  : undefined
+              }
               onMatchDetected={(matchedProfile) => {
                 setSelectedProfile(matchedProfile);
                 setShowMatchNotification(true);
@@ -3009,12 +3548,121 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 currentRole={profileViewRole}
                 isOwnProfile={true}
                 onSettings={() => navigateTo('settings')}
+                onUpgrade={() => navigateTo('pricing')}
+                onEdit={() => {
+                  setEditProfileFocus(null);
+                  navigateTo('edit-profile');
+                }}
+                initialTab={profileTabFocus ?? undefined}
+                onInitialTabConsumed={clearProfileTabFocus}
+                onCompletionAction={(action) => {
+                  switch (action) {
+                    case 'edit-profile':
+                      setEditProfileFocus(null);
+                      navigateTo('edit-profile');
+                      break;
+                    case 'edit-intro':
+                    case 'edit-photo':
+                      setEditProfileFocus({
+                        section: 'intro',
+                        roleTab:
+                          profileViewRole === 'employer' ? 'employer' : 'worker',
+                      });
+                      navigateTo('edit-profile');
+                      break;
+                    case 'edit-location':
+                      setEditProfileFocus({
+                        section: 'location',
+                        roleTab:
+                          profileViewRole === 'employer' ? 'employer' : 'worker',
+                      });
+                      navigateTo('edit-profile');
+                      break;
+                    case 'edit-skills':
+                      setEditProfileFocus({ section: 'skills', roleTab: 'worker' });
+                      navigateTo('edit-profile');
+                      break;
+                    case 'edit-phone':
+                      setEditProfileFocus({
+                        section: 'contact',
+                        field: 'phone',
+                        roleTab:
+                          profileViewRole === 'employer' ? 'employer' : 'worker',
+                      });
+                      navigateTo('edit-profile');
+                      break;
+                    case 'edit-payment':
+                      setEditProfileFocus({
+                        section: 'contact',
+                        field: 'payment',
+                        roleTab: 'employer',
+                      });
+                      navigateTo('edit-profile');
+                      break;
+                    case 'edit-address':
+                      setEditProfileFocus({
+                        section: 'contact',
+                        field: 'address',
+                        roleTab: 'employer',
+                      });
+                      navigateTo('edit-profile');
+                      break;
+                    case 'portfolio':
+                      setProfileTabFocus('portfolio');
+                      break;
+                    case 'certifications':
+                      setProfileTabFocus('certifications');
+                      break;
+                    case 'offering':
+                      setSkillOfferingEdit(null);
+                      navigateTo('skill-offer-wizard');
+                      break;
+                    case 'post-job':
+                      navigateTo('post-job');
+                      break;
+                    case 'verification':
+                      navigateTo('verification');
+                      break;
+                    case 'availability':
+                      navigateTo('manage-availability');
+                      break;
+                    default:
+                      break;
+                  }
+                }}
                 onManageAvailability={() => navigateTo('manage-availability')}
                 onManageVerification={() => navigateTo('verification')}
+                onOpenMyBookings={() => navigateTo('booking-requests')}
                 onSwitchRole={
-                  userProfileData.type === 'both'
+                  isDualRoleProfile(userProfileData)
                     ? (role) => {
-                        setAccountType(role === 'freelancer' ? 'freelancer' : 'hiring-manager');
+                        const nextType =
+                          role === 'freelancer' ? 'freelancer' : 'hiring-manager';
+                        setAccountType(nextType);
+                        if (nextType === 'hiring-manager') {
+                          apoyToast(
+                            t('settings.modeClientTitle'),
+                            t('settings.modeClientDesc'),
+                          );
+                        } else {
+                          successToast(
+                            t('settings.modeWorkerTitle'),
+                            t('settings.modeWorkerDesc'),
+                          );
+                        }
+                        void (async () => {
+                          if (user?.uid) {
+                            try {
+                              await switchActiveView(
+                                user.uid,
+                                accountTypeToActiveView(nextType),
+                              );
+                              await refreshProfile();
+                            } catch (err) {
+                              console.error('Failed to persist active view:', err);
+                            }
+                          }
+                        })();
                       }
                     : undefined
                 }
@@ -3084,6 +3732,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     setShowCompleteProfilePrompt(true);
                     return;
                   }
+                  setBookingRatePrefill(null);
                   navigateTo('booking');
                 }}
                 onViewEarnings={(bookingId) => {
@@ -3145,22 +3794,36 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       case 'verification':
         if (!user) {
           return (
-            <div className="h-screen flex items-center justify-center bg-bg font-body text-i2">
-              Mag-sign in muna para mag-verify ng profile.
+            <div
+              data-presence="trust"
+              className="flex min-h-dvh items-center justify-center bg-d5 px-5 font-body text-base text-i2"
+            >
+              {t('verify.signInRequired')}
             </div>
           );
         }
-        return (
-          <VerificationFlow
-            userId={user.uid}
-            profileFullName={(authProfile ?? currentUser)?.name?.trim() ?? ''}
-            onComplete={async () => {
-              await refreshProfile();
-              goBack();
-            }}
-            onSkip={() => goBack()}
-          />
-        );
+        {
+          const verifyProfile = authProfile ?? currentUser;
+          return (
+            <VerificationFlow
+              userId={user.uid}
+              profile={{
+                name: verifyProfile?.name,
+                photoURL: verifyProfile?.photoURL,
+                phone: verifyProfile?.phone,
+                location: verifyProfile?.location,
+                verificationTier: verifyProfile?.verificationTier,
+                identityVerificationStatus: verifyProfile?.identityVerificationStatus,
+              }}
+              onComplete={async () => {
+                await refreshProfile();
+                goBack();
+              }}
+              onSkip={() => goBack()}
+              onEditProfile={() => navigateTo('edit-profile')}
+            />
+          );
+        }
 
       case 'empty-state':
         return <EmptyState />;
@@ -3176,8 +3839,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       case 'see-who-liked':
         return (
           <SeeWhoLikedYou
-            likeCount={12}
-            blurredPhotos={Array(12).fill('https://picsum.photos/300/400?random=40')}
+            profiles={profiles}
+            onViewProfile={(profileId) => {
+              const profile = profiles.find((p) => p.id === profileId);
+              if (profile) {
+                setSelectedProfile(profile);
+                navigateTo('worker-detail', { profileId });
+              }
+            }}
             onUpgrade={() => navigateTo('pricing')}
           />
         );
@@ -3185,11 +3854,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       case 'pricing':
         return (
           <PricingPage
-            onSelectPlan={(plan, period) => {
-              console.log('Selected:', plan, period);
-              navigateTo('card-stack', { replace: true, clearHistory: true });
+            onSelectPlan={(plan) => {
+              if (plan === 'free') {
+                goBack();
+                return;
+              }
+              setShowUpgradeSheet(true);
             }}
-            onClose={() => navigateTo('card-stack', { replace: true, clearHistory: true })}
+            onClose={goBack}
           />
         );
 
@@ -3216,78 +3888,226 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         return (
           <SettingsScreen
             onClose={goBack}
-            onOpenProfile={() => navigateTo('user-profile')}
+            onOpenProfile={() => navigateTo('edit-profile')}
             onOpenAccessibility={() => navigateTo('accessibility-settings')}
             onOpenManageAvailability={() => navigateTo('manage-availability')}
             onOpenVerification={() => navigateTo('verification')}
             onOpenNotifications={() => setDrawerOpen(true)}
+            onOpenPricing={() => navigateTo('pricing')}
+            onOpenMatches={() => navigateTo('matches-list')}
+            onOpenHome={() => navigateTo('home-dashboard', { replace: true, clearHistory: true })}
+            onStartAppTour={() => {
+              if (!user?.uid) return;
+              clearPostSignInTourDismissed(user.uid);
+              navigateTo('home-dashboard', { replace: true, clearHistory: true });
+              setShowPostSignInTour(true);
+                successToast(
+                  t('settings.appTourStarted'),
+                  t('settings.appTourStartedDesc'),
+                );
+              }}
             activeMode={accountType}
             onSwitchMode={(mode) => {
               setAccountType(mode);
-              successToast(
-                t('settings.modeSwitchedTitle'),
-                mode === 'hiring-manager'
-                  ? t('settings.modeClientDesc')
-                  : t('settings.modeWorkerDesc'),
-              );
-              navigateTo('home-dashboard', { replace: true, clearHistory: true });
+              if (mode === 'hiring-manager') {
+                apoyToast(t('settings.modeClientTitle'), t('settings.modeClientDesc'));
+              } else {
+                successToast(t('settings.modeWorkerTitle'), t('settings.modeWorkerDesc'));
+              }
+              void (async () => {
+                if (user?.uid) {
+                  try {
+                    await switchActiveView(user.uid, accountTypeToActiveView(mode));
+                    await refreshProfile();
+                  } catch (err) {
+                    console.error('Failed to persist active view:', err);
+                  }
+                }
+                navigateTo('home-dashboard', { replace: true, clearHistory: true });
+              })();
             }}
           />
         );
 
       case 'pasabog-broadcast':
+        if (!currentUser) return null;
         return (
           <PasabogBroadcast
             currentUser={currentUser}
             onClose={goBack}
-            onBroadcastComplete={(broadcastId) => {
-              console.log('Broadcast complete:', broadcastId);
-              navigateTo('matches-list', { replace: true, clearHistory: true });
+            onBroadcastComplete={(jobId, notifiedCount) => {
+              successToast(
+                'Emergency Job broadcast',
+                notifiedCount > 0
+                  ? `Alert sent to ${notifiedCount} nearby worker${notifiedCount === 1 ? '' : 's'}.`
+                  : 'Job posted — no workers in range yet.',
+              );
+              navigateTo('job-detail', { jobId, replace: true, clearHistory: true });
             }}
           />
         );
 
-      case 'trabaho-tracker':
-        return selectedProfile ? (
+      case 'trabaho-tracker': {
+        if (!currentUser) {
+          return (
+            <div data-presence="immersive" className="flex min-h-dvh items-center justify-center bg-d90 px-5">
+              <p className="font-body text-sm text-wh/70">{t('toast.noUserDesc')}</p>
+            </div>
+          );
+        }
+
+        if (!selectedBooking || !selectedProfile || !trackerClientProfile) {
+          return (
+            <TrabahoTrackerBookingPicker
+              currentUser={currentUser}
+              onBack={goBack}
+              emptyActionIsClient={resolveActiveView(currentUser) === 'hire'}
+              onPrimaryEmptyAction={() => {
+                setSelectedBooking(null);
+                setSelectedProfile(null);
+                setQrCheckinFromPicker(true);
+                navigateTo('qr-checkin', { replace: true });
+              }}
+              onSelect={async (booking) => {
+                if (!booking.id) return;
+                setTrackerFromPicker(true);
+                setSelectedBooking(booking);
+
+                const [workerProfile, clientProfile] = await Promise.all([
+                  booking.workerId === currentUser.id
+                    ? Promise.resolve(currentUser)
+                    : getUserProfile(booking.workerId),
+                  booking.clientId === currentUser.id
+                    ? Promise.resolve(currentUser)
+                    : getUserProfile(booking.clientId),
+                ]);
+
+                if (!workerProfile || !clientProfile) {
+                  errorToast(t('toast.tryAgain'), t('toast.tryAgain'));
+                  setSelectedBooking(null);
+                  setTrackerFromPicker(false);
+                  return;
+                }
+
+                setSelectedProfile(workerProfile);
+                setTrackerClientProfile(clientProfile);
+              }}
+            />
+          );
+        }
+
+        return (
           <TrabahoTracker
             worker={selectedProfile}
-            client={currentUser}
-            jobId={`demo-job-${Date.now()}`}
-            hourlyRate={selectedProfile.hourlyRate || 250}
-            onClose={goBack}
+            client={trackerClientProfile}
+            jobId={selectedBooking.jobId || selectedBooking.id || `booking-${Date.now()}`}
+            jobTitle={selectedBooking.jobTitle}
+            hourlyRate={
+              selectedBooking.hourlyRateSnapshot > 0
+                ? selectedBooking.hourlyRateSnapshot
+                : selectedProfile.hourlyRate || 250
+            }
+            onClose={() => {
+              if (trackerFromPicker) {
+                setSelectedBooking(null);
+                setSelectedProfile(null);
+                setTrackerClientProfile(null);
+                setTrackerFromPicker(false);
+                return;
+              }
+              goBack();
+            }}
             onComplete={(duration, totalCost, photos) => {
               console.log('Job complete:', { duration, totalCost, photos });
-
-              // ✅ REVAMP 2026 Phase 2.3: Trigger review prompt after job completion
-              // In production, schedule this with a 1-hour delay via Cloud Functions
               setCompletedJobData({
-                jobId: `demo-job-${Date.now()}`,
+                jobId: selectedBooking.jobId || selectedBooking.id || `booking-${Date.now()}`,
                 workerId: selectedProfile.id,
                 workerName: selectedProfile.name,
                 workerPhoto: selectedProfile.photoURL,
-                jobTitle: 'Electrical Work', // In production, get from job data
+                jobTitle: selectedBooking.jobTitle?.trim() || 'Job',
               });
-
-              // Simulate 1-hour delay (in production, use Cloud Functions scheduler)
               setTimeout(() => {
                 setShowReviewPrompt(true);
-              }, 2000); // 2 seconds for demo, 1 hour in production
-
-              // Return to chat after job completion
-              setCurrentScreen('chat');
+              }, 2000);
+              setSelectedBooking(null);
+              setSelectedProfile(null);
+              setTrackerClientProfile(null);
+              setTrackerFromPicker(false);
+              navigateTo('home-dashboard', { replace: true, clearHistory: true });
             }}
           />
-        ) : (
-          <div>No profile selected</div>
         );
+      }
 
-      case 'qr-checkin':
-        return selectedProfile && selectedBooking && currentUser ? (
+      case 'qr-checkin': {
+        if (!currentUser) {
+          return (
+            <div data-presence="trust" className="flex min-h-dvh items-center justify-center bg-d5 px-5">
+              <p className="font-body text-sm text-i2">{t('toast.noUserDesc')}</p>
+            </div>
+          );
+        }
+
+        if (!selectedBooking || !selectedProfile) {
+          const emptyIsClient = resolveActiveView(currentUser) === 'hire';
+          return (
+            <QRCheckinBookingPicker
+              currentUser={currentUser}
+              onBack={goBack}
+              emptyActionIsClient={emptyIsClient}
+              onPrimaryEmptyAction={() => {
+                if (emptyIsClient) {
+                  navigateTo('grid-map', { replace: true });
+                } else {
+                  navigateTo('card-stack', { replace: true });
+                }
+              }}
+              onSelect={async (booking) => {
+                if (!booking.id) return;
+                setQrCheckinFromPicker(true);
+                setSelectedBooking(booking);
+
+                if (currentUser.id === booking.workerId) {
+                  const workerProfile =
+                    availableProfiles.find((p) => p.id === booking.workerId) ??
+                    (selectedProfile?.id === booking.workerId ? selectedProfile : null) ??
+                    (await getUserProfile(booking.workerId)) ??
+                    currentUser;
+
+                  setQrCheckinViewerRole('worker');
+                  setSelectedProfile(workerProfile);
+                  return;
+                }
+
+                let workerProfile =
+                  availableProfiles.find((p) => p.id === booking.workerId) ??
+                  (selectedProfile?.id === booking.workerId ? selectedProfile : null);
+
+                if (!workerProfile) {
+                  workerProfile = await getUserProfile(booking.workerId);
+                }
+
+                if (!workerProfile) {
+                  errorToast(t('toast.tryAgain'), 'Worker profile could not be loaded for check-in.');
+                  setSelectedBooking(null);
+                  setQrCheckinFromPicker(false);
+                  return;
+                }
+
+                setQrCheckinViewerRole('client');
+                setSelectedProfile(workerProfile);
+              }}
+            />
+          );
+        }
+
+        return (
           <QRCheckin
             profile={selectedProfile}
             bookingId={selectedBooking.id ?? ''}
             type="start"
             viewerRole={qrCheckinViewerRole}
+            viewerUserId={currentUser.id}
             expectedLocation={
               selectedBooking.locationLat != null && selectedBooking.locationLng != null
                 ? { lat: selectedBooking.locationLat, lng: selectedBooking.locationLng }
@@ -3299,7 +4119,6 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 return;
               }
               console.log('QR check-in successful:', checkInData);
-              // Use new verified start workflow with work-thread integration
               await clientVerifiedStartWorkflow({
                 bookingId: selectedBooking.id ?? '',
                 clientId: currentUser.id,
@@ -3311,11 +4130,18 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               }
               goBack();
             }}
-            onBack={goBack}
+            onBack={() => {
+              if (qrCheckinFromPicker) {
+                setSelectedBooking(null);
+                setSelectedProfile(null);
+                setQrCheckinFromPicker(false);
+                return;
+              }
+              goBack();
+            }}
           />
-        ) : (
-          <div>No booking selected</div>
         );
+      }
 
       case 'service-offering-detail':
         if (!selectedSkillOffering || !currentUser) return null;
@@ -3473,25 +4299,21 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               className="fixed inset-y-0 right-0 z-[101] flex h-screen w-full max-w-[420px] flex-col border-l border-line bg-wh shadow-card"
             >
               <div className="shrink-0 border-b border-line bg-wh px-5 pb-4 pt-safe">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 gap-3">
-                    <LogoBadge size={36} />
-                    <div>
-                    <p className="font-body text-[11px] font-bold uppercase tracking-[0.24em] text-d60/70">
-                      Activity
-                    </p>
-                    <h2 className="mt-1 flex items-center gap-2 font-brand text-[26px] font-black text-i0">
-                      <Bell className="h-5 w-5 text-d60" />
-                      Notifications
-                    </h2>
-                    <p className="mt-1 font-body text-sm text-i2">
-                      {unreadCount === 0
-                        ? 'You are all caught up.'
-                        : `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}`}
-                    </p>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <LogoBadge size={36} className="shrink-0" />
+                    <div className="min-w-0">
+                      <h2 className="font-brand text-xl font-extrabold leading-tight text-i0">
+                        Notifications
+                      </h2>
+                      <p className="mt-0.5 truncate font-body text-sm text-i2">
+                        {unreadCount === 0
+                          ? 'You are all caught up.'
+                          : `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}`}
+                      </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     {groupedNotificationSections.length > 0 && (
                       <button
                         type="button"
@@ -3505,7 +4327,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                       type="button"
                       onClick={() => setDrawerOpen(false)}
                       aria-label="Close notifications"
-                      className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-bg"
+                      className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-bg focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
                     >
                       <X size={18} />
                     </button>
@@ -3515,13 +4337,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
               <div className="flex-1 overflow-y-auto bg-wh">
                 {groupedNotificationSections.length === 0 ? (
-                  <div className="flex h-full flex-col items-center justify-center px-5 py-16">
-                    <EmptyPanel
-                      icon={Bell}
-                      title={t('empty.notificationsTitle')}
-                      description={t('empty.notificationsDesc')}
-                      compact
-                    />
+                  <div className="flex h-full flex-col items-center justify-center px-8 py-20 text-center">
+                    <Bell className="mb-4 h-8 w-8 text-d60" strokeWidth={1.75} aria-hidden />
+                    <p className="font-brand text-lg font-bold text-i0">
+                      {t('empty.notificationsTitle')}
+                    </p>
+                    <p className="mt-2 max-w-[16rem] font-body text-sm leading-relaxed text-i2">
+                      {t('empty.notificationsDesc')}
+                    </p>
                   </div>
                 ) : (
                   <div className="space-y-6 px-3 py-4">
@@ -3804,6 +4627,31 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             />
           )}
 
+          {showPostSignInTour && currentUser && user?.uid ? (
+            <PostSignInTour
+              key="post-signin-tour"
+              isOpen={showPostSignInTour}
+              userId={user.uid}
+              profile={currentUser}
+              currentScreen={currentScreen}
+              onClose={() => setShowPostSignInTour(false)}
+              onNavigate={(screen: AppTourNavigateTarget) => {
+                if (screen === 'qr-checkin') {
+                  setSelectedBooking(null);
+                  setSelectedProfile(null);
+                  setQrCheckinFromPicker(true);
+                }
+                if (screen === 'trabaho-tracker') {
+                  setSelectedBooking(null);
+                  setSelectedProfile(null);
+                  setTrackerClientProfile(null);
+                  setTrackerFromPicker(true);
+                }
+                navigateTo(screen, { replace: true });
+              }}
+            />
+          ) : null}
+
           {/* Guest Mode Prompt */}
           {showGuestPrompt && (
             <GuestModePrompt
@@ -3830,15 +4678,15 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               key="auth-modal"
               isOpen={showAuthModal}
               mode={authModalMode}
+              presentation="overlay"
               onClose={() => setShowAuthModal(false)}
               onSignUpWithEmail={async (email, password, name) => {
                 try {
                   await signUpWithEmail(email, password, name);
                   setShowAuthModal(false);
                   clearGuestState();
-                  // Auth will handle redirect to role selection/profile setup
-                } catch (error: any) {
-                  throw error; // Let AuthModal handle error display
+                } catch (error: unknown) {
+                  throw error;
                 }
               }}
               onLoginWithEmail={async (email, password) => {
@@ -3846,9 +4694,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   await signInWithEmail(email, password);
                   setShowAuthModal(false);
                   clearGuestState();
-                  // Auth will handle redirect to main app
-                } catch (error: any) {
-                  throw error; // Let AuthModal handle error display
+                } catch (error: unknown) {
+                  throw error;
                 }
               }}
               onGoogleAuth={async () => {
@@ -3856,9 +4703,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   await signInWithGoogle();
                   setShowAuthModal(false);
                   clearGuestState();
-                  // Auth will handle redirect to main app
-                } catch (error: any) {
-                  throw error; // Let AuthModal handle error display
+                } catch (error: unknown) {
+                  throw error;
                 }
               }}
               onSwitchMode={() =>
@@ -3968,8 +4814,17 @@ function AppWithAuth() {
 
 // Auth-aware App Content
 function AppContent() {
-  const { user, loading, profile, refreshProfile, profileWizardOpen, closeProfileSetupWizard } =
-    useAuth();
+  const {
+    user,
+    loading,
+    profile,
+    refreshProfile,
+    profileWizardOpen,
+    closeProfileSetupWizard,
+    signUpWithEmail,
+    signInWithEmail,
+    signInWithGoogle,
+  } = useAuth();
   const { showToast } = useToast();
   const { t } = useTranslation();
 
@@ -3985,6 +4840,16 @@ function AppContent() {
     localStorage.getItem('bayani_seen_onboarding') === 'true',
   );
 
+  const [browseAsGuest, setBrowseAsGuest] = useState(() => {
+    try {
+      return sessionStorage.getItem('bayani_browse_as_guest') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const [authGateMode, setAuthGateMode] = useState<'signup' | 'login'>('login');
+
   const [postSignOutPhase, setPostSignOutPhase] = useState<'idle' | 'splash' | 'welcome'>(() => {
     try {
       return sessionStorage.getItem('bayani_post_signout_flow') === '1' ? 'splash' : 'idle';
@@ -3996,8 +4861,10 @@ function AppContent() {
   useEffect(() => {
     if (user) {
       setPostSignOutPhase('idle');
+      setBrowseAsGuest(false);
       try {
         sessionStorage.removeItem('bayani_post_signout_flow');
+        sessionStorage.removeItem('bayani_browse_as_guest');
       } catch {
         /* ignore */
       }
@@ -4019,10 +4886,21 @@ function AppContent() {
       /* ignore */
     }
     setPostSignOutPhase('idle');
+    setAuthGateMode('login');
+    setBrowseAsGuest(false);
   }, []);
 
   const advancePostSignOutFromSplash = useCallback(() => {
     setPostSignOutPhase('welcome');
+  }, []);
+
+  const enterBrowseAsGuest = useCallback(() => {
+    try {
+      sessionStorage.setItem('bayani_browse_as_guest', '1');
+    } catch {
+      /* ignore */
+    }
+    setBrowseAsGuest(true);
   }, []);
 
   if (loading || (user && !profile)) {
@@ -4036,11 +4914,24 @@ function AppContent() {
 
   const handleOnboardingFinish = () => {
     markOnboardingSeen();
-    localStorage.setItem('bayani_open_auth_after_intro', 'true');
+    setAuthGateMode('login');
+    setBrowseAsGuest(false);
+    try {
+      sessionStorage.removeItem('bayani_browse_as_guest');
+    } catch {
+      /* ignore */
+    }
   };
 
   const handleSkipOnboarding = () => {
     markOnboardingSeen();
+    setAuthGateMode('login');
+    setBrowseAsGuest(false);
+    try {
+      sessionStorage.removeItem('bayani_browse_as_guest');
+    } catch {
+      /* ignore */
+    }
   };
 
   const wizardAccountType = (p: UserProfile): AccountType | 'both' => {
@@ -4156,6 +5047,34 @@ function AppContent() {
     if (!hasSeenOnboarding) {
       return (
         <OnboardingCarousel onComplete={handleOnboardingFinish} onSkip={handleSkipOnboarding} />
+      );
+    }
+
+    if (!browseAsGuest) {
+      return (
+        <React.Suspense fallback={<GlobalLoader />}>
+          <AuthModal
+            isOpen
+            mode={authGateMode}
+            presentation="fullscreen"
+            onClose={() => {
+              /* fullscreen gate stays until auth or browse */
+            }}
+            onBrowseAsGuest={enterBrowseAsGuest}
+            onSwitchMode={() =>
+              setAuthGateMode((prev) => (prev === 'signup' ? 'login' : 'signup'))
+            }
+            onSignUpWithEmail={async (email, password, name) => {
+              await signUpWithEmail(email, password, name);
+            }}
+            onLoginWithEmail={async (email, password) => {
+              await signInWithEmail(email, password);
+            }}
+            onGoogleAuth={async () => {
+              await signInWithGoogle();
+            }}
+          />
+        </React.Suspense>
       );
     }
 

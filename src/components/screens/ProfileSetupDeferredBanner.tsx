@@ -1,5 +1,6 @@
 import { AlertCircle, ChevronRight } from 'lucide-react';
 import type { FC } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 
 interface ProfileSetupDeferredBannerProps {
   onPress: () => void;
@@ -11,6 +12,7 @@ export const ProfileSetupDeferredBanner: FC<ProfileSetupDeferredBannerProps> = (
   onPress,
   className = '',
 }) => {
+  const { t } = useTranslation();
   return (
     <button
       type="button"
@@ -19,7 +21,7 @@ export const ProfileSetupDeferredBanner: FC<ProfileSetupDeferredBannerProps> = (
     >
       <AlertCircle className="h-5 w-5 shrink-0 text-a50" />
       <span className="font-body font-bold text-xs text-i0 flex-1 leading-snug">
-        Incomplete profile — tapusin ang setup para sa message, booking, at post.
+        {t('completion.deferredBanner')}
       </span>
       <ChevronRight className="w-5 h-5 text-d60 shrink-0" />
     </button>

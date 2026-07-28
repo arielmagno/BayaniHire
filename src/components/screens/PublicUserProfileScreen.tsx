@@ -1,14 +1,30 @@
-import { ArrowLeft } from 'lucide-react';
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { canUserActAsClientForBooking, isBookableWorkerProfile } from '../../lib/bookingAPI';
+import { resolveActiveView, resolveRoles } from '../../lib/roles';
+import { withSyncedWorkerSkills } from '../../lib/profileSkills';
 import { subscribeUserProfile } from '../../lib/userAPI';
 import type { SkillOffering, UserProfile } from '../../types/matching';
-import { LogoBadge } from '../ui/Logo';
 import { UnifiedProfile } from './UnifiedProfile';
-import { useToast } from '../ui';
 
-function profileViewRole(profile: UserProfile): 'freelancer' | 'employer' {
-  return profile.accountType === 'hiring-manager' ? 'employer' : 'freelancer';
+/**
+ * Public face of a dual-role user: show the side relevant to the viewer.
+ * Worker viewing → client face. Client viewing → worker face.
+ */
+function publicProfileRole(
+  profile: UserProfile,
+  viewer: UserProfile | null,
+): 'freelancer' | 'employer' {
+  const roles = resolveRoles(profile);
+  if (roles.client && !roles.worker) return 'employer';
+  if (roles.worker && !roles.client) return 'freelancer';
+
+  if (viewer) {
+    const viewerView = resolveActiveView(viewer);
+    if (viewerView === 'offer' && roles.client) return 'employer';
+    if (viewerView === 'hire' && roles.worker) return 'freelancer';
+  }
+
+  return resolveActiveView(profile) === 'hire' ? 'employer' : 'freelancer';
 }
 
 interface PublicUserProfileScreenProps {
@@ -17,7 +33,11 @@ interface PublicUserProfileScreenProps {
   /** True when viewer and profile owner have an active mutual match from Swipe. */
   viewerHasMutualMatch?: boolean;
   onBack: () => void;
+  /** Privacy-limited CTA: open Swipe deck to like/match this worker. */
+  onSwipeToMatch?: () => void;
   onInviteToJob?: () => void;
+  pendingApplicationJobTitle?: string;
+  onReviewPendingApplication?: () => void;
   onMessage: () => void;
   onBook: () => void;
   onOpenChatWithUser?: (userId: string) => void | Promise<void>;
@@ -35,7 +55,10 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
   currentUser,
   viewerHasMutualMatch = false,
   onBack,
+  onSwipeToMatch,
   onInviteToJob,
+  pendingApplicationJobTitle,
+  onReviewPendingApplication,
   onMessage,
   onBook,
   onOpenChatWithUser,
@@ -46,33 +69,22 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
 }) => {
   const [liveProfile, setLiveProfile] = useState<UserProfile | null>(null);
   const userId = initialProfile.id;
-  const { showToast } = useToast();
-  const toastShownRef = useRef<string | null>(null);
-  const showToastRef = useRef(showToast);
-  const currentUserRef = useRef(currentUser);
-
-  useEffect(() => {
-    showToastRef.current = showToast;
-  }, [showToast]);
-
-  useEffect(() => {
-    currentUserRef.current = currentUser;
-  }, [currentUser]);
+  const syncRef = useRef(onLiveProfileSync);
+  syncRef.current = onLiveProfileSync;
 
   useEffect(() => {
     setLiveProfile(null);
     const unsub = subscribeUserProfile(userId, (snap) => {
-      setLiveProfile(snap);
-      if (snap) {
-        onLiveProfileSync?.(snap);
-      }
+      const synced = snap ? withSyncedWorkerSkills(snap) : null;
+      setLiveProfile(synced);
+      if (synced) syncRef.current?.(synced);
     });
     return () => unsub();
   }, [userId]);
 
-  const profile = liveProfile ?? initialProfile;
+  const profile = withSyncedWorkerSkills(liveProfile ?? initialProfile);
+  const currentRole = publicProfileRole(profile, currentUser);
 
-  const currentRole = profileViewRole(profile);
   const viewerCanBook =
     currentRole === 'freelancer'
       ? !!currentUser &&
@@ -89,20 +101,11 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
       : undefined;
 
   return (
-    <div data-presence="operational" className="absolute inset-0 z-40 flex flex-col bg-bg overflow-hidden font-body text-i0">
-      <div className="fixed top-[52px] left-4 z-[70] flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-line bg-wh shadow-sm focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
-          aria-label="Back"
-        >
-          <ArrowLeft size={18} strokeWidth={2} className="text-i0" />
-        </button>
-        <LogoBadge size={28} className="rounded-full border border-line bg-wh shadow-sm p-1" />
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
+    <div
+      data-presence="operational"
+      className="absolute inset-0 z-40 flex flex-col overflow-hidden bg-bg font-body text-i0"
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
         <UnifiedProfile
           profile={profile}
           currentRole={currentRole}
@@ -111,13 +114,15 @@ export const PublicUserProfileScreen: React.FC<PublicUserProfileScreenProps> = (
           visitorPrivacyLimited={!viewerHasMutualMatch}
           visitorCanMessage={true}
           onInviteToJob={onInviteToJob}
+          pendingApplicationJobTitle={pendingApplicationJobTitle}
+          onReviewPendingApplication={onReviewPendingApplication}
           onMessage={onMessage}
           onBook={onBook}
           onOpenChatWithUser={onOpenChatWithUser}
           onViewJob={onViewJob}
           skillInterestViewer={skillInterestViewer}
           onInquireSkillOffering={onInquireSkillOffering}
-          onSwipeToMatch={onBack}
+          onSwipeToMatch={onSwipeToMatch ?? onBack}
           onBack={onBack}
           activeJobs={[]}
           pastHires={[]}

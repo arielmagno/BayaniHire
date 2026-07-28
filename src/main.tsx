@@ -6,6 +6,7 @@ import './index.css';
 
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BiometricLockGate } from './components/ui/BiometricLockGate';
+import { NativePermissionGate } from './components/ui/NativePermissionGate';
 import { ToastProvider } from './components/ui';
 import { TranslationProvider } from './context/TranslationContext';
 import { firebaseBootstrap } from './lib/firebase';
@@ -111,6 +112,7 @@ void firebaseBootstrap.then(async () => {
       <TranslationProvider>
         <ToastProvider>
           <BiometricLockGate>
+            <NativePermissionGate />
             <App />
           </BiometricLockGate>
         </ToastProvider>

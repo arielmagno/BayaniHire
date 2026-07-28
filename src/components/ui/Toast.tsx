@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
-type ToastType = 'success' | 'error' | 'warning' | 'info';
+type ToastType = 'success' | 'error' | 'warning' | 'info' | 'apoy';
 
 interface Toast {
   id: string;
@@ -93,28 +93,70 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
       surface: 'bg-d60',
       iconBg: 'bg-d70',
       iconColor: 'text-wh',
+      titleColor: 'text-wh',
+      messageColor: 'text-wh/90',
+      closeBtn: 'bg-wh/10 hover:bg-wh/20 focus:ring-wh',
+      closeIcon: 'text-wh',
+      progress: 'bg-wh/40',
     },
     error: {
       icon: XCircle,
       surface: 'bg-neg',
       iconBg: 'bg-neg',
       iconColor: 'text-wh',
+      titleColor: 'text-wh',
+      messageColor: 'text-wh/90',
+      closeBtn: 'bg-wh/10 hover:bg-wh/20 focus:ring-wh',
+      closeIcon: 'text-wh',
+      progress: 'bg-wh/40',
     },
     warning: {
       icon: AlertCircle,
       surface: 'bg-a50',
       iconBg: 'bg-a60',
       iconColor: 'text-wh',
+      titleColor: 'text-wh',
+      messageColor: 'text-wh/90',
+      closeBtn: 'bg-wh/10 hover:bg-wh/20 focus:ring-wh',
+      closeIcon: 'text-wh',
+      progress: 'bg-wh/40',
     },
     info: {
       icon: Info,
       surface: 'bg-d70',
       iconBg: 'bg-d80',
       iconColor: 'text-wh',
+      titleColor: 'text-wh',
+      messageColor: 'text-wh/90',
+      closeBtn: 'bg-wh/10 hover:bg-wh/20 focus:ring-wh',
+      closeIcon: 'text-wh',
+      progress: 'bg-wh/40',
+    },
+    // Light Apoy — Client mode cues (readable warm wash, not a solid CTA brick)
+    apoy: {
+      icon: CheckCircle2,
+      surface: 'border border-a30/50 bg-a20',
+      iconBg: 'bg-a50',
+      iconColor: 'text-wh',
+      titleColor: 'text-a60',
+      messageColor: 'text-i1',
+      closeBtn: 'bg-a50/10 hover:bg-a50/20 focus:ring-a50',
+      closeIcon: 'text-a60',
+      progress: 'bg-a50/35',
     },
   };
 
-  const { icon: Icon, surface, iconBg, iconColor } = config[toast.type];
+  const {
+    icon: Icon,
+    surface,
+    iconBg,
+    iconColor,
+    titleColor,
+    messageColor,
+    closeBtn,
+    closeIcon,
+    progress,
+  } = config[toast.type];
 
   return (
     <motion.div
@@ -137,7 +179,7 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
           initial={{ scaleX: 1 }}
           animate={{ scaleX: 0 }}
           transition={{ duration: (toast.duration || 5000) / 1000, ease: 'linear' }}
-          className="absolute bottom-0 left-0 right-0 h-1 bg-wh/40 rounded-b-2xl origin-left"
+          className={`absolute bottom-0 left-0 right-0 h-1 ${progress} rounded-b-2xl origin-left`}
         />
 
         <div className="flex items-start gap-3">
@@ -148,19 +190,21 @@ const ToastItem: React.FC<{ toast: Toast; onClose: (id: string) => void }> = ({
 
           {/* Content */}
           <div className="flex-1 min-w-0">
-            <h4 className="font-brand font-bold text-base text-wh mb-0.5 tracking-tight">{toast.title}</h4>
+            <h4 className={`font-brand font-bold text-base ${titleColor} mb-0.5 tracking-tight`}>
+              {toast.title}
+            </h4>
             {toast.message && (
-              <p className="font-body text-sm text-wh/90 leading-relaxed">{toast.message}</p>
+              <p className={`font-body text-sm ${messageColor} leading-relaxed`}>{toast.message}</p>
             )}
           </div>
 
           {/* Close Button */}
           <button
             onClick={() => onClose(toast.id)}
-            className="absolute top-2 right-2 min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-wh/10 hover:bg-wh/20 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-wh focus:ring-offset-2 focus:ring-offset-transparent active:scale-[0.98]"
+            className={`absolute top-2 right-2 min-h-11 min-w-11 flex items-center justify-center rounded-xl transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-transparent active:scale-[0.98] ${closeBtn}`}
             aria-label="Dismiss notification"
           >
-            <X className="w-4 h-4 text-wh" />
+            <X className={`w-4 h-4 ${closeIcon}`} />
           </button>
         </div>
       </div>
@@ -197,6 +241,15 @@ export const useInfoToast = () => {
   const { showToast } = useToast();
   return useCallback(
     (title: string, message?: string) => showToast({ type: 'info', title, message }),
+    [showToast],
+  );
+};
+
+/** Light Apoy surface — Client mode / hiring cues */
+export const useApoyToast = () => {
+  const { showToast } = useToast();
+  return useCallback(
+    (title: string, message?: string) => showToast({ type: 'apoy', title, message }),
     [showToast],
   );
 };

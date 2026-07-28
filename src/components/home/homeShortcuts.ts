@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Compass,
   CreditCard,
+  Heart,
   LayoutGrid,
   MapPin,
   MessageCircle,
@@ -17,6 +18,7 @@ import {
   Sparkles,
   Timer,
   Users,
+  UserPlus,
   Wallet,
   Wrench,
 } from 'lucide-react';
@@ -30,6 +32,7 @@ export type HomeShortcutId =
   | 'post'
   | 'all-jobs'
   | 'messages'
+  | 'who-liked-you'
   | 'invitations'
   | 'sent-invitations'
   | 'booking-requests'
@@ -42,7 +45,9 @@ export type HomeShortcutId =
   | 'trabaho-tracker'
   | 'skill-inbox'
   | 'settings'
-  | 'past-jobs';
+  | 'past-jobs'
+  | 'recommend'
+  | 'my-referrals';
 
 export type HomeShortcutGroup = 'discover' | 'work' | 'trust' | 'growth';
 export type HomeShortcutRole = 'hirer' | 'worker' | 'both';
@@ -98,9 +103,27 @@ export const HOME_SHORTCUTS: HomeShortcutDef[] = [
   {
     id: 'komunidad',
     group: 'discover',
-    icon: Users,
+    icon: MapPin,
     labelKey: 'home.shortcuts.komunidad',
     descKey: 'home.shortcuts.komunidadDesc',
+    pin: true,
+    prefer: 'both',
+  },
+  {
+    id: 'recommend',
+    group: 'discover',
+    icon: UserPlus,
+    labelKey: 'home.shortcuts.recommend',
+    descKey: 'home.shortcuts.recommendDesc',
+    pin: true,
+    prefer: 'both',
+  },
+  {
+    id: 'my-referrals',
+    group: 'discover',
+    icon: Users,
+    labelKey: 'home.shortcuts.myReferrals',
+    descKey: 'home.shortcuts.myReferralsDesc',
     prefer: 'both',
   },
   {
@@ -115,6 +138,16 @@ export const HOME_SHORTCUTS: HomeShortcutDef[] = [
     descKeyWorker: 'home.shortcuts.offerServiceDesc',
     pin: true,
     prefer: 'both',
+  },
+  {
+    id: 'pasabog',
+    group: 'work',
+    icon: Radio,
+    labelKey: 'home.shortcuts.pasabog',
+    descKey: 'home.shortcuts.pasabogDesc',
+    pin: true,
+    prefer: 'hirer',
+    enabled: FEATURE_FLAGS.ENABLE_PASABOG_BROADCAST,
   },
   {
     id: 'all-jobs',
@@ -133,16 +166,6 @@ export const HOME_SHORTCUTS: HomeShortcutDef[] = [
     descKey: 'home.shortcuts.sentInvitationsDesc',
     pin: true,
     prefer: 'hirer',
-  },
-  {
-    id: 'pasabog',
-    group: 'work',
-    icon: Radio,
-    labelKey: 'home.shortcuts.pasabog',
-    descKey: 'home.shortcuts.pasabogDesc',
-    pin: true,
-    prefer: 'hirer',
-    enabled: FEATURE_FLAGS.ENABLE_PASABOG_BROADCAST,
   },
   {
     id: 'invitations',
@@ -186,6 +209,14 @@ export const HOME_SHORTCUTS: HomeShortcutDef[] = [
     labelKey: 'home.shortcuts.messages',
     descKey: 'home.shortcuts.messagesDesc',
     pin: true,
+    prefer: 'both',
+  },
+  {
+    id: 'who-liked-you',
+    group: 'discover',
+    icon: Heart,
+    labelKey: 'home.shortcuts.whoLikedYou',
+    descKey: 'home.shortcuts.whoLikedYouDesc',
     prefer: 'both',
   },
   {

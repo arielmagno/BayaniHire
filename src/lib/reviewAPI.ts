@@ -8,6 +8,7 @@ import {
   addDoc,
   collection,
   doc,
+  getDoc,
   getDocs,
   query,
   serverTimestamp,
@@ -43,7 +44,8 @@ function sortTestimonialsByCompletedDesc(reviews: Testimonial[]): Testimonial[] 
 }
 
 /**
- * Submit a review after job completion
+ * Submit a review after job/booking completion.
+ * Prefer bookingId (Phase 1). jobId remains for legacy dual-write.
  */
 export async function submitReview(
   jobId: string,
@@ -54,31 +56,42 @@ export async function submitReview(
   workType: string,
   wouldHireAgain?: boolean,
   photos?: string[],
+  bookingId?: string,
 ): Promise<string> {
   try {
-    // Validate rating
     if (rating < 1 || rating > 5) {
       throw new Error('Rating must be between 1 and 5');
     }
 
-    // Fetch reviewer details
     const reviewer = await getUserProfile(reviewerId);
     if (!reviewer) {
       throw new Error('Reviewer not found');
     }
 
-    // Fetch job details to get completion date
-    const job = await getJobPosting(jobId);
-    const completedDate = job?.completedAt || new Date();
+    let completedDate = new Date();
+    if (bookingId) {
+      const bookingSnap = await getDoc(doc(db, 'bookings', bookingId));
+      if (bookingSnap.exists()) {
+        const b = bookingSnap.data();
+        if (b.jobCompletedAt instanceof Timestamp) {
+          completedDate = b.jobCompletedAt.toDate();
+        }
+      }
+    } else if (jobId) {
+      const job = await getJobPosting(jobId);
+      completedDate = job?.completedAt || new Date();
+    }
 
     const reviewsRef = collection(db, 'reviews');
 
     const review: Omit<Testimonial, 'id'> & {
       revieweeId: string;
       reviewerId: string;
-      jobId: string;
+      jobId?: string;
+      bookingId?: string;
     } = {
-      jobId,
+      ...(jobId ? { jobId } : {}),
+      ...(bookingId ? { bookingId } : {}),
       reviewerId,
       revieweeId,
       clientId: reviewerId,
@@ -91,13 +104,27 @@ export async function submitReview(
       photos,
     };
 
+    if (!review.jobId && !review.bookingId) {
+      throw new Error('jobId or bookingId is required');
+    }
+
     const docRef = await addDoc(reviewsRef, {
       ...review,
       completedDate: Timestamp.fromDate(new Date(completedDate)),
       createdAt: serverTimestamp(),
     });
 
-    // Update reviewee's rating
+    if (bookingId) {
+      try {
+        await updateDoc(doc(db, 'bookings', bookingId), {
+          completionRating: rating,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        console.warn('Could not align booking completionRating:', err);
+      }
+    }
+
     await updateUserRating(revieweeId);
 
     console.log('✅ Review submitted:', docRef.id);
@@ -106,6 +133,32 @@ export async function submitReview(
     console.error('Error submitting review:', error);
     throw error;
   }
+}
+
+/** Preferred Phase 1 entry: review keyed by booking / work order. */
+export async function submitReviewForBooking(args: {
+  bookingId: string;
+  reviewerId: string;
+  revieweeId: string;
+  rating: number;
+  comment: string;
+  workType: string;
+  wouldHireAgain?: boolean;
+  photos?: string[];
+  /** Optional legacy job link for dual-write analytics */
+  jobId?: string;
+}): Promise<string> {
+  return submitReview(
+    args.jobId ?? '',
+    args.reviewerId,
+    args.revieweeId,
+    args.rating,
+    args.comment,
+    args.workType,
+    args.wouldHireAgain,
+    args.photos,
+    args.bookingId,
+  );
 }
 
 /**
@@ -171,6 +224,20 @@ export async function updateUserRating(userId: string): Promise<void> {
       rating: roundedRating,
       reviewCount: count,
     });
+
+    try {
+      const { syncPublicProfileMirror } = await import('./publicProfileMirror');
+      const profile = await getUserProfile(userId);
+      if (profile) {
+        await syncPublicProfileMirror(userId, {
+          ...profile,
+          rating: roundedRating,
+          reviewCount: count,
+        });
+      }
+    } catch {
+      /* mirror is best-effort */
+    }
 
     console.log(`✅ User rating updated: ${roundedRating} (${count} reviews)`, userId);
   } catch (error) {

@@ -27,6 +27,16 @@ export const COLLECTIONS = {
   JOB_INVITATIONS: 'jobInvitations',
   /** FCM device tokens per user (managed by client + read by Cloud Functions) */
   PUSH_TOKENS: 'pushTokens',
+  /** Public profile mirror (display fields); users collection remains write-canonical */
+  PROFILES: 'profiles',
+  /** Consent-first community recommendations (Phase 1 schema) */
+  COMMUNITY_REFERRALS: 'communityReferrals',
+  /** Queued signup invites for referred workers (email outbound) */
+  COMMUNITY_REFERRAL_INVITES: 'communityReferralInvites',
+  /** Migration run metadata / idempotency */
+  MIGRATIONS: 'migrations',
+  /** Tier voucher / promo codes (doc id = uppercased code). */
+  VOUCHERS: 'vouchers',
 } as const;
 
 export type CollectionName = keyof typeof COLLECTIONS;

@@ -11,7 +11,6 @@ import {
   Pin,
   Search,
   Sparkles,
-  Star,
   X,
   Archive,
   Trash2,
@@ -29,6 +28,7 @@ interface Match {
   photo: string;
   lastMessage?: string;
   lastMessageTime?: string;
+  lastMessageFromMe?: boolean;
   unread: number;
   skills: string[];
   /** Short professional cue: worker skill or client hiring context */
@@ -115,13 +115,19 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
   }, [x]);
 
   const jobRibbon = match.jobStatus ? JOB_STATUS_RIBBON[match.jobStatus] : null;
+  const isUnread = match.unread > 0;
 
   const roleDetail = match.roleDetail?.trim() || match.skills[0] || '';
   const messagePreview = match.lastMessage ? sanitizePreview(match.lastMessage) : '';
+  const previewText = messagePreview
+    ? match.lastMessageFromMe
+      ? `You: ${messagePreview}`
+      : messagePreview
+    : '';
   const fallbackContext = [roleDetail, match.hourlyRate ? formatPHP(match.hourlyRate) + '/hr' : null]
     .filter(Boolean)
     .join(' · ');
-  const subLine = messagePreview || fallbackContext;
+  const subLine = previewText || fallbackContext;
 
   const handleDragEnd = (_event: unknown, info: { offset: { x: number } }) => {
     setTimeout(() => {
@@ -139,7 +145,10 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
   return (
     <div
       ref={constraintsRef}
-      className="relative overflow-hidden rounded-[20px] border border-line bg-wh shadow-sm"
+      className={cn(
+        'relative overflow-hidden rounded-[20px] border shadow-sm',
+        isUnread ? 'border-d30 bg-d5/50' : 'border-line bg-wh',
+      )}
     >
       <motion.button
         type="button"
@@ -159,18 +168,25 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
           }
         }}
         onDragEnd={handleDragEnd}
+        aria-label={
+          isUnread
+            ? `${match.name}, ${match.unread} unread`
+            : `${match.name}, read`
+        }
         className={cn(
-          'relative z-0 flex w-full items-center gap-3 bg-wh px-3.5 py-2.5 text-left',
+          'relative z-0 flex w-full items-center gap-3 px-3.5 py-3 text-left',
           'transition-colors active:bg-d5',
-          match.unread > 0 && 'bg-d5/40',
+          isUnread ? 'bg-d5/40' : 'bg-wh',
         )}
       >
-        {jobRibbon && (
-          <div
-            className={cn('absolute bottom-3 left-0 top-3 w-1 rounded-r-full', jobRibbon)}
-            aria-hidden
-          />
-        )}
+        {/* Status accent — Dagat for unread, job status color otherwise */}
+        <div
+          className={cn(
+            'absolute bottom-3 left-0 top-3 w-1 rounded-r-full',
+            isUnread ? 'bg-d60' : jobRibbon || 'bg-transparent',
+          )}
+          aria-hidden
+        />
 
         <div
           role="button"
@@ -190,6 +206,12 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             online={match.availability?.availableNow}
             verified={(match.verified ?? 0) >= 2}
           />
+          {isUnread ? (
+            <span
+              className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-wh bg-d60"
+              aria-hidden
+            />
+          ) : null}
         </div>
 
         <div className="min-w-0 flex-1">
@@ -197,8 +219,8 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             <div className="flex min-w-0 items-center gap-1.5">
               <span
                 className={cn(
-                  'truncate font-brand text-[16px] font-bold tracking-tight text-i0',
-                  match.unread > 0 && 'text-d90',
+                  'truncate font-brand text-[16px] tracking-tight',
+                  isUnread ? 'font-extrabold text-d90' : 'font-bold text-i0',
                 )}
               >
                 {match.name}
@@ -220,49 +242,46 @@ const SwipeableRow: React.FC<SwipeableRowProps> = ({
             <span
               className={cn(
                 'flex-shrink-0 font-body text-xs tabular-nums',
-                match.unread > 0 ? 'font-semibold text-d60' : 'text-i3',
+                isUnread ? 'font-bold text-d60' : 'text-i3',
               )}
             >
-              {match.lastMessageTime || 'Now'}
+              {match.lastMessageTime || ''}
             </span>
           </div>
 
           {roleDetail ? (
-            <p className="mt-0.5 truncate font-body text-[12px] font-semibold text-d60">
+            <p
+              className={cn(
+                'mt-0.5 truncate font-body text-[12px] font-semibold',
+                isUnread ? 'text-d70' : 'text-d60',
+              )}
+            >
               {roleDetail}
             </p>
           ) : null}
 
-          {(messagePreview || match.unread > 0 || (!roleDetail && subLine)) && (
-            <div className="mt-0.5 flex items-center justify-between gap-2">
-              <p
-                className={cn(
-                  'flex-1 truncate font-body text-sm',
-                  match.unread > 0 ? 'font-semibold text-i1' : 'text-i3',
-                )}
-              >
-                {messagePreview || (!roleDetail ? subLine : '\u00a0')}
-              </p>
-
-              {match.unread > 0 && (
-                <span className="flex h-5 min-w-[20px] flex-shrink-0 items-center justify-center rounded-full bg-d60 px-1.5">
-                  <span className="font-body text-xs font-bold leading-none text-wh">
-                    {match.unread > 9 ? '9+' : match.unread}
-                  </span>
-                </span>
+          <div className="mt-0.5 flex items-center justify-between gap-2">
+            <p
+              className={cn(
+                'min-w-0 flex-1 truncate font-body text-sm',
+                isUnread ? 'font-bold text-i0' : 'font-normal text-i3',
               )}
+            >
+              {subLine || (isUnread ? 'New message' : 'No messages yet')}
+            </p>
 
-              {match.unread === 0 &&
-                match.rating != null &&
-                match.rating > 0 &&
-                (match.reviewCount ?? 0) > 0 && (
-                  <span className="flex flex-shrink-0 items-center gap-0.5 font-body text-xs font-bold text-g60">
-                    <Star className="h-3 w-3 fill-g50 text-g50" aria-hidden />
-                    {match.rating.toFixed(1)}
-                  </span>
-                )}
-            </div>
-          )}
+            {isUnread ? (
+              <span className="flex h-5 min-w-[20px] flex-shrink-0 items-center justify-center gap-1 rounded-full bg-d60 px-1.5">
+                <span className="font-body text-[10px] font-extrabold leading-none text-wh">
+                  {match.unread > 9 ? '9+' : match.unread}
+                </span>
+              </span>
+            ) : (
+              <span className="flex-shrink-0 rounded-full border border-line bg-bg px-1.5 py-0.5 font-body text-[10px] font-semibold text-i3">
+                Read
+              </span>
+            )}
+          </div>
         </div>
       </motion.button>
 
@@ -395,7 +414,11 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
   const totalCount = matches.filter((m) => !m.isArchived).length;
 
   return (
-    <div data-presence="operational" className="absolute inset-0 flex min-h-0 flex-col bg-bg font-body">
+    <div
+      data-presence="operational"
+      data-tour="messages-list"
+      className="absolute inset-0 flex min-h-0 flex-col bg-bg font-body"
+    >
       <BrandScreenHeader
         subtitle={
           activeMode === 'hiring-manager'
@@ -547,24 +570,56 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
             </motion.div>
           ) : (
             <motion.div key="list" className="space-y-1 px-4 py-2">
-              {filteredMatches.map((match, i) => (
-                <motion.div
-                  key={match.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: -40 }}
-                  transition={{ delay: Math.min(i, 8) * 0.03, duration: 0.2, ease: 'easeOut' }}
-                >
-                  <SwipeableRow
-                    match={match}
-                    onChat={() => onMatchClick(match.id)}
-                    onProfile={() => onProfileClick(match.userId)}
-                    onPin={onPinToggle ? () => onPinToggle(match.userId) : undefined}
-                    onArchive={onArchive ? () => onArchive(match.id) : undefined}
-                    onDelete={onDelete ? () => onDelete(match.id) : undefined}
-                  />
-                </motion.div>
-              ))}
+              {(() => {
+                const unreadRows = filteredMatches.filter((m) => m.unread > 0);
+                const readRows = filteredMatches.filter((m) => m.unread === 0);
+                const sections: Array<{ key: string; label: string; rows: typeof filteredMatches }> =
+                  [];
+                if (unreadRows.length > 0) {
+                  sections.push({ key: 'unread', label: 'Unread', rows: unreadRows });
+                }
+                if (readRows.length > 0) {
+                  sections.push({
+                    key: 'read',
+                    label: unreadRows.length > 0 ? 'Earlier' : 'Messages',
+                    rows: readRows,
+                  });
+                }
+                let rowIndex = 0;
+                return sections.map((section) => (
+                  <div key={section.key} className="space-y-1">
+                    <p className="px-1 pb-1 pt-2 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+                      {section.label}
+                      {section.key === 'unread' ? ` · ${section.rows.length}` : ''}
+                    </p>
+                    {section.rows.map((match) => {
+                      const i = rowIndex++;
+                      return (
+                        <motion.div
+                          key={match.id}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, x: -40 }}
+                          transition={{
+                            delay: Math.min(i, 8) * 0.03,
+                            duration: 0.2,
+                            ease: 'easeOut',
+                          }}
+                        >
+                          <SwipeableRow
+                            match={match}
+                            onChat={() => onMatchClick(match.id)}
+                            onProfile={() => onProfileClick(match.userId)}
+                            onPin={onPinToggle ? () => onPinToggle(match.userId) : undefined}
+                            onArchive={onArchive ? () => onArchive(match.id) : undefined}
+                            onDelete={onDelete ? () => onDelete(match.id) : undefined}
+                          />
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                ));
+              })()}
             </motion.div>
           )}
         </AnimatePresence>

@@ -32,10 +32,11 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
 }) => (
   <Tooltip.Provider delayDuration={200}>
     <div
-      className="flex w-full flex-col items-center bg-d90/90"
+      data-tour="swipe-actions"
+      className="flex w-full flex-col items-center bg-transparent"
       style={{
-        paddingBottom: 'calc(82px + env(safe-area-inset-bottom, 0px))',
-        paddingTop: '24px',
+        paddingBottom: 'calc(78px + env(safe-area-inset-bottom, 0px))',
+        paddingTop: '12px',
       }}
     >
       <motion.div

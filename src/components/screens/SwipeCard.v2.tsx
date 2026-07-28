@@ -9,8 +9,10 @@
  */
 
 import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
-import { Briefcase, Handshake, MapPin, Star, X } from 'lucide-react';
+import { Briefcase, Crown, Handshake, Lock, MapPin, Star, X } from 'lucide-react';
+import { isFeaturedProfile } from '../../lib/boosts';
 import { memo, useCallback, useRef, useState, type FC } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { browseRoleLabel, resolveBrowseRole } from '../../lib/browseProfileRole';
 import { formatPublicDisplayName } from '../../lib/profileDisplayName';
 import { cn, formatPHP, getInitials } from '../../lib/utils';
@@ -31,6 +33,13 @@ interface SwipeCardProps {
   stackIndex: number;
   isMutuallyMatched?: boolean;
   matchReason?: string;
+  /**
+   * Free-tier "nearby paywall" lock (Grindr model): the card stays in the deck
+   * but is blurred. Passing (swipe-left) is free; liking, tapping to open, or
+   * swiping up routes to `onLockedInteract` instead of connecting.
+   */
+  locked?: boolean;
+  onLockedInteract?: () => void;
   onSwipe: (profileId: string, direction: 'like' | 'pass') => void;
   onTap: (profile: UserProfile) => void;
 }
@@ -48,7 +57,17 @@ function buildImageArray(profile: UserProfile): string[] {
 }
 
 export const SwipeCard: FC<SwipeCardProps> = memo(
-  ({ profile, stackIndex, isMutuallyMatched = false, matchReason, onSwipe, onTap }) => {
+  ({
+    profile,
+    stackIndex,
+    isMutuallyMatched = false,
+    matchReason,
+    locked = false,
+    onLockedInteract,
+    onSwipe,
+    onTap,
+  }) => {
+    const { t } = useTranslation();
     const isTop = stackIndex === 0;
 
     const x = useMotionValue(0);
@@ -78,12 +97,18 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
     const images = buildImageArray(profile);
     const [photoIndex, setPhotoIndex] = useState(0);
 
-    const scale = [1, 0.958, 0.916][stackIndex] ?? 0.916;
-    const yOffset = stackIndex * 14;
+    const scale = [1, 0.965, 0.93][stackIndex] ?? 0.93;
+    const yOffset = stackIndex * 10;
 
     const commitSwipe = useCallback(
       (direction: 'like' | 'pass') => {
         if (isAnimatingOut) return;
+        // Locked (paywalled) card: passing is free, but liking requires upgrade.
+        if (locked && direction === 'like') {
+          onLockedInteract?.();
+          void animate(x, 0, { type: 'spring', stiffness: 500, damping: 30, mass: 0.8 });
+          return;
+        }
         setIsAnimatingOut(true);
         const exitX = direction === 'like' ? window.innerWidth + 100 : -(window.innerWidth + 100);
         void animate(x, exitX, {
@@ -91,7 +116,7 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
           onComplete: () => onSwipe(profile.id, direction),
         });
       },
-      [isAnimatingOut, x, onSwipe, profile.id],
+      [isAnimatingOut, x, onSwipe, profile.id, locked, onLockedInteract],
     );
 
     function handleDragEnd(_: unknown, { offset, velocity }: PanInfo) {
@@ -105,9 +130,10 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
         commitSwipe('pass');
         return;
       }
-      // Swipe Up: Open details
+      // Swipe Up: Open details (or upgrade gate when locked)
       if (offset.y < -SWIPE_OFFSET_THRESHOLD || velocity.y < -SWIPE_VELOCITY_THRESHOLD) {
-        onTap(profile);
+        if (locked) onLockedInteract?.();
+        else onTap(profile);
         void animate(y, 0, { type: 'spring', stiffness: 500, damping: 30 });
         void animate(x, 0, { type: 'spring', stiffness: 500, damping: 30 });
         return;
@@ -153,7 +179,10 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
         onDragEnd={handleDragEnd}
         onClick={() => {
           if (!isTop || isAnimatingOut) return;
-          if (dragDistanceRef.current < 8) onTap(profile);
+          if (dragDistanceRef.current < 8) {
+            if (locked) onLockedInteract?.();
+            else onTap(profile);
+          }
           dragDistanceRef.current = 0;
         }}
         style={{
@@ -164,13 +193,36 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
           zIndex: 10 - stackIndex,
         }}
         className={cn(
-          'absolute inset-x-3 top-36 bottom-[140px] rounded-[28px] overflow-hidden touch-none select-none font-body',
+          'absolute inset-0 rounded-[28px] overflow-hidden touch-none select-none font-body',
           hasPhotos
-            ? 'bg-d90 shadow-card border border-wh/10'
-            : 'bg-bg shadow-card border border-line',
+            ? 'bg-d90 premium-shadow border border-wh/15'
+            : 'bg-wh premium-shadow border-2 border-line',
           isTop ? 'cursor-grab active:cursor-grabbing' : 'pointer-events-none',
         )}
       >
+        {!locked && isFeaturedProfile(profile) && (
+          /* Featured (Premier perk): highlighted placement badge. */
+          <div className="pointer-events-none absolute left-3 top-3 z-30 flex items-center gap-1 rounded-full bg-g50 px-2.5 py-1 shadow-md">
+            <Crown className="h-3.5 w-3.5 text-wh" aria-hidden />
+            <span className="font-body text-[11px] font-bold text-wh">Featured</span>
+          </div>
+        )}
+        {locked && (
+          /* Nearby-paywall lock: blur the whole card face + connect gate. */
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-i0/25 px-8 text-center backdrop-blur-2xl">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-wh/15 ring-1 ring-wh/30">
+              <Lock className="h-7 w-7 text-wh" aria-hidden />
+            </div>
+            <div>
+              <p className="font-brand text-lg font-extrabold text-wh">
+                {t('paywall.swipeLockTitle')}
+              </p>
+              <p className="mt-1 font-body text-sm leading-snug text-wh/80">
+                {t('paywall.swipeLockDesc')}
+              </p>
+            </div>
+          </div>
+        )}
         {hasPhotos ? (
           /* ── CASE A: Profile has Photos (Tinder Carousel style with blurred backdrops) ── */
           <>
@@ -283,111 +335,50 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
               </>
             )}
 
-            {/* Opaque metadata overlay remains legible over every photo. */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 bg-d90/90">
-              <div className="px-4 pb-6 pt-20">
-                {/* Role label */}
-                {(() => {
-                  const r = resolveBrowseRole(profile);
-                  return (
-                    <div className="mb-2 inline-block rounded-full border border-d30 bg-d90 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-wh">
-                      {browseRoleLabel(r)}
-                    </div>
-                  );
-                })()}
-
-                {/* Name + age */}
-                <h2 className="font-brand font-extrabold text-3xl text-wh leading-tight tracking-tighter drop-shadow-md">
-                  {cardDisplayName}
-                  {profile.age ? (
-                    <span className="text-2xl font-bold text-wh/90">, {profile.age}</span>
-                  ) : null}
-                </h2>
-
-                {/* Skill + experience */}
-                <p className="font-body font-semibold text-base text-wh drop-shadow-sm">
-                  {profile.skill || profile.skills[0] || 'Skilled Worker'}
-                  {profile.yearsOfExperience ? (
-                    <span className="text-wh/80"> · {profile.yearsOfExperience} yrs exp</span>
-                  ) : null}
-                </p>
-
-                {/* Meta row: rating · distance · portfolio count */}
-                <div className="flex items-center gap-3 mt-2 flex-wrap">
-                  {profile.rating ? (
-                    <div className="flex items-center gap-1">
-                      <Star size={14} className="fill-g50 text-g50" />
-                      <span className="font-body font-bold text-sm text-wh">
-                        {profile.rating.toFixed(1)}
+            {/* Bottom identity — soft scrim; text sits above action-button overlap */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-d90 via-d90/80 to-transparent pt-24">
+              <div className="space-y-1.5 px-4 pb-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(() => {
+                    const r = resolveBrowseRole(profile);
+                    return (
+                      <span className="rounded-full bg-d60 px-2.5 py-1 font-body text-[10px] font-bold uppercase tracking-wide text-wh">
+                        {browseRoleLabel(r)}
                       </span>
-                      {profile.reviewCount ? (
-                        <span className="font-body text-xs text-wh/80">
-                          ({profile.reviewCount})
-                        </span>
+                    );
+                  })()}
+                  {((profile.dailyRate != null && profile.dailyRate > 0) || profile.hourlyRate) && (
+                    <span className="rounded-full border border-g40/40 bg-g10/95 px-2.5 py-1 font-brand text-xs font-extrabold text-g60">
+                      {profile.dailyRate != null && profile.dailyRate > 0
+                        ? `${formatPHP(profile.dailyRate)}/day`
+                        : `${formatPHP(profile.hourlyRate!)}/hr`}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-end justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-brand text-[24px] font-extrabold leading-tight tracking-tight text-wh">
+                      {cardDisplayName}
+                      {profile.age ? (
+                        <span className="font-bold text-wh/85">, {profile.age}</span>
                       ) : null}
-                    </div>
-                  ) : null}
-
-                  {profile.distance !== undefined && (
-                    <>
-                      {profile.rating ? <span className="text-wh/50 text-xs">·</span> : null}
-                      <div className="flex items-center gap-1">
-                        <MapPin size={13} className="text-wh/80" strokeWidth={2.5} />
-                        <span className="font-body text-sm text-wh font-semibold">
-                          {profile.distance.toFixed(1)} km
-                        </span>
-                      </div>
-                    </>
-                  )}
-
-                  {profile.portfolioItems && profile.portfolioItems.length > 0 ? (
-                    <>
-                      <span className="text-wh/50 text-xs">·</span>
-                      <div className="flex items-center gap-1">
-                        <Briefcase size={13} className="text-wh/80" strokeWidth={2.5} />
-                        <span className="font-body text-sm text-wh font-bold">
-                          {profile.portfolioItems.length} projects
-                        </span>
-                      </div>
-                    </>
-                  ) : null}
-                </div>
-
-                {/* Skills chips */}
-                <div className="flex flex-wrap gap-1.5 mt-3">
-                  {profile.skills.slice(0, 3).map((skill) => (
-                    <span
-                      key={skill}
-                      className="rounded-full border border-d30 bg-d90 px-3 py-1 font-body text-xs font-bold text-wh shadow-sm"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                  {profile.skills.length > 3 ? (
-                    <span className="rounded-full bg-d90 px-3 py-1 font-body text-xs font-bold text-wh/80">
-                      +{profile.skills.length - 3}
-                    </span>
-                  ) : null}
-                </div>
-
-                {/* Rate + tap hint row */}
-                <div className="flex items-center justify-between mt-3">
-                  {(profile.dailyRate != null && profile.dailyRate > 0) || profile.hourlyRate ? (
-                    <div className="flex items-baseline gap-1 rounded-xl border border-g30 bg-g10 px-3 py-1.5 shadow-sm">
-                      <span className="font-brand text-lg font-extrabold text-g60">
-                        {profile.dailyRate != null && profile.dailyRate > 0
-                          ? formatPHP(profile.dailyRate)
-                          : formatPHP(profile.hourlyRate!)}
-                      </span>
-                      <span className="font-body text-xs font-medium text-i2">
-                        {profile.dailyRate != null && profile.dailyRate > 0 ? '/day' : '/hr'}
-                      </span>
-                    </div>
-                  ) : (
-                    <span />
-                  )}
-                  <span className="font-body text-xs text-wh/75 drop-shadow">
-                    Tap for details →
+                    </h2>
+                    <p className="mt-1 truncate font-body text-sm font-semibold text-wh/90">
+                      {profile.skill || profile.skills[0] || 'Skilled Worker'}
+                      {profile.yearsOfExperience
+                        ? ` · ${profile.yearsOfExperience} yrs`
+                        : ''}
+                      {profile.distance !== undefined
+                        ? ` · ${profile.distance.toFixed(1)} km`
+                        : ''}
+                      {profile.rating
+                        ? ` · ★ ${profile.rating.toFixed(1)}`
+                        : ''}
+                    </p>
+                  </div>
+                  <span className="mb-0.5 shrink-0 font-body text-[11px] font-semibold text-wh/75">
+                    Details →
                   </span>
                 </div>
               </div>
@@ -556,5 +547,6 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
   (prev, next) =>
     prev.profile.id === next.profile.id &&
     prev.stackIndex === next.stackIndex &&
-    prev.isMutuallyMatched === next.isMutuallyMatched,
+    prev.isMutuallyMatched === next.isMutuallyMatched &&
+    prev.locked === next.locked,
 );

@@ -37,7 +37,8 @@ const WORK_THREAD_EVENTS_COLLECTION = COLLECTIONS.WORK_THREAD_EVENTS;
 const WORK_THREAD_MESSAGES_COLLECTION = COLLECTIONS.WORK_THREAD_MESSAGES;
 
 /**
- * Create a work thread when booking is confirmed
+ * Create a work thread when booking is confirmed.
+ * @deprecated Phase 1 freezes new work-thread creation. Prefer booking progress fields.
  */
 export async function createWorkThread(
   bookingId: string,
@@ -47,33 +48,15 @@ export async function createWorkThread(
   jobLocation?: string,
   conversationId?: string,
 ): Promise<string> {
-  const workThreadData: Omit<WorkThread, 'id'> = {
+  logger.warn('[WorkThread] createWorkThread is frozen (Phase 1); skipping create', {
     bookingId,
     clientId,
     workerId,
-    status: 'active',
-    progressUpdates: [],
     jobTitle,
     jobLocation,
     conversationId,
-    createdAt: Timestamp.now(),
-    updatedAt: Timestamp.now(),
-  };
-
-  const workThreadRef = await addDoc(collection(db, WORK_THREADS_COLLECTION), {
-    ...workThreadData,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
   });
-
-  // Create initial system event
-  await addWorkThreadEvent(workThreadRef.id, 'thread_created', 'system', {
-    systemGenerated: true,
-    text: 'Work thread created',
-  });
-
-  logger.info('[WorkThread] Created', { workThreadId: workThreadRef.id, bookingId });
-  return workThreadRef.id;
+  throw new Error('Work thread creation is frozen. Use the booking work-order progress fields.');
 }
 
 /**

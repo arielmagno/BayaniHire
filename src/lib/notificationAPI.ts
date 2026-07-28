@@ -20,7 +20,9 @@ export type NotificationType =
   | 'job_invitation'
   | 'invitation_response'
   | 'application_update'
-  | 'worker_interest';
+  | 'worker_interest'
+  | 'community_referral'
+  | 'emergency_broadcast';
 
 export type NotificationTargetScreen =
   | 'chat'
@@ -28,7 +30,8 @@ export type NotificationTargetScreen =
   | 'worker-job-detail'
   | 'skill-interest-inbox'
   | 'job-invitations'
-  | 'sent-invitations';
+  | 'sent-invitations'
+  | 'community-referrals';
 
 export interface NotificationMetadata {
   conversationId?: string;
@@ -40,6 +43,7 @@ export interface NotificationMetadata {
   offeringId?: string;
   invitationId?: string;
   invitationStatus?: 'pending' | 'accepted' | 'declined' | 'expired';
+  referralId?: string;
   targetScreen?: NotificationTargetScreen;
 }
 

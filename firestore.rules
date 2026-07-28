@@ -90,17 +90,49 @@ service cloud.firestore {
         && incoming().isVerified == false
         && isValidUserPrivate(incoming());
 
+      // Legal name may change once; after lock, name/displayName/lock fields are immutable (non-admin).
+      function userNameIsLocked() {
+        return (existing().keys().hasAny(['nameLockedAt']) && existing().nameLockedAt != null)
+          || (existing().keys().hasAny(['nameEditCount'])
+            && existing().nameEditCount is int
+            && existing().nameEditCount >= 1);
+      }
+
+      function userNameLockRespected() {
+        return !userNameIsLocked()
+          || !incoming().diff(existing()).affectedKeys().hasAny([
+            'name', 'displayName', 'nameLockedAt', 'nameEditCount'
+          ]);
+      }
+
       allow update: if isSignedIn() && (
         isAdmin() ||
-        (request.auth.uid == userId && (
+        (request.auth.uid == userId && userNameLockRespected() && (
           // Option 1: Update Private Contact Details
           (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phoneNumber', 'address', 'lastActive'])) ||
           // Option 2: Wallet Transaction (Credits)
           (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['kbCreditBalance', 'lastActive'])) ||
-          // Option 3: Identity Verification Submission
+          // Option 3: Identity Verification Submission (pending admin review)
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['identityVerificationIdURL', 'identityVerificationStatus', 'identityVerificationSubmittedAt', 'identityVerificationRejectionReason', 'lastActive'])
             && incoming().identityVerificationStatus == 'pending_review'
+          ) ||
+          // Option 3b: Client OCR name-match auto-verify (upload ID + approve + tier)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'identityVerificationIdURL',
+              'identityVerificationStatus',
+              'identityVerificationSubmittedAt',
+              'identityVerificationRejectionReason',
+              'verificationTier',
+              'lastActive'
+            ])
+            && incoming().identityVerificationStatus == 'approved'
+            && incoming().verificationTier is int
+            && incoming().verificationTier >= 2
+            && incoming().verificationTier <= 4
+            && incoming().identityVerificationIdURL is string
+            && incoming().identityVerificationIdURL.size() > 0
           ) ||
           // Option 4: General Profile Updates (can change any profile field, but CANNOT touch sensitive fields)
           (
@@ -181,16 +213,57 @@ service cloud.firestore {
         && incoming().workerId == prev.workerId
         && incoming().status in ['confirmed', 'declined', 'changes_requested']
         && incoming().workerMessage is string && incoming().workerMessage.size() <= 500
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'workerMessage']);
+        && incoming().diff(existing()).affectedKeys()
+          .hasOnly(['status', 'updatedAt', 'workerMessage', 'progress', 'addressVisibility', 'agreedProposal', 'totalSnapshot', 'hourlyRateSnapshot']);
     }
 
-    function bookingClientCancelAwaiting(prev) {
-      return prev.clientId == request.auth.uid
-        && prev.status in ['pending_worker', 'pending']
+    function bookingPartyCancel(prev) {
+      return (prev.clientId == request.auth.uid || prev.workerId == request.auth.uid)
+        && prev.status in ['pending_worker', 'pending', 'confirmed', 'check_in_pending', 'in_progress', 'changes_requested']
         && incoming().clientId == prev.clientId
         && incoming().workerId == prev.workerId
         && incoming().status == 'cancelled'
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        && incoming().cancellation is map
+        && incoming().cancellation.reason is string
+        && incoming().cancellation.reason.size() >= 5
+        && incoming().cancellation.reason.size() <= 500
+        && incoming().cancellation.cancelledBy == request.auth.uid
+        && incoming().cancellation.outcome in ['cancelled', 'reopened', 'reassigned']
+        && incoming().diff(existing()).affectedKeys()
+          .hasOnly(['status', 'updatedAt', 'cancellation', 'progress']);
+    }
+
+    /** Attach agreed proposal from chat negotiation (either party). */
+    function bookingAttachAgreedProposal(prev) {
+      return (prev.clientId == request.auth.uid || prev.workerId == request.auth.uid)
+        && prev.status in ['pending_worker', 'pending', 'confirmed', 'check_in_pending', 'in_progress', 'changes_requested']
+        && incoming().clientId == prev.clientId
+        && incoming().workerId == prev.workerId
+        && incoming().agreedProposal is map
+        && incoming().diff(existing()).affectedKeys()
+          .hasOnly(['agreedProposal', 'totalSnapshot', 'hourlyRateSnapshot', 'progress', 'updatedAt']);
+    }
+
+    function bookingClientPaymentUpdate(prev) {
+      return prev.clientId == request.auth.uid
+        && prev.status == 'completed'
+        && incoming().clientId == prev.clientId
+        && incoming().workerId == prev.workerId
+        && incoming().paymentConfirmation is map
+        && incoming().paymentConfirmation.status in ['requested', 'paid', 'disputed']
+        && incoming().diff(existing()).affectedKeys()
+          .hasOnly(['paymentConfirmation', 'updatedAt']);
+    }
+
+    function bookingWorkerPaymentUpdate(prev) {
+      return prev.workerId == request.auth.uid
+        && prev.status == 'completed'
+        && incoming().clientId == prev.clientId
+        && incoming().workerId == prev.workerId
+        && incoming().paymentConfirmation is map
+        && incoming().paymentConfirmation.status in ['provider_confirmed', 'disputed']
+        && incoming().diff(existing()).affectedKeys()
+          .hasOnly(['paymentConfirmation', 'progress', 'updatedAt']);
     }
 
     /** Employer starts job after worker confirmed acceptance. */
@@ -212,7 +285,26 @@ service cloud.firestore {
         && incoming().workerId == prev.workerId
         && incoming().status == 'check_in_pending'
         && incoming().checkInStartedAt is timestamp
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'checkInStartedAt']);
+        && incoming().checkInPin is string
+        && incoming().checkInPin.size() == 6
+        && incoming().checkInPinExpiresAt is timestamp
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'updatedAt', 'checkInStartedAt', 'checkInPin', 'checkInPinExpiresAt'
+        ]);
+    }
+
+    /** Either party can create/refresh the shared 6-digit check-in PIN. */
+    function bookingPartySetCheckInPin(prev) {
+      return (prev.clientId == request.auth.uid || prev.workerId == request.auth.uid)
+        && prev.status in ['confirmed', 'check_in_pending']
+        && incoming().clientId == prev.clientId
+        && incoming().workerId == prev.workerId
+        && incoming().checkInPin is string
+        && incoming().checkInPin.size() == 6
+        && incoming().checkInPinExpiresAt is timestamp
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'checkInPin', 'checkInPinExpiresAt', 'updatedAt'
+        ]);
     }
 
     function validBookingCompletionPhotoList(urls) {
@@ -241,7 +333,8 @@ service cloud.firestore {
         && validBookingCompletionPhotoList(incoming().completionPhotoURLs)
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'status', 'updatedAt', 'jobCompletedAt',
-          'completionFeedback', 'completionRating', 'wouldRehireWorker', 'completionPhotoURLs'
+          'completionFeedback', 'completionRating', 'wouldRehireWorker', 'completionPhotoURLs',
+          'progress', 'paymentConfirmation'
         ]);
     }
 
@@ -254,8 +347,12 @@ service cloud.firestore {
       allow create: if isSignedIn() && (isValidBookingCreate(incoming()) || isValidJobHireBookingCreate(incoming()));
       allow update: if isSignedIn() && resource != null && (
         bookingWorkerRespond(existing())
-        || bookingClientCancelAwaiting(existing())
+        || bookingPartyCancel(existing())
+        || bookingAttachAgreedProposal(existing())
+        || bookingClientPaymentUpdate(existing())
+        || bookingWorkerPaymentUpdate(existing())
         || bookingClientBeginCheckIn(existing())
+        || bookingPartySetCheckInPin(existing())
         || bookingClientLifecycleStart(existing())
         || bookingClientLifecycleComplete(existing())
       );
@@ -474,6 +571,30 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // --- Tier vouchers / promo codes ---
+    // Codes are created/managed by admins. A signed-in user may redeem a code
+    // by appending their own uid and incrementing the counter (single-use each,
+    // capped by maxRedemptions). They cannot alter the tier/duration/cap.
+    function isValidVoucherRedemption() {
+      let prev = resource.data;
+      let next = request.resource.data;
+      return next.diff(prev).affectedKeys().hasOnly(['redeemedBy', 'redeemedCount', 'lastRedeemedAt'])
+        && prev.get('active', true) == true
+        && !(request.auth.uid in prev.get('redeemedBy', []))
+        && (request.auth.uid in next.redeemedBy)
+        && next.redeemedBy.size() == prev.get('redeemedBy', []).size() + 1
+        && next.redeemedCount == prev.get('redeemedCount', 0) + 1
+        && (!('maxRedemptions' in prev) || next.redeemedCount <= prev.maxRedemptions);
+    }
+
+    match /vouchers/{code} {
+      // Read a single code to validate it; no enumerating all codes.
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isSignedIn() && isValidVoucherRedemption());
+    }
+
     // --- Blocks (User Blocking) ---
     function isValidBlock(data) {
       return data.blockerId == request.auth.uid
@@ -501,11 +622,14 @@ service cloud.firestore {
       return data.reviewerId is string && data.reviewerId.size() > 0
         && data.revieweeId is string && data.revieweeId.size() > 0
         && data.revieweeId != data.reviewerId  // Can't review self
-        && data.jobId is string && data.jobId.size() > 0
         && data.rating is number && data.rating >= 1 && data.rating <= 5
         && data.comment is string && data.comment.size() <= 1000
         && data.workType is string
-        && data.wouldHireAgain is bool;
+        && data.wouldHireAgain is bool
+        && (
+          (data.bookingId is string && data.bookingId.size() > 0) ||
+          (data.jobId is string && data.jobId.size() > 0)
+        );
     }
 
     match /reviews/{reviewId} {
@@ -633,7 +757,7 @@ service cloud.firestore {
         && data.status in ['active', 'filled', 'expired', 'cancelled', 'completed']
         && data.budget is map
         && data.budget.currency == 'PHP'
-        && data.budget.type in ['hourly', 'fixed', 'daily'];
+        && data.budget.type in ['hourly', 'fixed', 'daily', 'negotiable'];
     }
 
     function isValidJobApplication(data) {
@@ -853,10 +977,18 @@ service cloud.firestore {
       // Users can create messages where they are the sender
       allow create: if isSignedIn() && isValidMessage(incoming());
       
-      // Users can update messages to mark as read
-      allow update: if isSignedIn() && (
-        request.auth.uid == resource.data.receiverId &&  // Only receiver can mark as read
-        incoming().diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+      // Users can update messages to mark as read, or resolve rate-offer metadata
+      allow update: if isSignedIn() && resource != null && (
+        (
+          request.auth.uid == resource.data.receiverId &&
+          incoming().diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+        ) ||
+        (
+          (request.auth.uid == resource.data.senderId || request.auth.uid == resource.data.receiverId) &&
+          resource.data.type == 'rate-offer' &&
+          incoming().diff(resource.data).affectedKeys().hasOnly(['metadata']) &&
+          incoming().metadata.status in ['pending', 'accepted', 'declined']
+        )
       );
       
       // No deletes
@@ -1055,6 +1187,7 @@ service cloud.firestore {
           'offeringId',
           'invitationId',
           'invitationStatus',
+          'referralId',
           'targetScreen'
         ])
         && (!('conversationId' in data) || (data.conversationId is string && data.conversationId.size() > 0 && data.conversationId.size() <= 128))
@@ -1065,13 +1198,15 @@ service cloud.firestore {
         && (!('offeringId' in data) || (data.offeringId is string && data.offeringId.size() > 0 && data.offeringId.size() <= 128))
         && (!('invitationId' in data) || (data.invitationId is string && data.invitationId.size() > 0 && data.invitationId.size() <= 128))
         && (!('invitationStatus' in data) || data.invitationStatus in ['pending', 'accepted', 'declined', 'expired'])
+        && (!('referralId' in data) || (data.referralId is string && data.referralId.size() > 0 && data.referralId.size() <= 128))
         && (!('targetScreen' in data) || data.targetScreen in [
           'chat',
           'job-detail',
           'worker-job-detail',
           'skill-interest-inbox',
           'job-invitations',
-          'sent-invitations'
+          'sent-invitations',
+          'community-referrals'
         ]);
     }
 
@@ -1087,7 +1222,8 @@ service cloud.firestore {
           'invitation_response',
           // Legacy compatibility for older notification documents
           'application_update',
-          'worker_interest'
+          'worker_interest',
+          'community_referral'
         ]
         && data.title is string && data.title.size() <= 200
         && data.body is string && data.body.size() <= 1000
@@ -1100,6 +1236,95 @@ service cloud.firestore {
       allow read, update: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
       allow create: if isSignedIn() && isValidNotification(incoming());
       allow delete: if false;
+    }
+
+    // --- Community referrals (consent-first recommendations) ---
+    function isValidCommunityReferral(data) {
+      return data.recommenderId == request.auth.uid
+        && data.providerDisplayName is string
+        && data.providerDisplayName.size() > 0
+        && data.providerDisplayName.size() <= 120
+        && data.category is string
+        && data.category.size() > 0
+        && data.category.size() <= 100
+        && data.serviceArea is string
+        && data.serviceArea.size() > 0
+        && data.serviceArea.size() <= 200
+        && data.relationshipContext is string
+        && data.relationshipContext.size() > 0
+        && data.relationshipContext.size() <= 500
+        && data.consentState in ['pending_invite', 'invited', 'claimed', 'declined', 'expired']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && !data.keys().hasAny(['phoneNumber', 'email', 'contactNumber']);
+    }
+
+    function isCommunityReferralParty() {
+      return resource.data.recommenderId == request.auth.uid
+        || resource.data.recipientUserId == request.auth.uid
+        || resource.data.claimedProviderUserId == request.auth.uid;
+    }
+
+    function isCommunityReferralClaimTransition() {
+      return existing().consentState in ['pending_invite', 'invited']
+        && incoming().consentState in ['claimed', 'declined']
+        && incoming().claimedProviderUserId == request.auth.uid
+        && incoming().recommenderId == existing().recommenderId
+        && incoming().providerDisplayName == existing().providerDisplayName
+        && incoming().category == existing().category
+        && incoming().serviceArea == existing().serviceArea
+        && incoming().relationshipContext == existing().relationshipContext
+        && incoming().claimTokenHash == existing().claimTokenHash
+        && !incoming().keys().hasAny(['phoneNumber', 'email', 'contactNumber']);
+    }
+
+    match /communityReferrals/{referralId} {
+      allow get: if isSignedIn() && (isCommunityReferralParty() || isAdmin());
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidCommunityReferral(incoming());
+      allow update: if isSignedIn() && (
+        isAdmin()
+        || existing().recommenderId == request.auth.uid
+        || isCommunityReferralClaimTransition()
+      );
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow read, write: if isSignedIn() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/communityReferrals/$(referralId)).data.recommenderId
+            == request.auth.uid ||
+          get(/databases/$(database)/documents/communityReferrals/$(referralId)).data.claimedProviderUserId
+            == request.auth.uid
+        );
+      }
+    }
+
+    // Opaque invite tokens — URL secret; denormalized safe fields for claim UI
+    match /communityReferralClaimTokens/{tokenId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.referralId is string
+        && request.resource.data.claimTokenHash is string;
+      allow update, delete: if false;
+    }
+
+    // Queued email invites for referred workers (signup claim link)
+    match /communityReferralInvites/{inviteId} {
+      allow create: if isSignedIn()
+        && request.resource.data.recommenderId == request.auth.uid
+        && request.resource.data.referralId is string
+        && request.resource.data.toEmail is string
+        && request.resource.data.toEmail.size() > 3
+        && request.resource.data.toEmail.size() <= 200
+        && request.resource.data.claimUrl is string
+        && request.resource.data.status in ['queued', 'mailto_opened'];
+      allow read: if isSignedIn() && (
+        resource.data.recommenderId == request.auth.uid || isAdmin()
+      );
+      allow update, delete: if false;
     }
 
     // Collection Group rule for interests to support client interested offerings query

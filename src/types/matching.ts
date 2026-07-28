@@ -55,7 +55,17 @@ export interface WorkHistory {
 }
 
 // Account Type: Freelancer offers services, Hiring Manager posts jobs
+// Legacy active-view mirror — prefer roles + activeView (Phase 1).
 export type AccountType = 'freelancer' | 'hiring-manager';
+
+/** Canonical capability flags (Phase 1). Both default true for new accounts. */
+export interface MarketplaceRoles {
+  worker: boolean;
+  client: boolean;
+}
+
+/** Persisted Hire / Offer-services view */
+export type ActiveView = 'hire' | 'offer';
 
 // Availability Calendar for Freelancers (Airbnb-style)
 export interface AvailabilityCalendar {
@@ -103,12 +113,24 @@ export interface SkillRate {
 export interface UserProfile {
   id: string;
   name: string;
+  /**
+   * Legal name can be changed once after account creation.
+   * When `nameEditCount >= 1` or `nameLockedAt` is set, further name edits are rejected.
+   */
+  nameEditCount?: number;
+  nameLockedAt?: Date;
   photoURL?: string;
   skills: string[];
   skillsWithRates?: SkillRate[];
   email?: string;
   subscriptionPlan?: 'free' | 'pro' | 'premier';
   premiumTier?: 'free' | 'pro' | 'premier';
+  /** ISO expiry for a time-limited tier (e.g. redeemed voucher). Past = free. */
+  premiumUntil?: string | null;
+  /** Code of the voucher that granted the current tier (audit/traceability). */
+  premiumSource?: string | null;
+  /** ISO expiry of an active profile Boost — ranks the user first in discovery. */
+  boostedUntil?: string | null;
   subscriptionStatus?: string;
   location: {
     lat: number;
@@ -128,11 +150,17 @@ export interface UserProfile {
   lastActive?: Date;
   createdAt: Date;
 
-  // New: Account Type (replaces old 'type' field) — omitted until user completes role selection
+  /** Canonical capability flags — both true by default for new accounts */
+  roles?: MarketplaceRoles;
+
+  /** Persisted Hire (client) / Offer (worker) view */
+  activeView?: ActiveView;
+
+  // Legacy active-view mirror — read-compatible during migration; prefer activeView
   accountType?: AccountType;
 
-  // Legacy field for backward compatibility
-  type?: 'worker' | 'client' | 'both'; // Deprecated
+  // Legacy capability mirror — read-compatible during migration; prefer roles
+  type?: 'worker' | 'client' | 'both';
 
   // Freelancer-specific: Availability Calendar
   availabilityCalendar?: AvailabilityCalendar;
@@ -154,8 +182,20 @@ export interface UserProfile {
 
   // Enhanced Profile Fields
   yearsOfExperience?: number;
+  /** @deprecated Prefer workerBio / clientBio — kept as legacy mirror for older reads */
   bio?: string;
+  /** @deprecated Prefer workerTagline / clientTagline — kept as legacy mirror for older reads */
   tagline?: string; // Professional headline (e.g., "20 Years Master Electrician")
+  /** Worker-facing headline (Offer mode / worker profile) */
+  workerTagline?: string;
+  /** Worker-facing about/bio */
+  workerBio?: string;
+  /** Client-facing headline (Hire mode / client profile) */
+  clientTagline?: string;
+  /** Client-facing about/bio */
+  clientBio?: string;
+  /** Skills a hirer is looking for (does not overwrite worker `skills`) */
+  seekingSkills?: string[];
   portfolioItems?: PortfolioItem[];
   certifications?: Certification[];
   testimonials?: Testimonial[];
@@ -331,6 +371,11 @@ export interface JobPosting {
   expiresAt?: Date;
   applicantsCount?: number;
   viewsCount?: number;
+
+  /** Emergency Job (Pasabog) — short-lived radius broadcast */
+  isEmergency?: boolean;
+  broadcastRadiusKm?: number;
+  urgency?: 'normal' | 'urgent' | 'emergency';
 
   // Hired freelancer (once filled)
   hiredFreelancerId?: string;

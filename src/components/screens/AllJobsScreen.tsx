@@ -11,61 +11,108 @@ import {
   Eye,
   MapPin,
   Plus,
+  Search,
   TrendingUp,
   Users,
+  X,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import { fadeUp, SPRING_SNAPPY, tapScale } from '../../lib/motion';
 import { cn, formatPHP } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
 import { Badge, BrandScreenHeader, Button, EmptyPanel } from '../ui';
 
+type SortBy = 'recent' | 'most-applicants' | 'most-viewed';
+type JobFilter = 'all' | 'needs-review' | 'no-applicants';
+
 interface AllJobsScreenProps {
   activeJobs: JobPosting[];
   pastJobs: JobPosting[];
+  initialFilter?: JobFilter;
   onBack: () => void;
   onPostJob: () => void;
   onViewJob: (jobId: string) => void;
 }
+
+const PAGE_SIZE = 20;
 
 function formatJobLocation(job: JobPosting): string {
   const city = job.location.city?.trim();
   if (city) return city;
   const address = job.location.address?.trim();
   if (!address) return '';
-  // Prefer a short place label over a full geocoded string
   const parts = address.split(',').map((p) => p.trim()).filter(Boolean);
   if (parts.length >= 2) return parts.slice(0, 2).join(', ');
   return address.length > 42 ? `${address.slice(0, 40)}…` : address;
 }
 
+function jobMatchesQuery(job: JobPosting, query: string): boolean {
+  if (!query) return true;
+  const haystack = [
+    job.title,
+    job.description,
+    formatJobLocation(job),
+    ...(job.skillsRequired || []),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return haystack.includes(query);
+}
+
 export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
   activeJobs,
   pastJobs,
+  initialFilter = 'all',
   onBack,
   onPostJob,
   onViewJob,
 }) => {
   const { t, language } = useTranslation();
   const [activeTab, setActiveTab] = useState<'active' | 'past'>('active');
-  const [sortBy, setSortBy] = useState<'recent' | 'most-applicants' | 'most-viewed'>('recent');
+  const [sortBy, setSortBy] = useState<SortBy>('recent');
+  const [filterBy, setFilterBy] = useState<JobFilter>(initialFilter);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const displayedJobs = useMemo(() => {
+  useEffect(() => {
+    setFilterBy(initialFilter);
+  }, [initialFilter]);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [activeTab, sortBy, filterBy, searchQuery]);
+
+  const filteredSortedJobs = useMemo(() => {
     const jobs = activeTab === 'active' ? activeJobs : pastJobs;
-    return [...jobs].sort((a, b) => {
-      switch (sortBy) {
-        case 'recent':
-          return new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime();
-        case 'most-applicants':
-          return (b.applicantsCount || 0) - (a.applicantsCount || 0);
-        case 'most-viewed':
-          return (b.viewsCount || 0) - (a.viewsCount || 0);
-        default:
-          return 0;
-      }
-    });
-  }, [activeTab, activeJobs, pastJobs, sortBy]);
+    const q = searchQuery.trim().toLowerCase();
+
+    return [...jobs]
+      .filter((job) => jobMatchesQuery(job, q))
+      .filter((job) => {
+        const applicants = job.applicantsCount || 0;
+        if (filterBy === 'needs-review') return applicants > 0 && job.status === 'active';
+        if (filterBy === 'no-applicants') return applicants === 0 && job.status === 'active';
+        return true;
+      })
+      .sort((a, b) => {
+        switch (sortBy) {
+          case 'recent':
+            return new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime();
+          case 'most-applicants':
+            return (b.applicantsCount || 0) - (a.applicantsCount || 0);
+          case 'most-viewed':
+            return (b.viewsCount || 0) - (a.viewsCount || 0);
+          default:
+            return 0;
+        }
+      });
+  }, [activeTab, activeJobs, pastJobs, sortBy, filterBy, searchQuery]);
+
+  const displayedJobs = filteredSortedJobs.slice(0, visibleCount);
+  const hasMore = visibleCount < filteredSortedJobs.length;
+  const needsReviewCount = activeJobs.filter((j) => (j.applicantsCount || 0) > 0).length;
 
   const statusLabel = (status: JobPosting['status']) => {
     switch (status) {
@@ -133,7 +180,11 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
       : t('jobs.subtitlePast', { count: pastJobs.length });
 
   return (
-    <div data-presence="operational" className="flex min-h-screen flex-col bg-bg pb-nav font-body">
+    <div
+      data-presence="operational"
+      data-tour="all-jobs-list"
+      className="flex min-h-screen flex-col bg-bg pb-nav font-body"
+    >
       <BrandScreenHeader
         onBack={onBack}
         subtitle={`${t('jobs.title')} · ${subtitle}`}
@@ -182,7 +233,60 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
         </div>
       </div>
 
-      <div className="flex-shrink-0 border-b border-line bg-wh px-4 py-2.5">
+      <div className="flex-shrink-0 space-y-2.5 border-b border-line bg-wh px-4 py-2.5">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-bg px-3.5 py-2.5 focus-within:border-d60 focus-within:ring-2 focus-within:ring-d10">
+          <Search className="h-4 w-4 shrink-0 text-i3" aria-hidden />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t('jobs.searchPlaceholder')}
+            aria-label={t('jobs.searchPlaceholder')}
+            className="min-w-0 flex-1 bg-transparent font-body text-base text-i0 outline-none placeholder:text-i3"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label={t('jobs.clearSearch')}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-i2 hover:bg-d5"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+
+        {activeTab === 'active' ? (
+          <div className="flex gap-1.5 overflow-x-auto scrollbar-hide">
+            {(
+              [
+                { value: 'all' as const, label: t('jobs.filterAll') },
+                {
+                  value: 'needs-review' as const,
+                  label: t('jobs.filterNeedsReview'),
+                  count: needsReviewCount,
+                },
+                { value: 'no-applicants' as const, label: t('jobs.filterNoApplicants') },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setFilterBy(option.value)}
+                className={cn(
+                  'min-h-9 shrink-0 rounded-full px-3 font-body text-xs font-bold transition-colors',
+                  filterBy === option.value
+                    ? 'bg-d60 text-wh'
+                    : 'border border-line bg-bg text-i2 hover:text-i0',
+                )}
+              >
+                {option.label}
+                {'count' in option && option.count != null ? ` (${option.count})` : ''}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide">
           <span className="shrink-0 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
             {t('jobs.sort')}
@@ -214,6 +318,14 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        {filteredSortedJobs.length > 0 ? (
+          <p className="mb-2 px-0.5 font-body text-[11px] font-semibold text-i3">
+            {t('jobs.showing', {
+              shown: displayedJobs.length,
+              total: filteredSortedJobs.length,
+            })}
+          </p>
+        ) : null}
         <AnimatePresence mode="wait">
           {displayedJobs.length === 0 ? (
             <motion.div
@@ -227,17 +339,36 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
               <EmptyPanel
                 icon={Briefcase}
                 title={
-                  activeTab === 'active'
-                    ? t('empty.allJobsActiveTitle')
-                    : t('empty.allJobsPastTitle')
+                  searchQuery.trim() || filterBy !== 'all'
+                    ? t('jobs.noSearchResults')
+                    : activeTab === 'active'
+                      ? t('empty.allJobsActiveTitle')
+                      : t('empty.allJobsPastTitle')
                 }
                 description={
-                  activeTab === 'active'
-                    ? t('empty.allJobsActiveDesc')
-                    : t('empty.allJobsPastDesc')
+                  searchQuery.trim() || filterBy !== 'all'
+                    ? t('jobs.noSearchResultsDesc')
+                    : activeTab === 'active'
+                      ? t('empty.allJobsActiveDesc')
+                      : t('empty.allJobsPastDesc')
                 }
-                actionLabel={activeTab === 'active' ? t('empty.allJobsCta') : undefined}
-                onAction={activeTab === 'active' ? onPostJob : undefined}
+                actionLabel={
+                  searchQuery.trim() || filterBy !== 'all'
+                    ? t('jobs.clearSearch')
+                    : activeTab === 'active'
+                      ? t('empty.allJobsCta')
+                      : undefined
+                }
+                onAction={
+                  searchQuery.trim() || filterBy !== 'all'
+                    ? () => {
+                        setSearchQuery('');
+                        setFilterBy('all');
+                      }
+                    : activeTab === 'active'
+                      ? onPostJob
+                      : undefined
+                }
                 actionVariant="primary"
               />
             </motion.div>
@@ -247,6 +378,8 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                 const locationLabel = formatJobLocation(job) || t('jobs.locationTbd');
                 const isHot =
                   job.status === 'active' && (job.viewsCount ?? 0) > 50;
+                const pendingReview =
+                  job.status === 'active' && (job.applicantsCount || 0) > 0;
 
                 return (
                   <motion.button
@@ -257,7 +390,10 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                     transition={{ delay: Math.min(index, 8) * 0.03, duration: 0.2 }}
                     whileTap={tapScale}
                     onClick={() => onViewJob(job.id)}
-                    className="w-full rounded-[20px] border border-line bg-wh p-4 text-left shadow-sm transition-colors active:bg-d5"
+                    className={cn(
+                      'w-full rounded-[20px] border bg-wh p-4 text-left shadow-sm transition-colors active:bg-d5',
+                      pendingReview ? 'border-a30' : 'border-line',
+                    )}
                   >
                     <div className="flex items-start gap-3">
                       <div className="min-w-0 flex-1">
@@ -288,6 +424,11 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                             <span className="inline-flex items-center gap-0.5 rounded-full bg-a10 px-2 py-0.5 font-body text-[11px] font-bold text-a60">
                               <TrendingUp className="h-3 w-3" aria-hidden />
                               {t('jobs.hot')}
+                            </span>
+                          ) : null}
+                          {pendingReview ? (
+                            <span className="rounded-full bg-a10 px-2 py-0.5 font-body text-[11px] font-bold text-a60">
+                              {t('jobs.filterNeedsReview')}
                             </span>
                           ) : null}
                         </div>
@@ -339,6 +480,19 @@ export const AllJobsScreen: React.FC<AllJobsScreenProps> = ({
                   </motion.button>
                 );
               })}
+
+              {hasMore ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  fullWidth
+                  className="mt-2"
+                  onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+                >
+                  {t('jobs.loadMore')}
+                </Button>
+              ) : null}
             </motion.div>
           )}
         </AnimatePresence>

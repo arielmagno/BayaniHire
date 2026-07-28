@@ -1,18 +1,16 @@
 /**
- * OnboardingCarousel — HireHero Brand 2026
- *
- * Side-hustle community: swipe to match skills, pay after the job.
- * Real people photos · short creative copy · subtle teal wash · lucide icons.
+ * OnboardingCarousel — HireHero Brand 2026 (Kapít)
+ * Skilled blue-collar heroes · visible icons · safe-area · land on AuthGate
  */
 
 import { AnimatePresence, motion, useAnimation } from 'framer-motion';
 import {
   ChevronRight,
-  Clock,
   Handshake,
   HeartHandshake,
   Sparkles,
   Wallet,
+  Wrench,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Logo } from '../ui/Logo';
@@ -28,8 +26,7 @@ type Slide = {
   id: number;
   image: string;
   imagePosition: string;
-  accent: string;
-  accentDot: string;
+  iconBg: string;
   Icon: typeof Sparkles;
   eyebrow: string;
   headline: string;
@@ -39,36 +36,33 @@ type Slide = {
 const slides: Slide[] = [
   {
     id: 0,
-    image: '/onboarding1.jpg',
-    imagePosition: 'object-[center_30%]',
-    accent: 'text-a40',
-    accentDot: 'bg-a40',
-    Icon: Clock,
-    eyebrow: 'Side hustle, your pace',
-    headline: 'Free time.\nNo pressure.',
-    sub: 'Use your extra hours to offer side gigs to neighbors — build cabinets, cook a meal, tutor a kid. Keep every peso.',
+    image: '/onboarding/worker-carpenter.jpg',
+    imagePosition: 'object-[center_22%]',
+    iconBg: 'bg-a50',
+    Icon: Wrench,
+    eyebrow: 'Skilled work, your pace',
+    headline: 'Trade skills.\nReal pay.',
+    sub: 'Offer carpentry, wiring, masonry, and more to neighbors nearby. Work when you can — keep every peso.',
   },
   {
     id: 1,
-    image: '/onboarding2.jpg',
+    image: '/onboarding/worker-electrician.jpg',
     imagePosition: 'object-[center_28%]',
-    accent: 'text-d30',
-    accentDot: 'bg-d30',
+    iconBg: 'bg-d60',
     Icon: HeartHandshake,
     eyebrow: 'Swipe · Match · Meet',
-    headline: 'Like Tinder.\nFor skills.',
-    sub: 'Swipe someone who cooks, cleans Airbnbs, or builds cabinets. Match only when you both say yes.',
+    headline: 'Like Tinder.\nFor skilled work.',
+    sub: 'Swipe electricians, builders, cleaners, and cooks near you. Match only when you both say yes.',
   },
   {
     id: 2,
-    image: '/onboarding3.jpg',
-    imagePosition: 'object-[center_40%]',
-    accent: 'text-g30',
-    accentDot: 'bg-g30',
+    image: '/onboarding/worker-construction.jpg',
+    imagePosition: 'object-[center_35%]',
+    iconBg: 'bg-a50',
     Icon: Wallet,
     eyebrow: 'Pay when it\'s done',
     headline: 'No middleman.\nJust bayanihan.',
-    sub: 'Chat in-app, agree on the rate, pay after the work. Your barangay, your side hustle.',
+    sub: 'Chat in-app, agree on the rate, pay after the work. Your barangay, your skilled hustle.',
   },
 ];
 
@@ -83,9 +77,6 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
   const dragStartX = useRef(0);
   const isLast = current === slides.length - 1;
 
-  // Mirror `current` in a ref so `advance` can decide about completion
-  // WITHOUT calling the parent's onComplete inside a setState updater
-  // (React forbids updating a parent while this component renders).
   const currentRef = useRef(0);
   useEffect(() => {
     currentRef.current = current;
@@ -175,14 +166,11 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
             className={`w-full h-full object-cover ${slide.imagePosition}`}
             draggable={false}
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-d90/20 via-d90/40 to-d90" />
+          <div className="absolute inset-0 bg-gradient-to-b from-d90/35 via-d90/45 to-d90" />
         </motion.div>
       </AnimatePresence>
 
-      <div
-        className="absolute top-0 inset-x-0 z-20 flex items-center justify-between px-5"
-        style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}
-      >
+      <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between px-5 pt-safe">
         <div className="flex items-center gap-1.5">
           {slides.map((_, i) => (
             <button
@@ -192,14 +180,20 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
               aria-label={`Slide ${i + 1}`}
               className="flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
             >
-              <span className={`relative block h-2 overflow-hidden rounded-full bg-wh/30 ${i === current ? 'w-7' : 'w-2'}`}>
+              <span
+                className={`relative block h-2 overflow-hidden rounded-full bg-wh/30 ${
+                  i === current ? 'w-7' : 'w-2'
+                }`}
+              >
                 {i === current ? (
                   <motion.span
                     animate={progressAnim}
                     className="absolute inset-0 rounded-full origin-left bg-a40"
                   />
                 ) : (
-                  <span className={`absolute inset-0 rounded-full ${i < current ? 'bg-a40' : ''}`} />
+                  <span
+                    className={`absolute inset-0 rounded-full ${i < current ? 'bg-a40' : ''}`}
+                  />
                 )}
               </span>
             </button>
@@ -236,14 +230,14 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.06 }}
-            className="inline-flex items-center gap-2 mb-3.5"
+            className="inline-flex items-center gap-2.5 mb-3.5"
           >
             <span
-              className="w-8 h-8 rounded-xl bg-wh/10 flex items-center justify-center"
+              className={`flex h-9 w-9 items-center justify-center rounded-xl ${slide.iconBg} text-wh shadow-sm`}
             >
-              <slide.Icon className={`w-4 h-4 ${slide.accent}`} strokeWidth={2.4} />
+              <slide.Icon className="h-[18px] w-[18px]" strokeWidth={2.5} aria-hidden />
             </span>
-            <span className="font-body text-[11px] font-bold uppercase tracking-[0.14em] text-wh/70">
+            <span className="font-body text-xs font-bold uppercase tracking-[0.14em] text-wh">
               {slide.eyebrow}
             </span>
           </motion.div>
@@ -262,15 +256,15 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.18 }}
-            className="font-body text-[15px] text-wh/78 leading-relaxed max-w-[34ch] mb-6"
+            className="font-body text-[15px] text-wh/85 leading-relaxed max-w-[34ch] mb-6"
           >
             {slide.sub}
           </motion.p>
 
-          {current === 2 ? <FinalHints /> : <SwipeHint accent={slide.accent} index={current} />}
+          {current === 2 ? <FinalHints /> : <SwipeHint index={current} />}
 
           {current < 2 ? (
-            <NextButton accent={slide.accent} label="Continue" onClick={() => advance(1)} />
+            <NextButton label="Continue" onClick={() => advance(1)} />
           ) : (
             <motion.button
               type="button"
@@ -279,11 +273,11 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
               transition={{ delay: 0.28 }}
               whileTap={{ scale: 0.97 }}
               onClick={onComplete}
-              className="min-h-14 w-full flex items-center justify-between rounded-2xl bg-a40 px-5 py-3 font-body font-bold text-[15px] text-wh shadow-apoy hover:bg-a50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+              className="min-h-14 w-full flex items-center justify-between rounded-2xl bg-a50 px-5 py-3 font-body font-bold text-[15px] text-wh shadow-apoy hover:bg-a60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
             >
-              <span>Start swiping — free</span>
-              <span className="w-9 h-9 rounded-xl bg-wh/20 flex items-center justify-center">
-                <Handshake className="w-5 h-5" />
+              <span>Continue to sign in</span>
+              <span className="w-9 h-9 rounded-xl bg-wh/25 flex items-center justify-center text-wh">
+                <Handshake className="w-5 h-5" aria-hidden />
               </span>
             </motion.button>
           )}
@@ -293,11 +287,13 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
   );
 };
 
-function SwipeHint({ accent, index }: { accent: string; index: number }) {
+function SwipeHint({ index }: { index: number }) {
   const labels =
     index === 0
-      ? ['Your free time', 'No pressure', 'Help neighbors']
+      ? ['Skilled trades', 'Your schedule', 'Keep every peso']
       : ['Swipe right', 'Skill match', 'Chat direct'];
+
+  const dots = index === 0 ? 'bg-a40' : 'bg-d30';
 
   return (
     <motion.ul
@@ -309,9 +305,9 @@ function SwipeHint({ accent, index }: { accent: string; index: number }) {
       {labels.map((label) => (
         <li
           key={label}
-          className="rounded-full border border-wh/20 bg-d90/80 px-3 py-1.5 font-body text-xs font-semibold text-wh/90"
+          className="rounded-full border border-wh/25 bg-d90/85 px-3 py-1.5 font-body text-xs font-semibold text-wh"
         >
-          <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle ${slides[index].accentDot}`} />
+          <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle ${dots}`} />
           {label}
         </li>
       ))}
@@ -327,29 +323,25 @@ function FinalHints() {
       transition={{ delay: 0.22 }}
       className="grid grid-cols-2 gap-2 mb-5"
     >
-      <div className="rounded-2xl border border-wh/15 bg-d90/85 px-3.5 py-3">
-        <Sparkles className="w-4 h-4 text-a50 mb-1.5" strokeWidth={2.3} />
+      <div className="rounded-2xl border border-wh/20 bg-d90/90 px-3.5 py-3">
+        <span className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-xl bg-a50 text-wh">
+          <Sparkles className="h-4 w-4" strokeWidth={2.4} aria-hidden />
+        </span>
         <p className="font-brand font-bold text-sm text-wh">I offer skills</p>
-        <p className="font-body text-[11px] text-wh/55 mt-0.5">Side jobs near you</p>
+        <p className="font-body text-[11px] text-wh/65 mt-0.5">Side jobs near you</p>
       </div>
-      <div className="rounded-2xl border border-wh/15 bg-d90/85 px-3.5 py-3">
-        <Handshake className="w-4 h-4 text-d30 mb-1.5" strokeWidth={2.3} />
+      <div className="rounded-2xl border border-wh/20 bg-d90/90 px-3.5 py-3">
+        <span className="mb-1.5 flex h-8 w-8 items-center justify-center rounded-xl bg-d60 text-wh">
+          <Handshake className="h-4 w-4" strokeWidth={2.4} aria-hidden />
+        </span>
         <p className="font-brand font-bold text-sm text-wh">I need help</p>
-        <p className="font-body text-[11px] text-wh/55 mt-0.5">Match &amp; pay after</p>
+        <p className="font-body text-[11px] text-wh/65 mt-0.5">Match &amp; pay after</p>
       </div>
     </motion.div>
   );
 }
 
-function NextButton({
-  accent,
-  label,
-  onClick,
-}: {
-  accent: string;
-  label: string;
-  onClick: () => void;
-}) {
+function NextButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <motion.button
       type="button"
@@ -358,11 +350,11 @@ function NextButton({
       transition={{ delay: 0.28 }}
       whileTap={{ scale: 0.97 }}
       onClick={onClick}
-      className="min-h-14 w-full flex items-center justify-between rounded-2xl bg-a40 px-5 py-3 font-body font-bold text-sm text-wh shadow-apoy hover:bg-a50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+      className="min-h-14 w-full flex items-center justify-between rounded-2xl bg-a50 px-5 py-3 font-body font-bold text-sm text-wh shadow-apoy hover:bg-a60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
     >
       <span>{label}</span>
-      <span className="w-9 h-9 rounded-xl bg-wh/15 flex items-center justify-center">
-        <ChevronRight className={`w-4 h-4 ${accent}`} />
+      <span className="w-9 h-9 rounded-xl bg-wh/25 flex items-center justify-center text-wh">
+        <ChevronRight className="w-5 h-5" aria-hidden />
       </span>
     </motion.button>
   );

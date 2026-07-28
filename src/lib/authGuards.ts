@@ -5,11 +5,18 @@
 
 import { UserProfile } from '../types/matching';
 import { hasRateConfigured } from './profileCompletion';
+import {
+  canPostJobs,
+  hasMarketplaceIdentity,
+  isDualRoleProfile,
+  resolveRoles,
+} from './roles';
 
 export {
   calculateProfileCompletion,
   getProfileCompletion,
   hasRateConfigured,
+  type ProfileCompletionAction,
   type ProfileCompletionExtras,
   type ProfileCompletionItem,
   type ProfileCompletionResult,
@@ -24,11 +31,13 @@ export function isProfileActuallyComplete(profile: UserProfile | null): boolean 
     profile.location &&
     profile.location.lat &&
     profile.location.lng &&
-    profile.accountType;
+    hasMarketplaceIdentity(profile);
 
   if (!hasBasicInfo) return false;
 
-  if (profile.type === 'both') {
+  const roles = resolveRoles(profile);
+
+  if (isDualRoleProfile(profile)) {
     const workerOk =
       !!profile.skills?.length &&
       hasProfessionalHeadline(profile) &&
@@ -38,7 +47,7 @@ export function isProfileActuallyComplete(profile: UserProfile | null): boolean 
     return workerOk;
   }
 
-  if (profile.accountType === 'freelancer') {
+  if (roles.worker) {
     return !!(
       profile.skills &&
       profile.skills.length > 0 &&
@@ -49,7 +58,7 @@ export function isProfileActuallyComplete(profile: UserProfile | null): boolean 
     );
   }
 
-  if (profile.accountType === 'hiring-manager') {
+  if (roles.client) {
     return !!(
       hasProfessionalHeadline(profile) &&
       profile.bio &&
@@ -79,7 +88,7 @@ function hasProfessionalHeadline(profile: UserProfile): boolean {
 }
 
 export function needsRoleSelection(profile: UserProfile | null): boolean {
-  return !profile?.accountType;
+  return !hasMarketplaceIdentity(profile);
 }
 
 export function isDeferredProfile(profile: UserProfile | null): boolean {
@@ -111,9 +120,7 @@ export function canAccessFeature(
   }
 
   if (feature === 'post-job') {
-    const canPost =
-      profile?.accountType === 'hiring-manager' || profile?.type === 'both';
-    if (!canPost) {
+    if (!canPostJobs(profile)) {
       return 'This feature is only available for hiring managers';
     }
   }

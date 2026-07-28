@@ -1,26 +1,13 @@
 /**
- * UpgradeSheet — GCash / Maya checkout bottom sheet for HireHero Pro.
- *
- * Shown from the nearby-profile paywall (swipe deck + discover grid).
- * Flow: PayMongo PaymentIntent → PaymentMethod (gcash | paymaya) → attach →
- * redirect to the e-wallet's hosted checkout (next_action.redirect.url).
- *
- * IMPORTANT — entitlement is NOT granted client-side. Payment success must be
- * confirmed by a PayMongo webhook (Cloud Function) that verifies the event
- * signature and writes `premiumTier: 'pro'` to the user document. Until that
- * function is deployed, completed payments will not auto-unlock; see
- * functions/ TODO. Client-side unlocking would be trivially spoofable.
- *
- * App Store note: e-wallet checkout is fine for the web/PWA build. Inside the
- * iOS/Android store builds, digital subscriptions must go through IAP
- * (Apple 3.1.1 / Play Billing) — gate this sheet per-platform at release.
+ * UpgradeSheet — half-open Pro checkout sheet (GCash / Maya).
+ * Shown from nearby paywall, locked filters, and pricing CTAs.
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Crown, X } from 'lucide-react';
-import { SHEET_TRANSITION, UI_TRANSITION } from '../../lib/motion';
 import React, { useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
+import { SHEET_TRANSITION, UI_TRANSITION } from '../../lib/motion';
 import {
   PAYMENT_METHODS,
   SUBSCRIPTION_TIERS,
@@ -60,7 +47,12 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
   const [payingWith, setPayingWith] = useState<WalletKey | null>(null);
 
   const pro = SUBSCRIPTION_TIERS.pro;
-  const benefits = [t('upgrade.benefit1'), t('upgrade.benefit2'), t('upgrade.benefit3')];
+  const benefits = [
+    t('upgrade.benefit1'),
+    t('upgrade.benefit2'),
+    t('upgrade.benefit3'),
+    t('upgrade.benefit4'),
+  ];
 
   const startCheckout = async (wallet: WalletKey) => {
     if (payingWith) return;
@@ -75,8 +67,6 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
         `HireHero Pro — monthly subscription`,
         { userId: currentUser?.id ?? 'unknown', tier: 'pro' },
       );
-      // PayMongo's API expects its own method ids ('gcash' | 'paymaya'),
-      // which for Maya differs from our constants key.
       const payMongoMethodId = PAYMENT_METHODS[wallet].id as PaymentMethodId;
       const attached = await attachPaymentMethod(
         intent.id,
@@ -106,44 +96,46 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
 
   return (
     <AnimatePresence>
-      {isOpen && (
+      {isOpen ? (
         <>
-          <motion.div
+          <motion.button
+            type="button"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={UI_TRANSITION}
             onClick={onClose}
-            className="fixed inset-0 z-[900] bg-d90/80"
-            aria-hidden
+            aria-label={t('settings.close')}
+            className="fixed inset-0 z-[900] bg-i0/50"
           />
           <motion.div
             role="dialog"
-            data-presence="value"
             aria-modal="true"
             aria-label={t('upgrade.title')}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={SHEET_TRANSITION}
-            className="fixed inset-x-0 bottom-0 z-[901] rounded-t-[28px] bg-wh shadow-toast"
-            style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }}
+            className="fixed inset-x-0 bottom-0 z-[901] max-h-[min(72dvh,640px)] overflow-y-auto rounded-t-[28px] border border-line bg-bg shadow-toast"
+            style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
           >
-            <div className="mx-auto max-w-lg px-6 pt-3">
-              <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-line" />
+            <div className="mx-auto max-w-lg px-5 pt-3">
+              <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-line" aria-hidden />
 
               <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-g50 text-wh">
-                    <Crown className="h-6 w-6" />
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-g50 text-wh shadow-sm">
+                    <Crown className="h-6 w-6" aria-hidden />
                   </span>
-                  <div>
-                    <h2 className="font-brand text-xl font-extrabold leading-tight text-i0">
+                  <div className="min-w-0">
+                    <h2 className="font-brand text-xl font-extrabold leading-tight tracking-tight text-i0">
                       {t('upgrade.title')}
                     </h2>
-                    <p className="font-body text-sm text-i2">
+                    <p className="mt-0.5 font-body text-sm text-i2">
                       {t('upgrade.plan')} ·{' '}
-                      <span className="font-bold text-i0">{pro.priceDisplay}</span>
+                      <span className="font-brand font-extrabold text-i0">
+                        {pro.priceDisplay}
+                      </span>
                       {t('upgrade.perMonth')}
                     </p>
                   </div>
@@ -152,17 +144,21 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
                   type="button"
                   onClick={onClose}
                   aria-label={t('settings.close')}
-                  className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-bg text-i1 transition-colors duration-150 hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-wh text-i1 shadow-sm transition-colors hover:bg-d5 hover:text-i0 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <ul className="mt-5 space-y-2.5">
+              <p className="mt-3 font-body text-xs leading-relaxed text-i2">
+                {t('upgrade.valueLine')}
+              </p>
+
+              <ul className="mt-4 space-y-2.5">
                 {benefits.map((benefit) => (
                   <li key={benefit} className="flex items-start gap-2.5">
                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-pos-bg text-pos">
-                      <Check className="h-3 w-3" strokeWidth={3} />
+                      <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
                     </span>
                     <span className="font-body text-sm leading-snug text-i1">{benefit}</span>
                   </li>
@@ -183,8 +179,8 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
                       onClick={() => void startCheckout(key)}
                       className={
                         isPrimary
-                          ? 'flex h-14 items-center justify-center gap-2 rounded-2xl border-2 border-a50 bg-a50 font-brand text-base font-extrabold text-wh transition-colors duration-150 hover:bg-a60 hover:border-a60 active:scale-[0.97] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2'
-                          : 'flex h-14 items-center justify-center gap-2 rounded-2xl border-2 border-d60 bg-wh font-brand text-base font-extrabold text-d60 transition-colors duration-150 hover:bg-d5 active:scale-[0.97] disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2'
+                          ? 'flex h-14 items-center justify-center gap-2 rounded-2xl border-2 border-a50 bg-a50 font-brand text-base font-extrabold text-wh transition-colors duration-150 hover:border-a60 hover:bg-a60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.97] disabled:opacity-60'
+                          : 'flex h-14 items-center justify-center gap-2 rounded-2xl border-2 border-d60 bg-wh font-brand text-base font-extrabold text-d60 transition-colors duration-150 hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.97] disabled:opacity-60'
                       }
                     >
                       {payingWith === key ? (
@@ -194,6 +190,7 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
                               ? 'h-5 w-5 animate-spin rounded-full border-2 border-wh border-t-transparent'
                               : 'h-5 w-5 animate-spin rounded-full border-2 border-d60 border-t-transparent'
                           }
+                          aria-hidden
                         />
                       ) : null}
                       {label}
@@ -202,19 +199,19 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
                 })}
               </div>
 
-              {onSeeAllPlans && (
+              {onSeeAllPlans ? (
                 <button
                   type="button"
                   onClick={onSeeAllPlans}
-                  className="mt-4 min-h-11 w-full rounded-xl py-2 text-center font-body text-sm font-bold text-d60 transition-colors duration-150 hover:bg-d5 hover:text-d70 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
+                  className="mt-3 min-h-11 w-full rounded-xl py-2 text-center font-body text-sm font-bold text-d60 transition-colors hover:bg-d5 hover:text-d70 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
                 >
                   {t('upgrade.allPlans')}
                 </button>
-              )}
+              ) : null}
             </div>
           </motion.div>
         </>
-      )}
+      ) : null}
     </AnimatePresence>
   );
 };

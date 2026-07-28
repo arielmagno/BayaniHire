@@ -20,7 +20,6 @@ import {
   Calendar,
   Check,
   CheckCheck,
-  CheckCircle2,
   Clock,
   DollarSign,
   Eye,
@@ -39,6 +38,7 @@ import {
 } from 'lucide-react';
 import { Map, Marker } from 'pigeon-maps';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useMatch } from '../../context/MatchContext';
 import { cn, formatChatTimestamp, formatPHP } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
 import type { Message as CoreMessage, MessageUI } from '../../types/messaging';
@@ -48,11 +48,11 @@ import { UnmatchConfirmationModal } from '../modals/UnmatchConfirmationModal';
 import { Avatar } from '../ui/Avatar';
 import { JobApplicationCard } from '../ui/JobApplicationCard';
 import { JobInvitationCard } from '../ui/JobInvitationCard';
-import { LogoBadge } from '../ui/Logo';
 import { JobPostCarousel } from '../ui/JobPostCarousel';
 import { PendingApplicationsBanner } from '../ui/PendingApplicationsBanner';
+import { PortfolioShareChatCard } from '../ui/PortfolioShareChatCard';
+import { RateOfferChatCard } from '../ui/RateOfferChatCard';
 import { ApplicationPreviewModal } from '../modals/ApplicationPreviewModal';
-import { PostMatchActionBar } from '../ui/PostMatchActionBar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -98,6 +98,11 @@ interface ChatInterfaceV2Props {
     type?: CoreMessage['type'],
     metadata?: CoreMessage['metadata'],
   ) => void;
+  /** Persist accept/decline on a rate-offer message (Phase 0 honesty). */
+  onRespondToRateOffer?: (
+    messageId: string,
+    decision: 'accepted' | 'declined',
+  ) => Promise<void> | void;
   onBack: () => void;
   onViewProfile: () => void;
   onViewPortfolio?: () => void;
@@ -145,11 +150,25 @@ interface ChatInterfaceV2Props {
   clientJobPosts?: JobPosting[];
   workerJobPosts?: JobPosting[];
   appliedJobIds?: string[];
-  pendingApplications?: Array<{ id: string; jobId: string; jobTitle: string; appliedAt: Date; status: string }>;
+  /** When false, hide Available Jobs until applied status is confirmed */
+  workerApplyReady?: boolean;
+  pendingApplications?: Array<{
+    id: string;
+    jobId: string;
+    jobTitle: string;
+    appliedAt: Date;
+    status: string;
+    freelancerId?: string;
+  }>;
   onInviteWorkerToJobs?: (jobPostIds: string[]) => Promise<void> | void;
   onApplyToJob?: (jobId: string, negotiationMessage?: string) => Promise<void> | void;
-  onViewJob?: (jobId: string) => void;
-  onBookNow?: () => void;
+  onViewJob?: (
+    jobId: string,
+    options?: { applicantId?: string; applicationId?: string },
+  ) => void;
+  onAcceptApplication?: (applicationId: string, jobId: string) => Promise<void> | void;
+  onDeclineApplication?: (applicationId: string, jobId: string) => Promise<void> | void;
+  onBookNow?: (prefill?: { amount: number; rateUnit?: string }) => void;
   onUnmatch?: () => Promise<void> | void;
   isUnmatched?: boolean;
   unmatchedByMe?: boolean;
@@ -171,6 +190,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   currentUserAccountType,
   onOpenVerifiedStartFromBooking,
   onSendMessage,
+  onRespondToRateOffer,
   onBack,
   onViewProfile,
   onViewPortfolio,
@@ -194,15 +214,19 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   clientJobPosts = [],
   workerJobPosts = [],
   appliedJobIds = [],
+  workerApplyReady = false,
   pendingApplications = [],
   onInviteWorkerToJobs,
   onApplyToJob,
   onViewJob,
+  onAcceptApplication,
+  onDeclineApplication,
   onBookNow,
   onUnmatch,
   isUnmatched = false,
   unmatchedByMe = false,
 }) => {
+  const { capabilities } = useMatch();
   const [inputText, setInputText] = useState('');
   const [showRateNegotiation, setShowRateNegotiation] = useState(false);
   const [rateAmount, setRateAmount] = useState('');
@@ -274,7 +298,24 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   // Determine which quick replies to show based on account type
   const isWorkerType =
     currentUserAccountType === 'worker' || currentUserAccountType === 'freelancer';
+  const isClientViewer =
+    currentUserAccountType === 'hiring-manager' || currentUserAccountType === 'client';
   const quickReplies = isWorkerType ? workerQuickReplies : clientQuickReplies;
+
+  const latestAgreedRate = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const msg = messages[i];
+      if (msg.type !== 'rate-offer') continue;
+      if (msg.metadata?.status !== 'accepted') continue;
+      const amount = msg.metadata?.amount;
+      if (typeof amount !== 'number' || !(amount > 0)) continue;
+      return {
+        amount,
+        rateUnit: typeof msg.metadata?.rateUnit === 'string' ? msg.metadata.rateUnit : undefined,
+      };
+    }
+    return null;
+  }, [messages]);
 
   return (
     <TooltipProvider>
@@ -295,8 +336,6 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           >
             <ArrowLeft size={20} strokeWidth={2.5} className="text-d60" />
           </button>
-
-          <LogoBadge size={22} className="flex-shrink-0" />
 
           <button onClick={onViewProfile} className="flex items-center gap-3 flex-1 min-w-0">
             <div className="relative flex-shrink-0">
@@ -428,74 +467,131 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           </div>
         </div>
 
-        {/* Quick Action Bar */}
-        <div className="px-5 py-3 bg-wh border-b border-line">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {/* Portfolio - Only show for workers */}
-            {onViewPortfolio && (currentUserAccountType === 'worker' || currentUserAccountType === 'freelancer') && (
-              <Tooltip>
-                <TooltipTrigger asChild>
+        {/* Workflow actions — role-aware, one clear primary path */}
+        {!isUnmatched && !isPreMatch && (
+          <div className="border-b border-line bg-wh px-4 py-3">
+            {isClientViewer && onBookNow ? (
+              <div className="space-y-2.5">
+                <p className="font-body text-xs leading-snug text-i2">
+                  {latestAgreedRate
+                    ? `Rate agreed at ${formatPHP(latestAgreedRate.amount)}. Book to pick dates and lock it in — ${matchName.split(' ')[0] || 'They'} confirm next.`
+                    : `Book sets the date and pay. ${matchName.split(' ')[0] || 'They'} accept next — then you continue in this chat.`}
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onBookNow(
+                      latestAgreedRate
+                        ? {
+                            amount: latestAgreedRate.amount,
+                            rateUnit: latestAgreedRate.rateUnit,
+                          }
+                        : undefined,
+                    )
+                  }
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-a50 bg-a50 px-4 font-body text-sm font-bold text-wh shadow-sm transition-transform active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                >
+                  <Calendar className="h-4 w-4" aria-hidden />
+                  {latestAgreedRate
+                    ? `Book at ${formatPHP(latestAgreedRate.amount)}`
+                    : `Book ${matchName.split(' ')[0] || 'this worker'}`}
+                </button>
+                <div className="flex gap-2">
+                  {showNegotiate ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowRateNegotiation(!showRateNegotiation)}
+                      className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-g30 bg-g10 px-3 font-body text-xs font-bold text-g60 transition-colors hover:bg-g30/25 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                    >
+                      <DollarSign className="h-3.5 w-3.5" aria-hidden />
+                      Propose rate
+                    </button>
+                  ) : null}
+                  {onShareLocation ? (
+                    <button
+                      type="button"
+                      onClick={onShareLocation}
+                      className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-bg px-3 font-body text-xs font-bold text-i1 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                    >
+                      <MapPin className="h-3.5 w-3.5" aria-hidden />
+                      Send location
+                    </button>
+                  ) : null}
+                  {clientJobPosts.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowJobInviteModal(true)}
+                      className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-d30 bg-d5 px-3 font-body text-xs font-bold text-d70 transition-colors hover:bg-d10 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                    >
+                      <Briefcase className="h-3.5 w-3.5" aria-hidden />
+                      Invite to job
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="font-body text-xs leading-snug text-i2">
+                  Share what helps close the job. Clients book you from this chat.
+                </p>
+                <div className="flex gap-2 overflow-x-auto pb-0.5">
+                  {onViewPortfolio || (myPortfolioItems.length > 0 && onSharePortfolioItem) ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (myPortfolioItems.length > 0 && onSharePortfolioItem) {
+                          // Prefer sharing first item quickly; portfolio modal is via onViewPortfolio
+                          onViewPortfolio?.();
+                          return;
+                        }
+                        onViewPortfolio?.();
+                      }}
+                      className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-d30 bg-d10 px-4 font-body text-sm font-bold text-d60 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                    >
+                      <Eye className="h-4 w-4" aria-hidden />
+                      Portfolio
+                    </button>
+                  ) : null}
+                  {onShareLocation ? (
+                    <button
+                      type="button"
+                      onClick={onShareLocation}
+                      className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-line bg-bg px-4 font-body text-sm font-bold text-i1 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                    >
+                      <MapPin className="h-4 w-4" aria-hidden />
+                      Send location
+                    </button>
+                  ) : null}
                   <button
-                    onClick={onViewPortfolio}
-                    className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border border-d30 bg-d10 px-4 py-2 transition-colors hover:bg-d5"
-                  >
-                    <Eye className="w-4 h-4 text-d60" />
-                    <span className="font-body font-bold text-sm text-d60">Portfolio</span>
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>View portfolio and past work</TooltipContent>
-              </Tooltip>
-            )}
-            {/* Schedule - Only show for clients */}
-            {onSchedule && (currentUserAccountType === 'hiring-manager' || currentUserAccountType === 'client') && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    onClick={onSchedule}
-                    className="flex items-center gap-2 bg-i0/5 hover:bg-i0/10 border border-line rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
-                  >
-                    <Calendar className="w-4 h-4 text-i1" />
-                    <span className="font-body font-bold text-sm text-i1">Schedule</span>
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>Schedule a meeting or booking</TooltipContent>
-              </Tooltip>
-            )}
-            {onShareLocation && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    onClick={onShareLocation}
-                    className="flex items-center gap-2 bg-i0/5 hover:bg-i0/10 border border-line rounded-xl px-4 py-2 transition-colors whitespace-nowrap"
-                  >
-                    <MapPin className="w-4 h-4 text-i1" />
-                    <span className="font-body font-bold text-sm text-i1">Location</span>
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>Send your current location</TooltipContent>
-              </Tooltip>
-            )}
-            {showNegotiate && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
+                    type="button"
                     onClick={() => setShowRateNegotiation(!showRateNegotiation)}
-                    className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border border-g30 bg-g10 px-4 py-2 transition-colors hover:bg-g30/30"
+                    className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-g30 bg-g10 px-4 font-body text-sm font-bold text-g60 transition-colors hover:bg-g30/25 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
                   >
-                    <DollarSign className="w-4 h-4 text-g60" />
-                    <span className="font-body text-sm font-bold text-g60">Negotiate</span>
+                    <DollarSign className="h-4 w-4" aria-hidden />
+                    Propose rate
                   </button>
-                </TooltipTrigger>
-                <TooltipContent>Discuss pricing and terms</TooltipContent>
-              </Tooltip>
+                </div>
+              </div>
             )}
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Messages */}
-      <ScrollArea className="flex-1">
-        <div className="px-5 py-5">
+      {/* Messages + floating available-jobs overlay */}
+      <div className="relative min-h-0 flex-1">
+      <ScrollArea className="h-full">
+        <div
+          className={cn(
+            'px-5 py-5',
+            workerApplyReady &&
+              workerJobPosts.length > 0 &&
+              onApplyToJob &&
+              workerJobPosts.some((j) => !appliedJobIds.includes(j.id)) &&
+              !isUnmatched &&
+              !isPreMatch &&
+              'pb-28',
+          )}
+        >
         {/* Safety Reminder */}
         <AnimatePresence>
           {showSafetyReminder && (
@@ -571,23 +667,24 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
 
           // Job invitation system message
           if (msg.type === 'system' && msg.metadata?.jobInvitationEvent === 'job_invitation_sent') {
-            // Build invitation object from metadata
             const invitation = {
               jobPostIds: msg.metadata.jobPostIds || [],
               status: 'pending' as const,
             };
-            
+            // Sender of invite is the hirer; system msgs use sender:'system'
+            const viewerIsSender =
+              currentUserAccountType === 'hiring-manager' ||
+              currentUserAccountType === 'client';
+
             return (
               <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
                 <JobInvitationCard
                   invitation={invitation}
-                  jobPosts={msg.sender === 'me' ? clientJobPosts : workerJobPosts}
+                  jobPosts={viewerIsSender ? clientJobPosts : workerJobPosts}
                   onViewJobPost={(jobPostId) => {
-                    if (onViewJob) {
-                      onViewJob(jobPostId);
-                    }
+                    onViewJob?.(jobPostId);
                   }}
-                  isSender={msg.sender === 'me'}
+                  viewerIsSender={viewerIsSender}
                 />
               </div>
             );
@@ -595,34 +692,74 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
 
           // Job application system message
           if (msg.type === 'system' && msg.metadata?.jobInvitationEvent === 'job_application_received') {
-            console.log('🔍 Rendering job application card:', msg.metadata);
-            const isSender = msg.sender === 'me';
-            const jobPost = isSender
-              ? workerJobPosts?.find((jp) => jp.id === msg.metadata?.jobId)
-              : clientJobPosts?.find((jp) => jp.id === msg.metadata?.jobId);
-            
-            console.log('📋 Job post found:', jobPost?.title || 'Not found');
-            
-            // Get application status from pendingApplications
-            let applicationStatus = 'pending';
-            if (pendingApplications.length > 0) {
-              const app = pendingApplications.find(a => a.jobId === msg.metadata?.jobId);
-              if (app) applicationStatus = app.status;
+            const jobId = msg.metadata.jobId;
+            if (!jobId) {
+              return (
+                <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
+                  <div className="max-w-[94%] rounded-[20px] border border-line bg-d5 px-4 py-3 shadow-sm">
+                    <p className="text-left font-body text-sm leading-relaxed text-i0">{msg.text}</p>
+                  </div>
+                </div>
+              );
             }
-            
+
+            const metaAppId = msg.metadata?.applicationId;
+            const liveApp =
+              pendingApplications.find((a) => a.id === metaAppId) ||
+              pendingApplications.find((a) => a.jobId === jobId);
+            const applicationId = liveApp?.id || metaAppId;
+            const applicationStatus = liveApp?.status || 'pending';
+            const applicantId = liveApp?.freelancerId;
+
+            // Role must NOT use msg.sender — system messages are always sender:'system'
+            const iOwnThisJob = clientJobPosts.some((j) => j.id === jobId);
+            const iAmApplicant =
+              Boolean(currentUserId) &&
+              (applicantId === currentUserId ||
+                (!iOwnThisJob &&
+                  (currentUserAccountType === 'worker' ||
+                    currentUserAccountType === 'freelancer' ||
+                    workerJobPosts.some((j) => j.id === jobId))));
+            const viewerRole: 'hirer' | 'applicant' = iAmApplicant
+              ? 'applicant'
+              : iOwnThisJob ||
+                  currentUserAccountType === 'hiring-manager' ||
+                  currentUserAccountType === 'client'
+                ? 'hirer'
+                : 'applicant';
+
+            const jobPost =
+              viewerRole === 'hirer'
+                ? clientJobPosts.find((jp) => jp.id === jobId) ||
+                  workerJobPosts.find((jp) => jp.id === jobId)
+                : workerJobPosts.find((jp) => jp.id === jobId) ||
+                  clientJobPosts.find((jp) => jp.id === jobId);
+
+            const hirerCanDecide = viewerRole === 'hirer';
+
             return (
               <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
                 <JobApplicationCard
-                  jobPostId={msg.metadata.jobId}
+                  jobPostId={jobId}
+                  applicationId={applicationId}
+                  applicantId={applicantId}
                   status={applicationStatus}
                   negotiationMessage={msg.metadata.negotiationMessage}
                   jobPost={jobPost}
-                  onViewJobPost={(jobPostId) => {
-                    if (onViewJob) {
-                      onViewJob(jobPostId);
-                    }
+                  viewerRole={viewerRole}
+                  onViewJobPost={(jobPostId, options) => {
+                    onViewJob?.(jobPostId, options);
                   }}
-                  isSender={isSender}
+                  onAccept={
+                    hirerCanDecide && onAcceptApplication && applicationId
+                      ? (appId) => onAcceptApplication(appId, jobId)
+                      : undefined
+                  }
+                  onDecline={
+                    hirerCanDecide && onDeclineApplication && applicationId
+                      ? (appId) => onDeclineApplication(appId, jobId)
+                      : undefined
+                  }
                 />
               </div>
             );
@@ -630,29 +767,95 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
 
           if (isSystem) {
             const ev = msg.metadata?.bookingEvent;
+            const rateEv = msg.metadata?.rateOfferEvent;
             const ribbonClass =
-              ev === 'booking_confirmed'
-                ? 'border-pos/40 bg-pos/5'
-                : ev === 'booking_declined'
-                  ? 'border-neg/35 bg-neg/5'
+              msg.metadata?.hireEvent === 'hired' || rateEv === 'accepted' || ev === 'booking_confirmed'
+                ? 'border-pos/35 bg-pos/5'
+                : rateEv === 'declined' || ev === 'booking_declined'
+                  ? 'border-neg/30 bg-neg/5'
                   : ev === 'booking_changes_requested'
-                    ? 'border-a50/40 bg-a50/10'
+                    ? 'border-a50/35 bg-a50/10'
                     : ev === 'booking_check_in_pending'
-                      ? 'border-a50/45 bg-a50/10'
+                      ? 'border-a50/40 bg-a50/10'
                       : ev === 'booking_started'
-                        ? 'border-d60/45 bg-d10/80'
+                        ? 'border-d30 bg-d5'
                         : ev === 'booking_completed'
-                          ? 'border-pos/50 bg-pos-bg'
-                          : 'border-d60/35 bg-d5';
+                          ? 'border-pos/40 bg-pos-bg'
+                          : 'border-line bg-bg';
+
+            const systemText = (() => {
+              const hireEv = msg.metadata?.hireEvent;
+              if (hireEv === 'hired') {
+                const title = msg.metadata?.jobTitle || 'the job';
+                const workerId = msg.metadata?.workerId;
+                const hirerId = msg.metadata?.hirerId;
+                const iAmWorker = Boolean(currentUserId) && workerId === currentUserId;
+                const iAmHirer = Boolean(currentUserId) && hirerId === currentUserId;
+                if (iAmWorker) {
+                  return `You’re hired for “${title}”. Chat here to align details — the client starts work with QR check-in when it’s time.`;
+                }
+                if (iAmHirer) {
+                  return `You hired ${matchName} for “${title}”. Keep chatting here, then use QR check-in when work begins.`;
+                }
+                return `Hired for “${title}”. Continue in this chat.`;
+              }
+              if (
+                msg.text.includes('Congratulations! You were hired') ||
+                msg.text.startsWith('HireHero: Congratulations! You were hired')
+              ) {
+                const titleMatch = msg.text.match(/hired for "([^"]+)"/i);
+                const title = titleMatch?.[1] || 'the job';
+                // Legacy: only the worker was congratulated; clients saw the wrong line
+                const likelyWorker =
+                  currentUserAccountType === 'worker' ||
+                  currentUserAccountType === 'freelancer';
+                return likelyWorker
+                  ? `You’re hired for “${title}”. Chat here to align details — QR check-in starts the work.`
+                  : `You hired ${matchName} for “${title}”. Continue in chat, then QR check-in when work begins.`;
+              }
+              if (rateEv === 'accepted' || rateEv === 'declined') {
+                const actorId = msg.metadata?.actorId;
+                const actorName = msg.metadata?.actorName?.trim() || matchName || 'Someone';
+                const amount = msg.metadata?.amount;
+                const amountLabel =
+                  typeof amount === 'number' && amount > 0 ? ` of ${formatPHP(amount)}` : '';
+                const iAmActor = Boolean(currentUserId) && actorId === currentUserId;
+                if (rateEv === 'declined') {
+                  return iAmActor
+                    ? `You declined the rate offer${amountLabel}.`
+                    : `${actorName} declined your rate offer${amountLabel}.`;
+                }
+                return iAmActor
+                  ? `You accepted the rate offer${amountLabel}.`
+                  : `${actorName} accepted your rate offer${amountLabel}.`;
+              }
+              // Legacy generic copy → name the other person when we can
+              if (
+                msg.text === 'HireHero: Rate offer declined.' ||
+                msg.text.startsWith('HireHero: Rate offer declined')
+              ) {
+                return `${matchName} declined your rate offer.`;
+              }
+              if (msg.text.startsWith('HireHero: Rate offer accepted')) {
+                const amountMatch = msg.text.match(/₱[\d,]+/);
+                const amountBit = amountMatch ? ` of ${amountMatch[0]}` : '';
+                return `${matchName} accepted your rate offer${amountBit}.`;
+              }
+              return msg.text;
+            })();
+
             return (
               <div key={msg.id} className="mb-5 flex w-full justify-center px-1">
                 <div
-                  className={cn('max-w-[94%] rounded-2xl border px-4 py-3 shadow-sm', ribbonClass)}
+                  className={cn(
+                    'max-w-[94%] rounded-[20px] border px-4 py-3 shadow-sm',
+                    ribbonClass,
+                  )}
                 >
-                  <div className="flex items-start gap-2">
-                    <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-d70" aria-hidden />
+                  <div className="flex items-start gap-2.5">
+                    <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-d60" aria-hidden />
                     <p className="text-left font-body text-sm leading-relaxed text-i0">
-                      {msg.text}
+                      {systemText}
                     </p>
                   </div>
                 </div>
@@ -671,91 +874,69 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                 msg.sender === 'me' ? 'justify-end' : 'justify-start',
               )}
             >
-              {msg.sender === 'them' && <Avatar src={matchPhoto} name={matchName} size={32} />}
+              {msg.sender === 'them' && (
+                <button
+                  type="button"
+                  onClick={onViewProfile}
+                  aria-label={`View ${matchName}'s profile`}
+                  className="flex-shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                >
+                  <Avatar src={matchPhoto} name={matchName} size={32} />
+                </button>
+              )}
 
               <div className="max-w-[74%]">
                 {msg.metadata?.portfolioShare && (
-                  <div
-                    className={cn(
-                      'px-4 py-3 rounded-2xl border-2',
-                      msg.sender === 'me'
-                        ? 'bg-d10 border-d30 rounded-br-md'
-                        : 'bg-wh border-line rounded-bl-md shadow-sm',
-                    )}
-                  >
-                    <p className="font-body text-xs font-bold uppercase text-d60 tracking-wide">
-                      Portfolio
-                    </p>
-                    <p className="font-brand font-bold text-base text-i0 mt-1">
-                      {msg.metadata.portfolioShare.title}
-                    </p>
-                    {msg.metadata.portfolioShare.description ? (
-                      <p className="font-body text-sm text-i2 mt-2 whitespace-pre-wrap leading-relaxed">
-                        {msg.metadata.portfolioShare.description}
-                      </p>
-                    ) : null}
-                    {msg.metadata.portfolioShare.skills &&
-                    msg.metadata.portfolioShare.skills.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5 mt-2">
-                        {msg.metadata.portfolioShare.skills.map((s) => (
-                          <span
-                            key={s}
-                            className="text-xs font-body font-semibold px-2 py-1 rounded-full bg-d5 text-d70"
-                          >
-                            {s}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                    {msg.metadata.portfolioShare.imageUrls &&
-                    msg.metadata.portfolioShare.imageUrls[0] ? (
-                      <img
-                        src={msg.metadata.portfolioShare.imageUrls[0]}
-                        alt=""
-                        className="mt-3 rounded-xl w-full max-h-48 object-cover border border-line"
-                      />
-                    ) : null}
-                  </div>
+                  <PortfolioShareChatCard
+                    title={msg.metadata.portfolioShare.title}
+                    description={msg.metadata.portfolioShare.description}
+                    skills={msg.metadata.portfolioShare.skills}
+                    imageUrl={msg.metadata.portfolioShare.imageUrls?.[0]}
+                    isMine={msg.sender === 'me'}
+                  />
                 )}
 
-                {/* Rate offer message */}
                 {msg.type === 'rate-offer' && (
-                  <div
-                    className={cn(
-                      'px-4 py-3 rounded-2xl border-2',
-                      msg.sender === 'me'
-                        ? 'bg-g10 border-g30 rounded-br-md'
-                        : 'bg-wh border-line rounded-bl-md shadow-sm',
-                    )}
-                  >
-                    <div className="flex items-center gap-2 mb-2">
-                      <DollarSign
-                        className={msg.sender === 'me' ? 'text-g50' : 'text-d60'}
-                        size={16}
-                      />
-                      <span className="font-brand font-bold text-sm text-i0">Rate Offer</span>
-                    </div>
-                    <div className="font-brand font-extrabold text-2xl text-g50 mb-2">
-                      {formatPHP(msg.metadata?.amount || 0)}
-                    </div>
-                    <p className="font-body text-sm text-i1 mb-3">{msg.text}</p>
-                    {msg.metadata?.status === 'pending' && msg.sender === 'them' && (
-                      <div className="flex gap-2">
-                        <button className="flex-1 bg-pos hover:bg-pos/90 text-wh rounded-xl py-2 font-body font-bold text-sm transition-colors">
-                          Accept
-                        </button>
-                        <button className="flex-1 bg-i0/10 hover:bg-i0/20 text-i0 border border-line rounded-xl py-2 font-body font-bold text-sm transition-colors">
-                          Counter
-                        </button>
-                      </div>
-                    )}
-                    {msg.metadata?.status === 'accepted' && (
-                      <div className="bg-pos/10 border border-pos/30 rounded-lg px-3 py-2 flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-pos" />
-                        <span className="font-body font-bold text-sm text-pos">Offer Accepted</span>
-                      </div>
-                    )}
-                  </div>
+                  <RateOfferChatCard
+                    amount={msg.metadata?.amount || 0}
+                    text={msg.text}
+                    status={msg.metadata?.status}
+                    isMine={msg.sender === 'me'}
+                    onAccept={
+                      onRespondToRateOffer
+                        ? () => void onRespondToRateOffer(msg.id, 'accepted')
+                        : undefined
+                    }
+                    onDecline={
+                      onRespondToRateOffer
+                        ? () => void onRespondToRateOffer(msg.id, 'declined')
+                        : undefined
+                    }
+                    onCounter={() => {
+                      const amount = msg.metadata?.amount;
+                      if (typeof amount === 'number' && amount > 0) {
+                        setRateAmount(String(amount));
+                      }
+                      setShowRateNegotiation(true);
+                    }}
+                    onBookAtAgreedRate={
+                      isClientViewer && onBookNow && msg.metadata?.status === 'accepted'
+                        ? () =>
+                            onBookNow({
+                              amount: msg.metadata?.amount || 0,
+                              rateUnit:
+                                typeof msg.metadata?.rateUnit === 'string'
+                                  ? msg.metadata.rateUnit
+                                  : undefined,
+                            })
+                        : undefined
+                    }
+                    bookAtAgreedLabel={
+                      msg.metadata?.amount
+                        ? `Book at ${formatPHP(msg.metadata.amount)}`
+                        : undefined
+                    }
+                  />
                 )}
 
                 {/* Regular text message */}
@@ -851,9 +1032,14 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                   <span className="font-body text-xs text-i3">
                     {formatChatTimestamp(msg.timestamp)}
                   </span>
+                  {/* Read receipts are a Premier perk. Without it, own messages
+                      always show a single "delivered" check (no seen reveal). */}
                   {msg.sender === 'me' &&
-                    (msg.read ? (
-                      <CheckCheck className="w-3.5 h-3.5 text-pos" strokeWidth={2.5} />
+                    (capabilities.readReceipts && msg.read ? (
+                      <span className="flex items-center gap-0.5 text-pos">
+                        <CheckCheck className="w-3.5 h-3.5" strokeWidth={2.5} />
+                        <span className="font-body text-[10px] font-semibold">Seen</span>
+                      </span>
                     ) : (
                       <Check className="w-3.5 h-3.5 text-i3" strokeWidth={2.5} />
                     ))}
@@ -871,18 +1057,25 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
             exit={{ opacity: 0, y: 10 }}
             className="flex items-end gap-2 mb-5 justify-start"
           >
-            <Avatar src={matchPhoto} name={matchName} size={32} />
+            <button
+              type="button"
+              onClick={onViewProfile}
+              aria-label={`View ${matchName}'s profile`}
+              className="flex-shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+            >
+              <Avatar src={matchPhoto} name={matchName} size={32} />
+            </button>
             <div className="flex min-h-11 items-center gap-1 rounded-2xl rounded-bl-md border border-line bg-wh px-4 py-2 shadow-sm">
               <span
-                className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce"
+                className="h-1.5 w-1.5 animate-bounce rounded-full bg-d60"
                 style={{ animationDelay: '0ms' }}
               />
               <span
-                className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce"
+                className="h-1.5 w-1.5 animate-bounce rounded-full bg-d60"
                 style={{ animationDelay: '150ms' }}
               />
               <span
-                className="w-1.5 h-1.5 rounded-full bg-d60 animate-bounce"
+                className="h-1.5 w-1.5 animate-bounce rounded-full bg-d60"
                 style={{ animationDelay: '300ms' }}
               />
             </div>
@@ -892,6 +1085,32 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
         <div ref={messagesEndRef} />
         </div>
       </ScrollArea>
+
+      {!isUnmatched &&
+        !isPreMatch &&
+        workerApplyReady &&
+        workerJobPosts.length > 0 &&
+        onApplyToJob &&
+        workerJobPosts.some((j) => !appliedJobIds.includes(j.id)) && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 pb-2">
+            <div className="pointer-events-auto">
+              <JobPostCarousel
+                jobPosts={workerJobPosts}
+                appliedJobIds={appliedJobIds}
+                eligibilityReady={workerApplyReady}
+                currentUserId={currentUserId}
+                onApply={(job) => {
+                  setSelectedJobForApplication(job);
+                }}
+                onViewDetails={(job) => {
+                  setSelectedJobForApplication(job);
+                }}
+                isPreMatch={isPreMatch}
+              />
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Rate Negotiation Widget */}
       <AnimatePresence>
@@ -974,6 +1193,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                   onSendMessage(offerText, 'rate-offer', {
                     amount: parseFloat(rateAmount),
                     status: 'pending',
+                    rateUnit,
                   });
                   setShowRateNegotiation(false);
                   setRateAmount('');
@@ -992,37 +1212,6 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* ── Post-Match Action Bars (Client/Worker) ──────────────────────── */}
-      {!isUnmatched && !isPreMatch && (
-        <>
-          {/* Client side: Book Now or Invite Job Post */}
-          {clientJobPosts && clientJobPosts.length >= 0 && onBookNow && (
-            <PostMatchActionBar
-              hasActiveJobPosts={clientJobPosts.length > 0}
-              jobPostCount={clientJobPosts.length}
-              onBookNow={() => onBookNow?.()}
-              onInviteJobPost={() => setShowJobInviteModal(true)}
-              isPreMatch={isPreMatch}
-            />
-          )}
-
-          {/* Worker side: Apply to job posts carousel */}
-          {workerJobPosts && workerJobPosts.length > 0 && onApplyToJob && (
-            <JobPostCarousel
-              jobPosts={workerJobPosts}
-              appliedJobIds={appliedJobIds}
-              onApply={(job) => {
-                setSelectedJobForApplication(job);
-              }}
-              onViewDetails={(job) => {
-                setSelectedJobForApplication(job);
-              }}
-              isPreMatch={isPreMatch}
-            />
-          )}
-        </>
-      )}
 
       {/* ── Input bar ─────────────────────────────────────────────────────── */}
       <div

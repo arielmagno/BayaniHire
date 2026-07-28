@@ -25,6 +25,7 @@ export interface BookingFinalizeStepProps {
   pricingMode: BookingPricingMode;
   hoursPerSession: number;
   estimatedTotal: number;
+  jobTitle?: string;
   description: string;
   locationPreview: string;
   photoPreviewUrl: string | null;
@@ -42,6 +43,7 @@ export function BookingFinalizeStep(props: BookingFinalizeStepProps) {
     pricingMode,
     hoursPerSession,
     estimatedTotal,
+    jobTitle,
     description,
     locationPreview,
     photoPreviewUrl,
@@ -123,9 +125,17 @@ export function BookingFinalizeStep(props: BookingFinalizeStepProps) {
       <div className="rounded-[28px] border border-g30 bg-g10 p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">Estimated total</p>
+            <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">
+              Proposed payment
+            </p>
+            {jobTitle ? (
+              <p className="mt-0.5 font-body text-sm font-semibold text-d80">{jobTitle}</p>
+            ) : null}
             <p className="font-brand text-2xl font-extrabold tracking-tight text-g60">{formatPHP(estimatedTotal)}</p>
             <p className="font-body text-sm text-i2">{pricingSubtitle}</p>
+            <p className="mt-2 font-body text-sm text-i2">
+              Worker can accept this rate, decline, or ask for changes.
+            </p>
           </div>
           <Briefcase className="size-11 shrink-0 text-g50" aria-hidden />
         </div>

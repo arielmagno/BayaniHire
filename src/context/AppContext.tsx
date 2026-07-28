@@ -141,12 +141,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-        (err) => console.warn('Geolocation disabled'),
-      );
-    }
+    let cancelled = false;
+    void (async () => {
+      const { getDevicePosition } = await import('../lib/nativePermissions');
+      const pos = await getDevicePosition({
+        enableHighAccuracy: false,
+        timeout: 12_000,
+        maximumAge: 300_000,
+      });
+      if (!cancelled && pos) setLocation(pos);
+      else if (!cancelled) console.warn('Geolocation disabled');
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = async () => {

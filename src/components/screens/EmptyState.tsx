@@ -10,9 +10,14 @@ interface EmptyStateProps {
   /** Guest visitors get a sign-up call to action instead of filter advice */
   isGuest?: boolean;
   onSignUp?: () => void;
+  onRecommendSomeone?: () => void;
 }
 
-export const EmptyState: React.FC<EmptyStateProps> = ({ isGuest = false, onSignUp }) => {
+export const EmptyState: React.FC<EmptyStateProps> = ({
+  isGuest = false,
+  onSignUp,
+  onRecommendSomeone,
+}) => {
   const { loadCardStack, maxDistance, expandSearchRadius } = useMatch();
   const { t } = useTranslation();
 
@@ -128,6 +133,18 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ isGuest = false, onSignU
             <RefreshCw className="w-4 h-4 animate-spin-slow" />
             <span className="font-semibold text-sm">Refresh Cards</span>
           </button>
+
+          {onRecommendSomeone ? (
+            <Button
+              size="md"
+              fullWidth
+              variant="outline"
+              onClick={onRecommendSomeone}
+              icon={<UserPlus className="w-5 h-5" />}
+            >
+              {t('empty.recommendCta')}
+            </Button>
+          ) : null}
         </div>
         
         {/* Help text */}

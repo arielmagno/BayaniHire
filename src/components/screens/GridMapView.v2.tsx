@@ -21,10 +21,11 @@ import {
 import { Map, Marker } from 'pigeon-maps';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getSkillSuggestions } from '../../constants/skillsCatalog';
+import { resolvePrimaryWorkerSkill, resolveWorkerSkills } from '../../lib/profileSkills';
 import { useMatch } from '../../context/MatchContext';
 import { useTranslation } from '../../context/TranslationContext';
 import { profileMatchesSwipeFilters } from '../../lib/discoveryFilters';
-import { FREE_NEARBY_PROFILE_LIMIT, isNearbyPaywallActive } from '../../lib/nearbyPaywall';
+import { isNearbyPaywallActive } from '../../lib/nearbyPaywall';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
 import {
   NominatimHit,
@@ -44,6 +45,7 @@ import {
 } from '../ui';
 import { FeedView } from './FeedView.v2';
 import { FilterBottomSheet } from './FilterBottomSheet';
+import { LockedProfilePreview } from './LockedProfilePreview';
 
 type ViewMode = 'grid' | 'map' | 'feed';
 
@@ -116,8 +118,14 @@ interface GridMapViewV2Props {
   /** Guest visitors get a sign-up CTA in empty states instead of filter advice. */
   isGuest?: boolean;
   onGuestSignUp?: () => void;
-  /** Opens the pricing page when the free-tier nearby limit is reached. */
+  /** Opens the pricing / upgrade sheet when the free-tier nearby limit is reached. */
   onUpgrade?: () => void;
+  /** Worker viewing their own client job post → applications / status. */
+  onViewOwnJob?: (jobId: string) => void;
+  /** Initial / controlled discover mode from route (`/discover`, `/discover/map`, `/discover/jobs`). */
+  initialViewMode?: ViewMode;
+  /** Sync URL when user switches List / Map / Jobs without stacking history. */
+  onViewModeChange?: (mode: ViewMode) => void;
 }
 
 export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
@@ -135,18 +143,30 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   isGuest = false,
   onGuestSignUp,
   onUpgrade,
+  onViewOwnJob,
+  initialViewMode = 'grid',
+  onViewModeChange,
 }) => {
   const isClient = currentUser?.accountType === 'hiring-manager';
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  // Feed tab is experimental — users can freely toggle between all three views
+  const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
   const [selectedProfile, setSelectedProfile] = useState<Profile | null>(null);
+  const [lockedPreview, setLockedPreview] = useState<Profile | null>(null);
   const [center, setCenter] = useState<[number, number]>([userLocation.lat, userLocation.lng]);
   const [zoom, setZoom] = useState(14);
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
   const infoToast = useInfoToast();
-  const { filters, updateFilters, resetFilters, isPremiumUser } = useMatch();
+  const { filters, updateFilters, resetFilters, isPremiumUser, freeNearbyLimit } = useMatch();
   const { t } = useTranslation();
+
+  useEffect(() => {
+    setViewMode(initialViewMode);
+  }, [initialViewMode]);
+
+  const changeViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    onViewModeChange?.(mode);
+  };
 
   const activeFilterCount = [
     filters.verifiedOnly,
@@ -158,10 +178,10 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   const [locationQuery, setLocationQuery] = useState('');
   const [showLocationInput, setShowLocationInput] = useState(false);
   const shortLocationName = useMemo(() => {
-    if (!locationQuery) return 'Select Location';
+    if (!locationQuery) return t('discover.selectLocation');
     const firstComma = locationQuery.indexOf(',');
     return firstComma > -1 ? locationQuery.substring(0, firstComma) : locationQuery;
-  }, [locationQuery]);
+  }, [locationQuery, t]);
   const [locationSuggestions, setLocationSuggestions] = useState<NominatimHit[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -176,15 +196,18 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   // Dynamic Distance Recalculation based on current map center
   const computedProfiles = useMemo(() => {
     return profiles.map((p) => {
+      const full = profileModels?.[p.id];
+      const syncedSkills = resolveWorkerSkills(full ?? p);
       const lat = p.lat;
       const lng = p.lng;
+      const withSkills = syncedSkills.length > 0 ? { ...p, skills: syncedSkills } : p;
       if (lat !== undefined && lng !== undefined) {
         const dist = calculateDistance(center[0], center[1], lat, lng);
-        return { ...p, distance: dist };
+        return { ...withSkills, distance: dist };
       }
-      return { ...p, distance: 999 };
+      return { ...withSkills, distance: 999 };
     });
-  }, [profiles, center]);
+  }, [profiles, profileModels, center]);
 
   const handleZoomToFitCluster = (clusterProfiles: Profile[]) => {
     if (clusterProfiles.length === 0) return;
@@ -221,34 +244,29 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   };
 
   const handleDetectLocation = () => {
-    if (!navigator.geolocation) {
-      errorToast('Not supported', 'This browser does not support geolocation.');
-      return;
-    }
     infoToast('Detecting location...', 'Fetching your GPS coordinates.');
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        setCenter([latitude, longitude]);
-        setZoom(14);
-        successToast(
-          'Location detected!',
-          'Map centered on your current position.',
-        );
-
-        try {
-          const displayName = await reverseGeocodePhilippines(latitude, longitude);
-          setLocationQuery(displayName);
-        } catch (err) {
-          setLocationQuery(`My Location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`);
-        }
-      },
-      (err) => {
-        console.error('Geolocation error:', err);
+    void (async () => {
+      const { getDevicePosition } = await import('../../lib/nativePermissions');
+      const pos = await getDevicePosition({
+        enableHighAccuracy: true,
+        timeout: 8_000,
+        maximumAge: 0,
+      });
+      if (!pos) {
         errorToast('Location not found', 'Please check your browser permissions.');
-      },
-      { timeout: 8000 },
-    );
+        return;
+      }
+      const { lat: latitude, lng: longitude } = pos;
+      setCenter([latitude, longitude]);
+      setZoom(14);
+      successToast('Location detected!', 'Map centered on your current position.');
+      try {
+        const displayName = await reverseGeocodePhilippines(latitude, longitude);
+        setLocationQuery(displayName);
+      } catch {
+        setLocationQuery(`My Location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`);
+      }
+    })();
   };
 
   // Debounce location search queries to Nominatim
@@ -310,14 +328,15 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   // ✅ REVAMP 2026: Optimized filtering with useMemo for high volume data
   const allMatchingProfiles = useMemo(() => {
     return computedProfiles.filter((profile) => {
+      const skills = resolveWorkerSkills(profile);
       const matchesSearch =
         !searchQuery ||
         profile.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        profile.skills.some((skill) => skill.toLowerCase().includes(searchQuery.toLowerCase()));
+        skills.some((skill) => skill.toLowerCase().includes(searchQuery.toLowerCase()));
 
       const matchesCategory =
         selectedCategory === 'All' ||
-        profile.skills.some((skill) =>
+        skills.some((skill) =>
           skill.toLowerCase().includes(selectedCategory.toLowerCase()),
         );
 
@@ -350,30 +369,42 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
     () => [...allMatchingProfiles].sort((a, b) => a.distance - b.distance),
     [allMatchingProfiles],
   );
-  const filteredProfiles = useMemo(
-    () =>
-      paywallActive
-        ? sortedMatchingProfiles.slice(0, FREE_NEARBY_PROFILE_LIMIT)
-        : sortedMatchingProfiles,
-    [sortedMatchingProfiles, paywallActive],
-  );
-  /** Up to 9 locked profiles shown blurred as upgrade motivation. */
-  const lockedPreviewProfiles = useMemo(
-    () =>
-      paywallActive
-        ? sortedMatchingProfiles.slice(FREE_NEARBY_PROFILE_LIMIT, FREE_NEARBY_PROFILE_LIMIT + 9)
-        : [],
-    [sortedMatchingProfiles, paywallActive],
-  );
-  const lockedNearbyCount = paywallActive
-    ? Math.max(0, sortedMatchingProfiles.length - FREE_NEARBY_PROFILE_LIMIT)
-    : 0;
+  // Grindr model: everyone is visible in grid/map. For free users, profiles
+  // beyond today's free allowance (base + check-in bonus) are "locked" — blurred;
+  // tapping one routes to the upgrade sheet instead of opening the profile.
+  const filteredProfiles = sortedMatchingProfiles;
+  const lockedIdSet = useMemo(() => {
+    if (!paywallActive) return new Set<string>();
+    return new Set(sortedMatchingProfiles.slice(freeNearbyLimit).map((p) => p.id));
+  }, [sortedMatchingProfiles, paywallActive, freeNearbyLimit]);
+  const lockedNearbyCount = lockedIdSet.size;
 
   // ✅ REVAMP 2026: Count online workers for TARA! banner
   const onlineWorkers = useMemo(
     () => filteredProfiles.filter((p) => p.available),
     [filteredProfiles],
   );
+
+  /** Top skills in the current map filter — quick scan of the neighborhood. */
+  const neighborhoodSkills = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const profile of filteredProfiles) {
+      for (const skill of resolveWorkerSkills(profile).slice(0, 4)) {
+        const key = skill.trim();
+        if (!key) continue;
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+    }
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 10);
+  }, [filteredProfiles]);
+
+  const focusSkillOnMap = (skill: string) => {
+    setSearchQuery(skill);
+    setSelectedCategory('All');
+    setSelectedProfile(null);
+  };
 
   // Dynamic Distance-Based Clustering for Map markers
   const mapClusters = useMemo(() => {
@@ -489,41 +520,31 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
 
   return (
     <div data-presence="operational" className="relative flex h-full min-h-0 flex-col bg-bg font-body">
-      {/* Unified Screen Header (Grab/Foodpanda inspired layout) */}
-      <div className="flex-shrink-0 bg-d80 border-b border-d90/25 shadow-sm z-[120] px-4 pt-safe pb-2.5 flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2.5">
-          {/* Left Side: Logo & Location Clickable Selector */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            {onBack && (
-              <button
-                type="button"
-                onClick={onBack}
-                aria-label="Back"
-                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-d30 bg-d90 text-wh transition-colors hover:bg-d60"
-              >
-                <ArrowLeft size={15} strokeWidth={2.5} />
-              </button>
-            )}
-            <div className="flex flex-col min-w-0">
-              <Logo showWordmark={true} size={15} variant="white" />
-              <button
-                type="button"
-                onClick={() => setShowLocationInput(!showLocationInput)}
-                className="mt-0.5 flex min-h-11 shrink-0 cursor-pointer items-center gap-1 self-start rounded-full bg-d90 px-2 py-0.5 font-body text-[10.5px] font-bold text-wh/90 transition-all hover:bg-d60 hover:text-wh"
-              >
-                <MapPin size={9} className="text-wh" />
-                <span className="truncate max-w-[110px]">{shortLocationName}</span>
-                <span className="text-[7.5px] text-wh/85">▼</span>
-              </button>
-            </div>
+      {/* Discover chrome — roomy Dagat strip */}
+      <div className="z-[120] flex-shrink-0 border-b border-d90/25 bg-d80 px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))] shadow-sm">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={t('discover.back')}
+            disabled={!onBack}
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-d30/80 bg-d90/80 text-wh transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-wh/40 disabled:opacity-40"
+          >
+            <ArrowLeft size={18} strokeWidth={2.5} />
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <Logo showWordmark size={18} variant="white" />
           </div>
 
-          {/* Right Side: Compact View switcher segmented control */}
-          <div className="relative flex h-11 w-[210px] shrink-0 rounded-full border border-d30 bg-d90 p-1 pointer-events-auto">
-            {/* Active Highlight (Sliding background) */}
-            <div className="absolute inset-y-1 left-1 right-1 pointer-events-none flex" aria-hidden>
+          <div
+            className="relative flex h-11 w-[148px] shrink-0 rounded-full border border-d30 bg-d90 p-1"
+            role="tablist"
+            aria-label={t('discover.viewSwitch')}
+          >
+            <div className="pointer-events-none absolute inset-y-1 left-1 right-1 flex" aria-hidden>
               <motion.div
-                className="h-full bg-wh rounded-full shadow-sm"
+                className="h-full rounded-full bg-wh shadow-sm"
                 style={{ width: '33.33%' }}
                 initial={false}
                 animate={{ x: `${tabIndex * 100}%` }}
@@ -531,60 +552,72 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
               />
             </div>
 
-            {/* List Tab */}
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              aria-pressed={viewMode === 'grid'}
-              className={cn(
-                'relative z-10 flex-1 flex items-center justify-center gap-1.5 py-1 rounded-full font-brand font-black text-xs transition-colors duration-200 cursor-pointer min-h-0 h-full',
-                viewMode === 'grid' ? 'text-d80 font-black' : 'text-wh hover:text-wh',
-              )}
-            >
-              <Grid3x3 className="w-3.5 h-3.5" />
-              <span>{t('discover.viewGrid')}</span>
-            </button>
-
-            {/* Map Tab */}
-            <button
-              type="button"
-              onClick={() => setViewMode('map')}
-              aria-pressed={viewMode === 'map'}
-              className={cn(
-                'relative z-10 flex-1 flex items-center justify-center gap-1.5 py-1 rounded-full font-brand font-black text-xs transition-colors duration-200 cursor-pointer min-h-0 h-full',
-                viewMode === 'map' ? 'text-d80 font-black' : 'text-wh hover:text-wh',
-              )}
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>{t('discover.viewMap')}</span>
-            </button>
-
-            {/* Jobs Tab */}
-            <button
-              type="button"
-              onClick={() => setViewMode('feed')}
-              aria-pressed={viewMode === 'feed'}
-              className={cn(
-                'relative z-10 flex-1 flex items-center justify-center gap-1.5 py-1 rounded-full font-brand font-black text-xs transition-colors duration-200 cursor-pointer min-h-0 h-full',
-                viewMode === 'feed' ? 'text-d80 font-black' : 'text-wh hover:text-wh',
-              )}
-            >
-              <Briefcase className="w-3.5 h-3.5" />
-              <span>{t('discover.viewFeed')}</span>
-            </button>
+            {(
+              [
+                {
+                  mode: 'grid' as const,
+                  label: t('discover.viewGrid'),
+                  icon: Grid3x3,
+                },
+                {
+                  mode: 'map' as const,
+                  label: t('discover.viewMap'),
+                  icon: MapPin,
+                },
+                {
+                  mode: 'feed' as const,
+                  label: isClient ? t('discover.viewOffers') : t('discover.viewFeed'),
+                  icon: Briefcase,
+                },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = viewMode === tab.mode;
+              return (
+                <button
+                  key={tab.mode}
+                  type="button"
+                  role="tab"
+                  onClick={() => changeViewMode(tab.mode)}
+                  aria-label={tab.label}
+                  aria-pressed={active}
+                  title={tab.label}
+                  className={cn(
+                    'relative z-10 flex h-full min-h-0 flex-1 items-center justify-center rounded-full transition-colors duration-200',
+                    active ? 'text-d80' : 'text-wh/85 hover:text-wh',
+                  )}
+                >
+                  <Icon className="h-4 w-4" aria-hidden />
+                </button>
+              );
+            })}
           </div>
         </div>
 
+        <button
+          type="button"
+          onClick={() => setShowLocationInput(!showLocationInput)}
+          className="mt-3 flex min-h-11 w-full items-center gap-2 rounded-2xl border border-d30/70 bg-d90/70 px-3.5 py-2.5 text-left transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-wh/40"
+        >
+          <MapPin size={14} className="shrink-0 text-wh" aria-hidden />
+          <span className="min-w-0 flex-1 truncate font-body text-sm font-semibold text-wh/95">
+            {shortLocationName}
+          </span>
+          <span className="shrink-0 font-body text-[10px] text-wh/70" aria-hidden>
+            ▼
+          </span>
+        </button>
+
         {/* Collapsible Search Location input row */}
         {showLocationInput && (
-          <div className="relative z-30 mt-1 flex h-11 items-center gap-2 rounded-2xl border border-d30 bg-d90 px-3">
-            <MapPin className="text-wh/75 mr-1.5 w-4 h-4 shrink-0" />
+          <div className="relative z-30 mt-2.5 flex h-12 items-center gap-2 rounded-2xl border border-d30 bg-d90 px-3">
+            <MapPin className="mr-1 h-4 w-4 shrink-0 text-wh/75" />
             <input
               type="text"
-              placeholder="Type city or location name..."
+              placeholder={t('discover.locationPlaceholder')}
               value={locationQuery}
               onChange={(e) => setLocationQuery(e.target.value)}
-              className="flex-1 bg-transparent font-body text-base text-wh placeholder:text-wh/50 focus:outline-none h-full"
+              className="h-full flex-1 bg-transparent font-body text-base text-wh placeholder:text-wh/50 focus:outline-none"
             />
             {locationQuery && (
               <button
@@ -592,7 +625,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 onClick={() => setLocationQuery('')}
                 className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-wh/75 transition-colors hover:bg-d60 hover:text-wh"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
             <button
@@ -602,14 +635,13 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 setShowLocationInput(false);
               }}
               className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-d30 bg-d60 p-1.5 text-wh transition-all hover:bg-d70 active:scale-95"
-              title="Use current GPS location"
+              title={t('discover.useGps')}
             >
-              <Navigation className="w-3.5 h-3.5 fill-current" />
+              <Navigation className="h-3.5 w-3.5 fill-current" />
             </button>
 
-            {/* Location Suggestions Dropdown */}
             {locationQuery.trim().length >= 3 && locationSuggestions.length > 0 && (
-              <div className="absolute top-full left-0 right-0 z-[140] bg-wh border border-line rounded-[20px] shadow-xl mt-1.5 overflow-hidden text-i0">
+              <div className="absolute left-0 right-0 top-full z-[140] mt-1.5 overflow-hidden rounded-[20px] border border-line bg-wh text-i0 shadow-xl">
                 {locationSuggestions.map((hit) => (
                   <button
                     key={`${hit.lat}-${hit.lng}`}
@@ -620,9 +652,9 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                       setLocationSuggestions([]);
                       setShowLocationInput(false);
                     }}
-                    className="w-full text-left px-4 py-2.5 hover:bg-d5 border-b border-line/30 last:border-b-0 font-body text-xs text-i1 flex items-center gap-2 transition-colors cursor-pointer"
+                    className="flex w-full cursor-pointer items-center gap-2 border-b border-line/30 px-4 py-2.5 text-left font-body text-xs text-i1 transition-colors last:border-b-0 hover:bg-d5"
                   >
-                    <MapPin className="w-3.5 h-3.5 text-i3 shrink-0" />
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-i3" />
                     <span className="truncate">{hit.displayName}</span>
                   </button>
                 ))}
@@ -652,6 +684,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 onRequireCompleteProfile={onRequireCompleteProfile}
                 onMatchDetected={onMatchDetected}
                 browseOnlyMode={browseOnlyMode}
+                onViewOwnJob={onViewOwnJob}
               />
             </motion.div>
           </AnimatePresence>
@@ -851,17 +884,32 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   {filteredProfiles.map((profile) => {
                     const photoUrl = profile.photo || profile.photoURL;
                     const isAvailable = profile.available || profile.availability === 'available';
+                    const locked = lockedIdSet.has(profile.id);
+                    const primarySkill = resolvePrimaryWorkerSkill(profile);
 
                     return (
                       <motion.button
                         key={profile.id}
                         onClick={() => {
+                          if (locked) {
+                            // Open the card normally, but as a blurred/redacted
+                            // preview (no PII, no contact) with an upgrade CTA.
+                            setLockedPreview(profile);
+                            return;
+                          }
                           if (browseOnlyMode) {
                             setSelectedProfile(profile);
                             return;
                           }
                           onProfileClick(profile.id);
                         }}
+                        aria-label={
+                          locked
+                            ? t('paywall.cta')
+                            : primarySkill
+                              ? `${profile.name}, ${primarySkill}`
+                              : profile.name
+                        }
                         className="flex w-full min-w-0 flex-col overflow-hidden rounded-[28px] border border-line bg-wh text-left premium-shadow transition-all hover:shadow-card active:shadow-sm"
                         whileTap={{ scale: 0.97 }}
                         whileHover={{ y: -3 }}
@@ -872,107 +920,106 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           {photoUrl ? (
                             <img
                               src={photoUrl}
-                              alt={profile.name}
-                              className="w-full h-full object-cover animate-fade-in"
+                              alt={locked ? '' : profile.name}
+                              aria-hidden={locked || undefined}
+                              draggable={locked ? false : undefined}
+                              className={cn(
+                                'w-full h-full object-cover animate-fade-in',
+                                locked && 'scale-110 blur-md',
+                              )}
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center text-3xl font-brand font-bold text-d60 bg-d5">
-                              {profile.initials || profile.name[0]}
+                            <div
+                              className={cn(
+                                'w-full h-full flex items-center justify-center text-3xl font-brand font-bold text-d60 bg-d5',
+                                locked && 'blur-md',
+                              )}
+                            >
+                              {locked ? '' : profile.initials || profile.name[0]}
                             </div>
                           )}
 
-                          {/* Availability / Online Indicator */}
-                          {isAvailable && (
-                            <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-d60 px-2 py-0.5 text-[10px] font-extrabold text-wh shadow-sm">
-                              <span className="w-1.5 h-1.5 rounded-full bg-wh animate-pulse" />
-                              OPEN
-                            </div>
-                          )}
-                          {/* Verification badge */}
-                          {profile.verificationTier === 'verified' && (
-                            <div className="absolute top-2 left-2">
-                              <VerificationBadge tier={2} size="sm" />
-                            </div>
+                          {locked ? (
+                            <>
+                              <div className="absolute inset-0 bg-i0/30" />
+                              <span className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-g50 text-wh shadow-md">
+                                <Crown className="h-5 w-5" />
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              {/* Availability / Online Indicator */}
+                              {isAvailable && (
+                                <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-d60 px-2 py-0.5 text-[10px] font-extrabold text-wh shadow-sm">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-wh animate-pulse" />
+                                  OPEN
+                                </div>
+                              )}
+                              {/* Verification badge */}
+                              {profile.verificationTier === 'verified' && (
+                                <div className="absolute top-2 left-2">
+                                  <VerificationBadge tier={2} size="sm" />
+                                </div>
+                              )}
+                            </>
                           )}
                         </div>
 
                         {/* Content Area */}
-                        <div className="p-3 h-28 flex-shrink-0 flex flex-col justify-between min-w-0">
-                          {/* Pillar 2: Name */}
-                          <div>
-                            <h3 className="font-brand font-extrabold text-base text-i0 leading-tight truncate">
-                              {profile.name}
-                            </h3>
+                        <div className="flex h-[7.5rem] min-w-0 flex-shrink-0 flex-col justify-between p-3">
+                          {/* Pillar 2: Name + skill */}
+                          <div className="min-w-0">
+                            {locked ? (
+                              <div className="h-4 w-24 rounded-full bg-line" />
+                            ) : (
+                              <>
+                                <h3 className="truncate font-brand text-base font-extrabold leading-tight text-i0">
+                                  {profile.name}
+                                </h3>
+                                {primarySkill ? (
+                                  <p className="mt-0.5 truncate font-body text-xs font-semibold text-d70">
+                                    {primarySkill}
+                                  </p>
+                                ) : null}
+                              </>
+                            )}
                           </div>
 
                           {/* Pillar 3: Distance / Status */}
-                          <div className="flex items-center gap-1 text-i2 mt-1 min-w-0">
-                            <MapPin className="w-3.5 h-3.5 text-d60 flex-shrink-0" />
-                            <span className="font-body font-bold text-xs text-i1 truncate block">
+                          <div className="mt-1 flex min-w-0 items-center gap-1 text-i2">
+                            <MapPin className="h-3.5 w-3.5 flex-shrink-0 text-d60" />
+                            <span className="block truncate font-body text-xs font-bold text-i1">
                               {profile.distance.toFixed(1)} km away
                             </span>
                           </div>
 
                           {/* Pillar 4: Rating & Price */}
-                          <div className="flex items-center justify-between gap-1 mt-2.5 pt-2 border-t border-line/40 min-w-0">
-                            <div className="flex items-center gap-1 min-w-0 flex-shrink-0">
-                              <Star className="w-3.5 h-3.5 fill-g50 text-g50 flex-shrink-0" />
-                              <span className="font-body font-extrabold text-xs text-i0 truncate">
-                                {profile.rating?.toFixed(1) || 'New'}
+                          {locked ? (
+                            <div className="mt-2.5 flex items-center gap-1 border-t border-line/40 pt-2">
+                              <Crown className="h-3.5 w-3.5 text-g50" />
+                              <span className="truncate font-body text-xs font-bold text-g60">
+                                {t('paywall.cta')}
                               </span>
                             </div>
-                            {(profile.hourlyRate || profile.dailyRate) && (
-                              <div className="font-brand font-extrabold text-xs text-d70 truncate flex-shrink-0">
-                                {profile.dailyRate
-                                  ? formatPHP(profile.dailyRate, 'day')
-                                  : formatPHP(profile.hourlyRate!, 'hr')}
+                          ) : (
+                            <div className="mt-2.5 flex min-w-0 items-center justify-between gap-1 border-t border-line/40 pt-2">
+                              <div className="flex min-w-0 flex-shrink-0 items-center gap-1">
+                                <Star className="h-3.5 w-3.5 flex-shrink-0 fill-g50 text-g50" />
+                                <span className="truncate font-body text-xs font-extrabold text-i0">
+                                  {profile.rating?.toFixed(1) || 'New'}
+                                </span>
                               </div>
-                            )}
-                          </div>
+                              {(profile.hourlyRate || profile.dailyRate) && (
+                                <div className="flex-shrink-0 truncate font-brand text-xs font-extrabold text-d70">
+                                  {profile.dailyRate
+                                    ? formatPHP(profile.dailyRate, 'day')
+                                    : formatPHP(profile.hourlyRate!, 'hr')}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </motion.button>
-                    );
-                  })}
-
-                  {/* Locked teasers — blurred details until unlocked */}
-                  {lockedPreviewProfiles.map((profile) => {
-                    const photoUrl = profile.photo || profile.photoURL;
-                    return (
-                      <button
-                        key={`locked-${profile.id}`}
-                        type="button"
-                        onClick={onUpgrade}
-                        aria-label={t('paywall.cta')}
-                        className="relative flex w-full min-w-0 flex-col overflow-hidden rounded-[28px] border border-line bg-wh text-left premium-shadow"
-                      >
-                        <div className="relative h-36 w-full flex-shrink-0 overflow-hidden bg-d5">
-                          {photoUrl ? (
-                            <img
-                              src={photoUrl}
-                              alt=""
-                              aria-hidden
-                              draggable={false}
-                              className="h-full w-full scale-110 object-cover blur-md"
-                            />
-                          ) : (
-                            <div className="h-full w-full bg-d10" />
-                          )}
-                          <div className="absolute inset-0 bg-i0/30" />
-                          <span className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-g50 text-wh shadow-md">
-                            <Crown className="h-5 w-5" />
-                          </span>
-                        </div>
-                        <div className="p-3">
-                          <div className="h-3.5 w-24 rounded-full bg-line" />
-                          <div className="mt-2 h-3 w-16 rounded-full bg-line/70" />
-                          <div className="mt-2.5 flex items-center gap-1 border-t border-line/40 pt-2">
-                            <MapPin className="h-3.5 w-3.5 text-d60" />
-                            <span className="font-body text-xs font-bold text-i1">
-                              {profile.distance.toFixed(1)}km
-                            </span>
-                          </div>
-                        </div>
-                      </button>
                     );
                   })}
 
@@ -1025,7 +1072,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   </div>
                 </Marker>
 
-                {/* Clustered / Single Markers */}
+                {/* Clustered / Single Markers (unlocked nearest set) */}
                 {mapClusters.map((cluster) => {
                   if (cluster.isCluster) {
                     const count = cluster.profiles.length;
@@ -1035,17 +1082,16 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                         width={46}
                         anchor={[cluster.lat, cluster.lng]}
                         onClick={() => {
-                          console.log(`🗺️ Expanding cluster with ${count} profiles`);
                           handleZoomToFitCluster(cluster.profiles);
                           return true;
                         }}
                       >
                         <div
-                          className="relative pointer-events-auto cursor-pointer hover:scale-105 active:scale-95 transition-all flex items-center justify-center"
+                          className="relative flex cursor-pointer items-center justify-center pointer-events-auto transition-all hover:scale-105 active:scale-95"
                           style={{ width: 46, height: 46 }}
                         >
-                          <div className="absolute -inset-1.5 bg-d50/20 rounded-full animate-ping opacity-75 pointer-events-none" />
-                          <div className="w-full h-full rounded-full bg-d70 border-[3.5px] border-wh shadow-2xl flex items-center justify-center text-wh font-brand font-extrabold text-base">
+                          <div className="pointer-events-none absolute -inset-1.5 animate-ping rounded-full bg-d50/20 opacity-75" />
+                          <div className="flex h-full w-full items-center justify-center rounded-full border-[3.5px] border-wh bg-d70 font-brand text-base font-extrabold text-wh shadow-2xl">
                             {count}
                           </div>
                         </div>
@@ -1057,7 +1103,10 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                   const photoUrl = profile.photo || profile.photoURL;
                   const isAvailable = profile.available || profile.availability === 'available';
                   const isSelected = selectedProfile?.id === profile.id;
-                  const markerSize = isSelected ? 56 : 44;
+                  const locked = lockedIdSet.has(profile.id);
+                  const markerSize = isSelected ? 52 : 42;
+                  const primarySkill = resolvePrimaryWorkerSkill(profile);
+                  const showSkillLabel = zoom >= 13 && Boolean(primarySkill) && !locked;
 
                   return (
                     <Marker
@@ -1065,162 +1114,167 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                       width={markerSize}
                       anchor={[cluster.lat, cluster.lng]}
                       onClick={() => {
-                        console.log('🎯 Marker clicked:', profile.name);
+                        if (locked) {
+                          setLockedPreview(profile);
+                          return true;
+                        }
                         setSelectedProfile(profile);
                         setCenter([cluster.lat, cluster.lng]);
                         return true;
                       }}
                     >
                       <div
-                        className="relative pointer-events-auto cursor-pointer"
-                        style={{ width: markerSize, height: markerSize }}
+                        className="relative flex cursor-pointer flex-col items-center pointer-events-auto"
+                        style={{ width: showSkillLabel ? 96 : markerSize }}
                       >
-                        {isAvailable && (
-                          <div className="pointer-events-none absolute -inset-2 animate-ping rounded-full bg-d60 opacity-25" />
-                        )}
-                        <motion.div
-                          className={cn(
-                            'w-full h-full rounded-full border-[3px] border-wh shadow-xl relative z-10 overflow-hidden',
-                            isAvailable ? 'bg-d60' : 'bg-i2',
-                            isSelected && 'ring-4 ring-d60',
-                          )}
-                          animate={{ scale: isSelected ? 1.18 : 1 }}
-                          transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                        <div
+                          className="relative"
+                          style={{ width: markerSize, height: markerSize }}
                         >
-                          {photoUrl ? (
-                            <img
-                              src={photoUrl}
-                              alt=""
-                              className="w-full h-full object-cover pointer-events-none select-none !opacity-100"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-wh font-brand font-bold text-sm pointer-events-none select-none">
-                              {profile.initials || profile.name[0]}
-                            </div>
+                          {isAvailable && (
+                            <div className="pointer-events-none absolute -inset-2 animate-ping rounded-full bg-d60 opacity-25" />
                           )}
-                        </motion.div>
+                          <motion.div
+                            className={cn(
+                              'relative z-10 h-full w-full overflow-hidden rounded-full border-[3px] border-wh shadow-xl',
+                              isAvailable ? 'bg-d60' : 'bg-i2',
+                              isSelected && 'ring-4 ring-d30 ring-offset-1 ring-offset-transparent',
+                            )}
+                            animate={{ scale: isSelected ? 1.12 : 1 }}
+                            transition={{ type: 'spring', stiffness: 400, damping: 22 }}
+                          >
+                            {photoUrl ? (
+                              <img
+                                src={photoUrl}
+                                alt=""
+                                className={cn(
+                                  'pointer-events-none h-full w-full select-none object-cover !opacity-100',
+                                  locked && 'blur-[6px]',
+                                )}
+                              />
+                            ) : (
+                              <div className="pointer-events-none flex h-full w-full select-none items-center justify-center font-brand text-sm font-bold text-wh">
+                                {locked ? '' : profile.initials || profile.name[0]}
+                              </div>
+                            )}
+                            {locked && (
+                              <span className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-i0/25">
+                                <Crown className="h-4 w-4 text-wh" aria-hidden />
+                              </span>
+                            )}
+                          </motion.div>
+                        </div>
+                        {showSkillLabel ? (
+                          <span className="mt-1 max-w-[92px] truncate rounded-full border border-line bg-wh px-2 py-0.5 text-center font-body text-[9px] font-bold text-d70 shadow-sm">
+                            {primarySkill}
+                          </span>
+                        ) : null}
                       </div>
                     </Marker>
                   );
                 })}
+
               </Map>
             </div>
 
-            {/* Opaque brand scrim keeps map controls legible. */}
-            <div className="pointer-events-none absolute left-0 right-0 top-0 z-[5] h-20 bg-d90/80" />
+            {/* Soft top fade — map stays readable under controls */}
+            <div className="pointer-events-none absolute left-0 right-0 top-0 z-[5] h-16 bg-gradient-to-b from-d90/50 to-transparent" />
 
-            {/* Recenter Button (Floats dynamically at bottom right above bottom toggle/nav) */}
-            <div className="absolute bottom-24 right-4 z-10 pointer-events-auto">
-              <button
-                type="button"
-                onClick={handleRecenter}
-                className="bg-wh p-3 rounded-full shadow-lg border border-line/60 hover:bg-d5 transition-colors active:scale-95 text-d60 flex items-center justify-center"
-                title="Go to my location"
-              >
-                <Navigation className="w-5 h-5 fill-current" />
-              </button>
-            </div>
-
-            {/* Custom Map Zoom Controls */}
-            <div className="absolute top-44 right-4 z-10 flex flex-col gap-2 pointer-events-auto">
+            <div
+              className={cn(
+                'pointer-events-auto absolute bottom-24 right-4 z-20 flex flex-col items-center gap-2',
+                showFilterSheet && 'invisible pointer-events-none',
+              )}
+            >
               <button
                 type="button"
                 onClick={() => setZoom((prev) => Math.min(18, prev + 1))}
-                className="bg-wh w-10 h-10 rounded-full shadow-lg border border-line/60 hover:bg-d5 transition-colors active:scale-95 text-d60 flex items-center justify-center"
-                title="Zoom In"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-wh text-d60 shadow-lg transition-colors hover:bg-d5 active:scale-95"
+                title={t('map.zoomIn')}
+                aria-label={t('map.zoomIn')}
               >
-                <Plus className="w-5 h-5" />
+                <Plus className="h-5 w-5" />
               </button>
               <button
                 type="button"
                 onClick={() => setZoom((prev) => Math.max(10, prev - 1))}
-                className="bg-wh w-10 h-10 rounded-full shadow-lg border border-line/60 hover:bg-d5 transition-colors active:scale-95 text-d60 flex items-center justify-center"
-                title="Zoom Out"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-wh text-d60 shadow-lg transition-colors hover:bg-d5 active:scale-95"
+                title={t('map.zoomOut')}
+                aria-label={t('map.zoomOut')}
               >
-                <Minus className="w-5 h-5" />
+                <Minus className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRecenter}
+                className="mt-1 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-wh text-d60 shadow-lg transition-colors hover:bg-d5 active:scale-95"
+                title={t('map.recenter')}
+                aria-label={t('map.recenter')}
+              >
+                <Navigation className="h-5 w-5 fill-current" />
               </button>
             </div>
 
-            {/* Floating Search Panel (Overlay on map) */}
-            <div className="absolute top-4 left-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none">
-              {/* Row 1: Compact Search Pill (Back + Input + Toggle Pin + SOS + Filter) */}
-              <div className="relative z-[50] flex h-12 items-center gap-2 rounded-2xl border border-line bg-wh px-3 shadow-card pointer-events-auto">
-                {onBack && (
+            <div
+              className={cn(
+                'pointer-events-none absolute left-0 right-0 top-3 z-[100] flex flex-col gap-2 px-4 pr-4',
+                showFilterSheet && 'invisible pointer-events-none',
+              )}
+            >
+              <div className="pointer-events-auto relative z-[50] flex h-12 items-center gap-2 rounded-2xl border border-line bg-wh px-3 shadow-sm">
+                <Search className="h-4 w-4 shrink-0 text-i3" aria-hidden />
+                <input
+                  type="text"
+                  placeholder={t('map.searchSkills')}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setActiveSearchFocus('map')}
+                  onBlur={() => setTimeout(() => setActiveSearchFocus(null), 200)}
+                  className="h-full min-w-0 flex-1 bg-transparent font-body text-base text-i0 placeholder:text-i3 focus:outline-none"
+                />
+                {searchQuery ? (
                   <button
                     type="button"
-                    onClick={onBack}
-                    className="mr-1 text-i2 hover:text-i0 hover:bg-bg p-1.5 rounded-xl transition-colors shrink-0 flex items-center justify-center"
-                    aria-label="Back"
+                    onClick={() => setSearchQuery('')}
+                    aria-label={t('map.clearSkill')}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-i3 hover:bg-bg hover:text-i1"
                   >
-                    <ArrowLeft className="w-5 h-5" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
-                )}
+                ) : null}
 
-                <div className="relative flex-1 min-w-0 h-full">
-                  <div className="relative h-full flex items-center">
-                    <Search className="h-4.5 w-4.5 text-i3 mr-2 shrink-0" />
-                    <input
-                      type="text"
-                      placeholder="Search skills (e.g., Carpentry, Plumbing)..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      onFocus={() => setActiveSearchFocus('map')}
-                      onBlur={() => setTimeout(() => setActiveSearchFocus(null), 200)}
-                      className="w-full h-full bg-transparent font-body text-base text-i0 placeholder:text-i3 focus:outline-none"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        className="p-1 hover:bg-bg rounded-full text-i3 hover:text-i1 transition-colors shrink-0"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="w-[1px] h-6 bg-line self-center shrink-0" />
-
-                {/* SOS Button */}
-                {onSOSClick && (
+                {onSOSClick ? (
                   <button
                     type="button"
                     onClick={onSOSClick}
-                    className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-neg p-2.5 text-wh shadow-sm transition-all hover:bg-neg-light active:scale-95"
-                    title="SOS broadcast"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-neg text-wh shadow-sm transition-all hover:bg-neg-light active:scale-95"
+                    title={t('common.emergency')}
+                    aria-label={t('common.emergency')}
                   >
                     <Zap className="h-4 w-4 fill-wh text-wh" />
                   </button>
-                )}
+                ) : null}
 
-                {/* Filter Button */}
                 <button
                   type="button"
                   onClick={() => setShowFilterSheet(true)}
-                  className="relative p-2.5 bg-d60 text-wh rounded-xl shadow-sm hover:shadow-md active:scale-95 transition-all shrink-0 flex items-center justify-center"
+                  aria-label={
+                    activeFilterCount > 0
+                      ? `${t('common.filters')} · ${t('common.filtersActive', { count: activeFilterCount })}`
+                      : t('common.filters')
+                  }
+                  className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-d60 text-wh shadow-sm transition-all hover:bg-d70 active:scale-95"
                 >
-                  <Filter className="w-4 h-4" />
-                  {(filters.verifiedOnly ||
-                    filters.availableNow ||
-                    filters.minRating != null ||
-                    filters.maxDistance !== 25) && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-a50 text-wh text-[9px] font-extrabold rounded-full flex items-center justify-center">
-                      {
-                        [
-                          filters.verifiedOnly,
-                          filters.availableNow,
-                          filters.minRating != null,
-                          filters.maxDistance !== 25,
-                        ].filter(Boolean).length
-                      }
+                  <Filter className="h-4 w-4" />
+                  {activeFilterCount > 0 ? (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-a50 px-1 font-body text-[9px] font-extrabold text-wh">
+                      {activeFilterCount}
                     </span>
-                  )}
+                  ) : null}
                 </button>
 
-                {/* Search suggestions dropdown - placed under parent container for full width and top layering */}
-                {activeSearchFocus === 'map' && searchSuggestions.length > 0 && (
-                  <div className="absolute top-[calc(100%+10px)] left-0 right-0 z-[130] bg-wh border border-line/60 rounded-[20px] shadow-xl overflow-hidden pointer-events-auto">
+                {activeSearchFocus === 'map' && searchSuggestions.length > 0 ? (
+                  <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-[130] overflow-hidden rounded-[20px] border border-line bg-wh shadow-xl">
                     {searchSuggestions.map((suggestion) => (
                       <button
                         key={suggestion}
@@ -1229,42 +1283,39 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           setSearchQuery(suggestion);
                           setActiveSearchFocus(null);
                         }}
-                        className="w-full text-left px-4 py-3 hover:bg-d5 border-b border-line/30 last:border-b-0 font-body text-sm text-i1 flex items-center gap-2.5 transition-colors"
+                        className="flex w-full items-center gap-2.5 border-b border-line/30 px-4 py-3 text-left font-body text-sm text-i1 transition-colors last:border-b-0 hover:bg-d5"
                       >
-                        <Search className="w-4 h-4 text-i3" />
+                        <Search className="h-4 w-4 text-i3" />
                         <span>{suggestion}</span>
                       </button>
                     ))}
                   </div>
-                )}
+                ) : null}
               </div>
 
-
-              {/* Row 3: Category pills floating horizontally */}
-              <div className="relative z-[10] pointer-events-auto flex gap-2 overflow-x-auto scrollbar-hide py-1.5 px-0.5">
-                {/* Quick Distance Selector Pill */}
+              <div className="pointer-events-auto flex items-center gap-2 overflow-x-auto scrollbar-hide">
                 <button
                   type="button"
                   onClick={handleDistanceChange}
-                  className="flex min-h-11 flex-shrink-0 items-center gap-1.5 rounded-full border border-line bg-wh px-4 py-1.5 font-body text-xs font-semibold text-i2 shadow-sm transition-all hover:bg-d5 hover:text-i1 active:scale-95"
+                  className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line bg-wh px-3.5 font-body text-xs font-semibold text-i2 shadow-sm transition-all hover:bg-d5 active:scale-95"
                 >
-                  <MapPin className="w-3.5 h-3.5 text-d60" />
-                  <span>{filters.maxDistance === 9999 ? 'All' : `${filters.maxDistance}km`}</span>
+                  <MapPin className="h-3.5 w-3.5 text-d60" aria-hidden />
+                  <span>
+                    {filters.maxDistance === 9999 ? 'All' : `${filters.maxDistance} km`}
+                  </span>
                 </button>
-
                 {SKILL_CATEGORIES.map((category) => {
                   const isActive = selectedCategory === category;
                   return (
                     <button
                       key={category}
+                      type="button"
                       onClick={() => setSelectedCategory(category)}
                       className={cn(
-                        'flex-shrink-0 min-h-[38px] px-4.5 py-1.5 rounded-full font-body font-semibold text-xs transition-all active:scale-95 hover:scale-[1.02] shadow-sm',
+                        'min-h-10 shrink-0 rounded-full px-3.5 font-body text-xs font-semibold shadow-sm transition-all active:scale-95',
                         isActive
-                          ? isClient
-                            ? 'bg-d60 text-wh border-transparent shadow-sm font-bold scale-[1.03]'
-                            : 'bg-d70 text-wh border-transparent shadow-sm font-bold scale-[1.03]'
-                          : 'bg-wh hover:bg-d5 border border-line text-i2 hover:text-i1',
+                          ? 'bg-d60 font-bold text-wh'
+                          : 'border border-line bg-wh text-i2 hover:bg-d5',
                       )}
                     >
                       {category}
@@ -1273,185 +1324,207 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 })}
               </div>
 
-              {/* Row 4: TARA! live banner */}
-              <AnimatePresence>
-                {onlineWorkers.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, x: -16 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -16 }}
-                    transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                    className="pointer-events-auto w-fit rounded-r-xl border-l-4 border-d60 bg-d5 p-2 shadow-sm"
-                  >
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-d60" />
-                      <span className="font-body text-xs font-bold text-d70">
-                        TARA! {onlineWorkers.length} available NOW
-                      </span>
-                    </div>
-                  </motion.div>
+              <div className="pointer-events-auto rounded-[20px] border border-line bg-wh/95 px-3 py-2 shadow-sm backdrop-blur-sm">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <p className="font-brand text-xs font-extrabold tracking-tight text-i0">
+                    {t('map.skillsNearby')}
+                  </p>
+                  <p className="font-body text-[10px] font-semibold text-i2">
+                    {t('map.peopleCount', { count: filteredProfiles.length })}
+                    {onlineWorkers.length > 0
+                      ? ` · ${t('map.availableCount', { count: onlineWorkers.length })}`
+                      : ''}
+                  </p>
+                </div>
+                {neighborhoodSkills.length === 0 ? (
+                  <p className="font-body text-xs text-i2">{t('map.noOneHere')}</p>
+                ) : (
+                  <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
+                    {neighborhoodSkills.map(([skill, count]) => {
+                      const active =
+                        searchQuery.trim().toLowerCase() === skill.toLowerCase();
+                      return (
+                        <button
+                          key={skill}
+                          type="button"
+                          onClick={() =>
+                            active ? setSearchQuery('') : focusSkillOnMap(skill)
+                          }
+                          className={cn(
+                            'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 font-body text-xs font-bold transition-colors active:scale-95',
+                            active
+                              ? 'border-d60 bg-d60 text-wh'
+                              : 'border-line bg-d5 text-d70 hover:border-d60/40',
+                          )}
+                        >
+                          <span className="max-w-[9rem] truncate">{skill}</span>
+                          <span
+                            className={cn(
+                              'rounded-full px-1.5 py-0.5 text-[10px] font-extrabold',
+                              active ? 'bg-wh/20 text-wh' : 'bg-wh text-d60',
+                            )}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              </AnimatePresence>
+              </div>
             </div>
 
-            {/* Selected Profile Quick View Modal */}
+            {lockedNearbyCount > 0 && !selectedProfile && !showFilterSheet ? (
+              <div className="pointer-events-auto absolute bottom-24 left-4 right-20 z-20">
+                <button
+                  type="button"
+                  onClick={onUpgrade}
+                  className="flex w-full max-w-sm items-center gap-3 rounded-[20px] border border-g30 bg-wh/95 px-3 py-2.5 text-left shadow-lg backdrop-blur-sm transition-transform active:scale-[0.99]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-g50 text-wh">
+                    <Crown className="h-4 w-4" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-brand text-sm font-extrabold text-i0">
+                      {t('paywall.gridLocked', { locked: lockedNearbyCount })}
+                    </span>
+                    <span className="block truncate font-body text-[11px] text-i2">
+                      {t('paywall.gridLockedDesc')}
+                    </span>
+                  </span>
+                  <span className="shrink-0 rounded-full bg-a50 px-3 py-1.5 font-body text-[10px] font-bold text-wh">
+                    {t('paywall.cta')}
+                  </span>
+                </button>
+              </div>
+            ) : null}
+
             <AnimatePresence mode="wait">
-              {selectedProfile && (
+              {selectedProfile ? (
                 <motion.div
                   initial={{ y: '100%' }}
                   animate={{ y: 0 }}
                   exit={{ y: '100%' }}
                   transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                  className="absolute bottom-20 left-0 right-0 z-[100] pointer-events-auto"
+                  className="pointer-events-auto absolute bottom-20 left-0 right-0 z-[100]"
                 >
                   <div
-                    className="relative mx-4 mb-4 flex flex-col overflow-hidden rounded-[20px] border border-line bg-wh shadow-card pointer-events-auto"
+                    className="relative mx-4 mb-3 overflow-hidden rounded-[28px] border border-line bg-wh p-4 shadow-lg"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {/* Premium Cover Banner */}
-                    <div
-                      className={cn(
-                        'relative h-20 w-full shrink-0',
-                        getProfileGradient(selectedProfile.id),
-                      )}
+                    <button
+                      type="button"
+                      aria-label={t('discover.back')}
+                      onClick={() => setSelectedProfile(null)}
+                      className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-bg text-i2 transition-colors hover:bg-d5 hover:text-i0"
                     >
-                      {/* Close button (top-right of banner) */}
-                      <button
-                        type="button"
-                        aria-label="Isara"
-                        onClick={() => setSelectedProfile(null)}
-                        className="absolute right-3 top-3 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-0 bg-d90 text-wh transition-colors hover:bg-d80"
-                      >
-                        <X className="h-4 w-4 text-wh" />
-                      </button>
+                      <X className="h-4 w-4" />
+                    </button>
+
+                    <div className="flex items-start gap-3 pr-10">
+                      <div className="relative shrink-0">
+                        <Avatar
+                          src={selectedProfile.photo || selectedProfile.photoURL}
+                          name={selectedProfile.name}
+                          size={56}
+                          verified={selectedProfile.verificationTier === 'verified'}
+                        />
+                        <span
+                          className={cn(
+                            'absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-wh',
+                            selectedProfile.available ||
+                              selectedProfile.availability === 'available'
+                              ? 'bg-pos'
+                              : 'bg-i3',
+                          )}
+                          aria-hidden
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate font-brand text-[17px] font-extrabold tracking-tight text-i0">
+                          {selectedProfile.name}
+                        </h3>
+                        <p className="mt-0.5 font-body text-xs font-semibold text-i2">
+                          {(selectedProfile.available ||
+                            selectedProfile.availability === 'available')
+                            ? t('map.availableNow')
+                            : t('map.statusAway')}
+                          {' · '}
+                          {t('map.kmAway', {
+                            km: selectedProfile.distance.toFixed(1),
+                          })}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-g10 px-2 py-0.5 font-brand text-[11px] font-bold text-g60">
+                            <Star className="h-3 w-3 fill-g50 text-g50" aria-hidden />
+                            {selectedProfile.rating?.toFixed(1) || '—'}
+                          </span>
+                          {(selectedProfile.hourlyRate || selectedProfile.dailyRate) && (
+                            <span className="rounded-full bg-g10 px-2 py-0.5 font-brand text-[11px] font-extrabold text-g60">
+                              {selectedProfile.dailyRate
+                                ? formatPHP(selectedProfile.dailyRate, 'day')
+                                : formatPHP(selectedProfile.hourlyRate!, 'hr')}
+                            </span>
+                          )}
+                          {selectedProfile.yearsOfExperience != null &&
+                          selectedProfile.yearsOfExperience > 0 ? (
+                            <span className="rounded-full bg-d5 px-2 py-0.5 font-body text-[11px] font-bold text-d70">
+                              {t('map.yrsExp', {
+                                years: selectedProfile.yearsOfExperience,
+                              })}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
                     </div>
 
-                    {/* Card Content Area */}
-                    <div className="relative px-5 pb-5 pt-3">
-                      {/* Avatar Overlapping Banner */}
-                      <div className="-mt-14 mb-3 relative flex items-end justify-between">
-                        <div className="relative">
-                          <Avatar
-                            src={selectedProfile.photo || selectedProfile.photoURL}
-                            name={selectedProfile.name}
-                            size={76}
-                            verified={selectedProfile.verificationTier === 'verified'}
-                          />
-                          {(selectedProfile.available ||
-                            selectedProfile.availability === 'available') && (
-                            <span className="absolute bottom-1 right-1 h-3.5 w-3.5 animate-pulse rounded-full border-[2.5px] border-wh bg-d60 shadow-sm" />
-                          )}
-                        </div>
-
-                        {/* Starting Rate Badge */}
-                        {(selectedProfile.hourlyRate || selectedProfile.dailyRate) && (
-                          <div className="bg-g10 border border-g30/30 px-3 py-1.5 rounded-xl text-g60 font-brand font-black text-sm shadow-sm">
-                            {selectedProfile.dailyRate
-                              ? formatPHP(selectedProfile.dailyRate, 'day')
-                              : formatPHP(selectedProfile.hourlyRate!, 'hr')}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Name & Title */}
-                      <div className="mb-3.5">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <h3 className="font-brand font-black text-xl text-i0 leading-tight">
-                            {selectedProfile.name}
-                          </h3>
-                        </div>
-                        <p className="font-body text-[13px] font-semibold text-i2 mt-0.5">
-                          {selectedProfile.skills?.[0] || 'Skilled Worker'}
+                    {(() => {
+                      const sheetSkills = resolveWorkerSkills(selectedProfile);
+                      if (sheetSkills.length === 0) return null;
+                      return (
+                      <div className="mt-3">
+                        <p className="mb-1.5 font-body text-[10px] font-bold uppercase tracking-wide text-i3">
+                          {t('map.skillsNearby')}
                         </p>
-                      </div>
-
-                      {/* Micro Pill Badges (Modern & Clean Stats) */}
-                      <div className="flex items-center gap-2 flex-wrap mb-4">
-                        {/* Rating Badge */}
-                        <div className="bg-g10 border border-g30/20 text-g60 px-2.5 py-1 rounded-xl flex items-center gap-1 text-[11px] font-brand font-black">
-                          <Star className="w-3.5 h-3.5 fill-g50 text-g50" />
-                          <span>{selectedProfile.rating?.toFixed(1) || 'New'}</span>
-                        </div>
-
-                        {/* Distance Badge */}
-                        <div className="bg-d5 border border-d10/40 text-d70 px-2.5 py-1 rounded-xl flex items-center gap-1 text-[11px] font-brand font-black">
-                          <MapPin className="w-3.5 h-3.5 text-d60" />
-                          <span>{selectedProfile.distance.toFixed(1)} km</span>
-                        </div>
-
-                        {/* Experience Badge */}
-                        {selectedProfile.yearsOfExperience !== undefined &&
-                          selectedProfile.yearsOfExperience > 0 && (
-                            <div className="flex items-center gap-1 rounded-xl border border-d10 bg-d5 px-2.5 py-1 font-brand text-[11px] font-black text-d70">
-                              <Briefcase className="h-3.5 w-3.5 text-d60" />
-                              <span>{selectedProfile.yearsOfExperience} yrs exp</span>
-                            </div>
-                          )}
-                      </div>
-
-                      {/* Tagline directly from Profile Model */}
-                      {(() => {
-                        const tagline = profileModels?.[selectedProfile.id]?.tagline?.trim();
-                        if (!tagline) return null;
-                        return (
-                          <p className="font-brand font-black text-sm text-d80 italic leading-snug mb-3">
-                            "{tagline}"
-                          </p>
-                        );
-                      })()}
-
-                      {/* Bio Snippet directly from Profile Model (No Bullshit Info) */}
-                      {(() => {
-                        const bio = profileModels?.[selectedProfile.id]?.bio?.trim();
-                        if (!bio) return null;
-                        return (
-                          <p className="mb-4 line-clamp-1 rounded-xl border border-line bg-bg p-2.5 font-body text-xs italic leading-relaxed text-i2">
-                            "{bio}"
-                          </p>
-                        );
-                      })()}
-
-                      {/* Top Skills Tags (max 3) */}
-                      {selectedProfile.skills && selectedProfile.skills.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mb-5">
-                          {selectedProfile.skills.slice(0, 3).map((skill, idx) => (
-                            <span
-                              key={`${skill}-${idx}`}
-                              className="text-[10px] font-body font-bold px-2.5 py-0.5 bg-d5 border border-d10/10 text-d70 rounded-full"
+                        <div className="flex flex-wrap gap-1.5">
+                          {sheetSkills.slice(0, 6).map((skill) => (
+                            <button
+                              key={skill}
+                              type="button"
+                              onClick={() => focusSkillOnMap(skill)}
+                              className="rounded-full border border-d30 bg-d5 px-2.5 py-1 font-body text-xs font-bold text-d70 transition-colors hover:border-d60 hover:bg-d60 hover:text-wh"
                             >
                               {skill}
-                            </span>
+                            </button>
                           ))}
-                          {selectedProfile.skills.length > 3 && (
-                            <span className="text-[10px] font-bold text-i3 self-center ml-1">
-                              +{selectedProfile.skills.length - 3} iba pa
+                          {sheetSkills.length > 6 ? (
+                            <span className="self-center font-body text-[11px] font-bold text-i3">
+                              {t('map.moreSkills', {
+                                count: sheetSkills.length - 6,
+                              })}
                             </span>
-                          )}
+                          ) : null}
                         </div>
-                      )}
+                      </div>
+                      );
+                    })()}
 
-                      {/* View Full Profile CTA */}
-                      <button
-                        onClick={() => {
-                          if (browseOnlyMode) {
-                            onRequireCompleteProfile?.();
-                            return;
-                          }
-                          console.log('👁️ View full profile:', selectedProfile.id);
-                          onProfileClick(selectedProfile.id);
-                        }}
-                        className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-0 bg-a50 py-3.5 font-body text-base font-bold text-wh shadow-apoy transition-all hover:bg-a60 active:scale-[0.98]"
-                      >
-                        <span>
-                          {browseOnlyMode
-                            ? 'Kumpletuhin ang profile para sa buong detalye'
-                            : 'View Full Profile'}
-                        </span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (browseOnlyMode) {
+                          onRequireCompleteProfile?.();
+                          return;
+                        }
+                        onProfileClick(selectedProfile.id);
+                      }}
+                      className="mt-4 flex min-h-12 w-full items-center justify-center rounded-2xl border-2 border-a50 bg-a50 font-body text-base font-bold text-wh shadow-sm transition-all hover:bg-a60 active:scale-[0.98]"
+                    >
+                      {browseOnlyMode ? t('map.completeProfile') : t('map.viewProfile')}
+                    </button>
                   </div>
                 </motion.div>
-              )}
+              ) : null}
             </AnimatePresence>
           </div>
         ) : null}
@@ -1474,7 +1547,20 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
           setShowFilterSheet(false);
         }}
         onApply={() => setShowFilterSheet(false)}
+        canUseAdvanced={isPremiumUser}
+        onAdvancedLocked={() => onUpgrade?.()}
       />
+
+      {lockedPreview ? (
+        <LockedProfilePreview
+          profile={lockedPreview}
+          onClose={() => setLockedPreview(null)}
+          onUpgrade={() => {
+            setLockedPreview(null);
+            onUpgrade?.();
+          }}
+        />
+      ) : null}
     </div>
   );
 };

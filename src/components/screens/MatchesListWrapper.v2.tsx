@@ -8,7 +8,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from '../../context/TranslationContext';
-import { subscribeToConversations } from '../../lib/messagingAPI';
+import { subscribeToConversations, getEffectiveUnreadCount } from '../../lib/messagingAPI';
 import { subscribeToMultipleUsersPresence } from '../../lib/presenceAPI';
 import { getUserProfile } from '../../lib/userAPI';
 import type { AccountType, UserProfile } from '../../types/matching';
@@ -196,32 +196,39 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
         if (!otherUserId) return null;
 
         const profile = profilesMap.get(otherUserId);
-        if (!profile) return null;
+        const details = conversation.participantDetails?.[otherUserId];
+        // Always show the thread — fall back to conversation snapshot if profile fetch lags/fails
+        if (!profile && !details) return null;
 
         const presence = presenceMap.get(otherUserId);
-        const counterpartRole = resolveCounterpartRole(profile);
-        const roleDetail = buildRoleDetail(profile, counterpartRole);
+        const counterpartRole = profile
+          ? resolveCounterpartRole(profile)
+          : ('unknown' as CounterpartRole);
+        const roleDetail = profile
+          ? buildRoleDetail(profile, counterpartRole)
+          : details?.skills?.[0] || '';
 
         return {
           id: conversation.id,
           userId: otherUserId,
-          name: profile.name || 'Unknown User',
-          photo: profile.photoURL || '',
+          name: profile?.name || details?.name || 'Unknown User',
+          photo: profile?.photoURL || details?.photoURL || '',
           lastMessage: conversation.lastMessage?.text,
+          lastMessageFromMe: conversation.lastMessage?.senderId === user.uid,
           lastMessageTime: conversation.lastMessage?.timestamp
             ? formatRelativeTime(conversation.lastMessage.timestamp)
             : undefined,
-          unread: conversation.unreadCount?.[user.uid] || 0,
-          skills: profile.skills || [],
+          unread: getEffectiveUnreadCount(conversation, user.uid),
+          skills: profile?.skills || details?.skills || [],
           roleDetail,
           counterpartRole,
-          rating: profile.rating,
+          rating: profile?.rating,
           availability: { availableNow: presence?.online || false },
-          verified: profile.verificationTier || 0,
+          verified: profile?.verificationTier || 0,
           isPinned: pinnedMatches.has(otherUserId),
           isArchived: archivedConversations.has(conversation.id),
-          reviewCount: profile.reviewCount || 0,
-          hourlyRate: profile.hourlyRate,
+          reviewCount: profile?.reviewCount || 0,
+          hourlyRate: profile?.hourlyRate,
         };
       })
       .filter((match): match is NonNullable<typeof match> => match !== null);
@@ -240,7 +247,9 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
     const otherMode: typeof allMatches = [];
 
     for (const match of allMatches) {
-      if (matchesActiveMode(match.counterpartRole, activeMode)) {
+      const inActiveMode = matchesActiveMode(match.counterpartRole, activeMode);
+      // Always surface unread threads so badge ↔ list never disagree
+      if (inActiveMode || match.unread > 0) {
         inMode.push(match);
       } else {
         otherMode.push(match);

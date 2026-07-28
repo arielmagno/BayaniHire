@@ -9,7 +9,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  orderBy,
   query,
   serverTimestamp,
   Timestamp,
@@ -27,19 +26,15 @@ import { getUserProfile, updateTotalEarnings } from './userAPI';
 export async function getEarningsSummary(freelancerId: string): Promise<EarningsSummary> {
   try {
     const transactionsRef = collection(db, 'transactions');
-    const q = query(
-      transactionsRef,
-      where('freelancerId', '==', freelancerId),
-      orderBy('initiatedAt', 'desc'),
-    );
+    const q = query(transactionsRef, where('freelancerId', '==', freelancerId));
 
     const querySnapshot = await getDocs(q);
     const transactions: Transaction[] = [];
 
-    querySnapshot.forEach((doc) => {
-      const data = doc.data();
+    querySnapshot.forEach((docSnap) => {
+      const data = docSnap.data();
       transactions.push({
-        id: doc.id,
+        id: docSnap.id,
         ...data,
         initiatedAt:
           data.initiatedAt instanceof Timestamp
@@ -59,6 +54,10 @@ export async function getEarningsSummary(freelancerId: string): Promise<Earnings
               : undefined,
       } as Transaction);
     });
+
+    transactions.sort(
+      (a, b) => new Date(b.initiatedAt).getTime() - new Date(a.initiatedAt).getTime(),
+    );
 
     // Calculate totals
     const totalEarnings = transactions
@@ -153,30 +152,23 @@ export async function getTransactions(
   try {
     const transactionsRef = collection(db, 'transactions');
 
-    // Query both as freelancer and hirer
-    const freelancerQuery = query(
-      transactionsRef,
-      where('freelancerId', '==', userId),
-      orderBy('initiatedAt', 'desc'),
-    );
-    const hirerQuery = query(
-      transactionsRef,
-      where('hirerId', '==', userId),
-      orderBy('initiatedAt', 'desc'),
-    );
+    // Equality-only queries (no orderBy) so we don't require a composite index.
+    // Sort client-side by initiatedAt.
+    const freelancerQuery = query(transactionsRef, where('freelancerId', '==', userId));
+    const hirerQuery = query(transactionsRef, where('hirerId', '==', userId));
 
     const [freelancerSnapshot, hirerSnapshot] = await Promise.all([
       getDocs(freelancerQuery),
       getDocs(hirerQuery),
     ]);
 
-    const transactions: Transaction[] = [];
+    const byId = new Map<string, Transaction>();
 
-    const processSnapshot = (snapshot: any) => {
-      snapshot.forEach((doc: any) => {
-        const data = doc.data();
-        transactions.push({
-          id: doc.id,
+    const processSnapshot = (snapshot: typeof freelancerSnapshot) => {
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data();
+        byId.set(docSnap.id, {
+          id: docSnap.id,
           ...data,
           initiatedAt:
             data.initiatedAt instanceof Timestamp
@@ -201,16 +193,12 @@ export async function getTransactions(
     processSnapshot(freelancerSnapshot);
     processSnapshot(hirerSnapshot);
 
-    // Sort by date
-    transactions.sort(
+    let filtered = Array.from(byId.values()).sort(
       (a, b) => new Date(b.initiatedAt).getTime() - new Date(a.initiatedAt).getTime(),
     );
 
-    // Apply filters
-    let filtered = transactions;
-
     if (filters?.status) {
-      filtered = filtered.filter((t) => t.status === filters.status);
+      filtered = filtered.filter((tx) => tx.status === filters.status);
     }
 
     if (filters?.timeFilter) {
@@ -224,10 +212,10 @@ export async function getTransactions(
         cutoffDate = new Date(now);
         cutoffDate.setMonth(now.getMonth() - 1);
       } else {
-        return filtered; // 'all'
+        return filtered;
       }
 
-      filtered = filtered.filter((t) => new Date(t.initiatedAt) >= cutoffDate);
+      filtered = filtered.filter((tx) => new Date(tx.initiatedAt) >= cutoffDate);
     }
 
     return filtered;

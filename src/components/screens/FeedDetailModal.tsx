@@ -47,6 +47,9 @@ interface FeedDetailModalProps {
   onAction: () => Promise<void>;
   isActionLoading: boolean;
   isGuest?: boolean;
+  /** Current user posted this job — never show Apply. */
+  isOwnPost?: boolean;
+  onViewOwnPost?: () => void;
 }
 
 export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
@@ -57,6 +60,8 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
   onAction,
   isActionLoading,
   isGuest = false,
+  isOwnPost = false,
+  onViewOwnPost,
 }) => {
   if (!isOpen || !item) return null;
 
@@ -221,10 +226,24 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
           </div>
 
           {/* Footer Call-To-Action */}
-          <div className="sticky bottom-0 bg-wh border-t border-line px-6 py-4 flex items-center justify-between z-10 flex-shrink-0">
-            {hasExpressedInterest ? (
-              <div className="w-full flex items-center justify-center gap-2 bg-pos/15 border border-pos/30 text-pos rounded-2xl py-3.5 font-body font-bold text-base shadow-inner">
-                <CheckCircle2 className="w-5 h-5 fill-pos text-wh" />
+          <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-2 border-t border-line bg-wh px-6 py-4">
+            {isOwnPost ? (
+              <>
+                <p className="text-center font-body text-xs leading-snug text-i2">
+                  You posted this job — you can&apos;t apply to your own listing.
+                </p>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={onViewOwnPost}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-d60 py-4 font-brand text-base font-extrabold text-wh shadow-sm transition-all hover:bg-d70"
+                >
+                  View applications &amp; status
+                </motion.button>
+              </>
+            ) : hasExpressedInterest ? (
+              <div className="flex w-full items-center justify-center gap-2 rounded-2xl border border-pos/30 bg-pos/15 py-3.5 font-body text-base font-bold text-pos shadow-inner">
+                <CheckCircle2 className="h-5 w-5 fill-pos text-wh" />
                 <span>{isClientView ? 'Interest Sent' : 'Applied'}</span>
               </div>
             ) : (
@@ -233,10 +252,10 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
                 whileTap={{ scale: 0.98 }}
                 onClick={onAction}
                 disabled={isActionLoading}
-                className="w-full py-4 rounded-2xl font-brand font-extrabold text-base text-wh transition-all flex items-center justify-center gap-2 shadow-apoy cursor-pointer bg-a50 hover:bg-a60 disabled:opacity-60"
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-a50 py-4 font-brand text-base font-extrabold text-wh shadow-apoy transition-all hover:bg-a60 disabled:opacity-60"
               >
                 {isActionLoading ? (
-                  <div className="w-5 h-5 border-2 border-wh border-t-transparent rounded-full animate-spin" />
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-wh border-t-transparent" />
                 ) : (
                   <>
                     {isGuest && <Lock size={16} />}

@@ -30,6 +30,7 @@ interface TrabahoTrackerProps {
   worker: UserProfile;
   client: UserProfile;
   jobId: string;
+  jobTitle?: string;
   hourlyRate: number;
   onClose: () => void;
   onComplete?: (duration: number, totalCost: number, photos: string[]) => void;
@@ -61,6 +62,7 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
   worker,
   client,
   jobId,
+  jobTitle,
   hourlyRate,
   onClose,
   onComplete,
@@ -169,6 +171,7 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
       exit={{ y: '100%' }}
       transition={{ type: 'spring', stiffness: 350, damping: 35 }}
       data-presence="immersive"
+      data-tour="trabaho-tracker"
       className="fixed inset-0 bg-d90 z-50 overflow-y-auto font-body text-wh"
     >
       {/* Header */}
@@ -188,8 +191,8 @@ export const TrabahoTracker: FC<TrabahoTrackerProps> = ({
             <h1 className="font-brand font-bold text-wh text-[20px] tracking-[-0.02em] leading-tight">
               Trabaho Tracker
             </h1>
-            <p className="font-body text-wh/65 text-xs mt-0.5">
-              Time tracking with GPS verification
+            <p className="font-body text-wh/65 text-xs mt-0.5 truncate">
+              {jobTitle?.trim() || 'Time tracking with GPS verification'}
             </p>
           </div>
           <Clock size={24} className="text-wh" />

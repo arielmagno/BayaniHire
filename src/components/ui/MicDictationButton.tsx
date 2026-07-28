@@ -38,34 +38,42 @@ export const MicDictationButton: React.FC<MicDictationButtonProps> = ({
   const [unsupported, setUnsupported] = useState(false);
 
   const start = useCallback(() => {
-    if (typeof window === 'undefined') return;
-    const W = window as Window &
-      typeof globalThis & {
-        SpeechRecognition?: SpeechRecognitionCtor;
-        webkitSpeechRecognition?: SpeechRecognitionCtor;
+    void (async () => {
+      const { ensureMicrophonePermission } = await import('../../lib/nativePermissions');
+      const mic = await ensureMicrophonePermission();
+      if (mic === 'denied') {
+        setUnsupported(true);
+        return;
+      }
+      if (typeof window === 'undefined') return;
+      const W = window as Window &
+        typeof globalThis & {
+          SpeechRecognition?: SpeechRecognitionCtor;
+          webkitSpeechRecognition?: SpeechRecognitionCtor;
+        };
+      const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition;
+      if (!Ctor) {
+        setUnsupported(true);
+        return;
+      }
+      const rec = new Ctor();
+      rec.lang = 'tl-PH';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.onresult = (event: Event) => {
+        const text = transcriptFromSpeechResultEvent(event);
+        if (text) onTranscript(text);
+        setListening(false);
       };
-    const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition;
-    if (!Ctor) {
-      setUnsupported(true);
-      return;
-    }
-    const rec = new Ctor();
-    rec.lang = 'tl-PH';
-    rec.interimResults = false;
-    rec.continuous = false;
-    rec.onresult = (event: Event) => {
-      const text = transcriptFromSpeechResultEvent(event);
-      if (text) onTranscript(text);
-      setListening(false);
-    };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
-    try {
-      rec.start();
-      setListening(true);
-    } catch {
-      setListening(false);
-    }
+      rec.onerror = () => setListening(false);
+      rec.onend = () => setListening(false);
+      try {
+        rec.start();
+        setListening(true);
+      } catch {
+        setListening(false);
+      }
+    })();
   }, [onTranscript]);
 
   if (unsupported) {

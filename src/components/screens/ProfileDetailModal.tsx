@@ -391,8 +391,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               <img src={photos[0]} alt={displayName} className="w-full h-full object-cover" />
             ) : (
               <>
-                <div className="absolute -top-16 -right-16 w-48 h-48 bg-wh/10 rounded-full blur-2xl pointer-events-none" />
-                <div className="absolute inset-0 bg-d80" />
+                <div
+                  className={cn(
+                    'absolute inset-0',
+                    effectiveListRole === 'freelancer' ? 'bg-d30' : 'bg-a20',
+                  )}
+                />
                 <div className="absolute inset-0 flex items-center justify-center">
                   <div className="relative z-10 w-20 h-20 rounded-full border border-wh/20 bg-wh/10 flex items-center justify-center shadow-card">
                     <span className="font-brand font-bold text-2xl text-wh">
@@ -404,7 +408,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-i0/50 to-transparent" />
             {personaBadge ? (
-              <div className="absolute bottom-4 left-4 z-20 inline-flex items-center px-3 py-1.5 rounded-full font-body text-xs font-extrabold uppercase tracking-wide bg-d60 text-wh border border-d50 shadow-md">
+              <div
+                className={cn(
+                  'absolute bottom-4 left-4 z-20 inline-flex items-center px-3 py-1.5 rounded-full font-body text-xs font-extrabold uppercase tracking-wide text-wh shadow-md',
+                  effectiveListRole === 'freelancer' ? 'bg-d60' : 'bg-a50',
+                )}
+              >
                 {personaBadge}
               </div>
             ) : null}
@@ -529,11 +538,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             />
           ) : (
             <>
-              {/* Ambient glows */}
-              <div className="absolute -top-32 -right-32 w-96 h-96 bg-wh/10 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute -bottom-32 -left-32 w-[30rem] h-[30rem] bg-d80/40 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute inset-0 bg-d80" />
-              {/* Glassmorphism initials */}
+              <div
+                className={cn(
+                  'absolute inset-0',
+                  effectiveListRole === 'freelancer' ? 'bg-d30' : 'bg-a20',
+                )}
+              />
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="relative z-10 w-32 h-32 rounded-full border border-wh/30 bg-wh/10 flex items-center justify-center shadow-card ring-1 ring-wh/10">
                   <span className="font-brand font-black text-5xl text-wh tracking-tight">
@@ -598,12 +608,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="font-brand text-2xl font-black text-i0 truncate">{displayName}</h2>
                 {personaBadge && (
-                  <span className={cn(
-                    "inline-flex items-center px-2.5 py-1 rounded-full font-body text-xs font-extrabold uppercase tracking-wide border shadow-xs",
-                    effectiveListRole === 'freelancer'
-                      ? "bg-d5 border-d30/30 text-d60"
-                      : "bg-a10 border-a30/20 text-a50"
-                  )}>
+                  <span
+                    className={cn(
+                      'inline-flex items-center px-2.5 py-1 rounded-full font-body text-xs font-extrabold uppercase tracking-wide text-wh shadow-xs',
+                      effectiveListRole === 'freelancer' ? 'bg-d60' : 'bg-a50',
+                    )}
+                  >
                     {personaBadge}
                   </span>
                 )}

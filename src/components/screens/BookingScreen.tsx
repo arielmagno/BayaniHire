@@ -9,11 +9,11 @@ import {
   CalendarDays,
   Camera,
   ChevronRight,
+  Clock,
   Loader2,
   MapPin,
   Minus,
   Plus,
-  Sparkles,
 } from 'lucide-react';
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { localISODate } from '../../lib/availabilityTodaySync';
@@ -21,23 +21,30 @@ import { useAuth } from '../../context/AuthContext';
 import {
   addMonths,
   formatSlotRangeLabel,
+  hasBookableDateInHorizon,
+  isWorkerAwayForBooking,
+  openTimeFitsWindows,
   parseLocalDateKey,
+  slotFromOpenStart,
   slotsCommonToAllDates,
   sortDateKeysAsc,
   startOfMonth,
+  suggestSlotsForPricingMode,
   timeSlotLabelFromStartHm,
   workerEffectiveCalendar,
 } from '../../lib/bookingAvailability';
 import { uploadBookingPhoto } from '../../lib/bookingAPI';
 import type { BookingPricingMode } from '../../lib/bookingPricing';
 import { estimateBookingTotal, pricingModeLabelEng } from '../../lib/bookingPricing';
+import { formatSkillOfferingRate } from '../../lib/skillOfferingFormat';
+import { getSkillOfferingsForWorker } from '../../lib/skillOfferingAPI';
 import type { PlaceSuggestion } from '../../lib/phLocationSearch';
 import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
-import { formatPHP } from '../../lib/utils';
-import type { TimeSlot, UserProfile } from '../../types/matching';
+import { cn, formatPHP } from '../../lib/utils';
+import type { SkillOffering, TimeSlot, UserProfile } from '../../types/matching';
+import { useTranslation } from '../../context/TranslationContext';
 import { Avatar } from '../ui/Avatar';
 import { LocationMapPreview } from '../ui/LocationMapPreview';
-import { LogoBadge } from '../ui/Logo';
 import { BookingCalendarSection } from './BookingCalendarSection';
 import { BookingFinalizeStep } from './BookingFinalizeStep';
 
@@ -52,6 +59,9 @@ interface BookingScreenProps {
   worker: UserProfile;
   onBack: () => void;
   onConfirmBooking: (booking: BookingDetails) => void | Promise<void>;
+  /** Prefill proposed total from an accepted chat rate offer */
+  initialAgreedTotal?: number;
+  initialAgreedRateUnit?: BookingDetails['proposedRateUnit'];
 }
 
 export interface BookingDetails {
@@ -61,27 +71,55 @@ export interface BookingDetails {
   timeSlot: string;
   pricingMode: BookingPricingMode;
   hoursPerSession: number;
-  /** Client-side estimate (matches Firestore totalSnapshot for ping copy) */
+  /** Client-side estimate / proposed total */
   estimatedTotalClient: number;
   description: string;
   location: string;
   locationLat: number;
   locationLng: number;
   attachmentPhotoURL?: string;
+  sourceListingId?: string;
+  jobTitle?: string;
+  serviceCategory?: string;
+  proposedRate?: number;
+  proposedRateUnit?: 'hr' | 'day' | 'project' | 'negotiable' | 'fixed';
 }
 
 const MAX_BOOKING_DATES = 14;
 
 export function BookingScreen(props: BookingScreenProps) {
-  const { worker, onBack, onConfirmBooking } = props;
+  const { worker, onBack, onConfirmBooking, initialAgreedTotal, initialAgreedRateUnit } = props;
   const { user } = useAuth();
+  const { t } = useTranslation();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [viewMonth, setViewMonth] = useState<Date>(() => startOfMonth(new Date()));
   const [selectedDateKeys, setSelectedDateKeys] = useState<string[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
-  const [pricingMode, setPricingMode] = useState<BookingPricingMode>('full_day');
+  const [pricingMode, setPricingMode] = useState<BookingPricingMode>(() =>
+    initialAgreedRateUnit === 'hr' ? 'hourly' : 'full_day',
+  );
   const [hoursPerSession, setHoursPerSession] = useState(4);
+  /** Hourly: let client set a custom start inside availability windows */
+  const [useOpenTime, setUseOpenTime] = useState(false);
+  const [openStartHm, setOpenStartHm] = useState('09:00');
+  const [offerings, setOfferings] = useState<SkillOffering[]>([]);
+  const [offeringsLoading, setOfferingsLoading] = useState(true);
+  const [selectedOfferingId, setSelectedOfferingId] = useState<string | null>(null);
+  const [proposedTotal, setProposedTotal] = useState<number | null>(() =>
+    typeof initialAgreedTotal === 'number' && initialAgreedTotal > 0
+      ? Math.round(initialAgreedTotal)
+      : null,
+  );
+  /** Keep chat-agreed total until the client edits the proposed total field */
+  const [agreedTotalLocked, setAgreedTotalLocked] = useState(
+    () => typeof initialAgreedTotal === 'number' && initialAgreedTotal > 0,
+  );
+  const agreedTotalRef = useRef(
+    typeof initialAgreedTotal === 'number' && initialAgreedTotal > 0
+      ? Math.round(initialAgreedTotal)
+      : null,
+  );
   const [description, setDescription] = useState('');
   const [locationText, setLocationText] = useState('');
   const [locationLat, setLocationLat] = useState(worker.location.lat);
@@ -96,6 +134,46 @@ export function BookingScreen(props: BookingScreenProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const cal = useMemo(() => workerEffectiveCalendar(worker), [worker.availabilityCalendar, worker]);
+  const workerIsAway = useMemo(() => isWorkerAwayForBooking(cal), [cal]);
+  const hasBookableDays = useMemo(() => hasBookableDateInHorizon(cal, 60), [cal]);
+  const bookingFullyBlocked = !hasBookableDays;
+
+  useEffect(() => {
+    let cancelled = false;
+    setOfferingsLoading(true);
+    void getSkillOfferingsForWorker(worker.id)
+      .then((rows) => {
+        if (cancelled) return;
+        setOfferings(rows);
+        if (rows.length === 1 && rows[0]) {
+          setSelectedOfferingId(rows[0].id);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setOfferings([]);
+      })
+      .finally(() => {
+        if (!cancelled) setOfferingsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [worker.id]);
+
+  const selectedOffering = useMemo(
+    () => offerings.find((o) => o.id === selectedOfferingId) ?? null,
+    [offerings, selectedOfferingId],
+  );
+
+  useEffect(() => {
+    if (!selectedOffering) return;
+    if (selectedOffering.rateType === 'hourly') setPricingMode('hourly');
+    else if (selectedOffering.rateType === 'daily') setPricingMode('full_day');
+    else setPricingMode('full_day');
+    if (!description.trim() && selectedOffering.description) {
+      setDescription(selectedOffering.description.slice(0, 2000));
+    }
+  }, [selectedOffering?.id]);
 
   const deferredPlaceQuery = useDeferredValue(locationText.trim());
 
@@ -147,19 +225,41 @@ export function BookingScreen(props: BookingScreenProps) {
 
   const bookingDayCount = selectedDateKeys.length;
 
-  const slotsForSelection =
+  const baseSlotsForSelection =
     bookingDayCount === 0 ? [] : slotsCommonToAllDates(cal, selectedDatesSorted);
+
+  const slotsForSelection = useMemo(
+    () => suggestSlotsForPricingMode(baseSlotsForSelection, pricingMode, hoursPerSession),
+    [baseSlotsForSelection, pricingMode, hoursPerSession],
+  );
+
   useEffect(() => {
     setSelectedSlot(null);
+    setUseOpenTime(false);
   }, [selectedDateKeys]);
 
   useEffect(() => {
+    setSelectedSlot(null);
+    if (pricingMode !== 'hourly') setUseOpenTime(false);
+  }, [pricingMode, hoursPerSession]);
+
+  useEffect(() => {
+    if (!(useOpenTime && pricingMode === 'hourly')) return;
+    if (openTimeFitsWindows(baseSlotsForSelection, openStartHm, hoursPerSession)) {
+      setSelectedSlot(slotFromOpenStart(openStartHm, hoursPerSession));
+    } else {
+      setSelectedSlot(null);
+    }
+  }, [useOpenTime, openStartHm, hoursPerSession, pricingMode, baseSlotsForSelection]);
+
+  useEffect(() => {
+    if (useOpenTime) return;
     if (!selectedSlot || slotsForSelection.length === 0) return;
     const still = slotsForSelection.some(
       (s) => s.startTime === selectedSlot.startTime && s.endTime === selectedSlot.endTime,
     );
     if (!still) setSelectedSlot(null);
-  }, [selectedSlot, slotsForSelection]);
+  }, [useOpenTime, selectedSlot, slotsForSelection]);
 
   useEffect(() => {
     if (pricingMode !== 'hourly') return;
@@ -170,8 +270,63 @@ export function BookingScreen(props: BookingScreenProps) {
 
   const estimatedTotal = useMemo(() => {
     if (bookingDayCount === 0) return 0;
+    if (selectedOffering) {
+      const unit = selectedOffering.rateMin ?? selectedOffering.rateMax ?? 0;
+      if (selectedOffering.rateType === 'hourly') {
+        return Math.round(unit * hoursPerSession * bookingDayCount);
+      }
+      if (selectedOffering.rateType === 'fixed') {
+        return Math.round(unit);
+      }
+      // daily / negotiable baseline
+      if (pricingMode === 'half_day') return Math.round((unit / 2) * bookingDayCount);
+      return Math.round(unit * bookingDayCount);
+    }
     return estimateBookingTotal(worker, pricingMode, bookingDayCount, hrsForEstimate);
-  }, [bookingDayCount, worker, pricingMode, hrsForEstimate]);
+  }, [
+    bookingDayCount,
+    worker,
+    pricingMode,
+    hrsForEstimate,
+    selectedOffering,
+    hoursPerSession,
+  ]);
+
+  useEffect(() => {
+    if (bookingDayCount === 0) {
+      if (!agreedTotalLocked) {
+        setProposedTotal(null);
+        return;
+      }
+      if (agreedTotalRef.current != null) {
+        setProposedTotal(agreedTotalRef.current);
+      }
+      return;
+    }
+    if (agreedTotalLocked && agreedTotalRef.current != null) {
+      const unit = agreedTotalRef.current;
+      if (initialAgreedRateUnit === 'hr') {
+        setProposedTotal(Math.round(unit * hoursPerSession * bookingDayCount));
+      } else if (initialAgreedRateUnit === 'day') {
+        setProposedTotal(Math.round(unit * bookingDayCount));
+      } else {
+        // Flat / project / negotiable job total agreed in chat
+        setProposedTotal(unit);
+      }
+      return;
+    }
+    setProposedTotal(estimatedTotal);
+  }, [
+    estimatedTotal,
+    bookingDayCount,
+    selectedOfferingId,
+    pricingMode,
+    hoursPerSession,
+    agreedTotalLocked,
+    initialAgreedRateUnit,
+  ]);
+
+  const displayTotal = proposedTotal != null && proposedTotal >= 0 ? proposedTotal : estimatedTotal;
 
   const sortedKeysMemo = useMemo(() => sortDateKeysAsc(selectedDateKeys), [selectedDateKeys]);
 
@@ -201,7 +356,16 @@ export function BookingScreen(props: BookingScreenProps) {
     return `${n} selected day${n === 1 ? '' : 's'} (${pricingModeLabelEng(pricingMode)})`;
   }, [bookingDayCount, hoursPerSession, pricingMode]);
 
-  const canContinueStep1 = Boolean(bookingDayCount > 0 && selectedSlot != null && slotsForSelection.length > 0);
+  const canContinueStep1 = Boolean(
+    !bookingFullyBlocked &&
+      bookingDayCount > 0 &&
+      selectedSlot != null &&
+      baseSlotsForSelection.length > 0 &&
+      (offerings.length === 0 || selectedOfferingId) &&
+      (useOpenTime
+        ? openTimeFitsWindows(baseSlotsForSelection, openStartHm, hoursPerSession)
+        : slotsForSelection.length > 0),
+  );
 
   const canContinueStep2 = description.trim().length > 0 && locationText.trim().length > 0;
 
@@ -246,6 +410,27 @@ export function BookingScreen(props: BookingScreenProps) {
         attachmentPhotoURL = await uploadBookingPhoto(user.uid, photoFile);
       }
       const slotLabel = timeSlotLabelFromStartHm(selectedSlot.startTime);
+      const total = displayTotal;
+      const rateUnit: BookingDetails['proposedRateUnit'] =
+        initialAgreedRateUnit ??
+        (selectedOffering
+          ? selectedOffering.rateType === 'hourly'
+            ? 'hr'
+            : selectedOffering.rateType === 'daily'
+              ? 'day'
+              : selectedOffering.rateType === 'fixed'
+                ? 'fixed'
+                : 'negotiable'
+          : pricingMode === 'hourly'
+            ? 'hr'
+            : 'day');
+      const rate =
+        agreedTotalLocked && agreedTotalRef.current != null
+          ? agreedTotalRef.current
+          : pricingMode === 'hourly' && hoursPerSession > 0
+            ? Math.round(total / (hoursPerSession * Math.max(1, bookingDayCount)))
+            : Math.round(total / Math.max(1, bookingDayCount));
+
       await onConfirmBooking({
         workerId: worker.id,
         bookingDateKeys: sortedKeysMemo,
@@ -253,47 +438,70 @@ export function BookingScreen(props: BookingScreenProps) {
         timeSlot: slotLabel,
         pricingMode,
         hoursPerSession: pricingMode === 'hourly' ? hoursPerSession : 0,
-        estimatedTotalClient: estimatedTotal,
+        estimatedTotalClient: total,
         description: description.trim(),
         location: locationText.trim(),
         locationLat,
         locationLng,
         ...(attachmentPhotoURL ? { attachmentPhotoURL } : {}),
+        ...(selectedOffering
+          ? {
+              sourceListingId: selectedOffering.id,
+              jobTitle: selectedOffering.title,
+              serviceCategory: selectedOffering.skills[0],
+            }
+          : {}),
+        proposedRate: rate,
+        proposedRateUnit: rateUnit,
       });
     } finally {
       setSubmitBusy(false);
     }
   }
 
+  const stepHint =
+    step === 1 ? 'Dates & time' : step === 2 ? 'Job details' : 'Review & send';
+
   const workerShort = worker.name.split(' ')[0] ?? worker.name;
+
+  const timeSectionTitle =
+    pricingMode === 'hourly'
+      ? `Start time · ${hoursPerSession}h session`
+      : pricingMode === 'half_day'
+        ? 'Half-day window'
+        : 'Day window';
 
   return (
     <div data-presence="focused" className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-bg font-body animate-slide-in-right">
-      <div className="relative z-0 flex-shrink-0 bg-d70 px-5 pb-5 pt-4">
-        <div className="flex items-start gap-3 pb-2">
+      <header
+        className="shrink-0 border-b border-line bg-wh px-4 pb-3"
+        style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}
+      >
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={headerBack}
-            className="mt-1 flex size-11 shrink-0 items-center justify-center rounded-xl border border-d30 bg-d80 text-wh transition-colors hover:bg-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-bg text-i0 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
             aria-label="Back"
           >
             <ArrowLeft className="size-5 stroke-[2.25]" />
           </button>
-          <LogoBadge size={28} variant="white" className="mt-1.5" />
-          <div className="min-w-0 pt-1">
-            <div className="flex items-center gap-2 font-body text-sm font-semibold uppercase tracking-wider text-d30">
-              <Sparkles className="size-4 shrink-0" />
-              Step {step}/3 · Book worker
-            </div>
-            <h1 className="mt-0.5 font-brand text-2xl font-bold leading-tight text-wh">
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-brand text-xl font-extrabold tracking-tight text-i0">
               Book {workerShort}
             </h1>
-            <p className="mt-1 max-w-[18rem] font-body text-base leading-snug text-wh/80">
-              Synced with worker's availability calendar.
+            <p className="font-body text-xs font-semibold text-i2">
+              Step {step} of 3 · {stepHint}
             </p>
           </div>
         </div>
-      </div>
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-d5" aria-hidden>
+          <div
+            className="h-full rounded-full bg-d60 transition-[width] duration-200"
+            style={{ width: `${(step / 3) * 100}%` }}
+          />
+        </div>
+      </header>
 
       <div className="relative z-[1] flex min-h-0 flex-1 flex-col overflow-hidden bg-bg">
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4">
@@ -344,13 +552,55 @@ export function BookingScreen(props: BookingScreenProps) {
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-wh p-4 font-body text-sm font-semibold text-i2 sm:flex-row sm:flex-wrap sm:items-center">
-                <span className="text-i3">Pricing Mode:</span>
+              <div className="mt-4 rounded-2xl border border-line bg-bg p-3.5">
+                <p className="mb-2 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+                  Service to book
+                </p>
+                {offeringsLoading ? (
+                  <p className="font-body text-sm text-i2">Loading services…</p>
+                ) : offerings.length === 0 ? (
+                  <p className="font-body text-sm text-i2">
+                    No published service offerings — booking uses their profile rate.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {offerings.map((o) => {
+                      const active = selectedOfferingId === o.id;
+                      return (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onClick={() => setSelectedOfferingId(o.id)}
+                          className={cn(
+                            'flex w-full min-h-11 flex-col items-start rounded-2xl border-2 px-3.5 py-3 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+                            active
+                              ? 'border-d60 bg-d5'
+                              : 'border-line bg-wh hover:border-d60/40',
+                          )}
+                        >
+                          <span className="font-brand text-sm font-bold text-i0">{o.title}</span>
+                          <span className="mt-0.5 font-body text-xs font-semibold text-g60">
+                            {formatSkillOfferingRate(o)}
+                          </span>
+                          {o.skills[0] ? (
+                            <span className="mt-1 font-body text-[11px] text-i3">{o.skills[0]}</span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-4 rounded-2xl border border-line bg-bg p-3.5">
+                <p className="mb-2 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+                  Pricing mode
+                </p>
                 <div className="flex flex-wrap gap-2">
                   {(
                     [
-                      ['full_day', 'Full Day'],
-                      ['half_day', 'Half Day'],
+                      ['full_day', 'Full day'],
+                      ['half_day', 'Half day'],
                       ['hourly', 'Hourly'],
                     ] as const
                   ).map(([m, lab]) => (
@@ -358,49 +608,87 @@ export function BookingScreen(props: BookingScreenProps) {
                       key={m}
                       type="button"
                       onClick={() => setPricingMode(m)}
-                      className={`rounded-full border px-4 py-2.5 text-base font-bold transition-colors min-h-[44px] ${
+                      className={cn(
+                        'min-h-11 rounded-full border px-4 py-2 text-sm font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
                         pricingMode === m
                           ? 'border-d60 bg-d60 text-wh'
-                          : 'border-line bg-bg text-i1 hover:border-d60/40'
-                      }`}
+                          : 'border-line bg-wh text-i1 hover:border-d60/40',
+                      )}
                     >
                       {lab}
                     </button>
                   ))}
                 </div>
                 {pricingMode === 'hourly' ? (
-                  <div className="flex flex-1 items-center justify-end gap-2 sm:justify-start">
-                    <span className="text-i3">Hours/day:</span>
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line bg-wh px-3 py-2">
+                    <span className="font-body text-sm font-semibold text-i2">Hours / day</span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         aria-label="Decrease hours"
                         onClick={() => setHoursPerSession((x) => Math.max(1, x - 1))}
-                        className="flex w-11 h-11 min-w-[44px] min-h-[44px] items-center justify-center rounded-lg border border-line bg-bg p-0"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-bg"
                       >
                         <Minus className="size-5" />
                       </button>
-                      <span className="min-w-[2ch] text-center font-brand text-xl text-i0">{hoursPerSession}</span>
+                      <span className="min-w-[2ch] text-center font-brand text-xl text-i0">
+                        {hoursPerSession}
+                      </span>
                       <button
                         type="button"
                         aria-label="Increase hours"
                         onClick={() => setHoursPerSession((x) => Math.min(10, x + 1))}
-                        className="flex w-11 h-11 min-w-[44px] min-h-[44px] items-center justify-center rounded-lg border border-line bg-bg p-0"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-bg"
                       >
                         <Plus className="size-5" />
                       </button>
                     </div>
                   </div>
                 ) : null}
+                <p className="mt-2 font-body text-xs leading-snug text-i3">
+                  {pricingMode === 'hourly'
+                    ? 'Time slots below become start times for your hour count — or set a custom start.'
+                    : pricingMode === 'half_day'
+                      ? 'Time slots show morning / afternoon windows from the worker’s calendar.'
+                      : 'Time slots show full-day windows from the worker’s calendar.'}
+                </p>
               </div>
 
-              <div className="mt-4 flex items-center justify-between rounded-xl border border-g30 bg-g10 p-5">
-                <div>
-                  <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">Estimated total</p>
-                  <p className="font-brand text-2xl font-extrabold tracking-tight text-g60">{formatPHP(estimatedTotal)}</p>
-                  <p className="font-body text-sm text-i2">{estimateCaption}</p>
+              <div className="mt-4 space-y-3 rounded-xl border border-g30 bg-g10 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">
+                      Proposed total
+                    </p>
+                    <p className="font-body text-xs text-i2">
+                      {agreedTotalLocked && agreedTotalRef.current != null
+                        ? initialAgreedRateUnit === 'hr'
+                          ? `Using agreed ${formatPHP(agreedTotalRef.current)}/hr from chat. Total updates with days and hours.`
+                          : initialAgreedRateUnit === 'day'
+                            ? `Using agreed ${formatPHP(agreedTotalRef.current)}/day from chat. Total updates with selected days.`
+                            : `Using the total you agreed in chat (${formatPHP(agreedTotalRef.current)}). Edit only if the scope changed.`
+                        : 'Worker can accept or request changes when they review your booking.'}
+                    </p>
+                  </div>
+                  <Briefcase className="size-8 shrink-0 text-g50" aria-hidden />
                 </div>
-                <Briefcase className="size-11 shrink-0 text-g50" aria-hidden />
+                <div className="flex items-center gap-2">
+                  <span className="font-brand text-lg font-bold text-g60">₱</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={50}
+                    value={displayTotal || ''}
+                    onChange={(e) => {
+                      const n = parseFloat(e.target.value);
+                      setAgreedTotalLocked(false);
+                      setProposedTotal(Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0);
+                    }}
+                    className="min-h-12 w-full rounded-xl border-2 border-g30 bg-wh px-4 font-brand text-2xl font-extrabold text-g60 outline-none focus:border-g50"
+                    aria-label="Proposed total in pesos"
+                  />
+                </div>
+                <p className="font-body text-xs text-i3">{estimateCaption}</p>
               </div>
             </div>
           </div>
@@ -418,7 +706,8 @@ export function BookingScreen(props: BookingScreenProps) {
                   selectedSlot={selectedSlot}
                   pricingMode={pricingMode}
                   hoursPerSession={hoursPerSession}
-                  estimatedTotal={estimatedTotal}
+                  estimatedTotal={displayTotal}
+                  jobTitle={selectedOffering?.title}
                   description={description}
                   locationPreview={locationText}
                   photoPreviewUrl={photoPreview}
@@ -436,6 +725,35 @@ export function BookingScreen(props: BookingScreenProps) {
                 exit={{ opacity: 0 }}
                 className="space-y-5 pb-10"
               >
+                {bookingFullyBlocked ? (
+                  <div
+                    role="alert"
+                    className="rounded-[20px] border border-neg/30 bg-neg-bg px-4 py-4"
+                  >
+                    <p className="font-brand text-base font-extrabold text-neg">
+                      {t('booking.unableTitle')}
+                    </p>
+                    <p className="mt-1.5 font-body text-sm leading-relaxed text-i1">
+                      {workerIsAway
+                        ? t('booking.unableAway')
+                        : t('booking.unableBlocked')}
+                    </p>
+                    <p className="mt-2 font-body text-xs text-i2">{t('booking.unableHint')}</p>
+                  </div>
+                ) : workerIsAway ? (
+                  <div
+                    role="status"
+                    className="rounded-[20px] border border-a30/50 bg-a10/60 px-4 py-3.5"
+                  >
+                    <p className="font-body text-sm font-semibold leading-snug text-i0">
+                      {t('booking.awayTodayTitle')}
+                    </p>
+                    <p className="mt-1 font-body text-xs leading-relaxed text-i2">
+                      {t('booking.awayTodayBody')}
+                    </p>
+                  </div>
+                ) : null}
+
                 <BookingCalendarSection
                   viewMonth={viewMonth}
                   onPrevMonth={() => setViewMonth((m) => addMonths(m, -1))}
@@ -453,41 +771,117 @@ export function BookingScreen(props: BookingScreenProps) {
                   </p>
                 </div>
 
-                {bookingDayCount > 0 && slotsForSelection.length === 0 ? (
+                {bookingDayCount > 0 && baseSlotsForSelection.length === 0 ? (
                   <p className="rounded-xl border border-neg/25 bg-neg-bg px-4 py-3 font-body text-base font-medium text-neg animate-fade-in">
-                    No overlapping time slots available for all selected dates. Please remove some dates or select a different combination.
+                    No overlapping availability for all selected dates. Remove some dates or pick another combination.
                   </p>
                 ) : null}
 
                 <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
-                  <div className="mb-3 flex items-center gap-2 font-body text-sm font-bold uppercase tracking-wide text-i2">
-                    <CalendarDays className="size-4 text-d60" />
-                    Select Time Slot
+                  <div className="mb-1 flex items-center gap-2 font-body text-sm font-bold uppercase tracking-wide text-i2">
+                    <Clock className="size-4 text-d60" />
+                    {timeSectionTitle}
                   </div>
-                  {bookingDayCount === 0 ? (
-                    <p className="py-8 text-center font-body text-base text-i3">Please select at least one date first.</p>
+                  <p className="mb-3 font-body text-xs text-i3">
+                    Updates when you change pricing mode
+                    {pricingMode === 'hourly' ? ' or hours/day' : ''}.
+                  </p>
+
+                  {pricingMode === 'hourly' && bookingDayCount > 0 && baseSlotsForSelection.length > 0 ? (
+                    <div className="mb-3 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUseOpenTime(false);
+                          setSelectedSlot(null);
+                        }}
+                        className={cn(
+                          'min-h-11 rounded-xl border-2 px-3 font-body text-sm font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+                          !useOpenTime
+                            ? 'border-d60 bg-d60 text-wh'
+                            : 'border-line bg-bg text-i1',
+                        )}
+                      >
+                        Suggested starts
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUseOpenTime(true);
+                          setSelectedSlot(null);
+                        }}
+                        className={cn(
+                          'min-h-11 rounded-xl border-2 px-3 font-body text-sm font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+                          useOpenTime
+                            ? 'border-d60 bg-d60 text-wh'
+                            : 'border-line bg-bg text-i1',
+                        )}
+                      >
+                        Custom start
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {useOpenTime && pricingMode === 'hourly' ? (
+                    <div className="space-y-3">
+                      <label className="block font-body text-sm font-semibold text-i1">
+                        Start time
+                        <input
+                          type="time"
+                          value={openStartHm}
+                          onChange={(e) => setOpenStartHm(e.target.value)}
+                          className="mt-1.5 min-h-12 w-full rounded-xl border-2 border-line bg-bg px-4 font-brand text-lg font-bold text-i0 outline-none focus:border-d60"
+                        />
+                      </label>
+                      {openTimeFitsWindows(baseSlotsForSelection, openStartHm, hoursPerSession) &&
+                      selectedSlot ? (
+                        <p className="rounded-xl border border-pos/30 bg-pos/5 px-3 py-2.5 font-body text-sm text-pos">
+                          Session: {formatSlotRangeLabel(selectedSlot)}
+                        </p>
+                      ) : (
+                        <p className="rounded-xl border border-neg/25 bg-neg-bg px-3 py-2.5 font-body text-sm text-neg">
+                          That start + {hoursPerSession}h doesn’t fit the worker’s windows on these
+                          dates. Pick another time.
+                        </p>
+                      )}
+                    </div>
+                  ) : bookingDayCount === 0 ? (
+                    <p className="py-8 text-center font-body text-base text-i3">
+                      Select at least one date first.
+                    </p>
                   ) : slotsForSelection.length === 0 ? (
                     <p className="rounded-xl bg-bg px-4 py-4 text-center font-body text-base text-i2">
-                      No overlapping slots for all selected days.
+                      No {pricingMode === 'hourly' ? 'start times' : 'windows'} fit this pricing mode
+                      for the selected dates.
+                      {pricingMode === 'hourly'
+                        ? ' Try fewer hours or Custom start.'
+                        : ' Try another pricing mode.'}
                     </p>
                   ) : (
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                       {slotsForSelection.map((slot, idx) => {
                         const active =
+                          !useOpenTime &&
                           selectedSlot?.startTime === slot.startTime &&
                           selectedSlot?.endTime === slot.endTime;
                         return (
                           <button
-                            key={`${slot.startTime}-${idx}`}
+                            key={`${slot.startTime}-${slot.endTime}-${idx}`}
                             type="button"
-                            onClick={() => setSelectedSlot(slot)}
-                            className={`rounded-xl border-2 px-4 py-3 text-center font-body text-base font-bold transition-all min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2 ${
+                            onClick={() => {
+                              setUseOpenTime(false);
+                              setSelectedSlot(slot);
+                            }}
+                            className={cn(
+                              'min-h-11 rounded-xl border-2 px-4 py-3 text-center font-body text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2',
                               active
                                 ? 'border-d60 bg-d60 text-wh shadow-button'
-                                : 'border-line bg-wh text-i0 hover:border-d60/55 hover:bg-d5'
-                            }`}
+                                : 'border-line bg-wh text-i0 hover:border-d60/55 hover:bg-d5',
+                            )}
                           >
-                            {formatSlotRangeLabel(slot)}
+                            {pricingMode === 'hourly'
+                              ? timeSlotLabelFromStartHm(slot.startTime)
+                              : formatSlotRangeLabel(slot)}
                           </button>
                         );
                       })}
@@ -509,7 +903,8 @@ export function BookingScreen(props: BookingScreenProps) {
                   bookingDayCount={bookingDayCount}
                   pricingMode={pricingMode}
                   hoursPerSession={hoursPerSession}
-                  estimatedTotal={estimatedTotal}
+                  estimatedTotal={displayTotal}
+                  jobTitle={selectedOffering?.title}
                 />
  
                 <div className="rounded-[28px] border border-line bg-wh p-5 shadow-sm">
@@ -643,7 +1038,7 @@ export function BookingScreen(props: BookingScreenProps) {
               onClick={() => setStep(3)}
               className="flex w-full justify-center items-center rounded-2xl bg-a50 py-3.5 font-body text-base font-bold text-wh hover:bg-a60 disabled:bg-i3 disabled:opacity-50 min-h-[52px]"
             >
-              Review Final Summary · {formatPHP(estimatedTotal)}
+              Review Final Summary · {formatPHP(displayTotal)}
               <ChevronRight className="ml-2 inline size-5" />
             </button>
           )}
@@ -660,17 +1055,31 @@ function BookingPreviewBanner(props: {
   pricingMode: BookingPricingMode;
   hoursPerSession: number;
   estimatedTotal: number;
+  jobTitle?: string;
 }) {
-  const { selectedKeys, selectedSlot, bookingDayCount, pricingMode, hoursPerSession, estimatedTotal } = props;
+  const {
+    selectedKeys,
+    selectedSlot,
+    bookingDayCount,
+    pricingMode,
+    hoursPerSession,
+    estimatedTotal,
+    jobTitle,
+  } = props;
 
   const head =
-    bookingDayCount === 0 ? '—' : `${bookingDayCount} date${bookingDayCount === 1 ? '' : 's'} (${selectedKeys.slice(0, 3).join(', ')}${selectedKeys.length > 3 ? '…' : ''})`;
+    bookingDayCount === 0
+      ? '—'
+      : `${bookingDayCount} date${bookingDayCount === 1 ? '' : 's'} (${selectedKeys.slice(0, 3).join(', ')}${selectedKeys.length > 3 ? '…' : ''})`;
 
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-xl border border-d60/40 bg-d5 p-4">
       <CalendarDays className="size-11 text-d70" />
       <div className="min-w-[140px] flex-1">
         <p className="font-body text-sm font-bold uppercase text-i3">Schedule Summary</p>
+        {jobTitle ? (
+          <p className="font-brand text-sm font-bold text-d70">{jobTitle}</p>
+        ) : null}
         <p className="font-brand font-bold text-base text-i0">
           {head}
           {selectedSlot ? ` · ${formatSlotRangeLabel(selectedSlot)}` : ''}
@@ -678,7 +1087,7 @@ function BookingPreviewBanner(props: {
         <p className="font-body text-sm text-i2">
           {pricingModeLabelEng(pricingMode)}
           {pricingMode === 'hourly' ? ` · ${hoursPerSession}h/day · ` : ' · '}
-          {formatPHP(estimatedTotal)}
+          {formatPHP(estimatedTotal)} proposed
         </p>
       </div>
     </div>

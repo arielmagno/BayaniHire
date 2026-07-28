@@ -65,9 +65,10 @@ export const FEATURE_FLAGS = {
 
   /**
    * ENABLE_PASABOG_BROADCAST
-   * Enable GPS radius job broadcast feature
+   * Emergency Job (Pasabog) — radius broadcast to nearby workers.
+   * Default ON. Set VITE_ENABLE_PASABOG_BROADCAST=false to hide.
    */
-  ENABLE_PASABOG_BROADCAST: true,
+  ENABLE_PASABOG_BROADCAST: import.meta.env.VITE_ENABLE_PASABOG_BROADCAST !== 'false',
 
   /**
    * ENABLE_SALAMAT_TIP
@@ -152,6 +153,27 @@ export function hasPremiumAccess(userTier: 'free' | 'pro' | 'premier'): boolean 
  * `src/lib/nearbyPaywall.ts`.
  */
 export const FREE_NEARBY_PROFILE_LIMIT = 15;
+
+export type PremiumTier = 'free' | 'pro' | 'premier';
+
+/**
+ * Resolve the *effective* tier, accounting for a time-limited grant
+ * (`premiumUntil`, e.g. from a redeemed voucher). Once the expiry passes, the
+ * user falls back to free automatically — no server sweep required.
+ */
+export function resolveActiveTier(profile?: {
+  premiumTier?: PremiumTier | null;
+  premiumUntil?: string | null;
+} | null): PremiumTier {
+  const tier = profile?.premiumTier ?? 'free';
+  if (tier === 'free') return 'free';
+  const until = profile?.premiumUntil;
+  if (until) {
+    const expiry = Date.parse(until);
+    if (Number.isFinite(expiry) && expiry <= Date.now()) return 'free';
+  }
+  return tier;
+}
 
 /**
  * Get daily like limit based on tier and feature flags

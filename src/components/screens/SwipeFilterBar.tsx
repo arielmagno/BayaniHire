@@ -68,14 +68,9 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
   ].filter(Boolean).length;
 
   if (overlayMode) {
-    /* ── Glassmorphism overlay mode (sits on top of full-screen card) ── */
+    /* ── Immersive chrome above the deck (in-flow; not overlapping the card) ── */
     return (
-      <div
-        className="w-full bg-d90 font-body"
-        style={{
-          paddingTop: 'max(12px, env(safe-area-inset-top, 0px), var(--app-safe-top, 0px))',
-        }}
-      >
+      <div className="w-full bg-d90 font-body pt-safe">
         <BrandScreenHeader
           dark
           className="!bg-transparent !pt-0 border-0"
@@ -89,7 +84,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
               : t('swipe.findWorkers')
           }
         />
-        <div className="px-4 pt-1 pb-4">
+        <div className="px-4 pb-3 pt-1">
           {/* Row: segmented control + filter btn */}
           <div className="flex items-center gap-2 mb-2.5">
             <div className="flex-1 bg-wh/15 backdrop-blur-md p-1 rounded-2xl flex items-center border border-wh/20">

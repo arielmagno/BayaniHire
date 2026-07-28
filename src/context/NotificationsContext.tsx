@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   InAppNotification,
   NotificationType,
@@ -49,6 +49,8 @@ function notificationGroupKey(notification: InAppNotification): string {
       return `skill_interest:${meta.offeringId ?? meta.senderId ?? notification.id}`;
     case 'job_invitation':
       return `job_invitation:${meta.invitationId ?? meta.jobId ?? notification.id}`;
+    case 'emergency_broadcast':
+      return `emergency_broadcast:${meta.jobId ?? notification.id}`;
     case 'invitation_response':
       return `invitation_response:${meta.invitationId ?? meta.jobId ?? notification.id}`;
     case 'worker_interest':
@@ -104,6 +106,10 @@ function buildGroupedPresentation(
       actionText = totalCount > 1 ? `sent ${totalCount} job invitations` : 'invited you to a job';
       previewText = latestPreview;
       break;
+    case 'emergency_broadcast':
+      actionText = 'needs emergency help nearby';
+      previewText = latestPreview;
+      break;
     case 'invitation_response':
       actionText =
         latestNotification.metadata.invitationStatus === 'accepted'
@@ -145,6 +151,8 @@ export function NotificationsProvider({
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [senderPhotos, setSenderPhotos] = useState<Record<string, string | null>>({});
+  const senderPhotosRef = useRef(senderPhotos);
+  senderPhotosRef.current = senderPhotos;
 
   useEffect(() => {
     if (!userId) {
@@ -166,24 +174,23 @@ export function NotificationsProvider({
   }, []);
 
   useEffect(() => {
-    const senderIds = Array.from(
-      new Set(
-        notifications
-          .map((notification) => notification.metadata.senderId)
-          .filter(
-            (senderId): senderId is string =>
-              Boolean(senderId) && !(senderId in senderPhotos),
-          ),
-      ),
-    );
-
-    if (senderIds.length === 0) return;
-
     let cancelled = false;
 
-    const loadProfiles = async () => {
+    const loadMissing = async () => {
+      const senderIds = Array.from(
+        new Set(
+          notifications
+            .map((notification) => notification.metadata.senderId)
+            .filter((senderId): senderId is string => Boolean(senderId)),
+        ),
+      );
+      if (senderIds.length === 0) return;
+
+      const missing = senderIds.filter((id) => !(id in senderPhotosRef.current));
+      if (missing.length === 0) return;
+
       const entries = await Promise.all(
-        senderIds.map(async (senderId) => {
+        missing.map(async (senderId) => {
           try {
             const profile = await getUserProfile(senderId);
             return [senderId, profile?.photoURL || null] as const;
@@ -193,20 +200,26 @@ export function NotificationsProvider({
         }),
       );
 
-      if (!cancelled) {
-        setSenderPhotos((current) => ({
-          ...current,
-          ...Object.fromEntries(entries),
-        }));
-      }
+      if (cancelled) return;
+      setSenderPhotos((current) => {
+        let changed = false;
+        const next = { ...current };
+        for (const [id, photo] of entries) {
+          if (!(id in next)) {
+            next[id] = photo;
+            changed = true;
+          }
+        }
+        return changed ? next : current;
+      });
     };
 
-    void loadProfiles();
+    void loadMissing();
 
     return () => {
       cancelled = true;
     };
-  }, [notifications, senderPhotos]);
+  }, [notifications]);
 
   const groupedNotifications = useMemo(() => {
     const groups = new Map<string, InAppNotification[]>();

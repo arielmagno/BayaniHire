@@ -24,6 +24,7 @@ import { useTranslation } from '../../context/TranslationContext';
 import type { TranslationKey } from '../../locales/translations';
 import type { PlaceSuggestion } from '../../lib/phLocationSearch';
 import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
+import { createEmergencyBroadcast } from '../../lib/emergencyBroadcastAPI';
 import { cn, formatPHP } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
 import { LocationMapPreview } from '../ui/LocationMapPreview';
@@ -32,7 +33,7 @@ import { LogoBadge } from '../ui/Logo';
 interface PasabogBroadcastProps {
   currentUser: UserProfile;
   onClose: () => void;
-  onBroadcastComplete?: (broadcastId: string) => void;
+  onBroadcastComplete?: (broadcastId: string, notifiedCount: number) => void;
 }
 
 type Urgency = 'normal' | 'urgent' | 'emergency';
@@ -87,6 +88,7 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
   const [skillInput, setSkillInput] = useState('');
   const [estimatedWorkers, setEstimatedWorkers] = useState(20);
   const [responsesReceived, setResponsesReceived] = useState(0);
+  const [broadcastError, setBroadcastError] = useState<string | null>(null);
 
   const [locationSuggestions, setLocationSuggestions] = useState<PlaceSuggestion[]>([]);
   const [locationSuggestBusy, setLocationSuggestBusy] = useState(false);
@@ -193,26 +195,55 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
         ? t('pasabog.ctaNeedDetails')
         : null;
 
-  const handleBroadcast = useCallback(() => {
-    if (!canBroadcast) return;
+  const handleBroadcast = useCallback(async () => {
+    if (!canBroadcast || !currentUser?.id) return;
+    setBroadcastError(null);
     setPhase('broadcasting');
+    setResponsesReceived(0);
 
-    let responses = 0;
-    const interval = setInterval(() => {
-      responses += Math.floor(Math.random() * 2) + 1;
-      setResponsesReceived(responses);
+    try {
+      const title =
+        config.requiredSkills.length > 0
+          ? `Emergency: ${config.requiredSkills[0]}`
+          : 'Emergency help needed';
 
-      if (responses >= estimatedWorkers * 0.4) {
-        clearInterval(interval);
-        setTimeout(() => {
-          setPhase('complete');
-          setTimeout(() => {
-            onBroadcastComplete?.(`broadcast_${Date.now()}`);
-          }, 3500);
-        }, 1000);
-      }
-    }, 450);
-  }, [canBroadcast, estimatedWorkers, onBroadcastComplete]);
+      const result = await createEmergencyBroadcast({
+        hirerId: currentUser.id,
+        hirerName: currentUser.name || 'Client',
+        hirerPhoto: currentUser.photoURL,
+        hirerCompany: currentUser.name?.trim() || undefined,
+        title,
+        description: config.description.trim(),
+        skillsRequired: config.requiredSkills,
+        location: {
+          lat: config.mapLat,
+          lng: config.mapLng,
+          address: config.location,
+          city: config.location,
+        },
+        budget: {
+          min: config.budget,
+          max: config.budget,
+          currency: 'PHP',
+          type: 'fixed',
+        },
+        radiusKm: config.radius,
+        urgency: config.urgency,
+      });
+
+      setResponsesReceived(result.notifiedCount);
+      setPhase('complete');
+      window.setTimeout(() => {
+        onBroadcastComplete?.(result.jobId, result.notifiedCount);
+      }, 2200);
+    } catch (err) {
+      console.error('Pasabog broadcast failed:', err);
+      setBroadcastError(
+        err instanceof Error ? err.message : 'Broadcast failed. Please try again.',
+      );
+      setPhase('config');
+    }
+  }, [canBroadcast, config, currentUser, onBroadcastComplete]);
 
   return (
     <motion.div
@@ -628,6 +659,11 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
             exit={{ y: 100 }}
             className="border-t border-line bg-wh p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
           >
+            {broadcastError ? (
+              <p className="mb-2 text-center font-body text-xs font-semibold text-neg" role="alert">
+                {broadcastError}
+              </p>
+            ) : null}
             {ctaHint ? (
               <p className="mb-2 text-center font-body text-xs font-semibold text-i2">{ctaHint}</p>
             ) : null}

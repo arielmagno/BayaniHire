@@ -140,30 +140,12 @@ export function formatBudgetHint(skills: string[]): string {
  * Get user's current GPS location
  * Returns Promise with coordinates or null if denied/unavailable
  */
-export function getCurrentLocation(): Promise<{ lat: number; lng: number } | null> {
-  return new Promise((resolve) => {
-    if (!navigator.geolocation) {
-      resolve(null);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        resolve({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
-      },
-      () => {
-        // User denied or error - silently fail
-        resolve(null);
-      },
-      {
-        enableHighAccuracy: false,
-        timeout: 10000,
-        maximumAge: 300000, // Cache for 5 minutes
-      },
-    );
+export async function getCurrentLocation(): Promise<{ lat: number; lng: number } | null> {
+  const { getDevicePosition } = await import('./nativePermissions');
+  return getDevicePosition({
+    enableHighAccuracy: false,
+    timeout: 10_000,
+    maximumAge: 300_000,
   });
 }
 

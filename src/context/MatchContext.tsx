@@ -8,7 +8,22 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { FEATURE_FLAGS } from '../lib/featureFlags';
+import { type CheckInResult, registerDailyCheckIn } from '../lib/checkInStreak';
+import {
+  BOOST_DURATION_MS,
+  getBoostsUsedThisMonth,
+  isBoostActive,
+  recordBoostUsed,
+} from '../lib/boosts';
+import { getSuperLikesUsedToday, recordSuperLikeUsed } from '../lib/superLikes';
+import { updateUserProfile } from '../lib/userAPI';
+import { FEATURE_FLAGS, type PremiumTier } from '../lib/featureFlags';
+import {
+  type TierCapabilities,
+  capabilitiesForTier,
+  getTierOverride,
+  resolveCapabilities,
+} from '../lib/tierAccess';
 import {
   generateAndStoreCardStack,
   getCardStack,
@@ -35,6 +50,16 @@ interface MatchContextType {
   /** True when the signed-in user has a paid plan (pro/premier). Free users
    *  only see the FREE_NEARBY_PROFILE_LIMIT nearest profiles. */
   isPremiumUser: boolean;
+
+  /** Resolved feature capabilities for the current tier (respects early
+   *  access). The single gate every premium feature should read from. */
+  capabilities: TierCapabilities;
+  /** Free-tier nearby-card allowance for today = base limit + daily check-in
+   *  bonus (Infinity for premium). Swipe + Discover lock cards beyond this. */
+  freeNearbyLimit: number;
+  /** Today's resolved check-in streak (day, bonus cards, whether it's a fresh
+   *  day) — powers the "come back daily" reward UI. Null for guests. */
+  checkInReward: CheckInResult | null;
   // Card Stack
   cardStack: string[];
   currentCardIndex: number;
@@ -71,6 +96,20 @@ interface MatchContextType {
   dailyLikeCount: number;
   usersWhoLikedYou: string[];
   loadUsersWhoLikedYou: () => Promise<void>;
+
+  // Super likes (daily-limited by tier)
+  /** Super likes remaining today (capabilities.superLikesPerDay − used). */
+  superLikesRemaining: number;
+  /** Consume one super like for today. Returns false if none remain. */
+  useSuperLike: () => boolean;
+
+  // Boosts (monthly-limited by tier)
+  /** Boosts remaining this month (capabilities.boostsPerMonth − used). */
+  boostsRemaining: number;
+  /** True while the current user's own Boost is active. */
+  boostActive: boolean;
+  /** Activate a Boost (writes boostedUntil to the profile). False if none left. */
+  activateBoost: () => Promise<boolean>;
 
   // Utility
   getRemainingCards: () => number;
@@ -200,6 +239,9 @@ export function MatchProvider({
   const [mode, setMode] = useState<'worker' | 'rental'>('worker');
 
   const [dailyLikeCount, setDailyLikeCount] = useState(0);
+  const [checkInReward, setCheckInReward] = useState<CheckInResult | null>(null);
+  const [superLikesUsedToday, setSuperLikesUsedToday] = useState(0);
+  const [boostsUsedThisMonth, setBoostsUsedThisMonth] = useState(0);
   const [usersWhoLikedYou, setUsersWhoLikedYou] = useState<string[]>([]);
 
   // LOCAL SESSION TRACKING: Track swiped profiles in this session to prevent duplicates
@@ -400,6 +442,34 @@ export function MatchProvider({
 
     loadDailyCount();
   }, [currentUser, demoMode]);
+
+  // Daily check-in streak — grants escalating bonus free cards for returning
+  // users (habit loop). Registered once per user session; persisted locally.
+  useEffect(() => {
+    if (!currentUser?.id || currentUser.id === 'guest') {
+      setCheckInReward(null);
+      return;
+    }
+    setCheckInReward(registerDailyCheckIn(currentUser.id));
+  }, [currentUser?.id]);
+
+  // Load today's super-like usage for the daily allowance.
+  useEffect(() => {
+    if (!currentUser?.id || currentUser.id === 'guest') {
+      setSuperLikesUsedToday(0);
+      return;
+    }
+    setSuperLikesUsedToday(getSuperLikesUsedToday(currentUser.id));
+  }, [currentUser?.id]);
+
+  // Load this month's boost usage.
+  useEffect(() => {
+    if (!currentUser?.id || currentUser.id === 'guest') {
+      setBoostsUsedThisMonth(0);
+      return;
+    }
+    setBoostsUsedThisMonth(getBoostsUsedThisMonth(currentUser.id));
+  }, [currentUser?.id]);
 
   // Subscribe to matches in real-time (skip in demo mode; guests can't read Firestore)
   useEffect(() => {
@@ -800,18 +870,15 @@ export function MatchProvider({
         return true;
       }
 
-      // 🎉 Early Access: Unlimited likes for everyone until we reach 1000 users
-      if (!FEATURE_FLAGS.DAILY_LIKE_LIMIT_ENFORCED) {
+      // 🎉 Early Access: unlimited for everyone — unless a dev tier override is
+      // active (so gates can be tested before enforcement is turned on).
+      if (!getTierOverride() && !FEATURE_FLAGS.DAILY_LIKE_LIMIT_ENFORCED) {
         return true;
       }
 
-      // After 1000 users: Premium tiers get unlimited
-      if (tier === 'pro' || tier === 'premier') {
-        return true;
-      }
-
-      // After 1000 users: Free tier has 10 likes/day
-      return dailyLikeCount < FREE_TIER_DAILY_LIMIT;
+      // Enforce the tier's daily like allowance.
+      const limit = capabilitiesForTier(tier as PremiumTier).dailyLikeLimit;
+      return dailyLikeCount < limit;
     },
     [dailyLikeCount, premiumTier, currentUser?.id],
   );
@@ -830,8 +897,42 @@ export function MatchProvider({
     }
   }, [currentUser]);
 
+  const isPremiumUser = premiumTier === 'pro' || premiumTier === 'premier';
+  const capabilities = resolveCapabilities(premiumTier as PremiumTier);
+  const superLikesRemaining = Math.max(0, capabilities.superLikesPerDay - superLikesUsedToday);
+
+  const useSuperLike = useCallback((): boolean => {
+    if (!currentUser?.id || currentUser.id === 'guest') return false;
+    if (capabilities.superLikesPerDay - superLikesUsedToday <= 0) return false;
+    setSuperLikesUsedToday(recordSuperLikeUsed(currentUser.id));
+    return true;
+  }, [currentUser?.id, capabilities.superLikesPerDay, superLikesUsedToday]);
+
+  const boostsRemaining = Math.max(0, capabilities.boostsPerMonth - boostsUsedThisMonth);
+  const boostActive = isBoostActive(currentUser);
+
+  const activateBoost = useCallback(async (): Promise<boolean> => {
+    if (!currentUser?.id || currentUser.id === 'guest') return false;
+    if (capabilities.boostsPerMonth - boostsUsedThisMonth <= 0) return false;
+    const boostedUntil = new Date(Date.now() + BOOST_DURATION_MS).toISOString();
+    try {
+      await updateUserProfile(currentUser.id, { boostedUntil });
+      setBoostsUsedThisMonth(recordBoostUsed(currentUser.id));
+      return true;
+    } catch (error) {
+      console.error('Error activating boost:', error);
+      return false;
+    }
+  }, [currentUser?.id, capabilities.boostsPerMonth, boostsUsedThisMonth]);
+  const freeNearbyLimit = Number.isFinite(capabilities.nearbyProfileLimit)
+    ? capabilities.nearbyProfileLimit + (checkInReward?.bonusToday ?? 0)
+    : Number.POSITIVE_INFINITY;
+
   const value: MatchContextType = {
-    isPremiumUser: premiumTier === 'pro' || premiumTier === 'premier',
+    isPremiumUser,
+    capabilities,
+    freeNearbyLimit,
+    checkInReward,
     cardStack,
     currentCardIndex,
     isLoadingStack,
@@ -853,6 +954,11 @@ export function MatchProvider({
     dailyLikeCount,
     usersWhoLikedYou,
     loadUsersWhoLikedYou,
+    superLikesRemaining,
+    useSuperLike,
+    boostsRemaining,
+    boostActive,
+    activateBoost,
     getRemainingCards,
     canLikeMore,
     excludedBrowseIds,

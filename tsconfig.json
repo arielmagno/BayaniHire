@@ -3,6 +3,8 @@
     "node_modules",
     "dist",
     "brand/**",
+    "scripts/**",
+    "functions/**",
     "src/**/*.old.tsx"
   ],
   "compilerOptions": {

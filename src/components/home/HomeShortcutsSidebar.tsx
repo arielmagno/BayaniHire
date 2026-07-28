@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { PanelRight, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import React, { useMemo } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import { SPRING_SOFT } from '../../lib/motion';
@@ -64,21 +64,17 @@ export const HomeShortcutsSidebar: React.FC<HomeShortcutsSidebarProps> = ({
             className="fixed inset-y-0 right-0 z-[101] flex h-screen w-full max-w-[420px] flex-col border-l border-line bg-wh shadow-card"
           >
             <div className="shrink-0 border-b border-line bg-wh px-5 pb-4 pt-safe">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 gap-3">
-                  <LogoBadge size={36} />
-                  <div>
-                    <p className="font-body text-[11px] font-bold uppercase tracking-[0.24em] text-d60/70">
-                      HireHero
-                    </p>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <LogoBadge size={36} className="shrink-0" />
+                  <div className="min-w-0">
                     <h2
                       id="home-shortcuts-title"
-                      className="mt-1 flex items-center gap-2 font-brand text-[22px] font-black text-i0"
+                      className="font-brand text-xl font-extrabold leading-tight text-i0"
                     >
-                      <PanelRight className="h-5 w-5 text-d60" aria-hidden />
                       {t('home.shortcuts.sidebarTitle')}
                     </h2>
-                    <p className="mt-1 font-body text-sm text-i2">
+                    <p className="mt-0.5 font-body text-sm text-i2">
                       {t('home.shortcuts.sidebarSubtitle')}
                     </p>
                   </div>
@@ -87,7 +83,7 @@ export const HomeShortcutsSidebar: React.FC<HomeShortcutsSidebarProps> = ({
                   type="button"
                   onClick={onClose}
                   aria-label={t('common.close')}
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-bg focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-wh text-i1 transition-colors hover:bg-bg focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
                 >
                   <X className="h-4 w-4" />
                 </button>

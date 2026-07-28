@@ -8,6 +8,12 @@
 
 import type { TranslationKey } from '../locales/translations';
 import type { UserProfile } from '../types/matching';
+import {
+  resolveClientBio,
+  resolveClientTagline,
+  resolveWorkerBio,
+  resolveWorkerTagline,
+} from './roleProfileIntro';
 
 export type ProfileCompletionRole = 'freelancer' | 'hiring-manager';
 
@@ -27,9 +33,27 @@ export type ProfileCompletionItemId =
   | 'rate'
   | 'portfolio'
   | 'offering'
+  | 'certifications'
   | 'payment'
   | 'address'
   | 'jobPost';
+
+/** Deep-link targets for checklist taps (Home + Profile). */
+export type ProfileCompletionAction =
+  | 'edit-profile'
+  | 'edit-intro'
+  | 'edit-photo'
+  | 'edit-location'
+  | 'edit-skills'
+  | 'edit-phone'
+  | 'edit-payment'
+  | 'edit-address'
+  | 'portfolio'
+  | 'certifications'
+  | 'offering'
+  | 'post-job'
+  | 'verification'
+  | 'availability';
 
 export interface ProfileCompletionItem {
   id: ProfileCompletionItemId;
@@ -38,7 +62,7 @@ export interface ProfileCompletionItem {
   weight: number;
   done: boolean;
   /** Shortcut to open when tapping the item */
-  action?: 'edit-profile' | 'portfolio' | 'offering' | 'post-job' | 'verification' | 'availability';
+  action?: ProfileCompletionAction;
 }
 
 export interface ProfileCompletionResult {
@@ -60,8 +84,11 @@ function hasCity(profile: UserProfile): boolean {
   return Boolean(profile.location?.city?.trim());
 }
 
-function hasHeadline(profile: UserProfile): boolean {
-  return Boolean(profile.tagline?.trim());
+function hasHeadline(profile: UserProfile, role: ProfileCompletionRole): boolean {
+  if (role === 'hiring-manager') {
+    return Boolean(resolveClientTagline(profile));
+  }
+  return Boolean(resolveWorkerTagline(profile));
 }
 
 /** Rate counts if negotiable unit is set OR any positive numeric rate. */
@@ -82,16 +109,20 @@ export function hasRateConfigured(profile: UserProfile): boolean {
 }
 
 function workerPersonalDone(profile: UserProfile): boolean {
+  const bio = resolveWorkerBio(profile);
   return Boolean(
     profile.name?.trim() &&
-      hasHeadline(profile) &&
-      profile.bio &&
-      profile.bio.trim().length >= 20,
+      hasHeadline(profile, 'freelancer') &&
+      bio.length >= 20,
   );
 }
 
 function clientPersonalDone(profile: UserProfile): boolean {
-  return Boolean(profile.name?.trim() && profile.bio && profile.bio.trim().length >= 10);
+  const bio = resolveClientBio(profile);
+  return Boolean(
+    profile.name?.trim() &&
+      (resolveClientTagline(profile) || bio.length >= 10),
+  );
 }
 
 function resolveRole(
@@ -110,6 +141,9 @@ function workerItems(
   const hasOffering =
     extras.hasServiceOffering === true ||
     (profile.skillsWithRates?.length ?? 0) > 0;
+  const hasCertImage = (profile.certifications ?? []).some((c) =>
+    Boolean(c.imageUrl?.trim()),
+  );
 
   return [
     {
@@ -118,7 +152,7 @@ function workerItems(
       hintKey: 'completion.photoHint',
       weight: 15,
       done: Boolean(profile.photoURL?.trim()),
-      action: 'edit-profile',
+      action: 'edit-photo',
     },
     {
       id: 'location',
@@ -126,15 +160,15 @@ function workerItems(
       hintKey: 'completion.locationHint',
       weight: 10,
       done: hasLocation(profile),
-      action: 'edit-profile',
+      action: 'edit-location',
     },
     {
       id: 'personal',
       labelKey: 'completion.personalWorker',
       hintKey: 'completion.personalWorkerHint',
-      weight: 20,
+      weight: 15,
       done: workerPersonalDone(profile),
-      action: 'edit-profile',
+      action: 'edit-intro',
     },
     {
       id: 'phone',
@@ -142,15 +176,15 @@ function workerItems(
       hintKey: 'completion.phoneHint',
       weight: 10,
       done: Boolean(profile.phone?.trim()),
-      action: 'edit-profile',
+      action: 'edit-phone',
     },
     {
       id: 'skills',
       labelKey: 'completion.skills',
       hintKey: 'completion.skillsHint',
       weight: 10,
-      done: (profile.skills?.length ?? 0) >= 1,
-      action: 'edit-profile',
+      done: (profile.skills?.length ?? 0) >= 1 || (profile.skillsWithRates?.length ?? 0) >= 1,
+      action: 'edit-skills',
     },
     {
       id: 'rate',
@@ -158,15 +192,23 @@ function workerItems(
       hintKey: 'completion.rateHint',
       weight: 10,
       done: hasRateConfigured(profile),
-      action: 'edit-profile',
+      action: 'edit-skills',
     },
     {
       id: 'portfolio',
       labelKey: 'completion.portfolio',
       hintKey: 'completion.portfolioHint',
-      weight: 15,
+      weight: 10,
       done: (profile.portfolioItems?.length ?? 0) >= 1,
       action: 'portfolio',
+    },
+    {
+      id: 'certifications',
+      labelKey: 'completion.certs',
+      hintKey: 'completion.certsHint',
+      weight: 10,
+      done: hasCertImage,
+      action: 'certifications',
     },
     {
       id: 'offering',
@@ -195,7 +237,7 @@ function clientItems(
       hintKey: 'completion.photoHint',
       weight: 15,
       done: Boolean(profile.photoURL?.trim()),
-      action: 'edit-profile',
+      action: 'edit-photo',
     },
     {
       id: 'personal',
@@ -203,7 +245,7 @@ function clientItems(
       hintKey: 'completion.personalClientHint',
       weight: 20,
       done: clientPersonalDone(profile),
-      action: 'edit-profile',
+      action: 'edit-intro',
     },
     {
       id: 'phone',
@@ -211,7 +253,7 @@ function clientItems(
       hintKey: 'completion.phoneHint',
       weight: 15,
       done: Boolean(profile.phone?.trim()),
-      action: 'edit-profile',
+      action: 'edit-phone',
     },
     {
       id: 'location',
@@ -219,7 +261,7 @@ function clientItems(
       hintKey: 'completion.cityHint',
       weight: 15,
       done: hasCity(profile),
-      action: 'edit-profile',
+      action: 'edit-location',
     },
     {
       id: 'payment',
@@ -227,7 +269,7 @@ function clientItems(
       hintKey: 'completion.paymentHint',
       weight: 10,
       done: Boolean(profile.preferredPaymentMethod),
-      action: 'edit-profile',
+      action: 'edit-payment',
     },
     {
       id: 'address',
@@ -235,7 +277,7 @@ function clientItems(
       hintKey: 'completion.addressHint',
       weight: 10,
       done: Boolean(profile.contactAddress?.trim()),
-      action: 'edit-profile',
+      action: 'edit-address',
     },
     {
       id: 'jobPost',

@@ -8,7 +8,6 @@ import {
   Camera,
   CheckCircle2,
   Clock,
-  FileText,
   Loader2,
   MapPin,
   MessageSquareWarning,
@@ -33,10 +32,27 @@ import {
 } from '../../lib/bookingChatNotifications';
 import { getUserProfile } from '../../lib/userAPI';
 import { formatPHP } from '../../lib/utils';
+import { BookingCountdown } from '../ui/BookingCountdown';
 import { LogoBadge } from '../ui/Logo';
+import { BookingTransactionActions } from './BookingTransactionActions';
+import { canLeavePublicReview } from '../../lib/bookingTransactionAPI';
 
 function isPendingWorkerReview(b: BookingRecord): boolean {
   return b.status === 'pending_worker' || b.status === 'pending';
+}
+
+function canShowTransactionPanel(b: BookingRecord): boolean {
+  return (
+    b.status === 'completed' ||
+    [
+      'pending_worker',
+      'pending',
+      'confirmed',
+      'check_in_pending',
+      'in_progress',
+      'changes_requested',
+    ].includes(b.status)
+  );
 }
 
 const MAX_COMPLETION_PHOTOS = 4;
@@ -217,129 +233,92 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
         )}
       </div>
 
-      {/* Official job summary */}
-      <div className="space-y-3 px-4 py-3 font-body text-sm text-i1">
-        <div className="overflow-hidden rounded-[28px] border border-d10 bg-d5 shadow-sm">
-          <div className="flex items-center gap-2 border-b border-d60/15 px-4 py-3">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-wh shadow-sm">
-              <FileText className="size-4 text-d70" aria-hidden />
-            </div>
-            <div className="min-w-0">
-              <p className="font-brand text-sm font-bold text-i0">Official Job Summary</p>
-              <p className="font-body text-xs text-i2">
-                Documented in thread for both client and worker
-              </p>
-            </div>
+      {/* One summary — who / when / where / pay / what */}
+      <div className="space-y-3 px-4 py-4 font-body text-sm text-i1">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="font-brand text-lg font-extrabold leading-tight text-i0">{jobTitle}</p>
+            <p className="mt-0.5 text-xs text-i2">with {clientDisplayName}</p>
           </div>
-
-          <div className="grid gap-3 px-4 py-4">
-            <div className="rounded-[28px] border border-line bg-wh px-3 py-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-d70">Job Title</p>
-              <p className="mt-1 font-brand text-lg font-extrabold leading-tight text-i0">
-                {jobTitle}
-              </p>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-[28px] border border-line bg-wh px-3 py-3">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-d70">Start Date</p>
-                <p className="mt-1 text-sm font-semibold leading-relaxed text-i0">{startDateLabel}</p>
-              </div>
-              <div className="rounded-[28px] border border-line bg-wh px-3 py-3">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-d70">Client</p>
-                <p className="mt-1 text-sm font-semibold leading-relaxed text-i0">{clientDisplayName}</p>
-              </div>
-            </div>
-
-            <div className="rounded-[28px] border border-line bg-wh px-3 py-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-d70">Address</p>
-              <div className="mt-1 flex gap-2 text-sm leading-relaxed text-i0">
-                <MapPin className="mt-0.5 size-4 shrink-0 text-d60" aria-hidden />
-                <span>{(booking.location || '').trim() || 'Address will be confirmed in chat.'}</span>
-              </div>
-            </div>
-
-            <div className="rounded-[28px] border border-line bg-wh px-3 py-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-d70">Scope of Work</p>
-              <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-i0">
-                {scopeOfWork}
-              </p>
-            </div>
-          </div>
+          {!pending && ['confirmed', 'check_in_pending', 'in_progress'].includes(booking.status) ? (
+            <BookingCountdown target={schedule?.start ?? booking.scheduledAt.toDate()} active />
+          ) : null}
         </div>
 
-        {booking.attachmentPhotoURL ? (
-          <div className="overflow-hidden rounded-[28px] border border-line bg-bg">
-            <img src={booking.attachmentPhotoURL} alt="" className="max-h-44 w-full object-cover" />
-          </div>
+        <div className="rounded-2xl bg-g10 px-3 py-2.5">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-i2">
+            {pending ? 'Proposed pay' : 'Agreed pay'}
+          </p>
+          <p className="font-brand text-xl font-extrabold text-g60">
+            {formatPHP(booking.agreedProposal?.total ?? booking.totalSnapshot)}
+          </p>
+        </div>
+
+        <ul className="space-y-2.5 text-[15px] font-semibold text-i0">
+          <li className="flex gap-2">
+            <CalendarDays className="mt-0.5 size-4 shrink-0 text-d60" aria-hidden />
+            <span>
+              {startDateLabel}
+              {booking.timeSlotLabel ? ` · ${booking.timeSlotLabel}` : ''}
+            </span>
+          </li>
+          <li className="flex gap-2">
+            <MapPin className="mt-0.5 size-4 shrink-0 text-d60" aria-hidden />
+            <span className="font-normal leading-snug">
+              {(booking.location || '').trim() || 'Location TBD'}
+            </span>
+          </li>
+        </ul>
+
+        {scopeOfWork ? (
+          <p className="line-clamp-3 whitespace-pre-wrap font-normal leading-relaxed text-i2">
+            {scopeOfWork}
+          </p>
         ) : null}
 
-        <div className="rounded-[28px] border-2 border-d60/40 bg-d5/30 px-3 py-3">
-          <p className="font-brand text-xs font-bold uppercase tracking-wide text-d70">Schedule</p>
-          <p className="mt-1 font-brand text-base font-extrabold text-i0">
-            {booking.bookingDateKeys.length > 0
-              ? booking.bookingDateKeys.join(' · ')
-              : `${booking.bookingDays} day${booking.bookingDays === 1 ? '' : 's'}`}
-          </p>
-          <p className="mt-1 text-sm font-semibold text-d70">
-            Time: {booking.timeSlotLabel || '—'}
-            {schedule
-              ? ` · ${schedule.start.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
-              : null}
-          </p>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            {schedule ? (
-              <>
-                <a
-                  href={bookingToGoogleCalendarUrl({
-                    title: calTitle,
-                    details: calDetails,
-                    location: booking.location,
-                    start: schedule.start,
-                    end: schedule.end,
-                  })}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex flex-1 min-w-[8rem] items-center justify-center gap-2 rounded-xl border-2 border-d60 bg-wh px-4 py-3 font-body text-base font-bold text-d70 hover:bg-d5 min-h-[44px]"
-                >
-                  <CalendarDays className="size-4 shrink-0" />
-                  Google Calendar
-                </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const u = booking.id ?? bookingId;
-                    const { href, filename } = bookingToIcsDownload({
-                      uid: `${u}-${schedule.start.getTime()}`,
-                      title: calTitle,
-                      description: calDetails,
-                      location: booking.location,
-                      start: schedule.start,
-                      end: schedule.end,
-                    });
-                    downloadIcsHref(href, filename);
-                  }}
-                  className="inline-flex flex-1 min-w-[8rem] items-center justify-center gap-2 rounded-xl bg-d60 px-4 py-3 font-body text-base font-bold text-wh hover:bg-d70 min-h-[44px]"
-                >
-                  <CalendarDays className="size-4 shrink-0 text-wh" />
-                  Download (.ics)
-                </button>
-              </>
-            ) : null}
-          </div>
-        </div>
+        {booking.attachmentPhotoURL ? (
+          <img
+            src={booking.attachmentPhotoURL}
+            alt=""
+            className="max-h-36 w-full rounded-2xl border border-line object-cover"
+          />
+        ) : null}
 
-        <div className="flex items-baseline justify-between gap-3 rounded-xl border border-g30/50 bg-g10/40 px-3 py-2.5">
-          <span className="text-xs font-bold uppercase tracking-wide text-i2">Agreed Payment</span>
-          <span className="font-brand text-xl font-extrabold text-g60">
-            {formatPHP(booking.totalSnapshot)}
-          </span>
-        </div>
-
-        {(booking.location || '').trim().length > 0 ? (
-          <div className="flex gap-2 text-sm">
-            <MapPin className="mt-0.5 size-4 shrink-0 text-d60" aria-hidden />
-            <span className="leading-relaxed">{booking.location}</span>
+        {schedule ? (
+          <div className="flex gap-2">
+            <a
+              href={bookingToGoogleCalendarUrl({
+                title: calTitle,
+                details: calDetails,
+                location: booking.location,
+                start: schedule.start,
+                end: schedule.end,
+              })}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-d60 bg-wh px-3 font-body text-sm font-bold text-d70"
+            >
+              <CalendarDays className="size-4 shrink-0" />
+              Calendar
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                const u = booking.id ?? bookingId;
+                const { href, filename } = bookingToIcsDownload({
+                  uid: `${u}-${schedule.start.getTime()}`,
+                  title: calTitle,
+                  description: calDetails,
+                  location: booking.location,
+                  start: schedule.start,
+                  end: schedule.end,
+                });
+                downloadIcsHref(href, filename);
+              }}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-d60 px-3 font-body text-sm font-bold text-wh"
+            >
+              Save .ics
+            </button>
           </div>
         ) : null}
       </div>
@@ -352,10 +331,14 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
               <Clock className="w-5 h-5 text-wh" />
             </div>
             <div className="flex-1">
-              <p className="font-brand font-bold text-base text-d80 mb-1">Waiting for Client</p>
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <p className="font-brand font-bold text-base text-d80">Waiting for Client</p>
+                <BookingCountdown target={schedule?.start ?? booking.scheduledAt.toDate()} active />
+              </div>
               <p className="font-body text-sm text-i1 leading-relaxed">
-                The booking is confirmed. The client will start work and verify your presence with
-                QR code when it's time to begin.
+                The booking is confirmed
+                {booking.location ? ` at ${booking.location}` : ''}. The client will start work and
+                verify your presence with QR code when it's time to begin.
               </p>
             </div>
           </div>
@@ -531,6 +514,25 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
               ))}
             </div>
           ) : null}
+          {!canLeavePublicReview(booking) ? (
+            <p className="mt-3 rounded-xl border border-a40/40 bg-a50/10 px-3 py-2 text-xs font-semibold text-a60">
+              Confirm payment below to unlock public review on the worker profile.
+            </p>
+          ) : (
+            <p className="mt-3 text-xs font-semibold text-pos">
+              Payment settled — public review is unlocked.
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {canShowTransactionPanel(booking) ? (
+        <div className="mx-4 mb-3">
+          <BookingTransactionActions
+            booking={booking}
+            currentUserId={currentUserId}
+            hideProposalSummary
+          />
         </div>
       ) : null}
 
@@ -555,6 +557,15 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
       {/* Enhanced client Start Work section */}
       {!pending && viewerIsClient && booking.status === 'confirmed' ? (
         <div className="border-t border-line bg-bg px-4 py-5">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <BookingCountdown target={schedule?.start ?? booking.scheduledAt.toDate()} active />
+            {booking.location ? (
+              <span className="inline-flex items-center gap-1 font-body text-xs text-i2">
+                <MapPin className="size-3.5 text-d60" aria-hidden />
+                {booking.location}
+              </span>
+            ) : null}
+          </div>
           <div className="mb-3 flex items-start gap-2 bg-wh rounded-xl px-3 py-2.5 border border-d30">
             <Zap className="w-4 h-4 text-a50 flex-shrink-0 mt-0.5" />
             <p className="font-body text-xs text-i1 leading-relaxed">
@@ -889,7 +900,7 @@ export const BookingChatRequestCard: React.FC<BookingChatRequestCardProps> = ({
               ) : (
                 <CheckCircle2 className="size-5" />
               )}
-              Accept Booking
+              Accept rate & book
             </button>
             <button
               type="button"

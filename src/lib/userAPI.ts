@@ -27,11 +27,30 @@ import type {
   SkillRate,
   UserProfile,
 } from '../types/matching';
+import { defaultAvailabilityCalendar } from './availabilityTodaySync';
 import { db, storage } from './firebase';
 import { compressImageFileToMaxBytes, STORAGE_IMAGE_MAX_BYTES } from './imageCompress';
 import { FEATURE_FLAGS } from './featureFlags';
 import { processReferralSignup } from './referralAPI';
 import { generateReferralCode } from './referralUtils';
+import { syncPublicProfileMirror } from './publicProfileMirror';
+import { isNameLockedFields, normalizeNameForMatch } from './idNameMatch';
+import {
+  accountTypeToActiveView,
+  legacyFieldsFromRoles,
+  resolveActiveView,
+  resolveRoles,
+  rolesAndViewFromSelection,
+  type ActiveView,
+} from './roles';
+
+/** Thrown when a second legal-name change is attempted. */
+export class NameLockedError extends Error {
+  constructor(message = 'Legal name can only be changed once.') {
+    super(message);
+    this.name = 'NameLockedError';
+  }
+}
 
 function toOptionalDate(value: unknown): Date | undefined {
   if (value == null) return undefined;
@@ -137,6 +156,16 @@ function mapUserDocument(userSnap: DocumentSnapshot): UserProfile | null {
     location,
     createdAt: toDate(data.createdAt),
     lastActive: toDate(data.lastActive),
+    roles: resolveRoles({
+      roles: data.roles as UserProfile['roles'],
+      type: data.type as UserProfile['type'],
+      accountType: data.accountType as UserProfile['accountType'],
+    }),
+    activeView: resolveActiveView({
+      activeView: data.activeView as UserProfile['activeView'],
+      accountType: data.accountType as UserProfile['accountType'],
+      type: data.type as UserProfile['type'],
+    }),
     ...(certificationsNormalized !== undefined ? { certifications: certificationsNormalized } : {}),
     ...(skillsWithRatesNormalized !== undefined ? { skillsWithRates: skillsWithRatesNormalized } : {}),
     identityVerificationSubmittedAt: toOptionalDate(data.identityVerificationSubmittedAt),
@@ -145,6 +174,11 @@ function mapUserDocument(userSnap: DocumentSnapshot): UserProfile | null {
       typeof data.identityVerificationRejectionReason === 'string'
         ? data.identityVerificationRejectionReason
         : undefined,
+    nameEditCount:
+      typeof data.nameEditCount === 'number' && Number.isFinite(data.nameEditCount)
+        ? Math.max(0, Math.floor(data.nameEditCount))
+        : undefined,
+    nameLockedAt: toOptionalDate(data.nameLockedAt),
   } as UserProfile;
 }
 
@@ -185,22 +219,17 @@ export async function createUserProfile(
     referralCode: userReferralCode,
     totalReferrals: 0,
     referralCreditsEarned: 0,
-    // Initialize availability calendar
-    availabilityCalendar: {
-      availableNow: false,
-      blockedDates: [],
-      weeklySchedule: {
-        monday: [],
-        tuesday: [],
-        wednesday: [],
-        thursday: [],
-        friday: [],
-        saturday: [],
-        sunday: [],
-      },
-      lastUpdated: new Date(),
-    },
-    isAvailable: false,
+    // Initialize availability calendar — open for work by default (Mon–Fri)
+    availabilityCalendar: (() => {
+      const cal = defaultAvailabilityCalendar();
+      return {
+        availableNow: true,
+        blockedDates: cal.blockedDates,
+        weeklySchedule: cal.weeklySchedule,
+        lastUpdated: new Date(),
+      };
+    })(),
+    isAvailable: true,
     reviewCount: 0,
   };
 
@@ -294,27 +323,43 @@ export async function ensureUserProfileExists(
 
     const data = userSnap.data();
 
-    // Check if availabilityCalendar exists, if not, initialize it
+    // Check if availabilityCalendar exists, if not, initialize it as available
     if (!data.availabilityCalendar) {
       console.log(`📝 Initializing availabilityCalendar for user ${userId}`);
+      const cal = defaultAvailabilityCalendar();
       await updateDoc(userRef, {
         availabilityCalendar: {
-          availableNow: false,
-          blockedDates: [],
-          weeklySchedule: {
-            monday: [],
-            tuesday: [],
-            wednesday: [],
-            thursday: [],
-            friday: [],
-            saturday: [],
-            sunday: [],
-          },
+          availableNow: true,
+          blockedDates: cal.blockedDates,
+          weeklySchedule: cal.weeklySchedule,
           lastUpdated: serverTimestamp(),
         },
-        isAvailable: false,
+        isAvailable: true,
         lastActive: serverTimestamp(),
       });
+    } else {
+      // Migrate legacy signup calendars: unavailable + empty week → open Mon–Fri
+      const cal = data.availabilityCalendar as AvailabilityCalendar;
+      const schedule = cal.weeklySchedule;
+      const hasSlots =
+        schedule &&
+        (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const).some(
+          (k) => Array.isArray(schedule[k]) && schedule[k]!.length > 0,
+        );
+      if (!hasSlots) {
+        console.log(`📝 Migrating empty availabilityCalendar for user ${userId}`);
+        const def = defaultAvailabilityCalendar();
+        await updateDoc(userRef, {
+          availabilityCalendar: {
+            availableNow: cal.availableNow !== false,
+            blockedDates: Array.isArray(cal.blockedDates) ? cal.blockedDates : [],
+            weeklySchedule: def.weeklySchedule,
+            lastUpdated: serverTimestamp(),
+          },
+          isAvailable: cal.availableNow !== false,
+          lastActive: serverTimestamp(),
+        });
+      }
     }
 
     return true;
@@ -341,6 +386,8 @@ export async function updateUserRoleSelection(
 
   if (role === '') {
     await updateDoc(userRef, {
+      roles: deleteField(),
+      activeView: deleteField(),
       accountType: deleteField(),
       type: deleteField(),
       lastActive: serverTimestamp(),
@@ -348,19 +395,29 @@ export async function updateUserRoleSelection(
     return;
   }
 
-  const legacyType =
-    role === 'both' ? 'both' : role === 'hiring-manager' ? 'client' : 'worker';
-  const accountType: AccountType = role === 'both' ? 'freelancer' : role;
+  // Phase 1: both capabilities by default when dual-role is enabled; selection sets starting activeView.
+  const { roles, activeView } = rolesAndViewFromSelection(
+    role,
+    FEATURE_FLAGS.UNIFIED_DUAL_ROLE_PROFILE_ENABLED,
+  );
+  const legacy = legacyFieldsFromRoles(roles, activeView);
 
   await updateDoc(userRef, {
-    accountType,
-    type: legacyType,
+    roles,
+    activeView,
+    accountType: legacy.accountType,
+    type: legacy.type,
     lastActive: serverTimestamp(),
   });
+
+  const snap = await getDoc(userRef);
+  const mapped = mapUserDocument(snap);
+  if (mapped) await syncPublicProfileMirror(userId, mapped);
 }
 
 /**
- * Update a user profile
+ * Update a user profile.
+ * Legal `name` may change once; further attempts throw {@link NameLockedError}.
  */
 export async function updateUserProfile(
   userId: string,
@@ -368,16 +425,58 @@ export async function updateUserProfile(
 ): Promise<void> {
   try {
     const userRef = doc(db, 'users', userId);
+    const existingSnap = await getDoc(userRef);
+    if (!existingSnap.exists()) {
+      throw new Error('User profile not found');
+    }
+    const existing = existingSnap.data();
+    const locked = isNameLockedFields({
+      nameEditCount:
+        typeof existing.nameEditCount === 'number' ? existing.nameEditCount : undefined,
+      nameLockedAt: toOptionalDate(existing.nameLockedAt) ?? null,
+    });
 
     // Filter out undefined values to prevent Firestore errors
-    const cleanedUpdates = Object.fromEntries(
+    const cleanedUpdates: Record<string, unknown> = Object.fromEntries(
       Object.entries(updates).filter(([_, value]) => value !== undefined),
     );
+
+    // Clients must not clear or forge lock fields directly
+    delete cleanedUpdates.nameEditCount;
+    delete cleanedUpdates.nameLockedAt;
+
+    if (typeof cleanedUpdates.name === 'string') {
+      const nextName = cleanedUpdates.name.trim().replace(/\s+/g, ' ');
+      const prevName =
+        typeof existing.name === 'string' ? existing.name.trim().replace(/\s+/g, ' ') : '';
+      const nameChanged =
+        normalizeNameForMatch(nextName) !== normalizeNameForMatch(prevName) ||
+        nextName !== prevName;
+
+      if (!nameChanged) {
+        delete cleanedUpdates.name;
+      } else if (locked) {
+        throw new NameLockedError();
+      } else {
+        cleanedUpdates.name = nextName;
+        cleanedUpdates.displayName = nextName;
+        cleanedUpdates.nameEditCount = 1;
+        cleanedUpdates.nameLockedAt = serverTimestamp();
+      }
+    }
+
+    if (Object.keys(cleanedUpdates).length === 0) {
+      return;
+    }
 
     await updateDoc(userRef, {
       ...cleanedUpdates,
       lastActive: serverTimestamp(),
     });
+
+    const snap = await getDoc(userRef);
+    const mapped = mapUserDocument(snap);
+    if (mapped) await syncPublicProfileMirror(userId, mapped);
 
     console.log('✅ User profile updated:', userId);
   } catch (error) {
@@ -386,20 +485,47 @@ export async function updateUserProfile(
   }
 }
 
-/** Upload government ID for profile verification (admin review). Clears prior rejection note. */
-export async function submitIdentityVerificationDocuments(userId: string, file: File): Promise<void> {
+/**
+ * Upload government ID after client-side OCR name match.
+ * Marks identity as approved and bumps verification tier (min 2).
+ */
+export async function submitIdentityVerificationDocuments(
+  userId: string,
+  file: File,
+  options?: { autoApprove?: boolean },
+): Promise<void> {
   const userRef = doc(db, 'users', userId);
   const jpegBlob = await compressImageFileToMaxBytes(file, STORAGE_IMAGE_MAX_BYTES);
   const storageRef = ref(storage, `identity-docs/${userId}/${Date.now()}.jpg`);
   await uploadBytes(storageRef, jpegBlob, { contentType: 'image/jpeg' });
   const downloadURL = await getDownloadURL(storageRef);
-  await updateDoc(userRef, {
-    identityVerificationIdURL: downloadURL,
-    identityVerificationStatus: 'pending_review',
-    identityVerificationSubmittedAt: serverTimestamp(),
-    identityVerificationRejectionReason: deleteField(),
-    lastActive: serverTimestamp(),
-  });
+
+  const autoApprove = options?.autoApprove === true;
+  if (autoApprove) {
+    const snap = await getDoc(userRef);
+    const currentTier =
+      typeof snap.data()?.verificationTier === 'number' ? snap.data()!.verificationTier : 1;
+    const nextTier = Math.max(2, Math.min(4, Math.floor(Number(currentTier) || 1)));
+    await updateDoc(userRef, {
+      identityVerificationIdURL: downloadURL,
+      identityVerificationStatus: 'approved',
+      identityVerificationSubmittedAt: serverTimestamp(),
+      identityVerificationRejectionReason: deleteField(),
+      verificationTier: nextTier,
+      lastActive: serverTimestamp(),
+    });
+  } else {
+    await updateDoc(userRef, {
+      identityVerificationIdURL: downloadURL,
+      identityVerificationStatus: 'pending_review',
+      identityVerificationSubmittedAt: serverTimestamp(),
+      identityVerificationRejectionReason: deleteField(),
+      lastActive: serverTimestamp(),
+    });
+  }
+
+  const mapped = mapUserDocument(await getDoc(userRef));
+  if (mapped) await syncPublicProfileMirror(userId, mapped);
 }
 
 export async function uploadCertificationImage(
@@ -745,25 +871,36 @@ export async function mergeBookingDatesIntoWorkerBlockedCalendar(
 }
 
 /**
- * Switch account type view (Dual profile: both active, just changes view)
+ * Persist Hire / Offer active view (dual-role). Keeps legacy accountType mirror.
+ */
+export async function switchActiveView(userId: string, activeView: ActiveView): Promise<void> {
+  await ensureUserProfileExists(userId);
+  const userRef = doc(db, 'users', userId);
+  const snap = await getDoc(userRef);
+  const mapped = mapUserDocument(snap);
+  const roles = resolveRoles(mapped);
+  if (activeView === 'hire' && !roles.client) {
+    throw new Error('This account cannot use Hire view yet.');
+  }
+  if (activeView === 'offer' && !roles.worker) {
+    throw new Error('This account cannot use Offer services view yet.');
+  }
+  const legacy = legacyFieldsFromRoles(roles, activeView);
+  await updateDoc(userRef, {
+    activeView,
+    accountType: legacy.accountType,
+    type: legacy.type,
+    lastActive: serverTimestamp(),
+  });
+  const refreshed = mapUserDocument(await getDoc(userRef));
+  if (refreshed) await syncPublicProfileMirror(userId, refreshed);
+}
+
+/**
+ * @deprecated Prefer switchActiveView. Kept as legacy accountType mirror writer.
  */
 export async function switchAccountType(userId: string, accountType: AccountType): Promise<void> {
-  try {
-    // Ensure profile exists and is properly initialized
-    await ensureUserProfileExists(userId);
-
-    const userRef = doc(db, 'users', userId);
-
-    await updateDoc(userRef, {
-      accountType, // Update current active view
-      lastActive: serverTimestamp(),
-    });
-
-    console.log(`✅ Account type switched to: ${accountType}`);
-  } catch (error) {
-    console.error('Error switching account type:', error);
-    throw error;
-  }
+  await switchActiveView(userId, accountTypeToActiveView(accountType));
 }
 
 /**

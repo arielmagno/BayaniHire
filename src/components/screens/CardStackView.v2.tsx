@@ -1,25 +1,20 @@
 /**
- * CardStackView V2 — Tinder-style full-screen swipe deck
+ * CardStackView V2 — Tinder-style swipe deck
  *
- * Cards fill the entire screen. Filter bar and action buttons
- * are translucent overlays — no whitespace around the card.
+ * Filter chrome and action buttons sit in a flex column so the card
+ * stage always shows the full rounded frame (no top clipping).
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Crown } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
 import { useTranslation } from '../../context/TranslationContext';
 import { isProfileAvailableNow, profileMatchesSwipeFilters } from '../../lib/discoveryFilters';
-import {
-  FREE_NEARBY_PROFILE_LIMIT,
-  applyNearbyPaywallIds,
-  isNearbyPaywallActive,
-  sortProfileIdsByDistance,
-} from '../../lib/nearbyPaywall';
+import { rankDiscoveryIds } from '../../lib/boosts';
+import { isNearbyPaywallActive, sortProfileIdsByDistance } from '../../lib/nearbyPaywall';
 import { cn, distanceKm, getInitials, getRandomAccentColor } from '../../lib/utils';
 import { UserProfile } from '../../types/matching';
-import { ScreenSkeleton } from '../ui';
+import { ScreenSkeleton, useInfoToast, useSuccessToast } from '../ui';
 import { AdvancedFiltersModal } from './AdvancedFiltersModal';
 import { DailyLimitReached } from './DailyLimitReached';
 import { EmptyState } from './EmptyState';
@@ -47,6 +42,7 @@ interface CardStackViewV2Props {
   /** Guest visitors see a sign-up CTA in the empty state */
   isGuest?: boolean;
   onGuestSignUp?: () => void;
+  onRecommendSomeone?: () => void;
 }
 
 function enrichProfileForV2(profile: UserProfile, currentUser: UserProfile): UserProfile {
@@ -121,6 +117,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   onSOSClick,
   isGuest = false,
   onGuestSignUp,
+  onRecommendSomeone,
 }) => {
   const {
     cardStack,
@@ -134,8 +131,32 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
     undoLastPass,
     canUndoPass,
     isPremiumUser,
+    capabilities,
+    freeNearbyLimit,
+    checkInReward,
+    superLikesRemaining,
+    useSuperLike,
   } = useMatch();
   const { t } = useTranslation();
+  const successToast = useSuccessToast();
+  const infoToast = useInfoToast();
+
+  // Daily check-in celebration — reinforces the "come back tomorrow" loop.
+  // Once per calendar day (guarded via sessionStorage) when the streak advances.
+  useEffect(() => {
+    if (!checkInReward?.isNewDay || checkInReward.bonusToday <= 0) return;
+    const key = `hh-checkin-toast_${checkInReward.state.lastDate}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      /* ignore */
+    }
+    successToast(
+      t('checkIn.rewardTitle', { count: String(checkInReward.bonusToday) }),
+      t('checkIn.rewardDesc', { day: String(checkInReward.state.day) }),
+    );
+  }, [checkInReward, successToast, t]);
 
   // Nearby paywall — same rule as Discover grid: free users unlock the N
   // nearest profiles only (distance-sorted). Guests use the signup gate.
@@ -148,13 +169,18 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   const nearestOrderedIds = useMemo(() => {
     const viewerLat = currentUser?.location?.lat ?? 14.5995;
     const viewerLng = currentUser?.location?.lng ?? 120.9842;
-    return sortProfileIdsByDistance(cardStack, profiles, viewerLat, viewerLng);
+    const byDistance = sortProfileIdsByDistance(cardStack, profiles, viewerLat, viewerLng);
+    // Boosted profiles first, then Featured (Premier), then nearest.
+    return rankDiscoveryIds(byDistance, profiles);
   }, [cardStack, profiles, currentUser?.location?.lat, currentUser?.location?.lng]);
 
-  const { unlockedIds, lockedCount: lockedProfileCount } = useMemo(
-    () => applyNearbyPaywallIds(nearestOrderedIds, paywallActive),
-    [nearestOrderedIds, paywallActive],
-  );
+  // Grindr model: everyone stays in the deck. For free users, profiles beyond
+  // today's free allowance (base limit + daily check-in bonus) are "locked" —
+  // shown blurred; passing is free but liking routes to the upgrade sheet.
+  const lockedIdSet = useMemo(() => {
+    if (!paywallActive) return new Set<string>();
+    return new Set(nearestOrderedIds.slice(freeNearbyLimit));
+  }, [nearestOrderedIds, paywallActive]);
 
   const [showDailyLimit, setShowDailyLimit] = useState(false);
   const [matchedProfile, setMatchedProfile] = useState<UserProfile | null>(null);
@@ -163,27 +189,27 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [flashColor, setFlashColor] = useState<'green' | 'red' | null>(null);
 
+  // Gate advanced filters behind the tier; free users get the upgrade sheet.
+  const openAdvancedFilters = () =>
+    capabilities.advancedFilters && isPremiumUser
+      ? setShowAdvancedFilters(true)
+      : onUpgrade?.();
+
   const tailIdsWithProfiles = useMemo(() => {
-    // Progress through the unlocked nearest set (not the raw algorithm stack).
-    const unlockedSet = new Set(unlockedIds);
-    const remainingUnlocked = unlockedIds.filter((id) => {
+    // Progress through the full nearest-first set (locked cards stay in-deck).
+    const orderedSet = new Set(nearestOrderedIds);
+    const remaining = nearestOrderedIds.filter((id) => {
       const idx = cardStack.indexOf(id);
       // Already swiped past this card in the session stack
       if (idx >= 0 && idx < currentCardIndex) return false;
-      return unlockedSet.has(id) && Boolean(profiles[id]);
+      return Boolean(profiles[id]);
     });
-    // Preserve swipe order among unlocked IDs still ahead in the raw stack
+    // Preserve swipe order among IDs still ahead in the raw stack
     const aheadInStack = cardStack
       .slice(currentCardIndex)
-      .filter((id) => unlockedSet.has(id) && Boolean(profiles[id]));
-    return aheadInStack.length > 0 ? aheadInStack : remainingUnlocked;
-  }, [unlockedIds, cardStack, currentCardIndex, profiles]);
-
-  const paywallReached =
-    paywallActive &&
-    lockedProfileCount > 0 &&
-    tailIdsWithProfiles.length === 0 &&
-    !isLoadingStack;
+      .filter((id) => orderedSet.has(id) && Boolean(profiles[id]));
+    return aheadInStack.length > 0 ? aheadInStack : remaining;
+  }, [nearestOrderedIds, cardStack, currentCardIndex, profiles]);
 
   const filteredTailIds = useMemo(
     () =>
@@ -209,6 +235,12 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   const currentProfile = visibleProfiles[0];
 
   const handleSwipe = async (profileId: string, direction: 'like' | 'pass') => {
+    // Nearby paywall: liking a locked (blurred) profile requires an upgrade.
+    // Passing stays free and falls through to the normal swipe flow.
+    if (direction === 'like' && lockedIdSet.has(profileId)) {
+      onUpgrade?.();
+      return;
+    }
     if (!canLikeMore() && direction === 'like') {
       setShowDailyLimit(true);
       return;
@@ -252,7 +284,27 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
       onRequireCompleteProfile?.();
       return;
     }
-    onSOSClick?.();
+    if (!currentProfile) return;
+    // Super-liking a locked (paywalled) card requires an upgrade.
+    if (lockedIdSet.has(currentProfile.id)) {
+      onUpgrade?.();
+      return;
+    }
+    // Out of super likes for today → nudge upgrade (more per higher tier).
+    if (superLikesRemaining <= 0) {
+      infoToast(t('superLike.noneLeftTitle'), t('superLike.noneLeftDesc'));
+      onUpgrade?.();
+      return;
+    }
+    if (!useSuperLike()) return;
+
+    if (capabilities.instantMessageOnSuperLike) {
+      // Pro/Premier: open a direct chat immediately — no mutual match needed.
+      onOpenChat?.(currentProfile.id, t('superLike.opener'));
+    } else {
+      // Free: super like acts as a strong like through the normal match flow.
+      handleSwipe(currentProfile.id, 'like');
+    }
   };
 
   const handleTap = (profile: UserProfile) => {
@@ -297,8 +349,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
     }
   };
 
-  const unlockedStackLength = unlockedIds.length;
-  const remainingTailCount = Math.max(0, unlockedStackLength - currentCardIndex);
+  const remainingTailCount = Math.max(0, nearestOrderedIds.length - currentCardIndex);
   const showStackLoadingSpinner =
     isLoadingStack && tailIdsWithProfiles.length === 0 && remainingTailCount === 0;
 
@@ -341,7 +392,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
         {/* Filter bar still visible as overlay */}
         <div data-presence="immersive" className="relative flex-1 bg-d90 font-body">
           <SwipeFilterBar
-            onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
+            onOpenAdvancedFilters={openAdvancedFilters}
             profileCount={0}
           />
           <div className="flex flex-col items-center justify-center px-8 pt-32 pb-24 text-center">
@@ -359,60 +410,19 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
     );
   }
 
-  // ── Nearby paywall — free tier exhausted the N nearest profiles ──────────
-  if (paywallReached && visibleProfiles.length === 0) {
-    const nextLockedId = nearestOrderedIds[FREE_NEARBY_PROFILE_LIMIT];
-    const nextLockedPhoto = nextLockedId ? profiles[nextLockedId]?.photoURL : undefined;
-    return (
-      <div data-presence="immersive" className="relative flex-1 overflow-hidden bg-d90 font-body">
-        {/* Blurred teaser of the next locked profile behind the paywall */}
-        {nextLockedPhoto && (
-          <>
-            <img
-              src={nextLockedPhoto}
-              alt=""
-              aria-hidden
-              draggable={false}
-              className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl"
-            />
-            <div className="absolute inset-0 bg-d90/70" />
-          </>
-        )}
-        <SwipeFilterBar
-          onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
-          profileCount={0}
-        />
-        <div className="relative flex min-h-screen flex-col items-center justify-center px-8 pb-24 text-center">
-          <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-g50">
-            <Crown className="h-12 w-12 text-wh" />
-          </div>
-          <h2 className="mb-3 font-brand text-2xl font-extrabold leading-tight text-wh">
-            {t('paywall.title', { count: FREE_NEARBY_PROFILE_LIMIT })}
-          </h2>
-          <p className="mb-8 max-w-sm font-body text-base leading-relaxed text-d10">
-            {t('paywall.desc', { locked: lockedProfileCount })}
-          </p>
-          <button
-            type="button"
-            onClick={onUpgrade}
-            className="w-full max-w-xs rounded-2xl bg-a50 py-4 font-brand text-base font-extrabold text-wh shadow-lg transition-colors hover:bg-a60 active:bg-a60"
-          >
-            {t('paywall.cta')}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   if (!isLoadingStack && visibleProfiles.length === 0) {
     return (
       <>
         <div data-presence="immersive" className="relative flex-1 bg-d90 font-body">
           <SwipeFilterBar
-            onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
+            onOpenAdvancedFilters={openAdvancedFilters}
             profileCount={0}
           />
-          <EmptyState isGuest={isGuest} onSignUp={onGuestSignUp} />
+          <EmptyState
+            isGuest={isGuest}
+            onSignUp={onGuestSignUp}
+            onRecommendSomeone={isGuest ? undefined : onRecommendSomeone}
+          />
         </div>
         <AdvancedFiltersModal
           isOpen={showAdvancedFilters}
@@ -424,40 +434,56 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
 
   // ── Main swipe deck ──────────────────────────────────────────────────────
   return (
-    <div data-presence="immersive" className="relative min-h-0 flex-1 overflow-hidden bg-d90 font-body">
-      {/* ── Card Stack — fills entire area ── */}
-      <div className="absolute inset-0">
-        <AnimatePresence>
-          {visibleProfiles.map((profile, index) => (
-            <SwipeCard
-              key={profile.id}
-              profile={profile}
-              stackIndex={index}
-              isMutuallyMatched={mutualMatchIds.has(profile.id)}
-              matchReason={getMatchReason(profile, currentUser)}
-              onSwipe={handleSwipe}
-              onTap={handleTap}
-            />
-          ))}
-        </AnimatePresence>
-      </div>
-
-      {/* ── Filter bar — fixed overlay at top ── */}
-      <div className="absolute top-0 inset-x-0 z-50 pointer-events-auto">
+    <div
+      data-presence="immersive"
+      className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-d90 font-body"
+    >
+      {/* Filter chrome — in flow so the card never clips under it */}
+      <div className="relative z-20 shrink-0">
         <SwipeFilterBar
-          onOpenAdvancedFilters={() => setShowAdvancedFilters(true)}
+          onOpenAdvancedFilters={openAdvancedFilters}
           profileCount={filteredTailIds.length}
           overlayMode
         />
       </div>
 
-      {/* ── Action buttons — fixed overlay at bottom, above bottom nav ── */}
-      <div className="absolute bottom-0 inset-x-0 z-50 pointer-events-auto">
+      {/* Deck stage — full card visible with breathing room */}
+      <div
+        data-tour="swipe-stage"
+        className="relative z-10 min-h-0 flex-1 px-3.5 pb-1 pt-2.5"
+      >
+        <div className="relative h-full w-full">
+          <AnimatePresence>
+            {visibleProfiles.map((profile, index) => (
+              <SwipeCard
+                key={profile.id}
+                profile={profile}
+                stackIndex={index}
+                isMutuallyMatched={mutualMatchIds.has(profile.id)}
+                matchReason={getMatchReason(profile, currentUser)}
+                locked={lockedIdSet.has(profile.id)}
+                onLockedInteract={() => onUpgrade?.()}
+                onSwipe={handleSwipe}
+                onTap={handleTap}
+              />
+            ))}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Actions — in flow above bottom nav padding */}
+      <div className="relative z-20 shrink-0">
         <SwipeActions
           onLike={handleLike}
           onPass={handlePass}
-          onRewind={canUndoPass ? handleRewind : undefined}
-          onSuperLike={handleSuperLike}
+          onRewind={
+            capabilities.undoSwipe
+              ? canUndoPass
+                ? handleRewind
+                : undefined
+              : () => onUpgrade?.()
+          }
+          onSuperLike={currentProfile ? handleSuperLike : undefined}
           disabled={!currentProfile}
         />
       </div>

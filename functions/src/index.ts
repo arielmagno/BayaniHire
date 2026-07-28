@@ -7,13 +7,26 @@ admin.initializeApp();
 const REGION = 'asia-southeast1';
 
 async function fetchDisplayName(uid: string): Promise<string> {
-  const snap = await admin.firestore().doc(`profiles/${uid}`).get();
-  const d = snap.data();
-  if (!d) return 'User';
-  const displayName = d.displayName;
-  const name = d.name;
-  if (typeof displayName === 'string' && displayName.trim().length > 0) return displayName.trim();
-  if (typeof name === 'string' && name.trim().length > 0) return name.trim();
+  const db = admin.firestore();
+  const profileSnap = await db.doc(`profiles/${uid}`).get();
+  const profile = profileSnap.data();
+  if (profile) {
+    const displayName = profile.displayName;
+    const name = profile.name;
+    if (typeof displayName === 'string' && displayName.trim().length > 0) return displayName.trim();
+    if (typeof name === 'string' && name.trim().length > 0) return name.trim();
+  }
+
+  // Fallback: users is write-canonical during Phase 1
+  const userSnap = await db.doc(`users/${uid}`).get();
+  const user = userSnap.data();
+  if (user) {
+    const displayName = user.displayName;
+    const name = user.name;
+    if (typeof displayName === 'string' && displayName.trim().length > 0) return displayName.trim();
+    if (typeof name === 'string' && name.trim().length > 0) return name.trim();
+  }
+
   return 'User';
 }
 
@@ -114,6 +127,20 @@ export const onBookingUpdatedNotify = onDocumentUpdated(
     await sendMulticastToUser(clientId, title, body, {
       bookingId: event.params.bookingId,
       event: `booking_${next}`,
+    });
+  },
+);
+
+/**
+ * Phase 1 stubs — real callables land with Phase 2 transaction loop.
+ * Kept here so deploy targets and IAM can be reserved without client coupling yet.
+ */
+export const marketplaceFoundationHealth = onDocumentCreated(
+  { document: 'migrations/{migrationId}', region: REGION },
+  async (event) => {
+    logger.info('Marketplace migration document observed', {
+      migrationId: event.params.migrationId,
+      data: event.data?.data() ?? null,
     });
   },
 );

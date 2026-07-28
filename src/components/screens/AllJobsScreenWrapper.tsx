@@ -18,12 +18,14 @@ interface AllJobsScreenWrapperProps {
   onBack: () => void;
   onPostJob: () => void;
   onViewJob: (jobId: string) => void;
+  initialFilter?: 'all' | 'needs-review' | 'no-applicants';
 }
 
 export const AllJobsScreenWrapper: React.FC<AllJobsScreenWrapperProps> = ({
   onBack,
   onPostJob,
   onViewJob,
+  initialFilter = 'all',
 }) => {
   const { profile } = useAuth();
   const [activeJobs, setActiveJobs] = useState<JobPosting[]>([]);
@@ -104,6 +106,7 @@ export const AllJobsScreenWrapper: React.FC<AllJobsScreenWrapperProps> = ({
     <AllJobsScreen
       activeJobs={activeJobs}
       pastJobs={pastJobs}
+      initialFilter={initialFilter}
       onBack={onBack}
       onPostJob={onPostJob}
       onViewJob={onViewJob}

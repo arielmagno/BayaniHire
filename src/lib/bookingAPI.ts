@@ -19,13 +19,15 @@ import {
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { COLLECTIONS } from '../constants/firestore';
 import type { UserProfile } from '../types/matching';
+import type { WorkOrderFields, WorkOrderSource } from '../types/workOrder';
+import { WORK_ORDER_VERSION } from '../types/workOrder';
 import { logger } from '../utils/logger';
 import type { BookingPricingMode } from './bookingPricing';
 import { computeDurationHours, estimateBookingTotal } from './bookingPricing';
 import { reconcilePublicBookingSnapshot } from './bookingPublicSnapshot';
 import { db, storage } from './firebase';
 import { compressImageFileToMaxBytes, STORAGE_IMAGE_MAX_BYTES } from './imageCompress';
-import { createWorkThread } from './workThreadAPI';
+import { canOfferServices, canPostJobs } from './roles';
 
 export type BookingStatus =
   | 'pending_worker'
@@ -38,7 +40,7 @@ export type BookingStatus =
   | 'declined'
   | 'changes_requested';
 
-export interface BookingRecord {
+export interface BookingRecord extends WorkOrderFields {
   id?: string;
   clientId: string;
   workerId: string;
@@ -62,13 +64,17 @@ export interface BookingRecord {
   totalSnapshot: number;
   status: BookingStatus;
   workerMessage?: string;
+  /** @deprecated Work threads frozen in Phase 1 — prefer booking progress fields */
   workThreadId?: string;
   checkInStartedAt?: Timestamp;
+  /** Shared 6-digit PIN for manual check-in (same on worker + client devices). */
+  checkInPin?: string;
+  checkInPinExpiresAt?: Timestamp;
   jobStartedAt?: Timestamp;
   jobCompletedAt?: Timestamp;
   /** Employer-written when marking complete (optional on legacy rows). */
   completionFeedback?: string;
-  /** 1–5 stars */
+  /** 1–5 stars — aligned with review.bookingId record when present */
   completionRating?: number;
   wouldRehireWorker?: boolean;
   completionPhotoURLs?: string[];
@@ -146,6 +152,10 @@ export function parseBookingRecord(id: string, raw: Record<string, unknown>): Bo
     workerMessage: typeof raw.workerMessage === 'string' ? raw.workerMessage : '',
     workThreadId: typeof raw.workThreadId === 'string' ? raw.workThreadId : undefined,
     checkInStartedAt: raw.checkInStartedAt instanceof Timestamp ? raw.checkInStartedAt : undefined,
+    checkInPin:
+      typeof raw.checkInPin === 'string' && /^\d{6}$/.test(raw.checkInPin) ? raw.checkInPin : undefined,
+    checkInPinExpiresAt:
+      raw.checkInPinExpiresAt instanceof Timestamp ? raw.checkInPinExpiresAt : undefined,
     jobStartedAt: raw.jobStartedAt instanceof Timestamp ? raw.jobStartedAt : undefined,
     jobCompletedAt: raw.jobCompletedAt instanceof Timestamp ? raw.jobCompletedAt : undefined,
     completionFeedback:
@@ -168,20 +178,76 @@ export function parseBookingRecord(id: string, raw: Record<string, unknown>): Bo
       : undefined,
     createdAt,
     updatedAt,
+    ...parseWorkOrderFields(raw),
+  };
+}
+
+function parseWorkOrderFields(raw: Record<string, unknown>): WorkOrderFields {
+  const sourceRaw = raw.source;
+  const source: WorkOrderSource | undefined =
+    sourceRaw === 'listing' ||
+    sourceRaw === 'jobPost' ||
+    sourceRaw === 'emergency' ||
+    sourceRaw === 'direct'
+      ? sourceRaw
+      : typeof raw.jobId === 'string' && raw.jobId.length > 0
+        ? 'jobPost'
+        : undefined;
+
+  const addressVisibility =
+    raw.addressVisibility === 'masked' || raw.addressVisibility === 'shared'
+      ? raw.addressVisibility
+      : undefined;
+
+  return {
+    workOrderVersion:
+      raw.workOrderVersion === WORK_ORDER_VERSION ? WORK_ORDER_VERSION : undefined,
+    source,
+    sourceListingId: typeof raw.sourceListingId === 'string' ? raw.sourceListingId : undefined,
+    sourceJobId:
+      typeof raw.sourceJobId === 'string'
+        ? raw.sourceJobId
+        : typeof raw.jobId === 'string'
+          ? raw.jobId
+          : undefined,
+    serviceCategory: typeof raw.serviceCategory === 'string' ? raw.serviceCategory : undefined,
+    agreedProposal:
+      raw.agreedProposal && typeof raw.agreedProposal === 'object'
+        ? (raw.agreedProposal as WorkOrderFields['agreedProposal'])
+        : undefined,
+    clientSnapshot:
+      raw.clientSnapshot && typeof raw.clientSnapshot === 'object'
+        ? (raw.clientSnapshot as WorkOrderFields['clientSnapshot'])
+        : undefined,
+    providerSnapshot:
+      raw.providerSnapshot && typeof raw.providerSnapshot === 'object'
+        ? (raw.providerSnapshot as WorkOrderFields['providerSnapshot'])
+        : undefined,
+    addressVisibility,
+    paymentConfirmation:
+      raw.paymentConfirmation && typeof raw.paymentConfirmation === 'object'
+        ? (raw.paymentConfirmation as WorkOrderFields['paymentConfirmation'])
+        : undefined,
+    cancellation:
+      raw.cancellation && typeof raw.cancellation === 'object'
+        ? (raw.cancellation as WorkOrderFields['cancellation'])
+        : undefined,
+    progress:
+      raw.progress && typeof raw.progress === 'object'
+        ? (raw.progress as WorkOrderFields['progress'])
+        : undefined,
   };
 }
 
 /** Employer/client can initiate a booking toward a freelancer/worker. */
 export function canUserActAsClientForBooking(profile: UserProfile | null): boolean {
   if (!profile || profile.profileSetupDeferred === true) return false;
-  return (
-    profile.accountType === 'hiring-manager' || profile.type === 'client' || profile.type === 'both'
-  );
+  return canPostJobs(profile);
 }
 
 export function isBookableWorkerProfile(worker: UserProfile): boolean {
   if (worker.profileSetupDeferred === true) return false;
-  return worker.accountType === 'freelancer' || worker.type === 'worker' || worker.type === 'both';
+  return canOfferServices(worker);
 }
 
 export function assertBookingPartiesAllowed(client: UserProfile, worker: UserProfile): void {
@@ -236,6 +302,14 @@ export async function createBooking(args: {
   attachmentPhotoURL?: string;
   locationLat?: number;
   locationLng?: number;
+  /** Skill offering being booked */
+  sourceListingId?: string;
+  jobTitle?: string;
+  serviceCategory?: string;
+  /** Client proposed total (worker accepts/rejects with the booking) */
+  proposedTotal?: number;
+  proposedRate?: number;
+  proposedRateUnit?: 'hr' | 'day' | 'project' | 'negotiable' | 'fixed';
 }): Promise<string> {
   assertBookingPartiesAllowed(args.client, args.worker);
 
@@ -256,12 +330,33 @@ export async function createBooking(args: {
       : args.hoursPerSession;
   const durationHours = computeDurationHours(args.pricingMode, bookingDaysRounded, hrs);
 
-  const rate =
+  const profileRate =
     args.worker.hourlyRate ??
     (args.worker.dailyRate != null && args.worker.dailyRate > 0
       ? Math.round(args.worker.dailyRate / 8)
       : 0);
-  const total = estimateBookingTotal(args.worker, args.pricingMode, bookingDaysRounded, hrs);
+  const profileTotal = estimateBookingTotal(
+    args.worker,
+    args.pricingMode,
+    bookingDaysRounded,
+    hrs,
+  );
+
+  const proposedTotal =
+    typeof args.proposedTotal === 'number' &&
+    Number.isFinite(args.proposedTotal) &&
+    args.proposedTotal >= 0
+      ? Math.round(args.proposedTotal)
+      : profileTotal;
+  const proposedRate =
+    typeof args.proposedRate === 'number' &&
+    Number.isFinite(args.proposedRate) &&
+    args.proposedRate >= 0
+      ? Math.round(args.proposedRate)
+      : profileRate;
+  const rateUnit =
+    args.proposedRateUnit ??
+    (args.pricingMode === 'hourly' ? 'hr' : args.pricingMode === 'half_day' ? 'day' : 'day');
 
   const scheduledAt = applyTimeSlotToDate(args.date, args.timeSlot);
 
@@ -276,6 +371,11 @@ export async function createBooking(args: {
       ? args.locationLng
       : args.worker.location.lng;
 
+  const listingId = args.sourceListingId?.trim() || '';
+  const jobTitle = (args.jobTitle || '').trim().slice(0, 200);
+  const serviceCategory = (args.serviceCategory || '').trim().slice(0, 120);
+  const scope = args.description.trim();
+
   const docRef = await addDoc(col, {
     clientId: args.client.id,
     workerId: args.worker.id,
@@ -285,16 +385,44 @@ export async function createBooking(args: {
     bookingDateKeys: uniqKeys,
     pricingMode: args.pricingMode,
     hoursPerSession: args.pricingMode === 'hourly' ? hrs : 0,
-    description: args.description.trim(),
+    description: scope,
     location: args.location.trim(),
     attachmentPhotoURL: attachment,
     locationLat: lat,
     locationLng: lng,
     timeSlotLabel: args.timeSlot,
-    hourlyRateSnapshot: rate,
-    totalSnapshot: total,
+    hourlyRateSnapshot: proposedRate,
+    totalSnapshot: proposedTotal,
     status: 'pending_worker' as BookingStatus,
     workerMessage: '',
+    workOrderVersion: WORK_ORDER_VERSION,
+    source: (listingId ? 'listing' : 'direct') as WorkOrderSource,
+    ...(listingId ? { sourceListingId: listingId } : {}),
+    ...(jobTitle ? { jobTitle } : {}),
+    ...(serviceCategory ? { serviceCategory } : {}),
+    addressVisibility: 'masked',
+    clientSnapshot: {
+      id: args.client.id,
+      name: args.client.name || 'Client',
+      photoURL: args.client.photoURL || '',
+    },
+    providerSnapshot: {
+      id: args.worker.id,
+      name: args.worker.name || 'Worker',
+      photoURL: args.worker.photoURL || '',
+    },
+    agreedProposal: {
+      version: 1,
+      scope,
+      rate: proposedRate,
+      rateUnit,
+      total: proposedTotal,
+      dateKeys: uniqKeys,
+      acceptedAt: null,
+      acceptedBy: '',
+    },
+    progress: { stage: 'negotiating' },
+    paymentConfirmation: { status: 'none' },
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -303,6 +431,7 @@ export async function createBooking(args: {
     bookingId: docRef.id,
     clientId: args.client.id,
     workerId: args.worker.id,
+    sourceListingId: listingId || undefined,
   });
   return docRef.id;
 }
@@ -449,6 +578,48 @@ export const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
 ];
 
 /**
+ * Short card title for Home / pickers — job what, not the section label.
+ * Prefers title → category → scope → description; never returns empty.
+ */
+export function formatBookingWorkSummary(
+  booking: BookingRecord,
+  options?: { maxLen?: number; fallback?: string },
+): string {
+  const maxLen = options?.maxLen ?? 72;
+  const fallback = (options?.fallback ?? 'Scheduled booking').trim() || 'Scheduled booking';
+
+  const candidates = [
+    booking.jobTitle,
+    booking.serviceCategory,
+    booking.scopeOfWork,
+    booking.agreedProposal?.scope,
+    booking.description,
+  ];
+
+  for (const raw of candidates) {
+    const cleaned = (raw ?? '').replace(/\s+/g, ' ').trim();
+    if (cleaned.length < 2) continue;
+    // Skip noise / redundant labels and pure rate-offer lines
+    if (/^your active work$/i.test(cleaned)) continue;
+    if (/^kasalukuyang trabaho$/i.test(cleaned)) continue;
+    if (/^rate offer\b/i.test(cleaned)) continue;
+    if (cleaned.length <= maxLen) return cleaned;
+    return `${cleaned.slice(0, Math.max(1, maxLen - 1)).trimEnd()}…`;
+  }
+
+  const party =
+    booking.providerSnapshot?.name?.trim() ||
+    booking.clientSnapshot?.name?.trim() ||
+    '';
+  if (party) {
+    const withParty = `Work with ${party.split(/\s+/)[0] ?? party}`;
+    return withParty.length <= maxLen ? withParty : `${withParty.slice(0, maxLen - 1)}…`;
+  }
+
+  return fallback;
+}
+
+/**
  * Subscribe to all of a user's active bookings across BOTH roles (as worker and
  * as client). Runs two Firestore listeners and merges the results, de-duplicated
  * by booking id and sorted most-recently-updated first.
@@ -583,40 +754,29 @@ export async function workerRespondToBooking(args: {
         ? 'declined'
         : 'changes_requested';
   const msg = (args.workerMessage ?? '').trim().slice(0, 500);
-  await updateDoc(ref, {
+  const patch: Record<string, unknown> = {
     status: nextStatus,
     workerMessage: msg,
     updatedAt: serverTimestamp(),
-  });
-
-  // Create work thread when booking is confirmed
+  };
   if (nextStatus === 'confirmed') {
-    try {
-      const workThreadId = await createWorkThread(
-        args.bookingId,
-        data.clientId as string,
-        args.workerId,
-        data.description as string | undefined,
-        data.location as string | undefined,
-      );
-
-      // Update booking with work thread reference
-      await updateDoc(ref, {
-        workThreadId,
-      });
-
-      logger.info('[Booking] Work thread created on confirmation', {
-        bookingId: args.bookingId,
-        workThreadId,
-      });
-    } catch (error) {
-      logger.error('[Booking] Failed to create work thread', {
-        bookingId: args.bookingId,
-        error,
-      });
-      // Don't fail the booking confirmation if work thread creation fails
+    patch.progress = { stage: 'confirmed', updatedAt: Timestamp.now() };
+    patch.addressVisibility = 'shared';
+    const prevProposal =
+      data.agreedProposal && typeof data.agreedProposal === 'object'
+        ? (data.agreedProposal as Record<string, unknown>)
+        : null;
+    if (prevProposal) {
+      patch.agreedProposal = {
+        ...prevProposal,
+        acceptedAt: Timestamp.now(),
+        acceptedBy: args.workerId,
+      };
     }
   }
+  await updateDoc(ref, patch);
+
+  // Phase 1: work-thread creation frozen — progress lives on the booking/work order.
 
   const refreshed = await fetchBooking(args.bookingId);
   await reconcilePublicBookingSnapshot(args.bookingId, refreshed);
@@ -655,19 +815,62 @@ export async function clientBeginBookingCheckIn(
     throw new Error('Only the client for this booking can begin verified start.');
   }
   if (data.status === 'check_in_pending') {
+    await ensureBookingCheckInPin(bookingId, clientId);
     return fetchBooking(bookingId);
   }
   if (data.status !== 'confirmed') {
     throw new Error('Verified start is only available for confirmed bookings.');
   }
+  const pin = generateCheckInPin();
+  const expiresAt = Timestamp.fromMillis(Date.now() + 60 * 60 * 1000);
   await updateDoc(ref, {
     status: 'check_in_pending' as BookingStatus,
     checkInStartedAt: serverTimestamp(),
+    checkInPin: pin,
+    checkInPinExpiresAt: expiresAt,
     updatedAt: serverTimestamp(),
   });
   const refreshed = await fetchBooking(bookingId);
   await reconcilePublicBookingSnapshot(bookingId, refreshed);
   return refreshed;
+}
+
+function generateCheckInPin(): string {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
+/**
+ * Ensure a shared 6-digit check-in PIN exists on the booking (client or worker).
+ * Both devices must use this same code for manual PIN verify.
+ */
+export async function ensureBookingCheckInPin(
+  bookingId: string,
+  actorId: string,
+): Promise<string> {
+  const ref = doc(db, COLLECTIONS.BOOKINGS, bookingId);
+  const snap: DocumentSnapshot = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Booking not found.');
+  const data = snap.data() as Record<string, unknown>;
+  if (data.clientId !== actorId && data.workerId !== actorId) {
+    throw new Error('Only booking parties can access the check-in PIN.');
+  }
+
+  const existingPin =
+    typeof data.checkInPin === 'string' && /^\d{6}$/.test(data.checkInPin) ? data.checkInPin : null;
+  const expiresAt =
+    data.checkInPinExpiresAt instanceof Timestamp ? data.checkInPinExpiresAt.toMillis() : 0;
+  if (existingPin && expiresAt > Date.now()) {
+    return existingPin;
+  }
+
+  const pin = generateCheckInPin();
+  const nextExpiry = Timestamp.fromMillis(Date.now() + 60 * 60 * 1000);
+  await updateDoc(ref, {
+    checkInPin: pin,
+    checkInPinExpiresAt: nextExpiry,
+    updatedAt: serverTimestamp(),
+  });
+  return pin;
 }
 
 /** Employer only: finish job + feedback (required). Chat ping handled by caller. */
@@ -706,6 +909,10 @@ export async function clientCompleteBookingJob(
     completionRating: rating,
     wouldRehireWorker: completion.wouldRehire,
     completionPhotoURLs: urls,
+    progress: { stage: 'completed', updatedAt: Timestamp.now() },
+    paymentConfirmation: {
+      status: 'none',
+    },
   });
   const refreshed = await fetchBooking(bookingId);
   await reconcilePublicBookingSnapshot(bookingId, refreshed);

@@ -48,6 +48,15 @@ export interface Message {
     location?: { lat: number; lng: number; address: string };
     amount?: number;
     status?: 'pending' | 'accepted' | 'declined';
+    rateUnit?: 'hour' | 'day' | 'milestone' | 'hr' | 'project' | 'negotiable' | 'fixed';
+    /** Who accepted/declined a rate offer (for perspective-aware system copy). */
+    rateOfferEvent?: 'accepted' | 'declined';
+    actorId?: string;
+    actorName?: string;
+    hireEvent?: 'hired' | 'not_selected';
+    jobTitle?: string;
+    workerId?: string;
+    hirerId?: string;
     portfolioShare?: {
       title: string;
       description?: string;
@@ -115,6 +124,14 @@ export interface MessageUI {
     imageUrl?: string;
     amount?: number;
     status?: 'pending' | 'accepted' | 'declined';
+    rateUnit?: 'hour' | 'day' | 'milestone' | 'hr' | 'project' | 'negotiable' | 'fixed';
+    rateOfferEvent?: 'accepted' | 'declined';
+    actorId?: string;
+    actorName?: string;
+    hireEvent?: 'hired' | 'not_selected';
+    jobTitle?: string;
+    workerId?: string;
+    hirerId?: string;
     photoUrl?: string;
     jobId?: string;
     invitationId?: string;
