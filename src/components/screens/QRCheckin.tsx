@@ -24,6 +24,7 @@ import type { UserProfile } from '../../types/matching';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Logo } from '../ui/Logo';
+import { useWarningToast } from '../ui/Toast';
 import { VerificationBadge } from '../ui/VerificationBadge';
 import { ClientPinVerifyModal } from './ClientPinVerifyModal';
 
@@ -97,6 +98,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   onSuccess,
   onBack,
 }) => {
+  const warningToast = useWarningToast();
   const [phase, setPhase] = useState<'idle' | 'scanning' | 'validating' | 'done'>('idle');
   const [pin, setPin] = useState('');
   const [pinLoading, setPinLoading] = useState(true);
@@ -216,19 +218,23 @@ export const QRCheckin: FC<QRCheckinProps> = ({
 
   const handleScan = useCallback(() => {
     if (!gpsStatus.granted || !gpsStatus.position) {
-      alert('Turn on location so we can confirm you’re at the job site.');
+      warningToast(
+        'Location needed',
+        'Turn on location so we can confirm you’re at the job site.',
+      );
       return;
     }
 
     if (!proximityVerified && expectedLocation) {
-      alert(
-        `Move closer to the job site (within 300m). You’re about ${proximityDistance ?? '—'}m away.`,
+      warningToast(
+        'Move closer',
+        `Get within 300m of the job site to check in. You’re about ${proximityDistance ?? '—'}m away.`,
       );
       return;
     }
 
     if (!pin) {
-      alert('Check-in code is still loading. Wait a moment and try again.');
+      warningToast('Loading check-in code', 'Wait a moment and try again.');
       return;
     }
 
@@ -252,7 +258,16 @@ export const QRCheckin: FC<QRCheckinProps> = ({
         }, 1800);
       }, 1200);
     }, 1500);
-  }, [gpsStatus, proximityVerified, expectedLocation, proximityDistance, qrValue, pin, onSuccess]);
+  }, [
+    gpsStatus,
+    proximityVerified,
+    expectedLocation,
+    proximityDistance,
+    qrValue,
+    pin,
+    onSuccess,
+    warningToast,
+  ]);
 
   const handlePINCheckIn = () => {
     if (viewerRole === 'worker') {

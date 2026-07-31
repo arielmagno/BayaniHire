@@ -33,23 +33,37 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.onBookingUpdatedNotify = exports.onBookingCreatedNotify = void 0;
+exports.waitlistAdmin = exports.marketplaceFoundationHealth = exports.onBookingUpdatedNotify = exports.onBookingCreatedNotify = void 0;
 const admin = __importStar(require("firebase-admin"));
 const firebase_functions_1 = require("firebase-functions");
+const params_1 = require("firebase-functions/params");
 const firestore_1 = require("firebase-functions/v2/firestore");
+const https_1 = require("firebase-functions/v2/https");
 admin.initializeApp();
 const REGION = 'asia-southeast1';
 async function fetchDisplayName(uid) {
-    const snap = await admin.firestore().doc(`profiles/${uid}`).get();
-    const d = snap.data();
-    if (!d)
-        return 'User';
-    const displayName = d.displayName;
-    const name = d.name;
-    if (typeof displayName === 'string' && displayName.trim().length > 0)
-        return displayName.trim();
-    if (typeof name === 'string' && name.trim().length > 0)
-        return name.trim();
+    const db = admin.firestore();
+    const profileSnap = await db.doc(`profiles/${uid}`).get();
+    const profile = profileSnap.data();
+    if (profile) {
+        const displayName = profile.displayName;
+        const name = profile.name;
+        if (typeof displayName === 'string' && displayName.trim().length > 0)
+            return displayName.trim();
+        if (typeof name === 'string' && name.trim().length > 0)
+            return name.trim();
+    }
+    // Fallback: users is write-canonical during Phase 1
+    const userSnap = await db.doc(`users/${uid}`).get();
+    const user = userSnap.data();
+    if (user) {
+        const displayName = user.displayName;
+        const name = user.name;
+        if (typeof displayName === 'string' && displayName.trim().length > 0)
+            return displayName.trim();
+        if (typeof name === 'string' && name.trim().length > 0)
+            return name.trim();
+    }
     return 'User';
 }
 async function sendMulticastToUser(userId, title, body, data) {
@@ -137,4 +151,91 @@ exports.onBookingUpdatedNotify = (0, firestore_1.onDocumentUpdated)({ document: 
         bookingId: event.params.bookingId,
         event: `booking_${next}`,
     });
+});
+/**
+ * Phase 1 stubs — real callables land with Phase 2 transaction loop.
+ * Kept here so deploy targets and IAM can be reserved without client coupling yet.
+ */
+exports.marketplaceFoundationHealth = (0, firestore_1.onDocumentCreated)({ document: 'migrations/{migrationId}', region: REGION }, async (event) => {
+    firebase_functions_1.logger.info('Marketplace migration document observed', {
+        migrationId: event.params.migrationId,
+        data: event.data?.data() ?? null,
+    });
+});
+/**
+ * Waitlist admin endpoint (pre-launch marketing site).
+ *
+ * Verifies a PIN + security answer SERVER-SIDE, then reads/manages the
+ * `waitlist` collection via the Admin SDK (bypasses security rules). The correct
+ * secret never ships in the website bundle.
+ *
+ * POST JSON: { action: 'list'|'delete'|'markNotified', pin, questionId, answer, id?, notified? }
+ *
+ * Credentials live in Secret Manager (never in code or the client bundle). Set them once:
+ *   firebase functions:secrets:set ADMIN_PIN       # e.g. 147600
+ *   firebase functions:secrets:set ADMIN_ANSWER    # e.g. Banilad  (compared case-insensitively)
+ * For the emulator, add ADMIN_PIN / ADMIN_ANSWER to functions/.secret.local instead.
+ */
+const ADMIN_QUESTION_ID = 'childhood_brgy';
+const ADMIN_PIN = (0, params_1.defineSecret)('ADMIN_PIN');
+const ADMIN_ANSWER = (0, params_1.defineSecret)('ADMIN_ANSWER');
+exports.waitlistAdmin = (0, https_1.onRequest)({ region: REGION, cors: true, secrets: [ADMIN_PIN, ADMIN_ANSWER] }, async (req, res) => {
+    if (req.method === 'OPTIONS') {
+        res.status(204).send('');
+        return;
+    }
+    if (req.method !== 'POST') {
+        res.status(405).json({ ok: false, error: 'Method not allowed' });
+        return;
+    }
+    const body = (req.body ?? {});
+    const pin = String(body.pin ?? '').trim();
+    const questionId = String(body.questionId ?? '');
+    const answer = String(body.answer ?? '').trim().toLowerCase();
+    const authed = pin === ADMIN_PIN.value() &&
+        questionId === ADMIN_QUESTION_ID &&
+        answer === ADMIN_ANSWER.value().trim().toLowerCase();
+    if (!authed) {
+        // Small delay to slow brute-force attempts.
+        await new Promise((r) => setTimeout(r, 600));
+        res.status(401).json({ ok: false, error: 'Access denied. Check your PIN and security answer.' });
+        return;
+    }
+    const db = admin.firestore();
+    const action = String(body.action ?? 'list');
+    try {
+        if (action === 'delete' && body.id) {
+            await db.collection('waitlist').doc(String(body.id)).delete();
+        }
+        else if (action === 'markNotified' && body.id) {
+            await db.collection('waitlist').doc(String(body.id)).update({ notified: !!body.notified });
+        }
+        const snap = await db.collection('waitlist').orderBy('createdAt', 'desc').get();
+        const entries = snap.docs.map((d) => {
+            const data = d.data();
+            const ts = data.createdAt;
+            const createdAt = ts && typeof ts.toDate === 'function' ? ts.toDate().toISOString() : new Date().toISOString();
+            return {
+                id: d.id,
+                name: data.name ?? '',
+                email: data.email ?? '',
+                phone: data.phone ?? '',
+                city: data.city ?? '',
+                role: data.role ?? '',
+                skills: data.skills ?? [],
+                experience: data.experience ?? '',
+                serviceArea: data.serviceArea ?? '',
+                hiringNeeds: data.hiringNeeds ?? [],
+                status: data.status ?? 'pending',
+                notified: !!data.notified,
+                createdAt,
+                synced: true,
+            };
+        });
+        res.status(200).json({ ok: true, entries });
+    }
+    catch (err) {
+        firebase_functions_1.logger.error('waitlistAdmin failed', err);
+        res.status(500).json({ ok: false, error: 'Server error reading waitlist.' });
+    }
 });

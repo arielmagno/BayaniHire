@@ -1,0 +1,14 @@
+{
+  "name": "hirehero-screenshot-tool",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Playwright walkthrough that captures HireHero screens at Galaxy S25 Ultra size.",
+  "scripts": {
+    "login": "node capture.mjs --login",
+    "capture": "node capture.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.62.0"
+  }
+}

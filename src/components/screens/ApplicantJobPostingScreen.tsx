@@ -5,6 +5,7 @@
 import { Briefcase, MapPin, Phone, Send } from 'lucide-react';
 import React, { useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
+import type { ApplicationQuotaStatus } from '../../lib/applicationQuota';
 import { formatPHP } from '../../lib/utils';
 import type { JobApplication, JobPosting } from '../../types/matching';
 import { GrabBtn, GrabTopBar } from '../ui/GrabUI';
@@ -31,8 +32,19 @@ export interface ApplicantJobPostingScreenProps {
   myApplication: JobApplication | null;
   onBack: () => void;
   onCallEmployer?: (phone: string) => void;
-  /** Submit an application (express interest) with an optional note. */
+  /** Submit an application (express interest) with an optional note. Worker mode only. */
   onApply?: (note: string) => Promise<void>;
+  /**
+   * Active app role. Clients browsing peer jobs (e.g. Similar needs) get a
+   * read-only view — Apply only appears in worker mode.
+   */
+  viewerMode?: 'worker' | 'client';
+  /** Dual-role: switch into worker mode so they can apply. */
+  onSwitchToWorker?: () => void;
+  /** Free-tier daily application quota (worker mode). */
+  applicationQuota?: ApplicationQuotaStatus | null;
+  /** Open Pro upgrade when daily free applications are exhausted. */
+  onRequirePremium?: () => void;
 }
 
 export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps> = ({
@@ -41,12 +53,22 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
   onBack,
   onCallEmployer,
   onApply,
+  viewerMode = 'worker',
+  onSwitchToWorker,
+  applicationQuota = null,
+  onRequirePremium,
 }) => {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
   const [applying, setApplying] = useState(false);
 
-  const canApply = !myApplication && job.status === 'active' && !!onApply;
+  const isClientBrowse = viewerMode === 'client';
+  const quotaBlocked =
+    Boolean(applicationQuota) &&
+    !applicationQuota!.unlimited &&
+    applicationQuota!.remaining <= 0;
+  const canApply =
+    !isClientBrowse && !myApplication && job.status === 'active' && !!onApply && !quotaBlocked;
 
   const handleApply = async () => {
     if (!onApply || applying) return;
@@ -76,6 +98,15 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
 
       {/* Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 max-w-lg mx-auto w-full pb-32">
+        {isClientBrowse ? (
+          <div className="w-full rounded-card border border-a20 bg-a10/70 px-4 py-3 shadow-sm">
+            <p className="font-body text-xs leading-snug text-i1">
+              <span className="font-bold text-a60">{t('applicant.clientBrowseTitle')}</span>{' '}
+              {t('applicant.clientBrowseBody')}
+            </p>
+          </div>
+        ) : null}
+
         <div className="w-full rounded-card border border-line bg-wh px-4 py-4 shadow-sm">
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <span className="rounded-full bg-pos-bg px-2.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-wide text-pos border border-pos/25">
@@ -100,7 +131,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
           )}
         </div>
 
-        {myApplication ? (
+        {myApplication && !isClientBrowse ? (
           <div className="w-full rounded-card border border-line bg-wh px-4 py-3.5 shadow-sm">
             <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">Your Application Status</p>
             <p className="mt-1 font-brand font-bold text-[15px] text-i0">
@@ -124,6 +155,21 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
               className="mt-2 w-full resize-none rounded-xl border border-line bg-wh px-3 py-2.5 font-body text-[15px] text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none"
               placeholder={t('applicant.notePlaceholder')}
             />
+            {applicationQuota && !applicationQuota.unlimited ? (
+              <p className="mt-2 font-body text-[11px] text-i2">
+                {t('applicant.quotaRemaining', {
+                  remaining: applicationQuota.remaining,
+                  limit: applicationQuota.limit,
+                })}
+              </p>
+            ) : null}
+          </div>
+        ) : !isClientBrowse && !myApplication && quotaBlocked ? (
+          <div className="w-full rounded-card border border-a20 bg-a10/70 px-4 py-3.5 shadow-sm">
+            <p className="font-brand text-sm font-bold text-a60">{t('applicant.limitTitle')}</p>
+            <p className="mt-1 font-body text-xs leading-snug text-i1">
+              {t('applicant.limitBody', { limit: applicationQuota?.limit ?? 3 })}
+            </p>
           </div>
         ) : null}
 
@@ -138,7 +184,7 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
         {job.skillsRequired && job.skillsRequired.length > 0 ? (
           <div className="w-full">
             <p className="font-body text-[11px] font-bold uppercase tracking-wide text-i3 mb-2 px-0.5">
-              Skills you need for this job
+              {isClientBrowse ? t('applicant.skillsNeededClient') : t('applicant.skillsNeededWorker')}
             </p>
             <div className="flex flex-wrap gap-2">
               {job.skillsRequired.map((s) => (
@@ -163,6 +209,25 @@ export const ApplicantJobPostingScreen: React.FC<ApplicantJobPostingScreenProps>
             color="var(--color-a50)"
             onClick={() => void handleApply()}
             disabled={applying}
+          />
+        </div>
+      ) : !isClientBrowse && !myApplication && quotaBlocked && onRequirePremium ? (
+        <div className="fixed bottom-0 left-0 right-0 z-30 mx-auto max-w-lg border-t border-line bg-wh px-4 pb-8 pt-3">
+          <GrabBtn
+            label={t('applicant.upgradeForApps')}
+            icon={Send}
+            color="var(--color-a50)"
+            onClick={onRequirePremium}
+          />
+        </div>
+      ) : isClientBrowse && onSwitchToWorker ? (
+        <div className="fixed bottom-0 left-0 right-0 z-30 mx-auto max-w-lg border-t border-line bg-wh px-4 pb-8 pt-3">
+          <GrabBtn
+            label={t('applicant.switchToApply')}
+            icon={Send}
+            outline
+            color="var(--color-d60)"
+            onClick={onSwitchToWorker}
           />
         </div>
       ) : myApplication?.status === 'accepted' && myApplication.employerPhone && onCallEmployer ? (

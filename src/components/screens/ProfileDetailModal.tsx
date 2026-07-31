@@ -33,6 +33,7 @@ import {
   recordSkillOfferingInterest,
 } from '../../lib/skillOfferingAPI';
 import { applyToJob, getFreelancerApplicationForJob, getMyJobPostings } from '../../lib/jobAPI';
+import { isApplicationLimitError } from '../../lib/applicationQuota';
 import { blockUser, reportUser } from '../../lib/safetyFeatures';
 import type { JobPosting, SkillOffering, UserProfile } from '../../types/matching';
 import { cn, formatPHP } from '../../lib/utils';
@@ -72,6 +73,8 @@ interface ProfileDetailModalProps {
   allowJobApply?: boolean;
   /** Hirer peeking a worker: express interest on skill offerings (optional) */
   skillInterestViewer?: { userId: string; displayName: string };
+  /** Free daily application quota exhausted → Pro upgrade. */
+  onRequirePremium?: () => void;
 }
 
 export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
@@ -88,6 +91,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   listBrowseRole,
   allowJobApply = true,
   skillInterestViewer,
+  onRequirePremium,
 }) => {
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
@@ -274,7 +278,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
       setAppliedJobIds((prev) => new Set(prev).add(job.id));
       successToast('Application submitted', 'The client will review your application.');
     } catch (e) {
-      errorToast('Application failed', e instanceof Error ? e.message : 'Please try again.');
+      if (isApplicationLimitError(e)) {
+        errorToast('Daily limit reached', e.message);
+        onRequirePremium?.();
+      } else {
+        errorToast('Application failed', e instanceof Error ? e.message : 'Please try again.');
+      }
     } finally {
       setApplyingJobId(null);
     }

@@ -4,6 +4,7 @@ import type { SkillOffering } from '../../types/matching';
 import { formatSkillOfferingRate } from '../../lib/skillOfferingFormat';
 import { useSuccessToast, useErrorToast } from '../ui';
 import { LogoBadge } from '../ui/Logo';
+import { ConfirmDialog } from '../modals/ConfirmDialog';
 
 interface ServiceOfferingDetailScreenProps {
   offering: SkillOffering;
@@ -23,13 +24,11 @@ export const ServiceOfferingDetailScreen: React.FC<ServiceOfferingDetailScreenPr
   onOpenInterestInbox,
 }) => {
   const [deleting, setDeleting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
 
-  const handleDelete = async () => {
-    if (!window.confirm('Are you sure you want to delete this service offering? This will also remove client interests in it.')) {
-      return;
-    }
+  const performDelete = async () => {
     setDeleting(true);
     try {
       await onDelete();
@@ -150,7 +149,7 @@ export const ServiceOfferingDetailScreen: React.FC<ServiceOfferingDetailScreenPr
           <button
             type="button"
             disabled={deleting}
-            onClick={handleDelete}
+            onClick={() => setConfirmOpen(true)}
             className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl border border-neg/30 bg-neg-bg font-body text-base font-bold text-neg hover:opacity-90 disabled:opacity-50 active:scale-98 transition-all shadow-sm cursor-pointer"
           >
             <Trash2 className="size-4 shrink-0" />
@@ -158,6 +157,18 @@ export const ServiceOfferingDetailScreen: React.FC<ServiceOfferingDetailScreenPr
           </button>
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={confirmOpen}
+        title="Delete service?"
+        description="This removes the offering and any client interests in it. This can't be undone."
+        confirmLabel="Delete"
+        cancelLabel="Keep"
+        tone="danger"
+        icon={<Trash2 className="h-5 w-5" />}
+        onConfirm={performDelete}
+        onClose={() => setConfirmOpen(false)}
+      />
     </div>
   );
 };

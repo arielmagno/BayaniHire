@@ -1,12 +1,12 @@
 /**
  * JobSelectionModal Component
  *
- * Modal shown when a worker likes an employer in the swipe tab
- * Displays employer's active job postings for the worker to apply
+ * Modal shown when a worker likes an employer in the swipe tab.
+ * Displays the employer's active job postings for the worker to review/apply.
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Briefcase, Check, Clock, MapPin, TrendingUp, X } from 'lucide-react';
+import { Briefcase, ChevronRight, Clock, MapPin, TrendingUp, X } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { getMyJobPostings } from '../../lib/jobAPI';
 import { cn, formatPHP } from '../../lib/utils';
@@ -33,115 +33,125 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
 }) => {
   const [jobs, setJobs] = useState<JobPosting[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
 
-  // Load employer's job postings
   useEffect(() => {
-    if (isOpen && employerId) {
-      setIsLoading(true);
-      getMyJobPostings(employerId)
-        .then((jobPostings) => {
-          // Filter only active jobs
-          const activeJobs = jobPostings.filter((job) => job.status === 'active');
-          setJobs(activeJobs);
-        })
-        .catch((error) => {
-          console.error('Error loading jobs:', error);
-          setJobs([]);
-        })
-        .finally(() => {
-          setIsLoading(false);
-        });
-    }
+    if (!isOpen || !employerId) return;
+
+    let cancelled = false;
+    setIsLoading(true);
+    setJobs([]);
+
+    getMyJobPostings(employerId)
+      .then((jobPostings) => {
+        if (cancelled) return;
+        const activeJobs = jobPostings.filter((job) => job.status === 'active' && Boolean(job.id));
+        setJobs(activeJobs);
+      })
+      .catch((error) => {
+        console.error('Error loading jobs:', error);
+        if (!cancelled) setJobs([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, employerId]);
 
-  const handleReviewJob = () => {
-    if (selectedJobId) {
-      onReviewJob(selectedJobId);
-    }
+  const handleOpenJob = (jobId: string) => {
+    if (!jobId) return;
+    onReviewJob(jobId);
   };
-
-  if (!isOpen) return null;
 
   return (
     <AnimatePresence>
       {isOpen && (
         <>
-          {/* Backdrop */}
+          {/* Above BottomNav (z-50) so CTAs are never buried */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-i0/65 z-50"
+            className="fixed inset-0 z-[100] bg-i0/65"
+            aria-hidden
           />
 
-          {/* Modal */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 40 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 40 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="review-open-jobs-title"
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 40 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
             data-presence="focused"
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-lg bg-wh rounded-[20px] shadow-toast z-50 max-h-[85vh] overflow-hidden flex flex-col font-body"
+            className="fixed inset-x-0 bottom-0 z-[110] mx-auto flex max-h-[min(88dvh,720px)] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-wh font-body shadow-toast sm:inset-x-4 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-[20px]"
           >
-            {/* Header */}
-            <div className="relative bg-d60 px-6 py-8 text-center">
+            <div className="relative shrink-0 bg-d60 px-6 pb-6 pt-8 text-center">
               <button
+                type="button"
                 onClick={onClose}
-                className="absolute top-3 right-3 min-h-11 min-w-11 p-2 hover:bg-wh/20 rounded-full transition-colors flex items-center justify-center"
+                aria-label="Close"
+                className="absolute right-3 top-3 flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 transition-colors hover:bg-wh/20"
               >
-                <X className="w-5 h-5 text-wh" />
+                <X className="h-5 w-5 text-wh" />
               </button>
 
-              {/* Employer Avatar */}
               {employerPhoto ? (
-                <div className="w-20 h-20 rounded-full mx-auto mb-4 border-4 border-wh shadow-lg overflow-hidden">
+                <div className="mx-auto mb-4 h-20 w-20 overflow-hidden rounded-full border-4 border-wh shadow-lg">
                   <img
                     src={employerPhoto}
-                    alt={employerName}
-                    className="w-full h-full object-cover"
+                    alt=""
+                    className="h-full w-full object-cover"
                   />
                 </div>
               ) : (
-                <div className="w-20 h-20 rounded-full mx-auto mb-4 border-4 border-wh shadow-lg bg-wh flex items-center justify-center">
-                  <Briefcase className="w-10 h-10 text-d60" />
+                <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full border-4 border-wh bg-wh shadow-lg">
+                  <Briefcase className="h-10 w-10 text-d60" />
                 </div>
               )}
 
-              <h2 className="font-brand text-2xl font-extrabold text-wh mb-2">Review Open Jobs</h2>
+              <h2
+                id="review-open-jobs-title"
+                className="mb-2 font-brand text-2xl font-extrabold text-wh"
+              >
+                Review Open Jobs
+              </h2>
               <p className="font-body text-base text-wh/90">
-                You showed interest in <span className="font-bold">{employerName}</span>. Pick a job
+                You showed interest in <span className="font-bold">{employerName}</span>. Tap a job
                 to review before you apply.
               </p>
             </div>
 
-            {/* Content */}
-            <div className="flex-1 overflow-y-auto px-6 py-6 bg-bg">
+            <div className="min-h-0 flex-1 overflow-y-auto bg-bg px-6 py-6">
               {isLoading ? (
-                <div className="text-center py-12">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-d60 mx-auto mb-4"></div>
+                <div className="py-12 text-center">
+                  <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-d60" />
                   <p className="font-body text-sm text-i2">Loading job postings...</p>
                 </div>
               ) : jobs.length === 0 ? (
-                <div className="text-center py-12">
-                  <Briefcase className="w-16 h-16 text-i3 mx-auto mb-4" />
-                  <h3 className="font-brand text-lg font-bold text-i0 mb-2">No Active Jobs</h3>
-                  <p className="font-body text-sm text-i2 mb-4">
+                <div className="py-12 text-center">
+                  <Briefcase className="mx-auto mb-4 h-16 w-16 text-i3" />
+                  <h3 className="mb-2 font-brand text-lg font-bold text-i0">No Active Jobs</h3>
+                  <p className="mb-4 font-body text-sm text-i2">
                     {employerName} does not have any active jobs open right now.
                   </p>
                   <button
+                    type="button"
                     onClick={onKeepSwiping}
-                    className="min-h-11 px-6 py-3 bg-a50 text-wh rounded-2xl font-body font-bold hover:bg-a60 shadow-apoy transition-colors"
+                    className="min-h-11 rounded-2xl bg-a50 px-6 py-3 font-body font-bold text-wh shadow-apoy transition-colors hover:bg-a60"
                   >
                     Keep Swiping
                   </button>
                 </div>
               ) : (
                 <>
-                  <p className="font-body text-sm text-i2 mb-4 text-center">
-                    Select a job to review ({jobs.length} {jobs.length === 1 ? 'job' : 'jobs'}{' '}
-                    open)
+                  <p className="mb-4 text-center font-body text-sm text-i2">
+                    Select a job to review ({jobs.length}{' '}
+                    {jobs.length === 1 ? 'job' : 'jobs'} open)
                   </p>
 
                   <div className="space-y-3">
@@ -149,32 +159,26 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                       <motion.button
                         key={job.id || `employer-job-${index}`}
                         type="button"
-                        onClick={() => setSelectedJobId(job.id)}
+                        onClick={() => handleOpenJob(job.id)}
                         whileTap={{ scale: 0.98 }}
                         className={cn(
-                          'relative w-full min-h-11 p-4 rounded-[28px] border transition-all text-left',
-                          selectedJobId === job.id
-                            ? 'border-d60 bg-d5 shadow-sm'
-                            : 'border-line bg-wh hover:border-d30 hover:shadow-sm',
+                          'relative w-full min-h-11 rounded-[28px] border border-line bg-wh p-4 pr-12 text-left transition-all',
+                          'hover:border-d30 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60',
                         )}
                       >
-                        {/* Job Title */}
-                        <h3 className="font-brand text-base font-bold text-i0 mb-1 line-clamp-1">
+                        <h3 className="mb-1 line-clamp-1 font-brand text-base font-bold text-i0">
                           {job.title}
                         </h3>
 
-                        {/* Job Description */}
                         {job.description && (
-                          <p className="font-body text-xs text-i2 mb-3 line-clamp-2">
+                          <p className="mb-3 line-clamp-2 font-body text-xs text-i2">
                             {job.description}
                           </p>
                         )}
 
-                        {/* Job Meta */}
                         <div className="flex flex-wrap items-center gap-3 text-xs">
-                          {/* Budget */}
-                          <div className="flex items-center gap-1 text-g50 font-semibold">
-                            <TrendingUp className="w-3.5 h-3.5" />
+                          <div className="flex items-center gap-1 font-semibold text-g50">
+                            <TrendingUp className="h-3.5 w-3.5" />
                             <span>
                               {job.budget.min === job.budget.max
                                 ? formatPHP(job.budget.min)
@@ -182,18 +186,16 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                             </span>
                           </div>
 
-                          {/* Location */}
                           {job.location && (
                             <div className="flex items-center gap-1 text-i2">
-                              <MapPin className="w-3.5 h-3.5" />
+                              <MapPin className="h-3.5 w-3.5" />
                               <span className="line-clamp-1">{job.location.address}</span>
                             </div>
                           )}
 
-                          {/* Posted Date */}
                           {job.postedAt && (
                             <div className="flex items-center gap-1 text-i3">
-                              <Clock className="w-3.5 h-3.5" />
+                              <Clock className="h-3.5 w-3.5" />
                               <span>
                                 {new Date(job.postedAt).toLocaleDateString('en-US', {
                                   month: 'short',
@@ -204,16 +206,9 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
                           )}
                         </div>
 
-                        {/* Selected Indicator */}
-                        {selectedJobId === job.id && (
-                          <motion.div
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            className="absolute top-3 right-3 w-6 h-6 bg-d60 rounded-full flex items-center justify-center"
-                          >
-                            <Check className="w-4 h-4 text-wh" strokeWidth={3} />
-                          </motion.div>
-                        )}
+                        <span className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-d5 text-d60">
+                          <ChevronRight className="h-5 w-5" strokeWidth={2.5} />
+                        </span>
                       </motion.button>
                     ))}
                   </div>
@@ -221,26 +216,14 @@ export const JobSelectionModal: React.FC<JobSelectionModalProps> = ({
               )}
             </div>
 
-            {/* Footer Actions */}
             {jobs.length > 0 && !isLoading && (
-              <div className="flex gap-3 px-6 py-4 bg-wh border-t border-line">
+              <div className="shrink-0 border-t border-line bg-wh px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                 <button
+                  type="button"
                   onClick={onKeepSwiping}
-                  className="flex-1 min-h-11 py-3 px-4 bg-wh border border-line text-d60 font-body font-bold rounded-2xl hover:bg-d5 transition-colors"
+                  className="min-h-11 w-full rounded-2xl border border-line bg-wh px-4 py-3 font-body font-bold text-d60 transition-colors hover:bg-d5"
                 >
                   Keep Swiping
-                </button>
-                <button
-                  onClick={handleReviewJob}
-                  disabled={!selectedJobId}
-                  className={cn(
-                    'flex-1 min-h-11 py-3 px-4 font-body font-bold rounded-2xl transition-all active:scale-[0.98]',
-                    selectedJobId
-                      ? 'bg-a50 text-wh hover:bg-a60 shadow-apoy'
-                      : 'bg-i3 text-wh cursor-not-allowed opacity-50',
-                  )}
-                >
-                  Review Job
                 </button>
               </div>
             )}

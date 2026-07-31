@@ -20,7 +20,8 @@ import {
 import React from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import type { BookingRecord } from '../../lib/bookingAPI';
-import { bookingStartDate, formatBookingCountdown } from '../../lib/bookingCountdown';
+import { formatBookingWorkSummary } from '../../lib/bookingAPI';
+import { bookingStartDate } from '../../lib/bookingCountdown';
 import { fadeUp } from '../../lib/motion';
 import type { getProfileCompletion } from '../../lib/profileCompletion';
 import { formatPHP } from '../../lib/utils';
@@ -254,7 +255,10 @@ export const ProfileCommandHub: React.FC<ProfileCommandHubProps> = ({
 };
 
 export function formatNextBookingLabel(booking: BookingRecord): string {
-  const title = booking.jobTitle || booking.scopeOfWork || 'Upcoming booking';
+  const title = formatBookingWorkSummary(booking, {
+    maxLen: 56,
+    fallback: 'Upcoming booking',
+  });
   const when =
     booking.bookingDateKeys?.[0] ||
     (booking.scheduledAt ? booking.scheduledAt.toDate().toLocaleDateString() : '');
@@ -270,12 +274,7 @@ export function formatNextBookingLabel(booking: BookingRecord): string {
     total != null
       ? ` · ${formatPHP(total)}${pending || !accepted ? ' proposed' : ''}`
       : '';
-  const start = bookingStartDate(booking);
-  const countdown =
-    !pending && start
-      ? ` · ${formatBookingCountdown(start)}`
-      : '';
-  return when ? `${title} · ${when}${money}${countdown}` : `${title}${money}${countdown}`;
+  return when ? `${title} · ${when}${money}` : `${title}${money}`;
 }
 
 export function bookingTrackMeta(booking: BookingRecord): {

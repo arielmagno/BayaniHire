@@ -10,7 +10,7 @@ export const SUBSCRIPTION_TIERS = {
     price: 0,
     priceDisplay: '₱0',
     dailyLikes: 10,
-    features: ['10 likes per day', 'View profiles', 'Chat with matches', 'Basic verification'],
+    features: ['10 likes per day', '3 job applications per day', 'View profiles', 'Chat with matches', 'Basic verification'],
     limitations: ['Cannot see who liked you', 'No profile boost', 'No undo swipes'],
   },
   pro: {
@@ -22,6 +22,7 @@ export const SUBSCRIPTION_TIERS = {
     dailyLikes: Infinity,
     features: [
       'Unlimited likes',
+      'Unlimited job applications',
       'See who liked you',
       'Undo last swipe',
       '1 free boost per month',

@@ -56,7 +56,7 @@ import {
   effectiveOpenForWorkToday,
 } from '../../lib/availabilityTodaySync';
 import type { BookingRecord } from '../../lib/bookingAPI';
-import { subscribeWorkerAllBookings } from '../../lib/bookingAPI';
+import { formatBookingWorkSummary, subscribeWorkerAllBookings } from '../../lib/bookingAPI';
 import type { BookingPublicSnapshot } from '../../lib/bookingPublicSnapshot';
 import { subscribeWorkerPublicBookingSnapshots } from '../../lib/bookingPublicSnapshot';
 import { db } from '../../lib/firebase';
@@ -119,6 +119,7 @@ import { DashboardTab } from './DashboardTab';
 import { ModeToggle } from './ModeToggle';
 import { PhotoUploadModal } from './PhotoUploadModal';
 import { PortfolioProjectModal } from './PortfolioProjectModal';
+import { ConfirmDialog } from '../modals/ConfirmDialog';
 import { ReviewRequestModal } from './ReviewRequestModal';
 import { WorkerPublicBookingsTab } from './WorkerPublicBookingsTab';
 
@@ -1372,6 +1373,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   const [showCertificationModal, setShowCertificationModal] = useState(false);
   const [certificationEditing, setCertificationEditing] = useState<Certification | null>(null);
   const [selectedPortfolioItem, setSelectedPortfolioItem] = useState<PortfolioItem | null>(null);
+  const [pendingDeletePortfolio, setPendingDeletePortfolio] = useState<PortfolioItem | null>(null);
   const [selectedJob, setSelectedJob] = useState<JobPosting | null>(null);
 
   const handlePhotoUploaded = async (photoURL: string) => {
@@ -2676,6 +2678,17 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                             };
 
                             const list: JobItem[] = [];
+                            const bookingJobIds = new Set(
+                              workerBookings
+                                .map((b) => b.jobId || b.sourceJobId)
+                                .filter((id): id is string => Boolean(id)),
+                            );
+                            const bookingAppIds = new Set(
+                              workerBookings
+                                .map((b) => b.applicationId)
+                                .filter((id): id is string => Boolean(id)),
+                            );
+
                             workerBookings.forEach((b) => {
                               list.push({
                                 kind: 'booking',
@@ -2684,6 +2697,13 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                               });
                             });
                             applications.forEach((app) => {
+                              // Accepted apps that already became bookings — don't double-list
+                              if (
+                                app.status === 'accepted' &&
+                                (bookingAppIds.has(app.id) || bookingJobIds.has(app.jobId))
+                              ) {
+                                return;
+                              }
                               list.push({
                                 kind: 'application',
                                 data: app,
@@ -2692,7 +2712,9 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                             });
 
                             list.sort((a, b) => b.sortMs - a.sortMs);
-                            const topJobs = list.slice(0, 3);
+                            const previewLimit = 5;
+                            const topJobs = list.slice(0, previewLimit);
+                            const hasMoreJobs = list.length > previewLimit;
 
                             const counts = { pending: 0, active: 0, completed: 0 };
                             workerBookings.forEach((b) => {
@@ -2707,6 +2729,12 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                               else if (s === 'completed') counts.completed++;
                             });
                             applications.forEach((app) => {
+                              if (
+                                app.status === 'accepted' &&
+                                (bookingAppIds.has(app.id) || bookingJobIds.has(app.jobId))
+                              ) {
+                                return;
+                              }
                               const s = app.status;
                               if (s === 'pending' || s === 'viewed' || s === 'shortlisted')
                                 counts.pending++;
@@ -2751,6 +2779,10 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                         const b = item.data;
                                         const empName =
                                           bookingEmployerNames[b.clientId] ?? 'Employer';
+                                        const workTitle = formatBookingWorkSummary(b, {
+                                          maxLen: 64,
+                                          fallback: empName,
+                                        });
                                         const isPending =
                                           b.status === 'pending_worker' || b.status === 'pending';
                                         const isActive =
@@ -2799,11 +2831,16 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                                 )}
                                               </div>
                                               <p className="mt-1.5 font-brand text-sm font-bold text-i0 truncate group-hover:text-d60 transition-colors">
-                                                {empName}
+                                                {workTitle}
                                               </p>
                                               <div className="flex items-center justify-between gap-2 mt-1 text-[11px] font-body font-semibold text-i3">
-                                                <span>{getBookingDateLine(b)}</span>
-                                                <span className="font-brand text-xs font-black text-g50">
+                                                <span className="truncate">
+                                                  {empName}
+                                                  {getBookingDateLine(b)
+                                                    ? ` · ${getBookingDateLine(b)}`
+                                                    : ''}
+                                                </span>
+                                                <span className="font-brand text-xs font-black text-g50 shrink-0">
                                                   {formatPHP(b.totalSnapshot)}
                                                 </span>
                                               </div>
@@ -2817,8 +2854,15 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                         const title =
                                           jobDetails?.title ||
                                           app.jobTitle ||
-                                          (app as any).skillCategory ||
+                                          (app as { skillCategory?: string }).skillCategory ||
                                           'Job Application';
+                                        const shortDesc = (
+                                          jobDetails?.description ||
+                                          app.coverLetter ||
+                                          ''
+                                        )
+                                          .replace(/\s+/g, ' ')
+                                          .trim();
                                         const empName =
                                           jobDetails?.hirerName || app.employerName || 'Employer';
                                         const budget = jobDetails?.budget || app.budget;
@@ -2861,6 +2905,11 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                               <p className="mt-1.5 font-brand text-sm font-bold text-i0 truncate group-hover:text-d60 transition-colors">
                                                 {title}
                                               </p>
+                                              {shortDesc ? (
+                                                <p className="mt-0.5 font-body text-[11px] text-i3 line-clamp-1">
+                                                  {shortDesc}
+                                                </p>
+                                              ) : null}
                                               <div className="flex items-center justify-between gap-2 mt-1 text-[11px] font-body font-semibold text-i3">
                                                 <span>{empName}</span>
                                                 {typeof budget?.min === 'number' &&
@@ -2877,6 +2926,15 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                         );
                                       }
                                     })}
+                                    {hasMoreJobs && onOpenMyBookings ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenMyBookings()}
+                                        className="w-full py-3 text-center font-body text-xs font-bold text-d60 hover:text-d70"
+                                      >
+                                        View all ({list.length})
+                                      </button>
+                                    ) : null}
                                   </div>
                                 )}
                               </div>
@@ -4060,6 +4118,20 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
           onSave={(item) => void handlePortfolioPersist(item)}
         />
 
+        <ConfirmDialog
+          isOpen={pendingDeletePortfolio !== null}
+          title="Delete this project?"
+          description="This removes the portfolio project from your profile. This can't be undone."
+          confirmLabel="Delete"
+          cancelLabel="Keep"
+          tone="danger"
+          icon={<Trash2 className="h-5 w-5" />}
+          onConfirm={() => {
+            if (pendingDeletePortfolio) void handleDeletePortfolioItem(pendingDeletePortfolio);
+          }}
+          onClose={() => setPendingDeletePortfolio(null)}
+        />
+
         <ReviewRequestModal
           isOpen={showReviewRequestModal}
           onClose={() => setShowReviewRequestModal(false)}
@@ -4150,17 +4222,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          const item = selectedPortfolioItem;
-                          if (
-                            !window.confirm(
-                              'Delete this portfolio project? This action cannot be undone.',
-                            )
-                          ) {
-                            return;
-                          }
-                          void handleDeletePortfolioItem(item);
-                        }}
+                        onClick={() => setPendingDeletePortfolio(selectedPortfolioItem)}
                         className="flex-1 min-w-[120px] py-3 rounded-xl border-2 border-neg/40 bg-neg-bg font-body font-semibold text-neg hover:opacity-90 flex items-center justify-center gap-2"
                       >
                         <Trash2 className="w-4 h-4 shrink-0" aria-hidden />

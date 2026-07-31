@@ -5,7 +5,9 @@
     "brand/**",
     "scripts/**",
     "functions/**",
-    "src/**/*.old.tsx"
+    "src/**/*.old.tsx",
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx"
   ],
   "compilerOptions": {
     "target": "ES2022",

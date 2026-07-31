@@ -13,7 +13,6 @@ import {
   getFreelancerApplicationForJob,
   getJobApplications,
   getJobPosting,
-  hireApplicantForJob,
   rejectJobApplication,
   updateJobStatus,
 } from '../../lib/jobAPI';
@@ -33,6 +32,13 @@ import {
   DialogTitle,
 } from '../ui/radix-primitives';
 import { AlertTriangle } from 'lucide-react';
+import {
+  capabilitiesForProfile,
+  getApplicationQuotaStatus,
+  isApplicationLimitError,
+  type ApplicationQuotaStatus,
+} from '../../lib/applicationQuota';
+import { applicantDetailLimitFromCaps } from '../../lib/applicantUnlock';
 
 interface JobDetailScreenWrapperProps {
   jobId: string;
@@ -42,8 +48,28 @@ interface JobDetailScreenWrapperProps {
   onEdit: (jobId: string) => void;
   onViewApplicantProfile: (freelancerId: string) => void;
   onMessageApplicant: (freelancerId: string) => void;
+  /**
+   * Accept → Book this worker. Opens BookingScreen; hire finalizes after booking is sent.
+   */
+  onBookApplicant: (args: {
+    freelancerId: string;
+    applicationId: string;
+    proposedRate?: number;
+    jobTitle: string;
+    jobDescription?: string;
+    jobLocation?: string;
+  }) => void | Promise<void>;
   /** Worker / applicant: open chat with job owner */
   onMessageHirer?: (hirerId: string) => void | Promise<void>;
+  /**
+   * Active bottom-nav role. Clients browsing others' jobs stay read-only;
+   * Apply only when viewing as a worker.
+   */
+  activeMode?: 'freelancer' | 'hiring-manager';
+  /** Dual-role users can switch into worker mode from a client job peek. */
+  onSwitchToWorker?: () => void;
+  /** Free daily application quota exhausted → open Pro upgrade. */
+  onRequirePremium?: () => void;
 }
 
 export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
@@ -53,7 +79,11 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   onEdit,
   onViewApplicantProfile,
   onMessageApplicant,
+  onBookApplicant,
   onMessageHirer,
+  activeMode = 'freelancer',
+  onSwitchToWorker,
+  onRequirePremium,
 }) => {
   const { profile } = useAuth();
   const [job, setJob] = useState<JobPosting | null>(null);
@@ -64,19 +94,46 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [showHireConfirm, setShowHireConfirm] = useState<string | null>(null);
   const [isHiringApplicant, setIsHiringApplicant] = useState(false);
+  const [applicationQuota, setApplicationQuota] = useState<ApplicationQuotaStatus | null>(null);
 
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
   const { t } = useTranslation();
 
+  const refreshApplicationQuota = async () => {
+    if (!profile?.id || activeMode === 'hiring-manager') {
+      setApplicationQuota(null);
+      return;
+    }
+    try {
+      const status = await getApplicationQuotaStatus(
+        profile.id,
+        capabilitiesForProfile(profile),
+      );
+      setApplicationQuota(status);
+    } catch {
+      setApplicationQuota(null);
+    }
+  };
+
   const handleApply = async (note: string) => {
     if (!profile?.id) return;
+    if (activeMode === 'hiring-manager') {
+      errorToast(t('applicant.applyFailTitle'), t('applicant.clientCannotApply'));
+      return;
+    }
     try {
       await applyToJob(jobId, profile.id, note);
       await fetchJobDetails();
+      await refreshApplicationQuota();
       successToast(t('applicant.appliedTitle'), t('applicant.appliedDesc'));
     } catch (err) {
       console.error('Failed to apply to job:', err);
+      if (isApplicationLimitError(err)) {
+        errorToast(t('applicant.limitTitle'), err.message);
+        onRequirePremium?.();
+        return;
+      }
       errorToast(
         t('applicant.applyFailTitle'),
         err instanceof Error ? err.message : t('toast.tryAgain'),
@@ -149,7 +206,8 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   useEffect(() => {
     setIsLoading(true);
     void fetchJobDetails();
-  }, [jobId, profile?.id]);
+    void refreshApplicationQuota();
+  }, [jobId, profile?.id, activeMode]);
 
   const handleDelete = async () => {
     try {
@@ -190,25 +248,32 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   };
 
   const confirmHireApplicant = async () => {
-    if (!profile?.id || !showHireConfirm) return;
+    if (!profile?.id || !showHireConfirm || !job) return;
     const selectedApplication = applications.find((app) => app.id === showHireConfirm) ?? null;
+    if (!selectedApplication) {
+      setShowHireConfirm(null);
+      return;
+    }
     try {
       setIsHiringApplicant(true);
-      await hireApplicantForJob(jobId, profile.id, showHireConfirm);
-      await fetchJobDetails();
+      const loc =
+        job.location.address?.trim() ||
+        job.location.city?.trim() ||
+        undefined;
+      await onBookApplicant({
+        freelancerId: selectedApplication.freelancerId,
+        applicationId: selectedApplication.id,
+        proposedRate: selectedApplication.proposedRate,
+        jobTitle: job.title,
+        jobDescription: job.description,
+        jobLocation: loc,
+      });
       setShowHireConfirm(null);
-      successToast(
-        'Worker hired',
-        'The worker has been notified. Opening your conversation now.',
-      );
-      if (selectedApplication) {
-        await onMessageApplicant(selectedApplication.freelancerId);
-      }
     } catch (err) {
       console.error(err);
       errorToast(
-        'Hire Failed',
-        err instanceof Error ? err.message : 'Unable to hire applicant. Please try again.',
+        'Could not open booking',
+        err instanceof Error ? err.message : 'Unable to start booking. Please try again.',
       );
     } finally {
       setIsHiringApplicant(false);
@@ -257,12 +322,17 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
   }
 
   if (!hirerView) {
+    const isClientMode = activeMode === 'hiring-manager';
     return (
       <ApplicantJobPostingScreen
         job={job}
-        myApplication={myApplication}
+        myApplication={isClientMode ? null : myApplication}
         onBack={onBack}
-        onApply={handleApply}
+        viewerMode={isClientMode ? 'client' : 'worker'}
+        onApply={isClientMode ? undefined : handleApply}
+        onSwitchToWorker={isClientMode ? onSwitchToWorker : undefined}
+        applicationQuota={isClientMode ? null : applicationQuota}
+        onRequirePremium={onRequirePremium}
         onCallEmployer={(phone) => {
           window.location.href = `tel:${phone.replace(/\s+/g, '')}`;
         }}
@@ -276,6 +346,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
         job={job}
         applications={applications}
         focusApplicantId={focusApplicantId}
+        applicantDetailLimit={applicantDetailLimitFromCaps(capabilitiesForProfile(profile))}
         onBack={onBack}
         onEdit={() => onEdit(jobId)}
         onDelete={handleDelete}
@@ -285,6 +356,7 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
         onMessageApplicant={onMessageApplicant}
         onMarkAsFilled={handleMarkAsFilled}
         onCancel={handleCancel}
+        onRequirePremium={onRequirePremium}
       />
 
       {/* Hire Confirmation Modal */}
@@ -296,20 +368,21 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
             </div>
             <div>
               <DialogTitle className="font-brand font-bold text-lg text-i0">
-                Hire This Applicant?
+                Accept & book this worker?
               </DialogTitle>
             </div>
           </DialogHeader>
 
           <div className="px-6 py-4">
             <p className="font-body text-sm text-i1 leading-relaxed mb-4">
-              You can only hire <span className="font-bold">one applicant</span> for this position.
+              Accepting opens <span className="font-bold">Book this worker</span> so you can set
+              dates and rate. The hire finalizes when you send the booking request.
             </p>
             <div className="bg-a50/5 border border-a50/20 rounded-xl p-4">
               <p className="font-body text-sm text-i1 leading-relaxed">
                 <AlertTriangle className="mr-1 inline-block h-4 w-4 align-text-bottom text-a50" aria-hidden />
-                All other pending applicants will be automatically{' '}
-                <span className="font-bold text-neg">notified via chat</span> that the position has been filled.
+                After you send the booking, other pending applicants will be{' '}
+                <span className="font-bold text-neg">automatically declined</span> and notified.
               </p>
             </div>
           </div>
@@ -327,15 +400,15 @@ export const JobDetailScreenWrapper: React.FC<JobDetailScreenWrapperProps> = ({
               type="button"
               disabled={isHiringApplicant}
               onClick={confirmHireApplicant}
-              className="flex-1 min-h-11 bg-pos hover:bg-pos/90 disabled:cursor-not-allowed disabled:opacity-75 text-wh font-brand font-bold py-3 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+              className="flex-1 min-h-11 bg-a50 hover:bg-a50/90 disabled:cursor-not-allowed disabled:opacity-75 text-wh font-brand font-bold py-3 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
             >
               {isHiringApplicant ? (
                 <span className="inline-flex items-center gap-2">
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-wh/70 border-t-transparent" />
-                  Hiring worker...
+                  Opening booking...
                 </span>
               ) : (
-                'Confirm & Hire'
+                'Accept & book'
               )}
             </button>
           </DialogFooter>

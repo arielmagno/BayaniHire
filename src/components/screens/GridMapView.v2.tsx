@@ -685,6 +685,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                 onMatchDetected={onMatchDetected}
                 browseOnlyMode={browseOnlyMode}
                 onViewOwnJob={onViewOwnJob}
+                onRequirePremium={onUpgrade}
               />
             </motion.div>
           </AnimatePresence>

@@ -137,6 +137,8 @@ interface ChatInterfaceV2Props {
    */
   preMatchLocked?: boolean;
   preMatchLockReason?: 'match_required' | 'waiting_for_client';
+  /** Subtle banner when chat is open via job application (not swipe match). */
+  applicationConnectionBanner?: boolean;
   otherUserTyping?: boolean;
   onUploadImage?: (file: File) => Promise<void> | void;
   isUploadingImage?: boolean;
@@ -202,6 +204,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   isPreMatch = false,
   preMatchLocked = false,
   preMatchLockReason = 'match_required',
+  applicationConnectionBanner = false,
   otherUserTyping = false,
   onUploadImage,
   isUploadingImage = false,
@@ -466,6 +469,15 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
             )}
           </div>
         </div>
+
+        {/* Connected via job application — work chat unlocked without swipe match */}
+        {applicationConnectionBanner && !isUnmatched && (
+          <div className="border-b border-d10 bg-d5 px-4 py-2.5">
+            <p className="font-body text-xs font-semibold leading-snug text-d70">
+              Connected via job application — you can chat about this hire freely.
+            </p>
+          </div>
+        )}
 
         {/* Workflow actions — role-aware, one clear primary path */}
         {!isUnmatched && !isPreMatch && (

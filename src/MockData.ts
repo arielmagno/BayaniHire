@@ -199,7 +199,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '1': {
     id: '1',
     name: 'Juan Dela Cruz',
-    photoURL: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=400',
+    photoURL: '/faces/male-1.jpg',
     skills: ['Plumbing', 'Pipe Installation', 'Leak Detection'],
     location: cebuMetroLocations[0], // Fuente Osmeña
     rating: 4.9,
@@ -234,7 +234,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '2': {
     id: '2',
     name: 'Maria Santos',
-    photoURL: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
+    photoURL: '/faces/female-1.jpg',
     skills: ['Cleaning', 'Laundry', 'Organizing'],
     location: cebuMetroLocations[1], // Mabolo
     rating: 5.0,
@@ -277,7 +277,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '3': {
     id: '3',
     name: 'Tomas Reyes',
-    photoURL: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400',
+    photoURL: '/faces/male-2.jpg',
     skills: ['Electrical', 'Wiring', 'CCTV Install'],
     location: cebuMetroLocations[2], // Lahug
     rating: 4.8,
@@ -322,7 +322,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '4': {
     id: '4',
     name: 'Ana Garcia',
-    photoURL: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400',
+    photoURL: '/faces/female-2.jpg',
     skills: ['Nanny', 'Elderly Care', 'Cooking'],
     location: cebuMetroLocations[3], // IT Park
     rating: 4.7,
@@ -337,7 +337,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '5': {
     id: '5',
     name: 'Ricardo Silva',
-    photoURL: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
+    photoURL: '/faces/male-3.jpg',
     skills: ['Carpentry', 'Furniture Making', 'Cabinet Install'],
     location: cebuMetroLocations[4], // Capitol Site
     rating: 4.6,
@@ -375,7 +375,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '6': {
     id: '6',
     name: 'Elena Rodriguez',
-    photoURL: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400',
+    photoURL: '/faces/female-3.jpg',
     skills: ['Beauty/Hair', 'Makeup', 'Nails'],
     location: cebuMetroLocations[5], // Apas
     rating: 4.9,
@@ -390,7 +390,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '7': {
     id: '7',
     name: 'Pedro Morales',
-    photoURL: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
+    photoURL: '/faces/male-4.jpg',
     skills: ['Masonry', 'Tiling', 'Concrete Work'],
     location: cebuMetroLocations[6], // Kasambagan
     rating: 4.5,
@@ -405,7 +405,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '8': {
     id: '8',
     name: 'Sofia Martinez',
-    photoURL: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=400',
+    photoURL: '/faces/female-4.jpg',
     skills: ['Tutoring', 'Math', 'Science'],
     location: cebuMetroLocations[7], // Banilad
     rating: 5.0,
@@ -420,7 +420,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '9': {
     id: '9',
     name: 'Carlos Fernandez',
-    photoURL: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400',
+    photoURL: '/faces/male-5.jpg',
     skills: ['Painting', 'Wall Repair', 'Interior Design'],
     location: cebuMetroLocations[8], // Camputhaw
     rating: 4.7,
@@ -435,7 +435,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '10': {
     id: '10',
     name: 'Isabella Lopez',
-    photoURL: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
+    photoURL: '/faces/female-5.jpg',
     skills: ['Pet Care', 'Dog Walking', 'Pet Grooming'],
     location: cebuMetroLocations[9], // Talamban
     rating: 4.8,
@@ -450,7 +450,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '11': {
     id: '11',
     name: 'Gabriel Ramos',
-    photoURL: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400',
+    photoURL: '/faces/male-6.jpg',
     skills: ['Aircon', 'Appliance Repair', 'Refrigerator Repair'],
     location: cebuMetroLocations[10], // Busay
     rating: 4.6,
@@ -467,7 +467,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '12': {
     id: '12',
     name: 'Carmen Diaz',
-    photoURL: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400',
+    photoURL: '/faces/female-6.jpg',
     skills: ['Gardening', 'Landscaping', 'Plant Care'],
     location: cebuMetroLocations[11], // Guadalupe
     rating: 4.9,
@@ -482,7 +482,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '13': {
     id: '13',
     name: 'Roberto Cruz',
-    photoURL: 'https://images.unsplash.com/photo-1463453091185-61582044d556?w=400',
+    photoURL: '/faces/male-7.jpg',
     skills: ['Welding', 'Metal Fabrication', 'Gate Repair'],
     location: cebuMetroLocations[12], // Bulacao
     rating: 4.5,
@@ -497,7 +497,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '14': {
     id: '14',
     name: 'Lucia Ramirez',
-    photoURL: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400',
+    photoURL: '/faces/female-7.jpg',
     skills: ['IT/Computer', 'Network Setup', 'Computer Repair'],
     location: cebuMetroLocations[13], // Labangon
     rating: 4.8,
@@ -512,7 +512,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '15': {
     id: '15',
     name: 'Fernando Sanchez',
-    photoURL: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=400',
+    photoURL: '/faces/male-8.jpg',
     skills: ['Roofing', 'Waterproofing', 'Gutter Install'],
     location: cebuMetroLocations[14], // Pardo
     rating: 4.7,
@@ -529,7 +529,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '16': {
     id: '16',
     name: 'Gabriela Flores',
-    photoURL: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400',
+    photoURL: '/faces/female-8.jpg',
     skills: ['Photography', 'Videography', 'Event Coverage'],
     location: cebuMetroLocations[15], // Nivel Hills
     rating: 5.0,
@@ -544,7 +544,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '17': {
     id: '17',
     name: 'Antonio Herrera',
-    photoURL: 'https://images.unsplash.com/photo-1489980557514-251d61e3eeb6?w=400',
+    photoURL: '/faces/male-9.jpg',
     skills: ['Driver', 'Delivery', 'Moving'],
     location: cebuMetroLocations[16], // Basak San Nicolas
     rating: 4.6,
@@ -561,7 +561,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '18': {
     id: '18',
     name: 'Patricia Ruiz',
-    photoURL: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
+    photoURL: '/faces/female-1.jpg',
     skills: ['Massage', 'Spa Services', 'Wellness'],
     location: cebuMetroLocations[17], // Subangdaku
     rating: 4.9,
@@ -576,7 +576,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '19': {
     id: '19',
     name: 'Diego Mendoza',
-    photoURL: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=400',
+    photoURL: '/faces/male-1.jpg',
     skills: ['Locksmith', 'Security', 'Lock Install'],
     location: cebuMetroLocations[18], // North Reclamation
     rating: 4.7,
@@ -591,7 +591,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '20': {
     id: '20',
     name: 'Valentina Castro',
-    photoURL: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=400',
+    photoURL: '/faces/female-2.jpg',
     skills: ['Event Planning', 'Catering', 'Party Organizer'],
     location: cebuMetroLocations[19], // Alang-Alang, Mandaue
     rating: 4.8,
@@ -606,7 +606,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '21': {
     id: '21',
     name: 'Javier Ortiz',
-    photoURL: 'https://images.unsplash.com/photo-1480429370139-e0132c086e2a?w=400',
+    photoURL: '/faces/male-2.jpg',
     skills: ['Mechanic', 'Auto Repair', 'Oil Change'],
     location: cebuMetroLocations[20], // Basak, Mandaue
     rating: 4.6,
@@ -621,7 +621,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '22': {
     id: '22',
     name: 'Camila Vargas',
-    photoURL: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=400',
+    photoURL: '/faces/female-3.jpg',
     skills: ['Design', 'Graphic Design', 'Branding'],
     location: cebuMetroLocations[21], // Mantuyong
     rating: 5.0,
@@ -636,7 +636,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '23': {
     id: '23',
     name: 'Luis Jimenez',
-    photoURL: 'https://images.unsplash.com/photo-1474176857210-7287d38d27c6?w=400',
+    photoURL: '/faces/male-3.jpg',
     skills: ['Pest Control', 'Termite Treatment', 'Fumigation'],
     location: cebuMetroLocations[22], // Centro, Mandaue
     rating: 4.7,
@@ -653,7 +653,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '24': {
     id: '24',
     name: 'Andrea Navarro',
-    photoURL: 'https://images.unsplash.com/photo-1479936343636-73cdc5aae0c3?w=400',
+    photoURL: '/faces/female-4.jpg',
     skills: ['Accounting', 'Bookkeeping', 'Tax Filing'],
     location: cebuMetroLocations[23], // Cabancalan
     rating: 4.9,
@@ -668,7 +668,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '25': {
     id: '25',
     name: 'Mateo Gomez',
-    photoURL: 'https://images.unsplash.com/photo-1464863979621-258859e62245?w=400',
+    photoURL: '/faces/male-4.jpg',
     skills: ['Solar Panels', 'Generator Repair', 'Electrical'],
     location: cebuMetroLocations[24], // Paknaan
     rating: 4.8,
@@ -683,7 +683,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '26': {
     id: '26',
     name: 'Rosa Alvarez',
-    photoURL: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?w=400',
+    photoURL: '/faces/female-5.jpg',
     skills: ['Flooring', 'Tile Install', 'Laminate'],
     location: cebuMetroLocations[25], // Jagobiao
     rating: 4.7,
@@ -700,7 +700,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '27': {
     id: '27',
     name: 'Manuel Torres',
-    photoURL: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
+    photoURL: '/faces/male-5.jpg',
     skills: ['Plumbing', 'Septic Tank', 'Water System'],
     location: cebuMetroLocations[26], // Gun-ob
     rating: 4.6,
@@ -715,7 +715,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '28': {
     id: '28',
     name: 'Bianca Perez',
-    photoURL: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=400',
+    photoURL: '/faces/female-6.jpg',
     skills: ['Legal', 'Contract Review', 'Notary'],
     location: cebuMetroLocations[27], // Pusok
     rating: 5.0,
@@ -730,7 +730,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '29': {
     id: '29',
     name: 'Ramon Santiago',
-    photoURL: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400',
+    photoURL: '/faces/male-6.jpg',
     skills: ['Electrical', 'Solar Install', 'Backup Power'],
     location: cebuMetroLocations[28], // Basak, Lapu-Lapu
     rating: 4.8,
@@ -745,7 +745,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '30': {
     id: '30',
     name: 'Jasmine Cruz',
-    photoURL: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400',
+    photoURL: '/faces/female-7.jpg',
     skills: ['Cleaning', 'Deep Cleaning', 'Move-out Cleaning'],
     location: cebuMetroLocations[29], // Maribago
     rating: 4.9,
@@ -760,7 +760,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '31': {
     id: '31',
     name: 'Eduardo Gomez',
-    photoURL: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
+    photoURL: '/faces/male-7.jpg',
     skills: ['Carpentry', 'Door Install', 'Window Repair'],
     location: cebuMetroLocations[30], // Mactan
     rating: 4.5,
@@ -775,7 +775,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '32': {
     id: '32',
     name: 'Kristina Lopez',
-    photoURL: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
+    photoURL: '/faces/female-8.jpg',
     skills: ['Nanny', 'Baby Care', 'Early Education'],
     location: cebuMetroLocations[31], // Agus
     rating: 4.8,
@@ -790,7 +790,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '33': {
     id: '33',
     name: 'Victor Reyes',
-    photoURL: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400',
+    photoURL: '/faces/male-8.jpg',
     skills: ['Aircon', 'Split Type Install', 'Freon Recharge'],
     location: cebuMetroLocations[32], // Pajo
     rating: 4.7,
@@ -805,7 +805,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '34': {
     id: '34',
     name: 'Angelica Fernandez',
-    photoURL: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=400',
+    photoURL: '/faces/female-1.jpg',
     skills: ['Tutoring', 'English', 'ESL'],
     location: cebuMetroLocations[33], // Ibo
     rating: 5.0,
@@ -822,7 +822,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '35': {
     id: '35',
     name: 'Jorge Martinez',
-    photoURL: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400',
+    photoURL: '/faces/male-9.jpg',
     skills: ['Painting', 'Spray Painting', 'Epoxy Coating'],
     location: cebuMetroLocations[34], // Pit-os
     rating: 4.6,
@@ -837,7 +837,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '36': {
     id: '36',
     name: 'Marta Silva',
-    photoURL: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400',
+    photoURL: '/faces/female-2.jpg',
     skills: ['Elderly Care', 'Nursing Aide', 'Companion'],
     location: cebuMetroLocations[35], // Bacayan
     rating: 4.9,
@@ -854,7 +854,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '37': {
     id: '37',
     name: 'Paolo Santos',
-    photoURL: 'https://images.unsplash.com/photo-1463453091185-61582044d556?w=400',
+    photoURL: '/faces/male-1.jpg',
     skills: ['Welding', 'Stainless Steel', 'Aluminum'],
     location: cebuMetroLocations[0],
     rating: 4.7,
@@ -869,7 +869,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '38': {
     id: '38',
     name: 'Theresa Lim',
-    photoURL: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400',
+    photoURL: '/faces/female-3.jpg',
     skills: ['Beauty/Hair', 'Rebonding', 'Hair Color'],
     location: cebuMetroLocations[7],
     rating: 4.8,
@@ -884,7 +884,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '39': {
     id: '39',
     name: 'Benjamin Tan',
-    photoURL: 'https://images.unsplash.com/photo-1480429370139-e0132c086e2a?w=400',
+    photoURL: '/faces/male-2.jpg',
     skills: ['Mechanic', 'Transmission', 'Engine Overhaul'],
     location: cebuMetroLocations[17],
     rating: 4.9,
@@ -899,7 +899,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '40': {
     id: '40',
     name: 'Cynthia Ramos',
-    photoURL: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=400',
+    photoURL: '/faces/female-4.jpg',
     skills: ['Design', 'Web Design', 'UX/UI'],
     location: cebuMetroLocations[3],
     rating: 5.0,
@@ -914,7 +914,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '41': {
     id: '41',
     name: 'Dennis Villanueva',
-    photoURL: 'https://images.unsplash.com/photo-1474176857210-7287d38d27c6?w=400',
+    photoURL: '/faces/male-3.jpg',
     skills: ['Pest Control', 'Bed Bugs', 'Cockroach'],
     location: cebuMetroLocations[12],
     rating: 4.6,
@@ -929,7 +929,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '42': {
     id: '42',
     name: 'Maricel Dela Cruz',
-    photoURL: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400',
+    photoURL: '/faces/female-5.jpg',
     skills: ['Laundry', 'Ironing', 'Dry Cleaning'],
     location: cebuMetroLocations[1],
     rating: 4.7,
@@ -944,7 +944,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '43': {
     id: '43',
     name: 'Roberto Aquino',
-    photoURL: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=400',
+    photoURL: '/faces/male-4.jpg',
     skills: ['Roofing', 'Metal Roofing', 'Roof Repair'],
     location: cebuMetroLocations[9],
     rating: 4.8,
@@ -959,7 +959,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '44': {
     id: '44',
     name: 'Liza Garcia',
-    photoURL: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=400',
+    photoURL: '/faces/female-6.jpg',
     skills: ['Photography', 'Product Photography', 'Portrait'],
     location: cebuMetroLocations[15],
     rating: 4.9,
@@ -974,7 +974,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '45': {
     id: '45',
     name: 'Francis Bautista',
-    photoURL: 'https://images.unsplash.com/photo-1489980557514-251d61e3eeb6?w=400',
+    photoURL: '/faces/male-5.jpg',
     skills: ['Driver', 'Van for Hire', 'Airport Transfer'],
     location: cebuMetroLocations[29],
     rating: 4.7,
@@ -989,7 +989,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '46': {
     id: '46',
     name: 'Nina Rodriguez',
-    photoURL: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
+    photoURL: '/faces/female-7.jpg',
     skills: ['Massage', 'Deep Tissue', 'Swedish'],
     location: cebuMetroLocations[21],
     rating: 4.9,
@@ -1004,7 +1004,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '47': {
     id: '47',
     name: 'Arnold Santos',
-    photoURL: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=400',
+    photoURL: '/faces/male-6.jpg',
     skills: ['Locksmith', 'Car Keys', 'Smart Locks'],
     location: cebuMetroLocations[4],
     rating: 4.8,
@@ -1019,7 +1019,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '48': {
     id: '48',
     name: 'Donna Martinez',
-    photoURL: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=400',
+    photoURL: '/faces/female-8.jpg',
     skills: ['Event Planning', 'Wedding Planner', 'Coordinator'],
     location: cebuMetroLocations[19],
     rating: 5.0,
@@ -1034,7 +1034,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '49': {
     id: '49',
     name: 'Ronaldo Diaz',
-    photoURL: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400',
+    photoURL: '/faces/male-7.jpg',
     skills: ['IT/Computer', 'Software Development', 'Web Apps'],
     location: cebuMetroLocations[3],
     rating: 4.9,
@@ -1049,7 +1049,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '50': {
     id: '50',
     name: 'Mercy Flores',
-    photoURL: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400',
+    photoURL: '/faces/female-1.jpg',
     skills: ['Gardening', 'Bonsai', 'Hydroponics'],
     location: cebuMetroLocations[8],
     rating: 4.8,
@@ -1064,7 +1064,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '51': {
     id: '51',
     name: 'Gilbert Morales',
-    photoURL: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
+    photoURL: '/faces/male-8.jpg',
     skills: ['Masonry', 'Brick Laying', 'Stonework'],
     location: cebuMetroLocations[13],
     rating: 4.6,
@@ -1079,7 +1079,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '52': {
     id: '52',
     name: 'Shirley Ramos',
-    photoURL: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400',
+    photoURL: '/faces/female-2.jpg',
     skills: ['Cooking', 'Filipino Cuisine', 'Party Catering'],
     location: cebuMetroLocations[22],
     rating: 4.9,
@@ -1094,7 +1094,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '53': {
     id: '53',
     name: 'Edgar Cruz',
-    photoURL: 'https://images.unsplash.com/photo-1463453091185-61582044d556?w=400',
+    photoURL: '/faces/male-9.jpg',
     skills: ['Tiling', 'Bathroom Tiles', 'Floor Tiles'],
     location: cebuMetroLocations[16],
     rating: 4.7,
@@ -1109,7 +1109,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '54': {
     id: '54',
     name: 'Jenny Lopez',
-    photoURL: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400',
+    photoURL: '/faces/female-3.jpg',
     skills: ['Pet Care', 'Pet Training', 'Veterinary Aide'],
     location: cebuMetroLocations[27],
     rating: 4.8,
@@ -1124,7 +1124,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '55': {
     id: '55',
     name: 'Mario Gonzales',
-    photoURL: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400',
+    photoURL: '/faces/male-1.jpg',
     skills: ['Appliance Repair', 'Washing Machine', 'Microwave'],
     location: cebuMetroLocations[14],
     rating: 4.6,
@@ -1139,7 +1139,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '56': {
     id: '56',
     name: 'Wilma Reyes',
-    photoURL: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400',
+    photoURL: '/faces/female-4.jpg',
     skills: ['CCTV Install', 'Network Cables', 'Smart Home'],
     location: cebuMetroLocations[23],
     rating: 4.9,
@@ -1154,7 +1154,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '57': {
     id: '57',
     name: 'Henry Santos',
-    photoURL: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
+    photoURL: '/faces/male-2.jpg',
     skills: ['Security', 'Event Security', 'CCTV Monitoring'],
     location: cebuMetroLocations[28],
     rating: 4.7,
@@ -1169,7 +1169,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '58': {
     id: '58',
     name: 'Grace Fernandez',
-    photoURL: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=400',
+    photoURL: '/faces/female-5.jpg',
     skills: ['Accounting', 'Payroll', 'Financial Statements'],
     location: cebuMetroLocations[6],
     rating: 5.0,
@@ -1184,7 +1184,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '59': {
     id: '59',
     name: 'Rodolfo Martinez',
-    photoURL: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400',
+    photoURL: '/faces/male-3.jpg',
     skills: ['Videography', 'Drone Pilot', 'Video Editing'],
     location: cebuMetroLocations[11],
     rating: 4.8,
@@ -1199,7 +1199,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   '60': {
     id: '60',
     name: 'Cecilia Torres',
-    photoURL: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400',
+    photoURL: '/faces/female-6.jpg',
     skills: ['Makeup', 'Bridal Makeup', 'Special Effects'],
     location: cebuMetroLocations[31],
     rating: 4.9,
@@ -1218,7 +1218,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_1': {
     id: 'client_1',
     name: 'Sarah Chen',
-    photoURL: 'https://images.unsplash.com/photo-1551836022-4c4c79ecde51?w=400',
+    photoURL: '/faces/female-7.jpg',
     skills: ['Plumbing', 'Leak Detection', 'Pipe Installation'], // What she needs
     location: cebuMetroLocations[2], // Lahug
     type: 'client',
@@ -1229,7 +1229,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_2': {
     id: 'client_2',
     name: 'Mr. David Lim',
-    photoURL: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
+    photoURL: '/faces/male-4.jpg',
     skills: ['Electrical', 'Wiring', 'CCTV Install'], // What he needs
     location: cebuMetroLocations[3], // IT Park
     type: 'client',
@@ -1240,7 +1240,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_3': {
     id: 'client_3',
     name: 'Mrs. Amanda Reyes',
-    photoURL: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400',
+    photoURL: '/faces/female-8.jpg',
     skills: ['Cleaning', 'Laundry', 'Organizing'], // What she needs
     location: cebuMetroLocations[7], // Banilad
     type: 'client',
@@ -1251,7 +1251,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_4': {
     id: 'client_4',
     name: 'Roberto & Maria Garcia',
-    photoURL: 'https://images.unsplash.com/photo-1559386484-97dfc0e15539?w=400',
+    photoURL: '/faces/male-5.jpg',
     skills: ['Carpentry', 'Cabinet Install', 'Furniture Making'], // What they need
     location: cebuMetroLocations[4], // Capitol Site
     type: 'client',
@@ -1262,7 +1262,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_5': {
     id: 'client_5',
     name: 'James Wong',
-    photoURL: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400',
+    photoURL: '/faces/male-6.jpg',
     skills: ['Aircon', 'Appliance Repair'], // What he needs
     location: cebuMetroLocations[9], // Talamban
     type: 'client',
@@ -1273,7 +1273,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_6': {
     id: 'client_6',
     name: 'Lisa Tan',
-    photoURL: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
+    photoURL: '/faces/female-1.jpg',
     skills: ['Nanny', 'Baby Care', 'Elderly Care'], // What she needs
     location: cebuMetroLocations[5], // Apas
     type: 'client',
@@ -1284,7 +1284,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_7': {
     id: 'client_7',
     name: 'Michael Santos',
-    photoURL: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400',
+    photoURL: '/faces/male-7.jpg',
     skills: ['Painting', 'Wall Repair'], // What he needs
     location: cebuMetroLocations[11], // Guadalupe
     type: 'client',
@@ -1295,7 +1295,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_8': {
     id: 'client_8',
     name: 'Dr. Patricia Gomez',
-    photoURL: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400',
+    photoURL: '/faces/female-2.jpg',
     skills: ['Gardening', 'Landscaping'], // What she needs
     location: cebuMetroLocations[15], // Nivel Hills
     type: 'client',
@@ -1306,7 +1306,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_9': {
     id: 'client_9',
     name: 'Benjamin Cruz',
-    photoURL: 'https://images.unsplash.com/photo-1463453091185-61582044d556?w=400',
+    photoURL: '/faces/male-8.jpg',
     skills: ['Welding', 'Metal Fabrication', 'Gate Repair'], // What he needs
     location: cebuMetroLocations[18], // North Reclamation
     type: 'client',
@@ -1317,7 +1317,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_10': {
     id: 'client_10',
     name: 'Grace Villa',
-    photoURL: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?w=400',
+    photoURL: '/faces/female-3.jpg',
     skills: ['Tutoring', 'Math', 'Science'], // What she needs
     location: cebuMetroLocations[7], // Banilad
     type: 'client',
@@ -1328,7 +1328,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_11': {
     id: 'client_11',
     name: 'Mr. Edward Lim',
-    photoURL: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400',
+    photoURL: '/faces/male-9.jpg',
     skills: ['IT/Computer', 'Network Setup'], // What he needs
     location: cebuMetroLocations[3], // IT Park
     type: 'client',
@@ -1339,7 +1339,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_12': {
     id: 'client_12',
     name: 'Sophia Perez',
-    photoURL: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400',
+    photoURL: '/faces/female-4.jpg',
     skills: ['Event Planning', 'Catering'], // What she needs
     location: cebuMetroLocations[21], // Mantuyong
     type: 'client',
@@ -1350,7 +1350,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_13': {
     id: 'client_13',
     name: 'Carlos Fernandez',
-    photoURL: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400',
+    photoURL: '/faces/male-1.jpg',
     skills: ['Roofing', 'Waterproofing'], // What he needs
     location: cebuMetroLocations[14], // Pardo
     type: 'client',
@@ -1361,7 +1361,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_14': {
     id: 'client_14',
     name: 'Mrs. Helen Sy',
-    photoURL: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400',
+    photoURL: '/faces/female-5.jpg',
     skills: ['Beauty/Hair', 'Makeup'], // What she needs
     location: cebuMetroLocations[5], // Apas
     type: 'client',
@@ -1372,7 +1372,7 @@ export const MOCK_USER_PROFILES: Record<string, UserProfile> = {
   'client_15': {
     id: 'client_15',
     name: 'Thomas Anderson',
-    photoURL: 'https://images.unsplash.com/photo-1480429370139-e0132c086e2a?w=400',
+    photoURL: '/faces/male-2.jpg',
     skills: ['Mechanic', 'Auto Repair'], // What he needs
     location: cebuMetroLocations[20], // Basak, Mandaue
     type: 'client',

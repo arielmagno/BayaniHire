@@ -25,6 +25,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getSkillSuggestions } from '../../constants/skillsCatalog';
 import { useTranslation } from '../../context/TranslationContext';
 import { applyToJob, getAllActiveJobs, getWorkerAppliedJobIds } from '../../lib/jobAPI';
+import { isApplicationLimitError } from '../../lib/applicationQuota';
 import { calculateDistance } from '../../lib/matchingAlgorithm';
 import { getPassedUserIds, recordSwipe } from '../../lib/matchingAPI';
 import {
@@ -46,6 +47,8 @@ interface FeedViewProps {
   browseOnlyMode?: boolean;
   /** Open own job post as hirer (applications / status). */
   onViewOwnJob?: (jobId: string) => void;
+  /** Free daily application quota exhausted → Pro upgrade. */
+  onRequirePremium?: () => void;
 }
 
 const QUICK_FILTERS = [
@@ -131,6 +134,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
   onMatchDetected,
   browseOnlyMode = false,
   onViewOwnJob,
+  onRequirePremium,
 }) => {
   const { t, language } = useTranslation();
   const [offerings, setOfferings] = useState<SkillOffering[]>([]);
@@ -514,9 +518,17 @@ export const FeedView: React.FC<FeedViewProps> = ({
         onMatchDetected?.(posterProfile as UserProfile);
         setIsDetailOpen(false);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Action failed:', err);
-      errorToast('Action Failed', err.message || 'Something went wrong. Please try again.');
+      if (isApplicationLimitError(err)) {
+        errorToast('Daily limit reached', err.message);
+        onRequirePremium?.();
+      } else {
+        errorToast(
+          'Action Failed',
+          err instanceof Error ? err.message : 'Something went wrong. Please try again.',
+        );
+      }
     } finally {
       setActionLoading(null);
     }

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import { STORAGE_IMAGE_MAX_BYTES } from '../../lib/imageCompress';
 import { uploadPortfolioImage } from '../../lib/userAPI';
+import { useErrorToast } from '../ui/Toast';
 import type { PortfolioItem } from '../../types/matching';
 
 /** Max images per project */
@@ -53,6 +54,7 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
   onSave,
 }) => {
   const { t } = useTranslation();
+  const errorToast = useErrorToast();
   const [title, setTitle] = useState('');
   const [skillCategory, setSkillCategory] = useState('');
   const [description, setDescription] = useState('');
@@ -181,7 +183,10 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
       onClose();
     } catch (err) {
       console.error(err);
-      alert(err instanceof Error ? err.message : 'Upload error');
+      errorToast(
+        t('common.errorTitle'),
+        err instanceof Error ? err.message : t('common.uploadError'),
+      );
     } finally {
       setSaving(false);
     }

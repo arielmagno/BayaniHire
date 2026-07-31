@@ -1,6 +1,8 @@
 import * as admin from 'firebase-admin';
 import { logger } from 'firebase-functions';
+import { defineSecret } from 'firebase-functions/params';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
+import { onRequest } from 'firebase-functions/v2/https';
 
 admin.initializeApp();
 
@@ -142,5 +144,92 @@ export const marketplaceFoundationHealth = onDocumentCreated(
       migrationId: event.params.migrationId,
       data: event.data?.data() ?? null,
     });
+  },
+);
+
+/**
+ * Waitlist admin endpoint (pre-launch marketing site).
+ *
+ * Verifies a PIN + security answer SERVER-SIDE, then reads/manages the
+ * `waitlist` collection via the Admin SDK (bypasses security rules). The correct
+ * secret never ships in the website bundle.
+ *
+ * POST JSON: { action: 'list'|'delete'|'markNotified', pin, questionId, answer, id?, notified? }
+ *
+ * Credentials live in Secret Manager (never in code or the client bundle). Set them once:
+ *   firebase functions:secrets:set ADMIN_PIN       # e.g. 147600
+ *   firebase functions:secrets:set ADMIN_ANSWER    # e.g. Banilad  (compared case-insensitively)
+ * For the emulator, add ADMIN_PIN / ADMIN_ANSWER to functions/.secret.local instead.
+ */
+const ADMIN_QUESTION_ID = 'childhood_brgy';
+const ADMIN_PIN = defineSecret('ADMIN_PIN');
+const ADMIN_ANSWER = defineSecret('ADMIN_ANSWER');
+
+export const waitlistAdmin = onRequest(
+  { region: REGION, cors: true, secrets: [ADMIN_PIN, ADMIN_ANSWER] },
+  async (req, res) => {
+    if (req.method === 'OPTIONS') {
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.status(405).json({ ok: false, error: 'Method not allowed' });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const pin = String(body.pin ?? '').trim();
+    const questionId = String(body.questionId ?? '');
+    const answer = String(body.answer ?? '').trim().toLowerCase();
+
+    const authed =
+      pin === ADMIN_PIN.value() &&
+      questionId === ADMIN_QUESTION_ID &&
+      answer === ADMIN_ANSWER.value().trim().toLowerCase();
+    if (!authed) {
+      // Small delay to slow brute-force attempts.
+      await new Promise((r) => setTimeout(r, 600));
+      res.status(401).json({ ok: false, error: 'Access denied. Check your PIN and security answer.' });
+      return;
+    }
+
+    const db = admin.firestore();
+    const action = String(body.action ?? 'list');
+
+    try {
+      if (action === 'delete' && body.id) {
+        await db.collection('waitlist').doc(String(body.id)).delete();
+      } else if (action === 'markNotified' && body.id) {
+        await db.collection('waitlist').doc(String(body.id)).update({ notified: !!body.notified });
+      }
+
+      const snap = await db.collection('waitlist').orderBy('createdAt', 'desc').get();
+      const entries = snap.docs.map((d) => {
+        const data = d.data();
+        const ts = data.createdAt;
+        const createdAt =
+          ts && typeof ts.toDate === 'function' ? ts.toDate().toISOString() : new Date().toISOString();
+        return {
+          id: d.id,
+          name: data.name ?? '',
+          email: data.email ?? '',
+          phone: data.phone ?? '',
+          city: data.city ?? '',
+          role: data.role ?? '',
+          skills: data.skills ?? [],
+          experience: data.experience ?? '',
+          serviceArea: data.serviceArea ?? '',
+          hiringNeeds: data.hiringNeeds ?? [],
+          status: data.status ?? 'pending',
+          notified: !!data.notified,
+          createdAt,
+          synced: true,
+        };
+      });
+      res.status(200).json({ ok: true, entries });
+    } catch (err) {
+      logger.error('waitlistAdmin failed', err);
+      res.status(500).json({ ok: false, error: 'Server error reading waitlist.' });
+    }
   },
 );

@@ -304,6 +304,9 @@ export async function createBooking(args: {
   locationLng?: number;
   /** Skill offering being booked */
   sourceListingId?: string;
+  /** Job post this booking finalizes (Accept → Book flow) */
+  sourceJobId?: string;
+  applicationId?: string;
   jobTitle?: string;
   serviceCategory?: string;
   /** Client proposed total (worker accepts/rejects with the booking) */
@@ -372,9 +375,16 @@ export async function createBooking(args: {
       : args.worker.location.lng;
 
   const listingId = args.sourceListingId?.trim() || '';
+  const sourceJobId = args.sourceJobId?.trim() || '';
+  const applicationId = args.applicationId?.trim() || '';
   const jobTitle = (args.jobTitle || '').trim().slice(0, 200);
   const serviceCategory = (args.serviceCategory || '').trim().slice(0, 120);
   const scope = args.description.trim();
+  const source: WorkOrderSource = listingId
+    ? 'listing'
+    : sourceJobId
+      ? 'jobPost'
+      : 'direct';
 
   const docRef = await addDoc(col, {
     clientId: args.client.id,
@@ -386,6 +396,7 @@ export async function createBooking(args: {
     pricingMode: args.pricingMode,
     hoursPerSession: args.pricingMode === 'hourly' ? hrs : 0,
     description: scope,
+    ...(jobTitle || scope ? { scopeOfWork: (jobTitle || scope).slice(0, 500) } : {}),
     location: args.location.trim(),
     attachmentPhotoURL: attachment,
     locationLat: lat,
@@ -396,8 +407,10 @@ export async function createBooking(args: {
     status: 'pending_worker' as BookingStatus,
     workerMessage: '',
     workOrderVersion: WORK_ORDER_VERSION,
-    source: (listingId ? 'listing' : 'direct') as WorkOrderSource,
+    source,
     ...(listingId ? { sourceListingId: listingId } : {}),
+    ...(sourceJobId ? { sourceJobId, jobId: sourceJobId } : {}),
+    ...(applicationId ? { applicationId } : {}),
     ...(jobTitle ? { jobTitle } : {}),
     ...(serviceCategory ? { serviceCategory } : {}),
     addressVisibility: 'masked',

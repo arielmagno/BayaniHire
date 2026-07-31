@@ -24,6 +24,10 @@ import { db } from './firebase';
 import { sendMessage } from './messagingAPI';
 import { createNotification } from './notificationAPI';
 import { getUserProfile } from './userAPI';
+import {
+  assertCanApplyToday,
+  capabilitiesForProfile,
+} from './applicationQuota';
 
 const INVITATIONS_COLLECTION = 'jobInvitations';
 const APPLICATIONS_COLLECTION = 'jobApplications';
@@ -143,6 +147,9 @@ export async function applyToJobFromChat(
   if (jobData.status !== 'active') {
     throw new Error('This job post is no longer accepting applications');
   }
+
+  const workerProfileEarly = await getUserProfile(workerId);
+  await assertCanApplyToday(workerId, capabilitiesForProfile(workerProfileEarly));
 
   // Check if already applied
   const existingAppQuery = query(
@@ -507,6 +514,7 @@ export function normalizeApplicationStatus(status: string): string {
 
 /**
  * Live applications between a client and a worker (for chat cards + profile CTA).
+ * Matches docs that store either `clientId` or `employerId` for the hirer.
  */
 export function subscribeToWorkerClientApplications(
   clientId: string,
@@ -516,14 +524,19 @@ export function subscribeToWorkerClientApplications(
   const q = query(
     collection(db, APPLICATIONS_COLLECTION),
     where('freelancerId', '==', workerId),
-    where('clientId', '==', clientId),
   );
 
   return onSnapshot(
     q,
     async (snapshot) => {
+      const relevant = snapshot.docs.filter((appDoc) => {
+        const data = appDoc.data();
+        const employer = (data.clientId || data.employerId) as string | undefined;
+        return employer === clientId;
+      });
+
       const apps = await Promise.all(
-        snapshot.docs.map(async (appDoc) => {
+        relevant.map(async (appDoc) => {
           const data = appDoc.data();
           const jobDoc = await getDoc(doc(db, JOBS_COLLECTION, data.jobId));
           const jobData = jobDoc.exists() ? (jobDoc.data() as { title?: string }) : null;

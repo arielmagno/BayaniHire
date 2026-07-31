@@ -16,7 +16,8 @@ import {
   subscribeToWorkerClientApplications,
   type ConversationApplication,
 } from '../../lib/jobInvitationAPI';
-import { hireApplicantForJob, rejectJobApplication } from '../../lib/jobAPI';
+import { isApplicationLimitError } from '../../lib/applicationQuota';
+import { hasOpenJobApplicationBetween, rejectJobApplication } from '../../lib/jobAPI';
 import {
   markMessagesAsRead,
   messageToUI,
@@ -40,6 +41,7 @@ import { useErrorToast, useSuccessToast } from '../ui';
 import { ActiveWorkBanner } from '../ui/ActiveWorkBanner';
 import { LogoBadge } from '../ui/Logo';
 import { DeleteConversationModal } from '../modals/DeleteConversationModal';
+import { ConfirmDialog } from '../modals/ConfirmDialog';
 import { ChatInterfaceV2 } from './ChatInterface.v2';
 
 interface ChatInterfaceWrapperV2Props {
@@ -53,7 +55,10 @@ interface ChatInterfaceWrapperV2Props {
   onShareLocation?: () => void;
   onOpenVerifiedStartFromBooking?: (bookingId: string) => Promise<void> | void;
   onOpenWorkThread?: (workThreadId: string) => void;
-  onOpenBooking?: (prefill?: { amount: number; rateUnit?: string }) => void; // Navigate to booking screen
+  onOpenBooking?: (
+    prefill?: { amount: number; rateUnit?: string },
+    hireFromApplication?: { jobId: string; applicationId: string; jobTitle?: string },
+  ) => void; // Navigate to booking screen
   onOpenJobPostSelection?: (jobPosts: JobPosting[]) => void; // For client to invite worker
   /** SPA navigate to job detail (approve/reject applicants) — avoid full page reload */
   onViewJob?: (
@@ -66,6 +71,8 @@ interface ChatInterfaceWrapperV2Props {
    * locked with a "match first" prompt.
    */
   isMutualMatch?: boolean;
+  /** Free daily application quota exhausted → Pro upgrade. */
+  onRequirePremium?: () => void;
 }
 
 function isOpenForWork(profile: UserProfile | null): boolean {
@@ -90,10 +97,15 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   onOpenBooking,
   onViewJob,
   isMutualMatch = true,
+  onRequirePremium,
 }) => {
   const { user } = useAuth();
   const showSuccessToast = useSuccessToast();
   const showErrorToast = useErrorToast();
+  const [pendingHire, setPendingHire] = useState<{
+    applicationId: string;
+    jobId: string;
+  } | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [otherUserPresence, setOtherUserPresence] = useState<UserPresence | null>(null);
   const [otherUserProfile, setOtherUserProfile] = useState<UserProfile | null>(null);
@@ -122,6 +134,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [hasBookingWorkflowAccess, setHasBookingWorkflowAccess] = useState(false);
   const [viewerIsBookedWorker, setViewerIsBookedWorker] = useState(false);
+  const [applicationChatUnlocked, setApplicationChatUnlocked] = useState(false);
 
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isTypingRef = useRef(false);
@@ -353,8 +366,13 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         return;
       }
 
-      // ── Pre-match 1-message gate ───────────────────────────────────────────
-      if (!isMutualMatch && !bookingWorkflowUnlocked) {
+      const liveAppUnlock = pendingApplications.some((a) =>
+        ['pending', 'viewed', 'shortlisted', 'accepted', 'approved'].includes(a.status),
+      );
+      const appUnlocked = applicationChatUnlocked || liveAppUnlock;
+
+      // ── Pre-match 1-message gate (skip when matched / booking / job application) ──
+      if (!isMutualMatch && !bookingWorkflowUnlocked && !appUnlocked) {
         const mySentCount = messages.filter(
           (m) => m.senderId === user.uid && m.type !== 'system',
         ).length;
@@ -389,6 +407,8 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
       updateTypingLocal,
       hasBookingWorkflowAccess,
       viewerIsBookedWorker,
+      applicationChatUnlocked,
+      pendingApplications,
     ],
   );
 
@@ -592,6 +612,25 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     };
   }, [user?.uid, otherUserId, conversationId]);
 
+  // Job application unlocks work chat (no swipe match required).
+  useEffect(() => {
+    if (!user?.uid || !otherUserId) {
+      setApplicationChatUnlocked(false);
+      return;
+    }
+    let cancelled = false;
+    void hasOpenJobApplicationBetween(user.uid, otherUserId)
+      .then((ok) => {
+        if (!cancelled) setApplicationChatUnlocked(ok);
+      })
+      .catch(() => {
+        if (!cancelled) setApplicationChatUnlocked(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, otherUserId, conversationId, pendingApplications]);
+
   // Fetch job posts for action bars
   useEffect(() => {
     if (!myProfile || !otherUserProfile || !user?.uid) return;
@@ -734,24 +773,38 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   const handleAcceptApplication = useCallback(
     async (applicationId: string, jobId: string) => {
       if (!user?.uid || !canDecideApplications) return;
-      const confirmed = window.confirm(
-        'Hire this worker for the job? Other pending applicants will be declined and notified.',
-      );
-      if (!confirmed) return;
-      try {
-        await hireApplicantForJob(jobId, user.uid, applicationId);
-        showSuccessToast('Worker hired', 'They have been notified in chat.');
-      } catch (error) {
-        console.error('Failed to hire from chat:', error);
-        showErrorToast(
-          'Hire failed',
-          error instanceof Error ? error.message : 'Please try again',
-        );
-        throw error;
-      }
+      // Confirmation runs through a branded dialog; the hire fires on confirm.
+      setPendingHire({ applicationId, jobId });
     },
-    [user?.uid, canDecideApplications, showSuccessToast, showErrorToast],
+    [user?.uid, canDecideApplications],
   );
+
+  const performHire = useCallback(async () => {
+    if (!user?.uid || !pendingHire) return;
+    const { applicationId, jobId } = pendingHire;
+    const app = pendingApplications.find((a) => a.id === applicationId);
+    setPendingHire(null);
+    if (!onOpenBooking) {
+      showErrorToast('Booking unavailable', 'Could not open Book this worker.');
+      return;
+    }
+    onOpenBooking(undefined, {
+      jobId,
+      applicationId,
+      jobTitle: app?.jobTitle,
+    });
+    showSuccessToast(
+      'Continue to booking',
+      'Set dates and send the booking request to finalize the hire.',
+    );
+  }, [
+    user?.uid,
+    pendingHire,
+    pendingApplications,
+    onOpenBooking,
+    showSuccessToast,
+    showErrorToast,
+  ]);
 
   const handleDeclineApplication = useCallback(
     async (applicationId: string, jobId: string) => {
@@ -781,10 +834,13 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         console.log('✅ Worker invited to job posts');
       } catch (error) {
         console.error('Failed to invite worker:', error);
-        alert(error instanceof Error ? error.message : 'Failed to send invitation');
+        showErrorToast(
+          'Invite failed',
+          error instanceof Error ? error.message : 'Failed to send invitation',
+        );
       }
     },
-    [user?.uid, otherUserId, conversationId],
+    [user?.uid, otherUserId, conversationId, showErrorToast],
   );
 
   // Handle job application
@@ -802,10 +858,18 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         showSuccessToast('Application sent!', 'The client will review your application.');
       } catch (error) {
         console.error('Failed to apply to job:', error);
-        showErrorToast('Failed to apply', error instanceof Error ? error.message : 'Please try again');
+        if (isApplicationLimitError(error)) {
+          showErrorToast('Daily limit reached', error.message);
+          onRequirePremium?.();
+        } else {
+          showErrorToast(
+            'Failed to apply',
+            error instanceof Error ? error.message : 'Please try again',
+          );
+        }
       }
     },
-    [user?.uid, conversationId, showSuccessToast, showErrorToast],
+    [user?.uid, conversationId, showSuccessToast, showErrorToast, onRequirePremium],
   );
 
   // Handle unmatch
@@ -835,13 +899,22 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   );
   const bookingWorkflowUnlocked =
     hasBookingWorkflowAccess && (!viewerIsBookedWorker || otherUserHasMessagedFirst);
-  const isPreMatch = !isMutualMatch && !bookingWorkflowUnlocked;
+  const liveApplicationUnlock = pendingApplications.some((a) =>
+    ['pending', 'viewed', 'shortlisted', 'accepted', 'approved'].includes(a.status),
+  );
+  const canMessageFreely =
+    isMutualMatch || bookingWorkflowUnlocked || applicationChatUnlocked || liveApplicationUnlock;
+  const isPreMatch = !canMessageFreely;
   const preMatchLockReason =
     hasBookingWorkflowAccess && viewerIsBookedWorker && !otherUserHasMessagedFirst
       ? 'waiting_for_client'
       : 'match_required';
   const preMatchLocked =
     preMatchLockReason === 'waiting_for_client' ? true : isPreMatch && mySentCount >= 1;
+  const applicationConnectionBanner =
+    !isMutualMatch &&
+    !bookingWorkflowUnlocked &&
+    (applicationChatUnlocked || liveApplicationUnlock);
 
   if (loading) {
     return (
@@ -891,6 +964,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         isPreMatch={isPreMatch}
         preMatchLocked={preMatchLocked}
         preMatchLockReason={preMatchLockReason}
+        applicationConnectionBanner={applicationConnectionBanner}
         otherUserTyping={otherUserTyping}
         onUploadImage={handleUploadImage}
         isUploadingImage={isUploadingImage}
@@ -929,6 +1003,16 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         otherUserName={otherUserProfile?.name?.trim() || 'User'}
         onConfirm={confirmDeleteConversation}
         onClose={() => setShowDeleteConfirm(false)}
+      />
+      <ConfirmDialog
+        isOpen={pendingHire !== null}
+        title="Accept & book this worker?"
+        description="You'll set dates and rate next. Other pending applicants are declined only after you send the booking request."
+        confirmLabel="Accept & book"
+        cancelLabel="Not yet"
+        tone="default"
+        onConfirm={performHire}
+        onClose={() => setPendingHire(null)}
       />
     </>
   );

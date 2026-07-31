@@ -36,6 +36,32 @@ service cloud.firestore {
         && (data.get('photoURL', '') is string && data.get('photoURL', '').size() <= 1000);
     }
 
+    // --- Pre-launch Waitlist (public create-only) ---
+    // Written by the standalone marketing site (hirehero-waitlist) from
+    // unauthenticated visitors. Anyone may create a validated lead; nobody can
+    // read, edit or delete leads from the client — only backend/admin tooling
+    // (Cloud Functions / Console) processes them and sends launch emails.
+    function isValidWaitlistLead(d) {
+      return d.name is string && d.name.size() >= 2 && d.name.size() <= 120
+        && d.email is string && d.email.size() <= 254 && d.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && d.phone is string && d.phone.size() <= 20
+        && d.city is string && d.city.size() <= 80
+        && d.role in ['worker', 'client', 'both']
+        && d.skills is list && d.skills.size() <= 30
+        && d.get('hiringNeeds', []) is list && d.get('hiringNeeds', []).size() <= 30
+        && d.experience is string && d.experience.size() <= 60
+        && d.serviceArea is string && d.serviceArea.size() <= 160
+        && d.source == 'prelaunch-web'
+        && d.status == 'pending'
+        && d.activated == false
+        && d.notified == false;
+    }
+
+    match /waitlist/{leadId} {
+      allow create: if isValidWaitlistLead(incoming());
+      allow read, update, delete: if isAdmin();
+    }
+
     match /profiles/{userId} {
       allow get: if isSignedIn();
       allow list: if false;

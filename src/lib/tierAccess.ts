@@ -17,6 +17,13 @@ export type { PremiumTier };
 export interface TierCapabilities {
   /** Max likes per day (Infinity = unlimited). */
   dailyLikeLimit: number;
+  /** Max job applications per day for workers (Infinity = unlimited). */
+  dailyApplicationLimit: number;
+  /**
+   * Max applicant profiles a free client can unlock per job post
+   * (full cover letter, rate, profile). Infinity = unlimited.
+   */
+  freeApplicantDetailLimit: number;
   /** Base nearby-card pool for the swipe/discover paywall (Infinity = all). */
   nearbyProfileLimit: number;
   /** View the list of users who liked you. */
@@ -44,10 +51,14 @@ export interface TierCapabilities {
 }
 
 export const FREE_NEARBY_BASE_LIMIT = 15;
+export const FREE_DAILY_APPLICATION_LIMIT = 3;
+export const FREE_APPLICANT_DETAIL_LIMIT = 3;
 
 export const TIER_CAPABILITIES: Record<PremiumTier, TierCapabilities> = {
   free: {
     dailyLikeLimit: 10,
+    dailyApplicationLimit: FREE_DAILY_APPLICATION_LIMIT,
+    freeApplicantDetailLimit: FREE_APPLICANT_DETAIL_LIMIT,
     nearbyProfileLimit: FREE_NEARBY_BASE_LIMIT,
     seeWhoLikedYou: false,
     undoSwipe: false,
@@ -63,6 +74,8 @@ export const TIER_CAPABILITIES: Record<PremiumTier, TierCapabilities> = {
   },
   pro: {
     dailyLikeLimit: Number.POSITIVE_INFINITY,
+    dailyApplicationLimit: Number.POSITIVE_INFINITY,
+    freeApplicantDetailLimit: Number.POSITIVE_INFINITY,
     nearbyProfileLimit: Number.POSITIVE_INFINITY,
     seeWhoLikedYou: true,
     undoSwipe: true,
@@ -78,6 +91,8 @@ export const TIER_CAPABILITIES: Record<PremiumTier, TierCapabilities> = {
   },
   premier: {
     dailyLikeLimit: Number.POSITIVE_INFINITY,
+    dailyApplicationLimit: Number.POSITIVE_INFINITY,
+    freeApplicantDetailLimit: Number.POSITIVE_INFINITY,
     nearbyProfileLimit: Number.POSITIVE_INFINITY,
     seeWhoLikedYou: true,
     undoSwipe: true,
@@ -147,6 +162,13 @@ export interface TierFeatureRow {
 
 export const TIER_FEATURE_MATRIX: TierFeatureRow[] = [
   { label: 'Daily likes', free: '10 / day', pro: 'Unlimited', premier: 'Unlimited' },
+  { label: 'Job applications', free: '3 / day', pro: 'Unlimited', premier: 'Unlimited' },
+  {
+    label: 'Applicant details (per job)',
+    free: '3 workers',
+    pro: 'Unlimited',
+    premier: 'Unlimited',
+  },
   { label: 'Nearby profiles', free: '15 + daily bonus', pro: 'Everyone', premier: 'Everyone' },
   { label: 'Match notifications', free: true, pro: true, premier: true },
   { label: 'See who liked you', free: false, pro: true, premier: true },

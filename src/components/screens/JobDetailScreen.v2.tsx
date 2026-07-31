@@ -10,6 +10,7 @@ import {
   Clock,
   Edit2,
   Eye,
+  Lock,
   MapPin,
   MessageSquare,
   MoreVertical,
@@ -17,8 +18,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
+import {
+  isApplicantDetailUnlocked,
+  sortApplicationsForUnlock,
+} from '../../lib/applicantUnlock';
 import { fadeUp, SPRING_SNAPPY, tapScale } from '../../lib/motion';
 import { cn, formatPHP } from '../../lib/utils';
 import { JobApplication, JobPosting } from '../../types/matching';
@@ -28,6 +33,8 @@ interface JobDetailScreenProps {
   job: JobPosting;
   applications: JobApplication[];
   focusApplicantId?: string;
+  /** Free clients: unlock first N applicants' full details. Infinity = all. */
+  applicantDetailLimit?: number;
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -37,6 +44,7 @@ interface JobDetailScreenProps {
   onMessageApplicant: (freelancerId: string) => void;
   onMarkAsFilled: () => void;
   onCancel: () => void;
+  onRequirePremium?: () => void;
 }
 
 function formatJobLocation(job: JobPosting): string {
@@ -53,6 +61,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
   job,
   applications,
   focusApplicantId,
+  applicantDetailLimit = Number.POSITIVE_INFINITY,
   onBack,
   onEdit,
   onDelete,
@@ -62,6 +71,7 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
   onMessageApplicant,
   onMarkAsFilled,
   onCancel,
+  onRequirePremium,
 }) => {
   const { t, language } = useTranslation();
   const [showActions, setShowActions] = useState(false);
@@ -69,6 +79,11 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
     'all' | 'pending' | 'viewed' | 'shortlisted' | 'accepted' | 'rejected'
   >('all');
   const focusedRowRef = useRef<HTMLDivElement | null>(null);
+
+  const unlockOrderedIds = useMemo(
+    () => sortApplicationsForUnlock(applications).map((a) => a.id),
+    [applications],
+  );
 
   useEffect(() => {
     if (!focusApplicantId) return;
@@ -502,9 +517,23 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
               />
             ) : (
               <div className="space-y-3">
+                {Number.isFinite(applicantDetailLimit) &&
+                applications.length > applicantDetailLimit ? (
+                  <p className="rounded-[12px] border border-a20 bg-a10/60 px-3 py-2.5 font-body text-xs leading-relaxed text-i1">
+                    {t('jobDetail.applicantUnlockHint', {
+                      limit: applicantDetailLimit,
+                      locked: Math.max(0, applications.length - applicantDetailLimit),
+                    })}
+                  </p>
+                ) : null}
                 {filteredApplications.map((application) => {
                   const isFocused = Boolean(
                     focusApplicantId && application.freelancerId === focusApplicantId,
+                  );
+                  const detailsUnlocked = isApplicantDetailUnlocked(
+                    application.id,
+                    unlockOrderedIds,
+                    applicantDetailLimit,
                   );
                   return (
                   <div
@@ -513,16 +542,23 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                     className={cn(
                       'rounded-[20px] border bg-bg p-4',
                       isFocused ? 'border-d60 ring-2 ring-d60/30' : 'border-line',
+                      !detailsUnlocked && 'relative overflow-hidden',
                     )}
                   >
                     <div className="mb-3 flex items-start gap-3">
                       <button
                         type="button"
-                        onClick={() => onViewApplicantProfile(application.freelancerId)}
+                        onClick={() => {
+                          if (!detailsUnlocked) {
+                            onRequirePremium?.();
+                            return;
+                          }
+                          onViewApplicantProfile(application.freelancerId);
+                        }}
                         className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-line bg-wh focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
                         aria-label={application.freelancerName}
                       >
-                        {application.freelancerPhoto ? (
+                        {detailsUnlocked && application.freelancerPhoto ? (
                           <img
                             src={application.freelancerPhoto}
                             alt=""
@@ -530,7 +566,11 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center bg-d60 font-brand text-lg font-bold text-wh">
-                            {application.freelancerName.charAt(0)}
+                            {detailsUnlocked ? (
+                              application.freelancerName.charAt(0)
+                            ) : (
+                              <Lock className="h-5 w-5" aria-hidden />
+                            )}
                           </div>
                         )}
                       </button>
@@ -539,10 +579,18 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <button
                             type="button"
-                            onClick={() => onViewApplicantProfile(application.freelancerId)}
+                            onClick={() => {
+                              if (!detailsUnlocked) {
+                                onRequirePremium?.();
+                                return;
+                              }
+                              onViewApplicantProfile(application.freelancerId);
+                            }}
                             className="truncate text-left font-brand text-base font-bold text-i0 hover:text-d60"
                           >
-                            {application.freelancerName}
+                            {detailsUnlocked
+                              ? application.freelancerName
+                              : t('jobDetail.lockedApplicantName')}
                           </button>
                           {appStatusBadge(application.status)}
                         </div>
@@ -550,7 +598,9 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                           {t('jobDetail.appliedOn', {
                             date: formatDate(application.appliedAt),
                           })}
-                          {application.viewedAt && application.status !== 'pending'
+                          {detailsUnlocked &&
+                          application.viewedAt &&
+                          application.status !== 'pending'
                             ? ` · ${t('jobDetail.reviewedOn', {
                                 date: formatDate(application.viewedAt),
                               })}`
@@ -559,14 +609,29 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                       </div>
                     </div>
 
-                    {application.coverLetter ? (
+                    {!detailsUnlocked ? (
+                      <div className="mb-3 rounded-[12px] border border-line bg-wh px-3 py-3">
+                        <p className="font-body text-sm text-i2">
+                          {t('jobDetail.lockedApplicantBody')}
+                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="primary"
+                          className="mt-3"
+                          onClick={() => onRequirePremium?.()}
+                        >
+                          {t('jobDetail.unlockApplicants')}
+                        </Button>
+                      </div>
+                    ) : application.coverLetter ? (
                       <p className="mb-3 rounded-[12px] border border-line bg-wh px-3 py-2.5 font-body text-sm leading-relaxed text-i1">
                         {application.coverLetter}
                       </p>
                     ) : null}
 
                     <div className="flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
-                      {application.proposedRate ? (
+                      {detailsUnlocked && application.proposedRate ? (
                         <div>
                           <p className="font-body text-[11px] font-semibold text-i3">
                             {t('jobDetail.proposedRate')}
@@ -580,49 +645,53 @@ export const JobDetailScreenV2: React.FC<JobDetailScreenProps> = ({
                       )}
 
                       <div className="flex flex-wrap justify-end gap-2">
-                        {['pending', 'viewed', 'shortlisted'].includes(application.status) &&
-                          job.status === 'active' &&
-                          !job.hiredFreelancerId && (
-                            <>
+                        {!detailsUnlocked ? null : (
+                          <>
+                            {['pending', 'viewed', 'shortlisted'].includes(application.status) &&
+                              job.status === 'active' &&
+                              !job.hiredFreelancerId && (
+                                <>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => onRejectApplicant(application.id)}
+                                  >
+                                    {t('jobDetail.decline')}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => onMessageApplicant(application.freelancerId)}
+                                    icon={<MessageSquare className="h-4 w-4" />}
+                                  >
+                                    {t('jobDetail.message')}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="primary"
+                                    onClick={() => onAcceptApplicant(application.id)}
+                                    icon={<CheckCircle className="h-4 w-4" />}
+                                  >
+                                    {t('jobDetail.accept')}
+                                  </Button>
+                                </>
+                              )}
+
+                            {application.status === 'accepted' && (
                               <Button
                                 type="button"
                                 size="sm"
-                                variant="ghost"
-                                onClick={() => onRejectApplicant(application.id)}
-                              >
-                                {t('jobDetail.decline')}
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
+                                variant="secondary"
                                 onClick={() => onMessageApplicant(application.freelancerId)}
                                 icon={<MessageSquare className="h-4 w-4" />}
                               >
-                                {t('jobDetail.message')}
+                                {t('jobDetail.sendMessage')}
                               </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="primary"
-                                onClick={() => onAcceptApplicant(application.id)}
-                                icon={<CheckCircle className="h-4 w-4" />}
-                              >
-                                {t('jobDetail.accept')}
-                              </Button>
-                            </>
-                          )}
-
-                        {application.status === 'accepted' && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => onMessageApplicant(application.freelancerId)}
-                            icon={<MessageSquare className="h-4 w-4" />}
-                          >
-                            {t('jobDetail.sendMessage')}
-                          </Button>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>

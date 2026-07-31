@@ -1,0 +1,170 @@
+{
+  "meta": {
+    "project": "bayanihire",
+    "email": "client@gmail.com",
+    "uid": "96vs2kWybAcmrcVeE5qWycqoM5G3",
+    "takenAt": "2026-07-30T03:30:22.414Z"
+  },
+  "users/96vs2kWybAcmrcVeE5qWycqoM5G3": {
+    "id": "96vs2kWybAcmrcVeE5qWycqoM5G3",
+    "email": "client@gmail.com",
+    "verificationTier": 1,
+    "referralCode": "BAYANI-CLIENTCLIE26",
+    "totalReferrals": 0,
+    "referralCreditsEarned": 0,
+    "reviewCount": 0,
+    "kbCreditBalance": 500,
+    "status": "registered",
+    "isVerified": false,
+    "phoneNumber": "",
+    "address": "Cebu City, Philippines",
+    "displayName": "Client Client",
+    "availabilityCalendar.lastUpdated": {
+      "_seconds": 1780310381,
+      "_nanoseconds": 962000000
+    },
+    "createdAt": {
+      "_seconds": 1780310424,
+      "_nanoseconds": 258000000
+    },
+    "phone": "091912121232",
+    "bio": "I can clear aircon for maintenance",
+    "location": {
+      "lat": 10.340075954653951,
+      "lng": 123.90818681928641,
+      "city": "Saint Mary's Drive, Cebu City, Central Visayas, Philippines",
+      "address": "Saint Mary's Drive, Cebu City, Central Visayas, Philippines"
+    },
+    "profileSetupDeferred": false,
+    "preferredPaymentMethod": "gcash",
+    "contactAddress": "Lower Panabang, Apas, Cebu City, Central Visayas, 6000, Philippines",
+    "migrationVersion": "marketplace-foundation-v1",
+    "migratedAt": {
+      "_seconds": 1785079514,
+      "_nanoseconds": 825000000
+    },
+    "roles": {
+      "client": true,
+      "worker": true
+    },
+    "type": "both",
+    "skills": [
+      "Aircon Cleaning",
+      "A/C Technician",
+      "Airbnb Cleaning"
+    ],
+    "languages": [],
+    "yearsOfExperience": 0,
+    "skillsWithRates": [
+      {
+        "yearsOfExperience": 0,
+        "rateUnit": "negotiable",
+        "name": "Aircon Cleaning",
+        "rate": 0
+      },
+      {
+        "rate": 0,
+        "rateUnit": "negotiable",
+        "name": "A/C Technician",
+        "yearsOfExperience": 0
+      },
+      {
+        "rate": 0,
+        "rateUnit": "negotiable",
+        "name": "Airbnb Cleaning",
+        "yearsOfExperience": 0
+      }
+    ],
+    "serviceAreas": [],
+    "clientTagline": "I am looking for skilled therapist",
+    "seekingSkills": [
+      "Massage Therapist",
+      "Massage Therapy"
+    ],
+    "workerBio": "I can clear aircon for maintenance",
+    "clientBio": "I hire professional masseurs",
+    "name": "Kli Yente",
+    "identityVerificationStatus": "pending_review",
+    "identityVerificationSubmittedAt": {
+      "_seconds": 1785152917,
+      "_nanoseconds": 20000000
+    },
+    "identityVerificationIdURL": "https://firebasestorage.googleapis.com/v0/b/bayanihire.firebasestorage.app/o/identity-docs%2F96vs2kWybAcmrcVeE5qWycqoM5G3%2F1785152910421.jpg?alt=media&token=31edf932-06fd-4da8-a89a-df775baae751",
+    "isAvailable": true,
+    "availability": {
+      "availableNow": true
+    },
+    "photoURL": "https://firebasestorage.googleapis.com/v0/b/bayanihire.firebasestorage.app/o/profile-photos%2F96vs2kWybAcmrcVeE5qWycqoM5G3%2F1785226933041.jpg?alt=media&token=373f812d-01d9-4b62-b0c3-0ba84cd03450",
+    "tagline": "Professional Apple Picker",
+    "workerTagline": "Professional Apple Picker",
+    "responseTime": 0.2,
+    "availabilityCalendar": {
+      "weeklySchedule": {
+        "friday": [
+          {
+            "startTime": "09:00",
+            "endTime": "17:00"
+          }
+        ],
+        "thursday": [
+          {
+            "startTime": "09:00",
+            "endTime": "17:00"
+          }
+        ],
+        "tuesday": [
+          {
+            "startTime": "09:00",
+            "endTime": "17:00"
+          }
+        ],
+        "wednesday": [
+          {
+            "endTime": "17:00",
+            "startTime": "09:00"
+          }
+        ],
+        "sunday": [],
+        "monday": [
+          {
+            "endTime": "17:00",
+            "startTime": "09:00"
+          }
+        ],
+        "saturday": []
+      },
+      "blockedDates": [],
+      "availableNow": true,
+      "lastUpdated": {
+        "_seconds": 1785282691,
+        "_nanoseconds": 157000000
+      }
+    },
+    "accountType": "hiring-manager",
+    "activeView": "hire",
+    "lastActive": {
+      "_seconds": 1785382159,
+      "_nanoseconds": 435000000
+    }
+  },
+  "profiles/96vs2kWybAcmrcVeE5qWycqoM5G3": {
+    "migrationVersion": "marketplace-foundation-v1",
+    "photoURL": "",
+    "verificationTier": 1,
+    "isVerified": false,
+    "reviewCount": 0,
+    "displayName": "Client Client",
+    "roles": {
+      "client": true,
+      "worker": false
+    },
+    "name": "Client Client",
+    "rating": null,
+    "activeView": "hire",
+    "status": "registered",
+    "updatedAt": {
+      "_seconds": 1785079515,
+      "_nanoseconds": 791000000
+    }
+  }
+}

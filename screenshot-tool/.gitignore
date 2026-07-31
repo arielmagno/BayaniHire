@@ -1,0 +1,7 @@
+node_modules/
+# Contains a live signed-in Firebase session — never commit.
+.auth-profile/
+
+# shots/ is deliberately NOT ignored: IDE file trees hide ignored paths, and
+# these captures are the deliverable. ~12MB per full run — don't commit them
+# unless you mean to.

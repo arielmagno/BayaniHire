@@ -24,6 +24,10 @@ import { getOrCreateConversation, sendMessage } from './messagingAPI';
 import { getUserProfile } from './userAPI';
 import { createNotification } from './notificationAPI';
 import { WORK_ORDER_VERSION } from '../types/workOrder';
+import {
+  assertCanApplyToday,
+  capabilitiesForProfile,
+} from './applicationQuota';
 
 /**
  * Create a new job posting
@@ -378,12 +382,17 @@ export async function applyToJob(
       throw new Error('This job already has a hired worker. Only one worker can be hired per job.');
     }
 
+    const applicantProfile = await getUserProfile(freelancerId);
+    await assertCanApplyToday(freelancerId, capabilitiesForProfile(applicantProfile));
+
     const applicationsRef = collection(db, 'jobApplications');
 
     const docRef = await addDoc(applicationsRef, {
       jobId,
       freelancerId,
       employerId: jd.hirerId,
+      // Alias used by chat application subscriptions / decide CTAs
+      clientId: jd.hirerId,
       status: 'pending',
       coverLetter: message ?? '',
       appliedAt: serverTimestamp(),
@@ -394,12 +403,43 @@ export async function applyToJob(
       applicantsCount: currentCount + 1,
     });
 
-    // Real-time notification for the hirer: a worker applied to their job.
+    // Real-time notification + seeded chat thread for the hirer.
     try {
-      const applicantProfile = await getUserProfile(freelancerId);
       const applicantName = applicantProfile?.name || 'A skilled worker';
+      const hirerId = jd.hirerId as string;
+      const hirerProfile = await getUserProfile(hirerId);
+
+      let conversationId: string | undefined;
+      if (applicantProfile && hirerProfile) {
+        conversationId = await getOrCreateConversation(
+          freelancerId,
+          hirerId,
+          {
+            name: applicantProfile.name,
+            photoURL: applicantProfile.photoURL || '',
+            skills: applicantProfile.skills || [],
+          },
+          {
+            name: hirerProfile.name,
+            photoURL: hirerProfile.photoURL || '',
+            skills: hirerProfile.skills || [],
+          },
+        );
+
+        const note = typeof message === 'string' && message.trim() ? message.trim() : '';
+        const systemBody = note
+          ? `📋 ${applicantName} applied for "${jd.title}". Note: "${note.slice(0, 200)}${note.length > 200 ? '…' : ''}"`
+          : `📋 ${applicantName} applied for "${jd.title}".`;
+
+        await sendMessage(conversationId, freelancerId, hirerId, systemBody, 'system', {
+          applicationId: docRef.id,
+          jobId,
+          jobInvitationEvent: 'job_application_received',
+        });
+      }
+
       await createNotification(
-        jd.hirerId,
+        hirerId,
         'job_application',
         'New Job Application',
         `${applicantName} applied to your job post "${jd.title}"`,
@@ -408,11 +448,12 @@ export async function applyToJob(
           jobId,
           senderId: freelancerId,
           senderName: applicantName,
-          targetScreen: 'job-detail',
-        }
+          targetScreen: conversationId ? 'chat' : 'job-detail',
+          ...(conversationId ? { conversationId } : {}),
+        },
       );
     } catch (err) {
-      console.error('Failed to create notification for job application:', err);
+      console.error('Failed to create notification/chat for job application:', err);
     }
 
     console.log('✅ Job application created:', docRef.id);
@@ -493,6 +534,50 @@ export async function getFreelancerApplicationForJob(
   }
 }
 
+const OPEN_APPLICATION_STATUSES = new Set([
+  'pending',
+  'viewed',
+  'shortlisted',
+  'accepted',
+]);
+
+async function hasOpenApplicationAsFreelancer(
+  freelancerId: string,
+  employerId: string,
+): Promise<boolean> {
+  const applicationsRef = collection(db, 'jobApplications');
+  const q = query(applicationsRef, where('freelancerId', '==', freelancerId));
+  const snap = await getDocs(q);
+  for (const docSnap of snap.docs) {
+    const data = docSnap.data();
+    const employer = (data.employerId || data.clientId) as string | undefined;
+    if (employer !== employerId) continue;
+    if (OPEN_APPLICATION_STATUSES.has(String(data.status))) return true;
+  }
+  return false;
+}
+
+/**
+ * True when either user has an open job application toward the other
+ * (pending / viewed / shortlisted / accepted). Unlocks work chat without a swipe match.
+ */
+export async function hasOpenJobApplicationBetween(
+  userA: string,
+  userB: string,
+): Promise<boolean> {
+  if (!userA || !userB || userA === userB) return false;
+  try {
+    const [aToB, bToA] = await Promise.all([
+      hasOpenApplicationAsFreelancer(userA, userB),
+      hasOpenApplicationAsFreelancer(userB, userA),
+    ]);
+    return aToB || bToA;
+  } catch (error) {
+    console.error('Error checking open job application between users:', error);
+    return false;
+  }
+}
+
 async function sendJobApplicationSystemLine(
   hirerId: string,
   peerId: string,
@@ -537,11 +622,14 @@ async function sendJobApplicationSystemLine(
 
 /**
  * Hire exactly one worker for a job; mark others not selected and notify via in-chat system messages.
+ * Pass `existingBookingId` when the client already completed Book this worker — links that booking
+ * instead of auto-creating a confirmed one.
  */
 export async function hireApplicantForJob(
   jobId: string,
   hirerId: string,
   applicationId: string,
+  options?: { existingBookingId?: string },
 ): Promise<string> {
   const jobRef = doc(db, 'jobs', jobId);
   const jobSnap = await getDoc(jobRef);
@@ -605,106 +693,151 @@ export async function hireApplicantForJob(
   await batch.commit();
 
   const title = (job.title as string) || 'Trabaho';
-
-  // Create a confirmed booking from the job posting
-  // This enables QR check-in workflow in the chat
-  const jobBudget = job.budget as { min: number; max: number; type: 'hourly' | 'fixed' | 'daily' };
-  const jobLocation = job.location as { lat: number; lng: number; address?: string; city?: string };
-  const jobStartDate = job.startDate instanceof Timestamp ? job.startDate.toDate() : new Date();
   const jobDescription = (job.description as string) || '';
-  
-  // Determine pricing mode and estimate rate
-  const pricingMode = jobBudget.type === 'hourly' ? 'hourly' : 'full_day';
-  const estimatedRate = jobBudget.type === 'hourly' ? jobBudget.min : Math.round(jobBudget.min / 8);
-  const duration = job.duration as string | undefined;
-  
-  // Calculate booking days (default to 1 if not specified)
-  let bookingDays = 1;
-  if (duration) {
-    const daysMatch = duration.match(/(\d+)\s*day/i);
-    const weeksMatch = duration.match(/(\d+)\s*week/i);
-    if (daysMatch) bookingDays = parseInt(daysMatch[1], 10);
-    else if (weeksMatch) bookingDays = parseInt(weeksMatch[1], 10) * 7;
-  }
-  
-  const dateKeys: string[] = [];
-  for (let i = 0; i < Math.min(bookingDays, 14); i++) {
-    const d = new Date(jobStartDate);
-    d.setDate(d.getDate() + i);
-    dateKeys.push(d.toISOString().split('T')[0]);
-  }
+  const existingBookingId = options?.existingBookingId?.trim();
 
-  const bookingRef = await addDoc(collection(db, 'bookings'), {
-    clientId: hirerId,
-    workerId: hiredFreelancerId,
-    jobTitle: title,
-    scopeOfWork: jobDescription.trim() || title,
-    scheduledAt: Timestamp.fromDate(jobStartDate),
-    durationHours: pricingMode === 'hourly' ? 8 : bookingDays * 8,
-    bookingDays,
-    bookingDateKeys: dateKeys,
-    pricingMode,
-    hoursPerSession: pricingMode === 'hourly' ? 8 : 0,
-    description: `${title}\n\n${jobDescription}`,
-    location: jobLocation.address || jobLocation.city || 'See job details',
-    attachmentPhotoURL: '',
-    locationLat: jobLocation.lat,
-    locationLng: jobLocation.lng,
-    timeSlotLabel: 'Morning (8:00 AM - 12:00 PM)',
-    hourlyRateSnapshot: estimatedRate,
-    totalSnapshot: jobBudget.min,
-    workerMessage: '',
-    status: 'confirmed',
-    jobId,
-    applicationId,
-    workOrderVersion: WORK_ORDER_VERSION,
-    source: 'jobPost',
-    sourceJobId: jobId,
-    addressVisibility: 'shared',
-    progress: { stage: 'confirmed' },
-    paymentConfirmation: { status: 'none' },
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+  let bookingId = existingBookingId || '';
 
-  const bookingId = bookingRef.id;
-
-  try {
-    const hirer = await getUserProfile(hirerId);
-    const worker = await getUserProfile(hiredFreelancerId);
-
-    if (hirer && worker) {
-      await getOrCreateConversation(
-        hirerId,
-        hiredFreelancerId,
-        {
-          name: hirer.name || 'Client',
-          photoURL: hirer.photoURL || '',
-          skills: hirer.skills ?? [],
-        },
-        {
-          name: worker.name || 'Worker',
-          photoURL: worker.photoURL || '',
-          skills: worker.skills ?? [],
-        },
-      );
-
-      await updateDoc(doc(db, 'bookings', bookingId), {
-        clientSnapshot: {
-          id: hirerId,
-          name: hirer.name || 'Client',
-          photoURL: hirer.photoURL || '',
-        },
-        providerSnapshot: {
-          id: hiredFreelancerId,
-          name: worker.name || 'Worker',
-          photoURL: worker.photoURL || '',
-        },
+  if (existingBookingId) {
+    // Client already sent a Book this worker request — attach job context only.
+    try {
+      await updateDoc(doc(db, 'bookings', existingBookingId), {
+        jobId,
+        applicationId,
+        sourceJobId: jobId,
+        source: 'jobPost',
+        jobTitle: title,
+        scopeOfWork: jobDescription.trim() || title,
         updatedAt: serverTimestamp(),
       });
+    } catch (error) {
+      console.error('Failed to link booking to hired application:', error);
     }
-  } catch (error) {
-    console.error('Failed to attach work-order snapshots for hired applicant booking:', error);
+
+    try {
+      const hirer = await getUserProfile(hirerId);
+      const worker = await getUserProfile(hiredFreelancerId);
+      if (hirer && worker) {
+        await getOrCreateConversation(
+          hirerId,
+          hiredFreelancerId,
+          {
+            name: hirer.name || 'Client',
+            photoURL: hirer.photoURL || '',
+            skills: hirer.skills ?? [],
+          },
+          {
+            name: worker.name || 'Worker',
+            photoURL: worker.photoURL || '',
+            skills: worker.skills ?? [],
+          },
+        );
+      }
+    } catch (error) {
+      console.error('Failed to ensure conversation after hire-from-booking:', error);
+    }
+  } else {
+    // Legacy / fallback: create a confirmed booking from the job posting
+    const jobBudget = job.budget as { min: number; max: number; type: 'hourly' | 'fixed' | 'daily' };
+    const jobLocation = job.location as {
+      lat: number;
+      lng: number;
+      address?: string;
+      city?: string;
+    };
+    const jobStartDate = job.startDate instanceof Timestamp ? job.startDate.toDate() : new Date();
+
+    const pricingMode = jobBudget.type === 'hourly' ? 'hourly' : 'full_day';
+    const estimatedRate = jobBudget.type === 'hourly' ? jobBudget.min : Math.round(jobBudget.min / 8);
+    const duration = job.duration as string | undefined;
+
+    let bookingDays = 1;
+    if (duration) {
+      const daysMatch = duration.match(/(\d+)\s*day/i);
+      const weeksMatch = duration.match(/(\d+)\s*week/i);
+      if (daysMatch) bookingDays = parseInt(daysMatch[1], 10);
+      else if (weeksMatch) bookingDays = parseInt(weeksMatch[1], 10) * 7;
+    }
+
+    const dateKeys: string[] = [];
+    for (let i = 0; i < Math.min(bookingDays, 14); i++) {
+      const d = new Date(jobStartDate);
+      d.setDate(d.getDate() + i);
+      dateKeys.push(d.toISOString().split('T')[0]);
+    }
+
+    const bookingRef = await addDoc(collection(db, 'bookings'), {
+      clientId: hirerId,
+      workerId: hiredFreelancerId,
+      jobTitle: title,
+      scopeOfWork: jobDescription.trim() || title,
+      scheduledAt: Timestamp.fromDate(jobStartDate),
+      durationHours: pricingMode === 'hourly' ? 8 : bookingDays * 8,
+      bookingDays,
+      bookingDateKeys: dateKeys,
+      pricingMode,
+      hoursPerSession: pricingMode === 'hourly' ? 8 : 0,
+      description: `${title}\n\n${jobDescription}`,
+      location: jobLocation.address || jobLocation.city || 'See job details',
+      attachmentPhotoURL: '',
+      locationLat: jobLocation.lat,
+      locationLng: jobLocation.lng,
+      timeSlotLabel: 'Morning (8:00 AM - 12:00 PM)',
+      hourlyRateSnapshot: estimatedRate,
+      totalSnapshot: jobBudget.min,
+      workerMessage: '',
+      status: 'confirmed',
+      jobId,
+      applicationId,
+      workOrderVersion: WORK_ORDER_VERSION,
+      source: 'jobPost',
+      sourceJobId: jobId,
+      addressVisibility: 'shared',
+      progress: { stage: 'confirmed' },
+      paymentConfirmation: { status: 'none' },
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    bookingId = bookingRef.id;
+
+    try {
+      const hirer = await getUserProfile(hirerId);
+      const worker = await getUserProfile(hiredFreelancerId);
+
+      if (hirer && worker) {
+        await getOrCreateConversation(
+          hirerId,
+          hiredFreelancerId,
+          {
+            name: hirer.name || 'Client',
+            photoURL: hirer.photoURL || '',
+            skills: hirer.skills ?? [],
+          },
+          {
+            name: worker.name || 'Worker',
+            photoURL: worker.photoURL || '',
+            skills: worker.skills ?? [],
+          },
+        );
+
+        await updateDoc(doc(db, 'bookings', bookingId), {
+          clientSnapshot: {
+            id: hirerId,
+            name: hirer.name || 'Client',
+            photoURL: hirer.photoURL || '',
+          },
+          providerSnapshot: {
+            id: hiredFreelancerId,
+            name: worker.name || 'Worker',
+            photoURL: worker.photoURL || '',
+          },
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      console.error('Failed to attach work-order snapshots for hired applicant booking:', error);
+    }
   }
 
   // Real-time Notification Trigger for the hired worker
@@ -713,14 +846,16 @@ export async function hireApplicantForJob(
       hiredFreelancerId,
       'application_status',
       'Application Accepted',
-      `Congratulations! You have been hired for the job: "${title}"`,
+      existingBookingId
+        ? `You're selected for "${title}". Review and reply to the booking request.`
+        : `Congratulations! You have been hired for the job: "${title}"`,
       {
         applicationId,
         jobId,
         bookingId,
         senderId: hirerId,
         targetScreen: 'worker-job-detail',
-      }
+      },
     );
   } catch (err) {
     console.error('Failed to create accepted notification:', err);
@@ -729,7 +864,9 @@ export async function hireApplicantForJob(
   await sendJobApplicationSystemLine(
     hirerId,
     hiredFreelancerId,
-    `HireHero: Hired for "${title}".`,
+    existingBookingId
+      ? `HireHero: Selected for "${title}". Booking request sent — reply to confirm.`
+      : `HireHero: Hired for "${title}".`,
     jobId,
     bookingId,
     {

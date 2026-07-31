@@ -122,6 +122,8 @@ export const HomeRecommendedJobs: React.FC<HomeRecommendedJobsProps> = ({
         ? t('home.recommendedJobsTitleClient')
         : t('home.recommendedJobsTitle')
       : t('home.latestJobsTitle');
+  const subtitle =
+    mode === 'matched' && isHirer ? t('home.recommendedJobsSubtitleClient') : null;
 
   const accentText = isHirer ? 'text-a60' : 'text-d60';
   const accentIcon = isHirer ? 'text-a50' : 'text-d60';
@@ -131,20 +133,25 @@ export const HomeRecommendedJobs: React.FC<HomeRecommendedJobsProps> = ({
 
   return (
     <motion.section variants={fadeUp} aria-label={title}>
-      <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
-        <h2 className="flex items-center gap-1.5 font-brand text-base font-bold text-i0">
-          {mode === 'matched' ? (
-            <Sparkles className={cn('h-4 w-4', accentIcon)} aria-hidden />
-          ) : (
-            <Briefcase className={cn('h-4 w-4', accentIcon)} aria-hidden />
-          )}
-          {title}
-        </h2>
+      <div className="mb-2.5 flex items-start justify-between gap-2 px-0.5">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-1.5 font-brand text-base font-bold text-i0">
+            {mode === 'matched' ? (
+              <Sparkles className={cn('h-4 w-4', accentIcon)} aria-hidden />
+            ) : (
+              <Briefcase className={cn('h-4 w-4', accentIcon)} aria-hidden />
+            )}
+            {title}
+          </h2>
+          {subtitle ? (
+            <p className="mt-0.5 font-body text-[11px] leading-snug text-i2">{subtitle}</p>
+          ) : null}
+        </div>
         <button
           type="button"
           onClick={onViewAll}
           className={cn(
-            'flex min-h-11 items-center gap-0.5 font-body text-xs font-bold focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+            'flex min-h-11 shrink-0 items-center gap-0.5 font-body text-xs font-bold focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
             accentText,
           )}
         >

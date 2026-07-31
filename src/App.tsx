@@ -297,7 +297,7 @@ import {
   getLatestPendingApplicationFromWorker,
   subscribeToPendingApplicationCount,
 } from './lib/jobInvitationAPI';
-import { createJobPosting, getJobApplication, getJobPosting } from './lib/jobAPI';
+import { createJobPosting, getJobApplication, getJobPosting, hireApplicantForJob } from './lib/jobAPI';
 import { createEmergencyBroadcast } from './lib/emergencyBroadcastAPI';
 import {
   calculateDistance,
@@ -933,6 +933,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   const [selectedApplication, setSelectedApplication] = useState<JobApplication | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<UserProfile | null>(null);
   const [bookingRatePrefill, setBookingRatePrefill] = useState<BookingRatePrefill | null>(null);
+  /** Accept application → Book this worker; hire finalizes after booking is sent. */
+  const [pendingApplicationHire, setPendingApplicationHire] = useState<{
+    jobId: string;
+    applicationId: string;
+    jobTitle?: string;
+    jobDescription?: string;
+    jobLocation?: string;
+  } | null>(null);
   const [selectedProfileTab, setSelectedProfileTab] = useState<string>('overview');
   const [profileDetailBrowseRole, setProfileDetailBrowseRole] = useState<
     'freelancer' | 'hiring-manager' | undefined
@@ -1552,8 +1560,18 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       notification.type === 'job_application' ||
       (notification.type === 'worker_interest' && !!notification.metadata.jobId)
     ) {
-      const { jobId } = notification.metadata;
-      if (jobId) {
+      const { jobId, conversationId, senderId } = notification.metadata;
+      if (
+        notification.type === 'job_application' &&
+        conversationId &&
+        senderId
+      ) {
+        setSelectedConversationId(conversationId);
+        setSelectedOtherUserId(senderId);
+        navigateTo('chat', { conversationId, otherUserId: senderId });
+        navigated = true;
+        targetScreen = 'chat';
+      } else if (jobId) {
         setSelectedJobId(jobId);
         navigateTo('job-detail', { jobId });
         navigated = true;
@@ -2290,6 +2308,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             conversationId={selectedConversationId}
             otherUserId={selectedOtherUserId}
             isMutualMatch={mutualMatchIds.has(selectedOtherUserId)}
+            onRequirePremium={() => setShowUpgradeSheet(true)}
             onBack={goBack}
             onViewProfile={async () => {
               if (!selectedOtherUserId) return;
@@ -2317,7 +2336,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             onShareLocation={() => {
               setIsLocationModalOpen(true);
             }}
-            onOpenBooking={(prefill) => {
+            onOpenBooking={(prefill, hireFromApplication) => {
               if (!selectedOtherUserId) return;
               if (isBrowseOnly) {
                 setShowCompleteProfilePrompt(true);
@@ -2339,6 +2358,15 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                       })
                     : null,
                 );
+                if (hireFromApplication) {
+                  setPendingApplicationHire({
+                    jobId: hireFromApplication.jobId,
+                    applicationId: hireFromApplication.applicationId,
+                    jobTitle: hireFromApplication.jobTitle,
+                  });
+                } else {
+                  setPendingApplicationHire(null);
+                }
                 navigateTo('booking', { workerId: selectedOtherUserId });
               })();
             }}
@@ -2527,6 +2555,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
 
                 setBookingRatePrefill(null);
+                setPendingApplicationHire(null);
                 navigateTo('booking', { workerId: otherId });
               } catch (err) {
                 console.error('Auto-swipe & booking redirect failed:', err);
@@ -2619,12 +2648,13 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       case 'booking':
         return selectedProfile ? (
           <BookingScreen
-            key={`booking-${selectedProfile.id}-${bookingRatePrefill?.agreedTotal ?? 'default'}`}
+            key={`booking-${selectedProfile.id}-${bookingRatePrefill?.agreedTotal ?? 'default'}-${pendingApplicationHire?.applicationId ?? 'direct'}`}
             worker={selectedProfile}
             initialAgreedTotal={bookingRatePrefill?.agreedTotal}
             initialAgreedRateUnit={bookingRatePrefill?.rateUnit}
             onBack={() => {
               setBookingRatePrefill(null);
+              setPendingApplicationHire(null);
               goBack();
             }}
             onConfirmBooking={async (booking) => {
@@ -2634,6 +2664,12 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 return;
               }
               try {
+                const hireCtx = pendingApplicationHire;
+                const description =
+                  booking.description.trim() ||
+                  hireCtx?.jobDescription?.trim() ||
+                  hireCtx?.jobTitle?.trim() ||
+                  '';
                 const bookingId = await createBooking({
                   client: currentUser,
                   worker: selectedProfile,
@@ -2642,18 +2678,42 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   timeSlot: booking.timeSlot,
                   pricingMode: booking.pricingMode,
                   hoursPerSession: booking.hoursPerSession,
-                  description: booking.description,
-                  location: booking.location,
+                  description:
+                    description ||
+                    (hireCtx?.jobTitle
+                      ? `Booking for ${hireCtx.jobTitle}`
+                      : booking.description),
+                  location: booking.location || hireCtx?.jobLocation || '',
                   attachmentPhotoURL: booking.attachmentPhotoURL,
                   locationLat: booking.locationLat,
                   locationLng: booking.locationLng,
                   sourceListingId: booking.sourceListingId,
-                  jobTitle: booking.jobTitle,
+                  sourceJobId: hireCtx?.jobId,
+                  applicationId: hireCtx?.applicationId,
+                  jobTitle: booking.jobTitle || hireCtx?.jobTitle,
                   serviceCategory: booking.serviceCategory,
                   proposedTotal: booking.estimatedTotalClient,
                   proposedRate: booking.proposedRate,
                   proposedRateUnit: booking.proposedRateUnit,
                 });
+                if (hireCtx) {
+                  try {
+                    await hireApplicantForJob(
+                      hireCtx.jobId,
+                      currentUser.id,
+                      hireCtx.applicationId,
+                      { existingBookingId: bookingId },
+                    );
+                  } catch (hireErr) {
+                    console.error('Hire after booking failed:', hireErr);
+                    errorToast(
+                      'Booking sent, hire incomplete',
+                      hireErr instanceof Error
+                        ? hireErr.message
+                        : 'Booking was sent but the job hire could not be finalized.',
+                    );
+                  }
+                }
                 try {
                   await pingWorkerChatForNewBooking({
                     bookingId,
@@ -2675,7 +2735,10 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 } catch (pingErr) {
                   console.warn('Booking chat ping failed:', pingErr);
                 }
-                successToast(t('toast.bookingSentTitle'), t('toast.bookingSentDesc'));
+                successToast(
+                  hireCtx ? t('toast.hireBookedTitle') : t('toast.bookingSentTitle'),
+                  hireCtx ? t('toast.hireBookedDesc') : t('toast.bookingSentDesc'),
+                );
               } catch (e) {
                 console.error(e);
                 errorToast(
@@ -2685,6 +2748,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 return;
               }
               setBookingRatePrefill(null);
+              setPendingApplicationHire(null);
               goBack();
             }}
           />
@@ -3093,6 +3157,26 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           <JobDetailScreenWrapper
             jobId={selectedJobId}
             focusApplicantId={routeContext.applicantId}
+            activeMode={accountType}
+            onSwitchToWorker={
+              currentUser && isDualRoleProfile(currentUser)
+                ? () => {
+                    void (async () => {
+                      setAccountType('freelancer');
+                      apoyToast(t('settings.modeWorkerTitle'), t('settings.modeWorkerDesc'));
+                      if (user?.uid) {
+                        try {
+                          await switchActiveView(user.uid, accountTypeToActiveView('freelancer'));
+                          await refreshProfile();
+                        } catch (err) {
+                          console.error('Failed to switch to worker:', err);
+                        }
+                      }
+                    })();
+                  }
+                : undefined
+            }
+            onRequirePremium={() => setShowUpgradeSheet(true)}
             onBack={goBack}
             onEdit={(jobId) => {
               setSelectedJobId(jobId);
@@ -3132,6 +3216,53 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 navigateTo('chat', { conversationId, otherUserId: freelancerId });
               } catch (e) {
                 console.error(e);
+              }
+            }}
+            onBookApplicant={async ({
+              freelancerId,
+              applicationId,
+              proposedRate,
+              jobTitle,
+              jobDescription,
+              jobLocation,
+            }) => {
+              if (!currentUser || !selectedJobId) return;
+              if (isBrowseOnly) {
+                setShowCompleteProfilePrompt(true);
+                return;
+              }
+              try {
+                let profile =
+                  availableProfiles.find((p) => p.id === freelancerId) ??
+                  (selectedProfile?.id === freelancerId ? selectedProfile : null);
+                if (!profile) {
+                  profile = (await getUserProfile(freelancerId)) ?? null;
+                }
+                if (!profile) {
+                  errorToast('Worker not found', 'Could not load this applicant’s profile.');
+                  return;
+                }
+                setSelectedProfile(profile);
+                setSelectedOtherUserId(freelancerId);
+                setPendingApplicationHire({
+                  jobId: selectedJobId,
+                  applicationId,
+                  jobTitle,
+                  jobDescription,
+                  jobLocation,
+                });
+                setBookingRatePrefill(
+                  typeof proposedRate === 'number' && proposedRate > 0
+                    ? bookingPrefillFromOffer({ amount: proposedRate })
+                    : null,
+                );
+                navigateTo('booking', { workerId: freelancerId });
+              } catch (e) {
+                console.error(e);
+                errorToast(
+                  'Could not open booking',
+                  e instanceof Error ? e.message : 'Please try again.',
+                );
               }
             }}
             onMessageHirer={async (hirerId) => {
@@ -3733,6 +3864,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     return;
                   }
                   setBookingRatePrefill(null);
+                  setPendingApplicationHire(null);
                   navigateTo('booking');
                 }}
                 onViewEarnings={(bookingId) => {
@@ -4444,6 +4576,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               allowJobApply={Boolean(
                 currentUser && !isBrowseOnly && !isGuest && accountType === 'freelancer',
               )}
+              onRequirePremium={() => setShowUpgradeSheet(true)}
               onClose={() => {
                 setShowProfileDetail(false);
                 setProfileDetailBrowseRole(undefined);
