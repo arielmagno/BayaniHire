@@ -1042,75 +1042,6 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
                 </div>
               </EditCollapsibleSection>
 
-              {!(dual && profileType === 'employer') ? (
-                <EditCollapsibleSection
-                  sectionKey="location"
-                  icon={<MapPin className="w-5 h-5 text-d60 shrink-0" />}
-                  title="Profile Location"
-                  summary="Search by city name or drag the map pin to set coordinates."
-                  open={sectionOpen.location}
-                  onToggle={() => toggleSection('location')}
-                >
-                  <div className="relative">
-                    <label className="flex items-center gap-2 font-body font-semibold text-i0 mb-2 text-sm">
-                      <MapPin className="h-4 w-4 text-d60" aria-hidden />
-                      City / Area
-                    </label>
-                    <input
-                      type="text"
-                      autoComplete="off"
-                      value={formData.locationCity}
-                      onChange={(e) => handleChange('locationCity', e.target.value)}
-                      onFocus={() => setLocationFieldFocused(true)}
-                      onBlur={() => window.setTimeout(() => setLocationFieldFocused(false), 180)}
-                      className="w-full pl-4.5 pr-4 h-12 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3"
-                      placeholder="e.g., Cebu City (suggestions show as you type)"
-                    />
-                    {(locationSuggestBusy || locationSuggestions.length > 0) &&
-                      locationFieldFocused && (
-                        <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-48 overflow-auto rounded-modal border border-line bg-wh shadow-toast">
-                          {locationSuggestBusy ? (
-                            <div className="flex items-center gap-2 px-3 py-2.5 font-body text-sm text-i2">
-                              <Loader className="h-4 w-4 animate-spin text-d60" />
-                              Searching...
-                            </div>
-                          ) : (
-                            <ul className="py-1">
-                              {locationSuggestions.map((s) => (
-                                <li key={`${s.lat},${s.lng}-${s.label}`}>
-                                  <button
-                                    type="button"
-                                    className="w-full px-4 py-2.5 text-left font-body text-sm text-i0 hover:bg-d5 transition-colors cursor-pointer"
-                                    onMouseDown={(e) => e.preventDefault()}
-                                    onClick={() => applyPlaceSuggestion(s)}
-                                  >
-                                    {s.label}
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      )}
-                  </div>
-
-                  <div className="relative">
-                    {reverseGeocodeBusy ? (
-                      <div className="mb-2 flex items-center gap-2 font-body text-sm text-i2">
-                        <Loader className="h-4 w-4 animate-spin text-d60" />
-                        Fetching place name from pin...
-                      </div>
-                    ) : null}
-                    <LocationMapPreview
-                      lat={formData.mapLat}
-                      lng={formData.mapLng}
-                      height={220}
-                      onPositionChange={(lat, lng) => void handleMapPositionChange(lat, lng)}
-                    />
-                  </div>
-                </EditCollapsibleSection>
-              ) : null}
-
               <EditCollapsibleSection
                 sectionKey="skills"
                 icon={<Sparkles className="w-5 h-5 text-d60 shrink-0" />}
@@ -1572,6 +1503,75 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
                   </>
                 )}
               </EditCollapsibleSection>
+
+              {!(dual && profileType === 'employer') ? (
+                <EditCollapsibleSection
+                  sectionKey="location"
+                  icon={<MapPin className="w-5 h-5 text-d60 shrink-0" />}
+                  title="Profile Location"
+                  summary="Search by city name or drag the map pin to set coordinates."
+                  open={sectionOpen.location}
+                  onToggle={() => toggleSection('location')}
+                >
+                  <div className="relative">
+                    <label className="flex items-center gap-2 font-body font-semibold text-i0 mb-2 text-sm">
+                      <MapPin className="h-4 w-4 text-d60" aria-hidden />
+                      City / Area
+                    </label>
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      value={formData.locationCity}
+                      onChange={(e) => handleChange('locationCity', e.target.value)}
+                      onFocus={() => setLocationFieldFocused(true)}
+                      onBlur={() => window.setTimeout(() => setLocationFieldFocused(false), 180)}
+                      className="w-full pl-4.5 pr-4 h-12 border border-line rounded-2xl font-body text-base text-i0 bg-wh shadow-xs focus:ring-4 focus:ring-d60/15 focus:border-d60 transition-all placeholder:text-i3"
+                      placeholder="e.g., Cebu City (suggestions show as you type)"
+                    />
+                    {(locationSuggestBusy || locationSuggestions.length > 0) &&
+                      locationFieldFocused && (
+                        <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-48 overflow-auto rounded-modal border border-line bg-wh shadow-toast">
+                          {locationSuggestBusy ? (
+                            <div className="flex items-center gap-2 px-3 py-2.5 font-body text-sm text-i2">
+                              <Loader className="h-4 w-4 animate-spin text-d60" />
+                              Searching...
+                            </div>
+                          ) : (
+                            <ul className="py-1">
+                              {locationSuggestions.map((s) => (
+                                <li key={`${s.lat},${s.lng}-${s.label}`}>
+                                  <button
+                                    type="button"
+                                    className="w-full px-4 py-2.5 text-left font-body text-sm text-i0 hover:bg-d5 transition-colors cursor-pointer"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => applyPlaceSuggestion(s)}
+                                  >
+                                    {s.label}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                  </div>
+
+                  <div className="relative">
+                    {reverseGeocodeBusy ? (
+                      <div className="mb-2 flex items-center gap-2 font-body text-sm text-i2">
+                        <Loader className="h-4 w-4 animate-spin text-d60" />
+                        Fetching place name from pin...
+                      </div>
+                    ) : null}
+                    <LocationMapPreview
+                      lat={formData.mapLat}
+                      lng={formData.mapLng}
+                      height={220}
+                      onPositionChange={(lat, lng) => void handleMapPositionChange(lat, lng)}
+                    />
+                  </div>
+                </EditCollapsibleSection>
+              ) : null}
 
               <EditCollapsibleSection
                 sectionKey="contact"

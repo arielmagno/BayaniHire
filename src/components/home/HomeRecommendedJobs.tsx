@@ -17,6 +17,7 @@ import {
 } from '../../lib/recommendedJobs';
 import { cn, formatJobBudget } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
+import { SaveButton } from '../ui/SaveButton';
 
 export interface HomeRecommendedJobsProps {
   currentUser: UserProfile | null;
@@ -24,6 +25,11 @@ export interface HomeRecommendedJobsProps {
   isGuest?: boolean;
   onViewJob: (jobId: string) => void;
   onViewAll: () => void;
+  /**
+   * Headerless mode: render only the jobs rail (no section title / "View all"),
+   * so it can sit inside the shared "Near you" segmented section on Home.
+   */
+  embedded?: boolean;
 }
 
 export const HomeRecommendedJobs: React.FC<HomeRecommendedJobsProps> = ({
@@ -32,6 +38,7 @@ export const HomeRecommendedJobs: React.FC<HomeRecommendedJobsProps> = ({
   isGuest = false,
   onViewJob,
   onViewAll,
+  embedded = false,
 }) => {
   const { t } = useTranslation();
   const [rows, setRows] = useState<RankedJob[]>([]);
@@ -114,7 +121,14 @@ export const HomeRecommendedJobs: React.FC<HomeRecommendedJobsProps> = ({
     };
   }, [viewerId, viewerLat, viewerLng, isGuest, isHirer, profileSkillsKey]);
 
-  if (loading || rows.length === 0) return null;
+  if (loading) return null;
+  if (rows.length === 0) {
+    return embedded ? (
+      <div className="rounded-[24px] border border-dashed border-line bg-wh px-4 py-6 text-center">
+        <p className="font-body text-sm text-i2">{t('home.nearbyJobsEmpty')}</p>
+      </div>
+    ) : null;
+  }
 
   const title =
     mode === 'matched'
@@ -133,32 +147,34 @@ export const HomeRecommendedJobs: React.FC<HomeRecommendedJobsProps> = ({
 
   return (
     <motion.section variants={fadeUp} aria-label={title}>
-      <div className="mb-2.5 flex items-start justify-between gap-2 px-0.5">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-1.5 font-brand text-base font-bold text-i0">
-            {mode === 'matched' ? (
-              <Sparkles className={cn('h-4 w-4', accentIcon)} aria-hidden />
-            ) : (
-              <Briefcase className={cn('h-4 w-4', accentIcon)} aria-hidden />
+      {!embedded ? (
+        <div className="mb-2.5 flex items-start justify-between gap-2 px-0.5">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-1.5 font-brand text-base font-bold text-i0">
+              {mode === 'matched' ? (
+                <Sparkles className={cn('h-4 w-4', accentIcon)} aria-hidden />
+              ) : (
+                <Briefcase className={cn('h-4 w-4', accentIcon)} aria-hidden />
+              )}
+              {title}
+            </h2>
+            {subtitle ? (
+              <p className="mt-0.5 font-body text-[11px] leading-snug text-i2">{subtitle}</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={onViewAll}
+            className={cn(
+              'flex min-h-11 shrink-0 items-center gap-0.5 font-body text-xs font-bold focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+              accentText,
             )}
-            {title}
-          </h2>
-          {subtitle ? (
-            <p className="mt-0.5 font-body text-[11px] leading-snug text-i2">{subtitle}</p>
-          ) : null}
+          >
+            {t('home.viewAll')}
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onViewAll}
-          className={cn(
-            'flex min-h-11 shrink-0 items-center gap-0.5 font-body text-xs font-bold focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
-            accentText,
-          )}
-        >
-          {t('home.viewAll')}
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-        </button>
-      </div>
+      ) : null}
 
       <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {rows.map(({ job, matchedSkills, distanceKm }, index) => {
@@ -169,15 +185,22 @@ export const HomeRecommendedJobs: React.FC<HomeRecommendedJobsProps> = ({
           const chip = matchedSkills[0] || job.skillsRequired?.[0] || '';
 
           return (
-            <motion.button
+            <motion.div
               key={job.id}
-              type="button"
+              role="button"
+              tabIndex={0}
               initial={{ opacity: 0, x: 16 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.3, delay: index * 0.04 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => onViewJob(job.id)}
-              className="flex w-[220px] shrink-0 snap-start flex-col overflow-hidden rounded-[28px] border border-line bg-wh text-left shadow-sm focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onViewJob(job.id);
+                }
+              }}
+              className="flex w-[220px] shrink-0 cursor-pointer snap-start flex-col overflow-hidden rounded-[28px] border border-line bg-wh text-left shadow-sm focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
             >
               <div className={cn('flex items-center justify-between gap-2 px-3.5 py-2.5', cardSoft)}>
                 <span
@@ -188,9 +211,12 @@ export const HomeRecommendedJobs: React.FC<HomeRecommendedJobsProps> = ({
                 >
                   <Briefcase className="h-4 w-4" aria-hidden />
                 </span>
-                <span className="truncate font-brand text-xs font-extrabold text-g60">
-                  {formatJobBudget(job.budget)}
-                </span>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate font-brand text-xs font-extrabold text-g60">
+                    {formatJobBudget(job.budget)}
+                  </span>
+                  <SaveButton target={{ kind: 'job', job }} variant="overlay" size="sm" />
+                </div>
               </div>
 
               <div className="flex flex-1 flex-col gap-2 px-3.5 py-3">
@@ -217,7 +243,7 @@ export const HomeRecommendedJobs: React.FC<HomeRecommendedJobsProps> = ({
                   </span>
                 ) : null}
               </div>
-            </motion.button>
+            </motion.div>
           );
         })}
       </div>

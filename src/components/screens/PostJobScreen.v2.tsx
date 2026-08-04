@@ -105,7 +105,7 @@ const chipBase =
 /** Visible overflow so skill/location suggestion lists are not clipped. */
 const sectionCard =
   'rounded-[28px] border border-a20/60 bg-wh premium-shadow';
-const sectionPad = 'px-3.5 py-3 space-y-2.5';
+const sectionPad = 'px-4 py-4 space-y-3';
 
 interface PostJobScreenProps {
   onBack: () => void;
@@ -485,8 +485,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
                   <Radio className="h-5 w-5" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-brand text-sm font-bold text-i0">Emergency Job</p>
-                  <p className="mt-0.5 font-body text-xs leading-snug text-i2">
+                  <p className="font-brand text-base font-bold text-i0">Emergency Job</p>
+                  <p className="mt-0.5 font-body text-sm leading-snug text-i2">
                     Broadcast to nearby workers within a radius — for urgent fixes like a flat
                     tire or leaking pipe. Pro feature.
                   </p>
@@ -556,10 +556,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
         <section className={sectionCard}>
           <div className={sectionPad}>
             <div>
-              <p className="font-brand text-sm font-bold text-i0">What do you need done?</p>
-              <p className="mt-0.5 font-body text-xs text-i2">
-                Write it like you would in a community group chat.
-              </p>
+              <p className="font-brand text-base font-bold text-i0">What do you need done?</p>
             </div>
             <input
               type="text"
@@ -567,7 +564,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
               onChange={(e) => setFormData((prev) => ({ ...prev, title: e.target.value }))}
               placeholder='e.g., "Fix my leaking kitchen sink"'
               maxLength={60}
-              className="min-h-[44px] w-full border-0 border-b-2 border-a20 bg-transparent px-0 py-2 font-brand text-lg font-semibold text-i0 placeholder:text-i3 focus:border-a50 focus:outline-none"
+              className="h-14 w-full rounded-xl border border-line bg-wh px-3.5 font-body text-base text-i0 placeholder:text-i3 focus:border-a50 focus:outline-none focus:ring-2 focus:ring-a50/30"
             />
             <div className="flex items-center justify-between">
               <p className="font-body text-xs text-i3">
@@ -582,11 +579,8 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
         <section className={sectionCard}>
           <div className={sectionPad}>
             <div>
-              <p className="font-brand text-sm font-bold text-i0">Which skills should they have?</p>
-              <p className="mt-0.5 font-body text-xs text-i2">
-                Tap the trades that fit this hire — up to {MAX_JOB_SKILLS}. Don&apos;t see yours?
-                Type it in.
-              </p>
+              <p className="font-brand text-base font-bold text-i0">Skills needed</p>
+              <p className="mt-0.5 font-body text-sm text-i2">Up to {MAX_JOB_SKILLS}</p>
             </div>
 
             {formData.skillsRequired.length > 0 && (
@@ -792,10 +786,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
         <section className={sectionCard}>
           <div className={sectionPad}>
             <div>
-              <p className="font-brand text-sm font-bold text-i0">Where should they go?</p>
-              <p className="mt-0.5 font-body text-xs text-i2">
-                Barangay or area is enough — exact street stays private until you hire.
-              </p>
+              <p className="font-brand text-base font-bold text-i0">Location</p>
             </div>
             {/* GPS Button + Address Input */}
             <div className="relative flex gap-2">
@@ -883,10 +874,7 @@ export const PostJobScreen: React.FC<PostJobScreenProps> = ({
           <div className={sectionPad}>
             <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="font-brand text-sm font-bold text-i0">What&apos;s your budget?</p>
-                <p className="mt-0.5 font-body text-xs text-i2">
-                  Workers can still negotiate with you in chat.
-                </p>
+                <p className="font-brand text-base font-bold text-i0">Budget</p>
               </div>
               {budgetHint && (
                 <span className="shrink-0 font-body text-xs font-medium text-g60">

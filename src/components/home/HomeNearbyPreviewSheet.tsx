@@ -35,6 +35,7 @@ import type { UserProfile } from '../../types/matching';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { ImageLightbox } from '../ui/ImageLightbox';
+import { SaveButton } from '../ui/SaveButton';
 import { VerificationBadge } from '../ui/VerificationBadge';
 
 interface HomeNearbyPreviewSheetProps {
@@ -142,6 +143,9 @@ export const HomeNearbyPreviewSheet: React.FC<HomeNearbyPreviewSheetProps> = ({
               )}
             >
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-i3/40" aria-hidden />
+              <span className="absolute right-14 top-3">
+                <SaveButton target={{ kind: 'worker', worker: profile }} variant="overlay" />
+              </span>
               <button
                 type="button"
                 onClick={onClose}
@@ -151,7 +155,7 @@ export const HomeNearbyPreviewSheet: React.FC<HomeNearbyPreviewSheetProps> = ({
                 <X className="h-4 w-4" />
               </button>
 
-              <div className="flex items-start gap-3 pr-12">
+              <div className="flex items-start gap-3 pr-24">
                 <button
                   type="button"
                   className="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"

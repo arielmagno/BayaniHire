@@ -3,6 +3,7 @@ export { HomeNearbyMatchCard } from './HomeNearbyMatchCard';
 export { HomeNearbyPreviewSheet } from './HomeNearbyPreviewSheet';
 export { HomeQuickLinks } from './HomeQuickLinks';
 export { HomeRecommendedJobs } from './HomeRecommendedJobs';
+export { HomeSavedPreview } from './HomeSavedPreview';
 export { HomeShortcutsSidebar } from './HomeShortcutsSidebar';
 export { ProfileCompletionCard } from './ProfileCompletionCard';
 export {

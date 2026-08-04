@@ -47,7 +47,7 @@
   --color-neg-bg: #fcecea;
 
   /* ── Neutral, warm-tinted ─────────────────────────────── */
-  --color-bg:   #f5f2ee;  /* operational canvas */
+  --color-bg:   #fefefe;  /* operational canvas */
   --color-wh:   #ffffff;  /* cards, modals, sheets */
   --color-i0:   #1a1209;  /* primary ink */
   --color-i1:   #36291a;  /* secondary ink, form labels */

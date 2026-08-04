@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Bookmark,
   Briefcase,
   CalendarClock,
   ClipboardList,
@@ -31,6 +32,7 @@ export type HomeShortcutId =
   | 'komunidad'
   | 'post'
   | 'all-jobs'
+  | 'saved'
   | 'messages'
   | 'who-liked-you'
   | 'invitations'
@@ -217,6 +219,18 @@ export const HOME_SHORTCUTS: HomeShortcutDef[] = [
     icon: Heart,
     labelKey: 'home.shortcuts.whoLikedYou',
     descKey: 'home.shortcuts.whoLikedYouDesc',
+    prefer: 'both',
+  },
+  {
+    id: 'saved',
+    group: 'discover',
+    icon: Bookmark,
+    labelKey: 'home.shortcuts.saved',
+    labelKeyHirer: 'home.shortcuts.savedHirer',
+    labelKeyWorker: 'home.shortcuts.savedWorker',
+    descKey: 'home.shortcuts.savedDesc',
+    descKeyHirer: 'home.shortcuts.savedHirerDesc',
+    descKeyWorker: 'home.shortcuts.savedWorkerDesc',
     prefer: 'both',
   },
   {

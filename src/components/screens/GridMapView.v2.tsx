@@ -534,7 +534,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   return (
     <div data-presence="operational" className="relative flex h-full min-h-0 flex-col bg-bg font-body">
       {/* Discover chrome — roomy Dagat strip */}
-      <div className="z-[120] flex-shrink-0 border-b border-d90/25 bg-d80 px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))] shadow-sm">
+      <div className="z-[120] flex-shrink-0 border-b border-d90/25 bg-d80 px-4 pb-4 pt-safe shadow-sm">
         <div className="flex items-center gap-3">
           <button
             type="button"

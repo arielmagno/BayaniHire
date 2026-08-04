@@ -77,7 +77,12 @@ const ToastContainer: React.FC<{ toasts: Toast[]; onClose: (id: string) => void 
   onClose,
 }) => {
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] flex flex-col gap-3 pointer-events-none w-full max-w-md px-4">
+    <div
+      className="fixed left-1/2 z-[200] flex w-full max-w-md -translate-x-1/2 flex-col gap-3 pointer-events-none px-4"
+      style={{
+        top: 'calc(max(44px, var(--spacing-safe-top)) + 8px)',
+      }}
+    >
       <AnimatePresence mode="popLayout">
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onClose={onClose} />

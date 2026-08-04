@@ -11,6 +11,7 @@ export {
   useWarningToast,
 } from './Toast';
 export { ToggleSwitch } from './ToggleSwitch';
+export { SaveButton } from './SaveButton';
 
 // V2 Components
 export { Avatar, AvatarGroup } from './Avatar';

@@ -390,21 +390,17 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
   };
 
   const sectionCard = 'rounded-[28px] border border-d10 bg-wh premium-shadow';
-  const sectionPad = 'px-3.5 py-3 space-y-2.5';
+  const sectionPad = 'px-4 py-4 space-y-3';
   const inputCls =
-    'w-full px-3 py-2.5 text-base font-body text-i0 bg-bg border border-line rounded-xl focus:border-d60 focus:outline-none placeholder:text-i3 transition-colors min-h-[44px]';
+    'h-14 w-full rounded-xl border border-line bg-wh px-3.5 font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60/25 transition-colors';
   const chipBase =
-    'min-h-[44px] rounded-xl border px-2.5 py-1 text-xs font-semibold transition-colors';
+    'min-h-11 rounded-xl border px-3 py-1.5 text-sm font-semibold transition-colors';
 
   const titleSection = (
     <div className={cn(mode === 'quick' ? sectionCard : '', mode === 'quick' ? sectionPad : 'px-3.5 pb-3 space-y-2.5')}>
       {mode === 'quick' && (
         <div>
-          <p className="text-sm font-brand font-bold text-i0">What do you do?</p>
-          <p className="text-xs text-i2 font-body mt-0.5">
-            One clear line about your work — a plumber, a cleaner, a driver, a beautician. Say it
-            the way a neighbor would.
-          </p>
+          <p className="text-base font-brand font-bold text-i0">What do you do?</p>
         </div>
       )}
       <input
@@ -429,10 +425,8 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
     <div className={cn(mode === 'quick' ? sectionCard : '', mode === 'quick' ? sectionPad : 'px-3.5 pb-3 space-y-2.5')}>
       {mode === 'quick' && (
         <div>
-          <p className="text-sm font-brand font-bold text-i0">What can you do?</p>
-          <p className="text-xs text-i2 font-body mt-0.5">
-            Tap the trades that fit you — up to {MAX_SKILLS}. Don&apos;t see yours? Type it in.
-          </p>
+          <p className="text-base font-brand font-bold text-i0">Your skills</p>
+          <p className="text-sm text-i2 font-body mt-0.5">Up to {MAX_SKILLS}</p>
         </div>
       )}
 
@@ -626,10 +620,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
     <div className={cn(mode === 'quick' ? sectionCard : '', mode === 'quick' ? sectionPad : 'px-3.5 pb-3 space-y-2.5')}>
       {mode === 'quick' && (
         <div>
-          <p className="text-sm font-brand font-bold text-i0">Why should someone hire you?</p>
-          <p className="text-xs text-i2 font-body mt-0.5">
-            Speak plainly — what you do well, how you help, and what people can expect.
-          </p>
+          <p className="text-base font-brand font-bold text-i0">Why hire you?</p>
         </div>
       )}
       <div className="relative">
@@ -669,10 +660,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
     <div className={cn(mode === 'quick' ? sectionCard : '', mode === 'quick' ? sectionPad : 'px-3.5 pb-3 space-y-2.5')}>
       {mode === 'quick' && (
         <div>
-          <p className="text-sm font-brand font-bold text-i0">Your rate</p>
-          <p className="text-xs text-i2 font-body mt-0.5">
-            Default is negotiable — you and the client can agree on a fair price together.
-          </p>
+          <p className="text-base font-brand font-bold text-i0">Your rate</p>
         </div>
       )}
 
@@ -750,8 +738,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
     <div className={cn(mode === 'quick' ? sectionCard : '', mode === 'quick' ? sectionPad : 'px-3.5 pb-3 space-y-2.5')}>
       {mode === 'quick' && (
         <div>
-          <p className="text-sm font-brand font-bold text-i0">Where can you help?</p>
-          <p className="text-xs text-i2 font-body mt-0.5">Add areas you can serve so nearby people can find you.</p>
+          <p className="text-base font-brand font-bold text-i0">Service areas</p>
         </div>
       )}
 
@@ -888,10 +875,10 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
               {meta.done ? <Check className="w-4 h-4 text-pos" /> : meta.icon}
             </div>
             <div className="min-w-0">
-              <span className="font-brand text-sm font-bold text-i0 truncate block">
+              <span className="font-brand text-base font-bold text-i0 truncate block">
                 {meta.label}
               </span>
-              <p className="text-[11px] text-i2 font-body truncate">{meta.hint}</p>
+              <p className="text-sm text-i2 font-body truncate">{meta.hint}</p>
             </div>
           </div>
           <ChevronDown className="w-4 h-4 text-i3 shrink-0 transition-transform group-data-[state=open]:rotate-180" />
@@ -994,7 +981,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
                   <Accordion.Trigger className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-bg/50 transition-colors group min-h-[44px]">
                     <div className="flex items-center gap-2">
                       <Award className="w-4 h-4 text-d60" />
-                      <span className="font-brand text-sm font-bold text-i0">Experience</span>
+                      <span className="font-brand text-base font-bold text-i0">Experience</span>
                     </div>
                     <ChevronDown className="w-4 h-4 text-i3 transition-transform group-data-[state=open]:rotate-180" />
                   </Accordion.Trigger>
@@ -1036,7 +1023,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
                   <Accordion.Trigger className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-bg/50 transition-colors group min-h-[44px]">
                     <div className="flex items-center gap-2">
                       <Lightbulb className="w-4 h-4 text-g50" />
-                      <span className="font-brand text-sm font-bold text-i0">What&apos;s included</span>
+                      <span className="font-brand text-base font-bold text-i0">What&apos;s included</span>
                     </div>
                     <ChevronDown className="w-4 h-4 text-i3 transition-transform group-data-[state=open]:rotate-180" />
                   </Accordion.Trigger>
@@ -1057,7 +1044,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
                   <Accordion.Trigger className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-bg/50 transition-colors group min-h-[44px]">
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-d60" />
-                      <span className="font-brand text-sm font-bold text-i0">Availability</span>
+                      <span className="font-brand text-base font-bold text-i0">Availability</span>
                     </div>
                     <ChevronDown className="w-4 h-4 text-i3 transition-transform group-data-[state=open]:rotate-180" />
                   </Accordion.Trigger>
@@ -1095,7 +1082,7 @@ export const SkillOfferingWizardScreenV2: React.FC<SkillOfferingWizardScreenV2Pr
                   <Accordion.Trigger className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-bg/50 transition-colors group min-h-[44px]">
                     <div className="flex items-center gap-2">
                       <XCircle className="w-4 h-4 text-neg" />
-                      <span className="font-brand text-sm font-bold text-i0">What I don&apos;t do</span>
+                      <span className="font-brand text-base font-bold text-i0">What I don&apos;t do</span>
                     </div>
                     <ChevronDown className="w-4 h-4 text-i3 transition-transform group-data-[state=open]:rotate-180" />
                   </Accordion.Trigger>

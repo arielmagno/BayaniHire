@@ -6,6 +6,7 @@
 import { Loader2 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../context/TranslationContext';
 import { effectiveOpenForWorkToday } from '../../lib/availabilityTodaySync';
 import { getLatestBookingBetweenUsers, isBookableWorkerProfile } from '../../lib/bookingAPI';
 import {
@@ -37,7 +38,7 @@ import { formatPHP } from '../../lib/utils';
 import type { JobPosting, PortfolioItem, UserProfile } from '../../types/matching';
 import type { Message, UserPresence } from '../../types/messaging';
 import type { ActiveWorkSummary } from '../../types/workThread';
-import { useErrorToast, useSuccessToast } from '../ui';
+import { ErrorPanel, useErrorToast, useSuccessToast } from '../ui';
 import { ActiveWorkBanner } from '../ui/ActiveWorkBanner';
 import { LogoBadge } from '../ui/Logo';
 import { DeleteConversationModal } from '../modals/DeleteConversationModal';
@@ -48,6 +49,8 @@ interface ChatInterfaceWrapperV2Props {
   conversationId: string;
   otherUserId: string;
   onBack: () => void;
+  /** When chat stays stuck loading after resume — escape to Messages list */
+  onGoMessages?: () => void;
   onViewProfile: () => void;
   onViewPortfolio?: () => void;
   onCall?: () => void;
@@ -87,6 +90,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   conversationId,
   otherUserId,
   onBack,
+  onGoMessages,
   onViewProfile,
   onViewPortfolio,
   onCall,
@@ -99,6 +103,7 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   isMutualMatch = true,
   onRequirePremium,
 }) => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const showSuccessToast = useSuccessToast();
   const showErrorToast = useErrorToast();
@@ -129,6 +134,8 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   const [isUnmatched, setIsUnmatched] = useState(false);
   const [unmatchedByMe, setUnmatchedByMe] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadStalled, setLoadStalled] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const [sending, setSending] = useState(false);
   const [otherUserTyping, setOtherUserTyping] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -160,15 +167,27 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
   useEffect(() => {
     if (!conversationId) return;
 
+    setLoading(true);
+    setLoadStalled(false);
     console.log('💬 Subscribing to messages for conversation:', conversationId);
     const unsubscribe = subscribeToMessages(conversationId, (updatedMessages) => {
       console.log('📩 Messages updated:', updatedMessages.length);
       setMessages(updatedMessages);
       setLoading(false);
+      setLoadStalled(false);
     });
 
     return unsubscribe;
-  }, [conversationId]);
+  }, [conversationId, retryKey]);
+
+  useEffect(() => {
+    if (!loading) {
+      setLoadStalled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setLoadStalled(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [loading, retryKey]);
 
   useEffect(() => {
     console.log('👁️ Subscribing to presence for user:', otherUserId);
@@ -916,14 +935,40 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
     !bookingWorkflowUnlocked &&
     (applicationChatUnlocked || liveApplicationUnlock);
 
-  if (loading) {
+  if (loading && !loadStalled) {
     return (
       <div data-presence="focused" className="absolute inset-0 flex items-center justify-center bg-bg font-body">
         <div className="text-center">
           <LogoBadge size={40} className="mx-auto mb-4" />
           <Loader2 className="w-12 h-12 text-d60 animate-spin mx-auto mb-3" />
-          <p className="font-body text-base text-i2">Loading chat...</p>
+          <p className="font-body text-base text-i2">{t('messages.loadingChat')}</p>
         </div>
+      </div>
+    );
+  }
+
+  if (loading && loadStalled) {
+    return (
+      <div
+        data-presence="focused"
+        className="absolute inset-0 flex items-center justify-center bg-bg px-6 font-body"
+      >
+        <ErrorPanel
+          showBrand
+          title={t('empty.loadFailTitle')}
+          description={t('messages.loadStalledDesc')}
+          retryLabel={t('empty.retry')}
+          onRetry={() => {
+            setLoadStalled(false);
+            setLoading(true);
+            setRetryKey((k) => k + 1);
+          }}
+          onBack={() => {
+            if (onGoMessages) onGoMessages();
+            else onBack();
+          }}
+          backLabel={t('messages.goMessages')}
+        />
       </div>
     );
   }

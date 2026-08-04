@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2, Upload, X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ALL_SKILLS } from '../../constants/skillsCatalog';
+import { useTranslation } from '../../context/TranslationContext';
 import {
   mergeCertificationIntoProfile,
   uploadCertificationImage,
@@ -35,6 +37,7 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
   initialCert,
   onSaved,
 }) => {
+  const { t } = useTranslation();
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
   const [busy, setBusy] = useState(false);
@@ -73,10 +76,24 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
     setRelatedInput('');
   }, [isOpen, initialCert]);
 
-  const addRelatedFromInput = () => {
-    const t = relatedInput.trim();
-    if (!t) return;
-    if (!relatedSkills.includes(t)) setRelatedSkills((s) => [...s, t]);
+  const skillSuggestions = useMemo(() => {
+    const q = relatedInput.trim().toLowerCase();
+    const pool = ALL_SKILLS.filter((s) => !relatedSkills.includes(s));
+    if (!q) return pool.slice(0, 10);
+    return pool.filter((s) => s.toLowerCase().includes(q)).slice(0, 10);
+  }, [relatedInput, relatedSkills]);
+
+  const canAddCustom =
+    relatedInput.trim().length > 0 &&
+    !relatedSkills.some((s) => s.toLowerCase() === relatedInput.trim().toLowerCase()) &&
+    !ALL_SKILLS.some((s) => s.toLowerCase() === relatedInput.trim().toLowerCase());
+
+  const addSkill = (label: string) => {
+    const trimmed = label.trim();
+    if (!trimmed) return;
+    if (!relatedSkills.includes(trimmed)) {
+      setRelatedSkills((s) => [...s, trimmed]);
+    }
     setRelatedInput('');
   };
 
@@ -92,23 +109,23 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
     const n = name.trim();
     const iss = issuer.trim();
     if (!n || !iss) {
-      errorToast('Kulang ang impormasyon', 'Ilagay ang pangalan ng sertipikasyon at nag-isyu (hal. TESDA).');
+      errorToast(t('cert.missingInfo'), t('cert.missingInfoDesc'));
       return;
     }
     if (!issueDate) {
-      errorToast('Petsa kinakailangan', 'Ilagay ang petsa ng isyu.');
+      errorToast(t('cert.dateRequired'), t('cert.dateRequiredDesc'));
       return;
     }
     const issued = new Date(`${issueDate}T12:00:00`);
     if (Number.isNaN(issued.getTime())) {
-      errorToast('Di-wastong petsa', 'Suriin ang petsa ng isyu.');
+      errorToast(t('cert.invalidDate'), t('cert.invalidIssueDesc'));
       return;
     }
     let expiry: Date | undefined;
     if (expiryDate.trim()) {
       const e = new Date(`${expiryDate}T12:00:00`);
       if (Number.isNaN(e.getTime())) {
-        errorToast('Di-wastong petsa', 'Suriin ang petsa ng pag-expire.');
+        errorToast(t('cert.invalidDate'), t('cert.invalidExpiryDesc'));
         return;
       }
       expiry = e;
@@ -135,11 +152,11 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
       if (relatedSkills.length > 0) cert.relatedSkills = [...relatedSkills];
       await mergeCertificationIntoProfile(userId, cert);
       await onSaved();
-      successToast('Na-save ang certification', '');
+      successToast(t('cert.savedToast'), '');
       onClose();
     } catch (e) {
       console.error(e);
-      errorToast('Hindi na-save', 'Subukan ulit.');
+      errorToast(t('cert.saveFailed'), t('cert.saveFailedDesc'));
     } finally {
       setBusy(false);
     }
@@ -168,67 +185,64 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <LogoBadge size={28} />
               <h2 className="font-brand font-bold text-lg text-i0 truncate">
-                {initialCert ? 'I-edit ang certification' : 'Magdagdag ng certification'}
+                {initialCert ? t('cert.editTitle') : t('cert.addTitle')}
               </h2>
             </div>
             <button
               type="button"
               onClick={onClose}
               className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-d5"
-              aria-label="Isara"
+              aria-label={t('cert.close')}
             >
               <X className="w-5 h-5 text-i2" />
             </button>
           </div>
 
           <div className="space-y-4 px-4 py-4 font-body">
-            <p className="text-sm text-i2 leading-relaxed">
-              Ilista ang NC / TESDA o iba pang sertipikasyon. Hindi kailangan ng beripikasyon ng account para
-              magdagdag dito — optional ang review ng admin para sa credential na ito.
-            </p>
+            <p className="text-sm text-i2 leading-relaxed">{t('cert.intro')}</p>
 
             <div>
-              <label className="text-xs font-semibold text-i2">Pangalan ng certification</label>
+              <label className="text-sm font-semibold text-i0">{t('cert.name')}</label>
               <input
-                className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-i0 outline-none focus:border-d60"
-                placeholder="Hal. Electrical Installation NC II"
+                className="mt-1.5 h-14 w-full rounded-xl border border-line px-3.5 text-base text-i0 outline-none focus:border-d60 focus:ring-2 focus:ring-d60"
+                placeholder={t('cert.namePlaceholder')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-i2">Nag-isyu (organization)</label>
+              <label className="text-sm font-semibold text-i0">{t('cert.issuer')}</label>
               <input
-                className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-i0 outline-none focus:border-d60"
-                placeholder="Hal. TESDA"
+                className="mt-1.5 h-14 w-full rounded-xl border border-line px-3.5 text-base text-i0 outline-none focus:border-d60 focus:ring-2 focus:ring-d60"
+                placeholder={t('cert.issuerPlaceholder')}
                 value={issuer}
                 onChange={(e) => setIssuer(e.target.value)}
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-i2">Credential / control number (optional)</label>
+              <label className="text-sm font-semibold text-i0">{t('cert.credentialId')}</label>
               <input
-                className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-i0 outline-none focus:border-d60"
-                placeholder="Hal. NC2-EIM-2020-039821"
+                className="mt-1.5 h-14 w-full rounded-xl border border-line px-3.5 text-base text-i0 outline-none focus:border-d60 focus:ring-2 focus:ring-d60"
+                placeholder={t('cert.credentialPlaceholder')}
                 value={credentialId}
                 onChange={(e) => setCredentialId(e.target.value)}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-semibold text-i2">Petsa ng isyu</label>
+                <label className="text-sm font-semibold text-i0">{t('cert.issueDate')}</label>
                 <input
                   type="date"
-                  className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-i0 outline-none focus:border-d60"
+                  className="mt-1.5 h-14 w-full rounded-xl border border-line px-3 text-base text-i0 outline-none focus:border-d60 focus:ring-2 focus:ring-d60"
                   value={issueDate}
                   onChange={(e) => setIssueDate(e.target.value)}
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-i2">Pag-expire (optional)</label>
+                <label className="text-sm font-semibold text-i0">{t('cert.expiryDate')}</label>
                 <input
                   type="date"
-                  className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-i0 outline-none focus:border-d60"
+                  className="mt-1.5 h-14 w-full rounded-xl border border-line px-3 text-base text-i0 outline-none focus:border-d60 focus:ring-2 focus:ring-d60"
                   value={expiryDate}
                   onChange={(e) => setExpiryDate(e.target.value)}
                 />
@@ -236,20 +250,65 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-i2">Kaugnay na skills</label>
-              <p className="mt-1 text-xs text-i3">
-                Pumili mula sa profile skills (checkbox) o mag-type ng iba sa ibaba.
-              </p>
+              <label className="text-sm font-semibold text-i0">{t('cert.relatedSkills')}</label>
+              <p className="mt-1 text-sm text-i2">{t('cert.relatedSkillsHint')}</p>
+
+              <div className="relative mt-2">
+                <input
+                  className="h-14 w-full rounded-xl border border-line px-3.5 text-base text-i0 outline-none focus:border-d60 focus:ring-2 focus:ring-d60"
+                  placeholder={t('cert.skillSearchPlaceholder')}
+                  value={relatedInput}
+                  onChange={(e) => setRelatedInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (skillSuggestions[0]) addSkill(skillSuggestions[0]);
+                      else if (canAddCustom) addSkill(relatedInput);
+                    }
+                  }}
+                />
+                {(skillSuggestions.length > 0 || canAddCustom) && relatedInput.trim() ? (
+                  <ul className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-line bg-wh shadow-sm">
+                    {skillSuggestions.map((s) => (
+                      <li key={s}>
+                        <button
+                          type="button"
+                          className="flex min-h-11 w-full items-center px-3.5 py-2.5 text-left font-body text-sm text-i0 hover:bg-d5"
+                          onClick={() => addSkill(s)}
+                        >
+                          {s}
+                        </button>
+                      </li>
+                    ))}
+                    {canAddCustom ? (
+                      <li>
+                        <button
+                          type="button"
+                          className="flex min-h-11 w-full items-center px-3.5 py-2.5 text-left font-body text-sm font-semibold text-d60 hover:bg-d5"
+                          onClick={() => addSkill(relatedInput)}
+                        >
+                          {t('cert.addCustomSkill').replace('{skill}', relatedInput.trim())}
+                        </button>
+                      </li>
+                    ) : null}
+                  </ul>
+                ) : null}
+              </div>
+
               {profileSkills.some((s) => s.trim().length > 0) ? (
                 <details className="mt-2 rounded-xl border border-line bg-bg/50 open:bg-wh">
                   <summary className="cursor-pointer list-none px-3 py-2.5 font-body text-sm font-semibold text-i0 [&::-webkit-details-marker]:hidden">
                     <span className="flex items-center justify-between gap-2">
-                      <span>Profile skills (multi-select)</span>
+                      <span>{t('cert.profileSkills')}</span>
                       <span className="text-xs font-normal text-i2">
-                        {
-                          relatedSkills.filter((r) => profileSkills.some((p) => p.trim() === r)).length
-                        }{' '}
-                        napili
+                        {t('cert.selectedCount').replace(
+                          '{count}',
+                          String(
+                            relatedSkills.filter((r) =>
+                              profileSkills.some((p) => p.trim() === r),
+                            ).length,
+                          ),
+                        )}
                       </span>
                     </span>
                   </summary>
@@ -273,39 +332,19 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
                   </div>
                 </details>
               ) : null}
-              <div className="mt-2 flex gap-2">
-                <input
-                  className="flex-1 rounded-xl border border-line px-3 py-2.5 text-i0 outline-none focus:border-d60"
-                  placeholder="Mag-type ng skill at idagdag"
-                  value={relatedInput}
-                  onChange={(e) => setRelatedInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addRelatedFromInput();
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={addRelatedFromInput}
-                  className="rounded-xl bg-d10 px-4 py-2 font-semibold text-d60 border border-d30 shrink-0"
-                >
-                  Idagdag
-                </button>
-              </div>
+
               {relatedSkills.length > 0 ? (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {relatedSkills.map((s) => (
                     <span
                       key={s}
-                      className="inline-flex items-center gap-1 rounded-full bg-d60/10 px-3 py-1 text-xs text-d70 border border-d60/25"
+                      className="inline-flex items-center gap-1 rounded-full bg-d60/10 px-3 py-1.5 text-sm text-d70 border border-d60/25"
                     >
                       {s}
                       <button
                         type="button"
-                        className="text-i2 hover:text-neg"
-                        aria-label={`Alisin ang ${s}`}
+                        className="text-i2 hover:text-neg min-h-11 min-w-11 inline-flex items-center justify-center"
+                        aria-label={t('cert.removeSkill').replace('{skill}', s)}
                         onClick={() => setRelatedSkills((prev) => prev.filter((x) => x !== s))}
                       >
                         ×
@@ -317,21 +356,19 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-i2">
-                Certificate photo <span className="text-a50">(boosts hireability)</span>
+              <label className="text-sm font-semibold text-i0">
+                {t('cert.photoLabel')}{' '}
+                <span className="text-a50 font-medium">{t('cert.photoBoost')}</span>
               </label>
-              <p className="mt-1 font-body text-[11px] leading-snug text-i3">
-                Upload a clear photo of your NC / TESDA / license. Profiles with a cert photo
-                score higher on Profile Strength.
-              </p>
+              <p className="mt-1 font-body text-sm leading-snug text-i2">{t('cert.photoHint')}</p>
               <label className="mt-2 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-d30 bg-d5/30 px-4 py-6 hover:bg-d10/50">
                 <Upload className="w-8 h-8 text-d60" />
                 <span className="text-sm text-i1 text-center">
                   {imageFile
                     ? imageFile.name
                     : existingImageUrl
-                      ? 'Replace certificate photo'
-                      : 'Choose certificate photo'}
+                      ? t('cert.photoReplace')
+                      : t('cert.photoChoose')}
                 </span>
                 <input
                   type="file"
@@ -344,7 +381,7 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
                 <div className="mt-2 overflow-hidden rounded-xl border border-line">
                   <img
                     src={existingImageUrl}
-                    alt="Current certification"
+                    alt={t('cert.photoAlt')}
                     className="h-28 w-full object-cover"
                   />
                 </div>
@@ -358,7 +395,7 @@ export const CertificationFormModal: React.FC<CertificationFormModalProps> = ({
               className="flex w-full min-h-12 items-center justify-center gap-2 rounded-2xl bg-a50 py-3.5 font-body font-bold text-wh hover:bg-a60 disabled:opacity-60 shadow-apoy"
             >
               {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
-              I-save
+              {t('cert.save')}
             </button>
           </div>
         </motion.div>

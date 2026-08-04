@@ -473,10 +473,7 @@ export function BookingScreen(props: BookingScreenProps) {
 
   return (
     <div data-presence="focused" className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-bg font-body animate-slide-in-right">
-      <header
-        className="shrink-0 border-b border-line bg-wh px-4 pb-3"
-        style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}
-      >
+      <header className="shrink-0 border-b border-line bg-wh px-4 pb-3 pt-safe">
         <div className="flex items-center gap-3">
           <button
             type="button"

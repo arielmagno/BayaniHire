@@ -51,7 +51,8 @@
       "Bash(echo \"build exit: $?\")",
       "Bash(export GOOGLE_APPLICATION_CREDENTIALS=\"$HOME/.config/firebase/arielmagno2011_gmail_com_application_default_credentials.json\")",
       "Bash(grep -vE \"^>|^$\")",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(grep -rhoE \"t\\\\\\('[a-zA-Z.]+', \\\\{[^}]*\\\\}\\\\\\)\" src/components)"
     ],
     "additionalDirectories": [
       "/Users/ariel.magno/Documents/Projects/BayaniHire-main/screenshot-tool"

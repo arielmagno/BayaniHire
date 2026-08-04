@@ -10,8 +10,8 @@ import {
   CreditCard,
   Eye,
   FileText,
-  HelpCircle,
   Home,
+  Info,
   Languages,
   LogOut,
   MessageSquare,
@@ -30,13 +30,14 @@ import React, { useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useMatch } from '../../context/MatchContext';
 import { useTranslation } from '../../context/TranslationContext';
+import { APP_VERSION, APP_VERSION_CODE } from '../../lib/appVersion';
 import { FEATURE_FLAGS } from '../../lib/featureFlags';
 import { isDualRoleProfile } from '../../lib/roles';
 import { updateUserRoleSelection } from '../../lib/userAPI';
 import { cn } from '../../lib/utils';
 import { VoucherError, redeemVoucher } from '../../lib/voucherAPI';
 import { type PremiumTier, getTierOverride, setTierOverride } from '../../lib/tierAccess';
-import { LANGUAGE_OPTIONS } from '../../locales/translations';
+import { LANGUAGE_OPTIONS, type TranslationKey } from '../../locales/translations';
 import { useSettingsStore } from '../../store';
 import { useErrorToast, useInfoToast, useSuccessToast } from '../ui';
 import { LegalTermsPanel } from '../ui/LegalTermsPanel';
@@ -50,7 +51,6 @@ type SettingsView =
   | 'privacy'
   | 'notifications'
   | 'help'
-  | 'faqs'
   | 'legal'
   | 'language';
 
@@ -172,7 +172,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   };
   const [isEnablingBoth, setIsEnablingBoth] = useState(false);
-  const [openFaqId, setOpenFaqId] = useState<string | null>(null);
+  const [openGuide, setOpenGuide] = useState<'worker' | 'client' | null>(null);
 
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
   const setNotificationsEnabled = useSettingsStore((s) => s.setNotificationsEnabled);
@@ -195,8 +195,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         return t('settings.language');
       case 'help':
         return t('settings.helpCenter');
-      case 'faqs':
-        return t('settings.faqs');
       case 'legal':
         return t('settings.termsPrivacy');
       case 'home':
@@ -230,7 +228,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   const handleCopySupportDetails = async () => {
     const summary = [
-      `HireHero v1.0.0`,
+      `HireHero v${APP_VERSION} (${APP_VERSION_CODE})`,
       `User ID: ${user?.uid ?? 'guest'}`,
       `Account: ${profile?.accountType ?? 'unknown'}`,
       `Type: ${profile?.type ?? 'unknown'}`,
@@ -390,18 +388,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       title: t('settings.support'),
       items: [
         {
-          icon: HelpCircle,
-          label: t('settings.faqs'),
-          desc: t('settings.faqsDesc'),
-          action: () => {
-            setOpenFaqId(null);
-            setActiveView('faqs');
-          },
-        },
-        {
           icon: Wrench,
           label: t('settings.helpCenter'),
-          desc: t('settings.helpQuickTitle'),
+          desc: t('settings.helpCenterDesc'),
           action: () => setActiveView('help'),
         },
       ],
@@ -619,8 +608,168 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     </div>
   );
 
+  const workerGuideSteps = useMemo(
+    () =>
+      [
+        'guide.worker.1',
+        'guide.worker.2',
+        'guide.worker.3',
+        'guide.worker.4',
+        'guide.worker.5',
+        'guide.worker.6',
+        'guide.worker.7',
+        'guide.worker.8',
+        'guide.worker.9',
+        'guide.worker.10',
+      ] as const,
+    [],
+  );
+
+  const clientGuideSteps = useMemo(
+    () =>
+      [
+        'guide.client.1',
+        'guide.client.2',
+        'guide.client.3',
+        'guide.client.4',
+        'guide.client.5',
+        'guide.client.6',
+        'guide.client.7',
+        'guide.client.8',
+        'guide.client.9',
+      ] as const,
+    [],
+  );
+
+  const renderGuideSteps = (steps: readonly TranslationKey[]) => (
+    <ol className="mt-3 space-y-3">
+      {steps.map((key, index) => (
+        <li key={key} className="flex gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-d5 font-brand text-sm font-extrabold text-d70">
+            {index + 1}
+          </span>
+          <p className="min-w-0 flex-1 pt-1 font-body text-sm leading-relaxed text-i1">{t(key)}</p>
+        </li>
+      ))}
+    </ol>
+  );
+
   const renderHelpCenter = () => (
     <div className="space-y-3">
+      <div className="overflow-hidden rounded-[28px] border border-line bg-wh shadow-sm">
+        <div className="bg-d70 px-4 py-4 text-wh">
+          <div className="flex items-center gap-3">
+            <LogoBadge size={36} />
+            <div className="min-w-0">
+              <p className="font-brand text-lg font-extrabold tracking-tight">HireHero</p>
+              <p className="font-body text-sm text-wh/80">{t('settings.aboutTagline')}</p>
+            </div>
+          </div>
+        </div>
+        <div className="space-y-3 px-4 py-4">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-d5 text-d60">
+              <Info className="h-5 w-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="font-body text-sm font-bold uppercase tracking-wide text-i3">
+                {t('settings.aboutVersionLabel')}
+              </p>
+              <p className="mt-0.5 font-brand text-base font-bold text-i0">
+                {t('settings.aboutVersion').replace('{version}', APP_VERSION)}
+              </p>
+              <p className="mt-0.5 font-body text-sm text-i2">
+                {t('settings.aboutBuild').replace('{code}', String(APP_VERSION_CODE))}
+              </p>
+            </div>
+          </div>
+          <div className="h-px bg-line" />
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-d5 text-d60">
+              <Users className="h-5 w-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="font-body text-sm font-bold uppercase tracking-wide text-i3">
+                {t('settings.aboutDeveloperLabel')}
+              </p>
+              <p className="mt-0.5 font-brand text-base font-bold text-i0">
+                {t('settings.aboutDeveloper')}
+              </p>
+              <p className="mt-0.5 font-body text-sm leading-relaxed text-i2">
+                {t('settings.aboutDeveloperDesc')}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
+        <h3 className="font-brand text-base font-bold text-i0">{t('guide.sectionTitle')}</h3>
+        <p className="mt-1 font-body text-sm leading-relaxed text-i2">{t('guide.sectionIntro')}</p>
+
+        <div className="mt-3 space-y-2">
+          <div className="overflow-hidden rounded-[20px] border border-line">
+            <button
+              type="button"
+              aria-expanded={openGuide === 'worker'}
+              onClick={() => setOpenGuide((g) => (g === 'worker' ? null : 'worker'))}
+              className="flex min-h-12 w-full items-center gap-3 px-3.5 py-3.5 text-left transition-colors hover:bg-d5 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-d60"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-d5 text-d60">
+                <Wrench className="h-5 w-5" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-body text-base font-semibold text-i0">
+                  {t('guide.workerTitle')}
+                </span>
+                <span className="mt-0.5 block font-body text-sm text-i2">
+                  {t('guide.workerSubtitle')}
+                </span>
+              </span>
+              <ChevronRight
+                className={`h-5 w-5 shrink-0 text-i3 transition-transform ${openGuide === 'worker' ? 'rotate-90' : ''}`}
+                aria-hidden
+              />
+            </button>
+            {openGuide === 'worker' ? (
+              <div className="border-t border-line bg-bg/60 px-3.5 pb-4 pt-1">
+                {renderGuideSteps(workerGuideSteps)}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="overflow-hidden rounded-[20px] border border-line">
+            <button
+              type="button"
+              aria-expanded={openGuide === 'client'}
+              onClick={() => setOpenGuide((g) => (g === 'client' ? null : 'client'))}
+              className="flex min-h-12 w-full items-center gap-3 px-3.5 py-3.5 text-left transition-colors hover:bg-d5 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-d60"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-a10 text-a60">
+                <Briefcase className="h-5 w-5" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-body text-base font-semibold text-i0">
+                  {t('guide.clientTitle')}
+                </span>
+                <span className="mt-0.5 block font-body text-sm text-i2">
+                  {t('guide.clientSubtitle')}
+                </span>
+              </span>
+              <ChevronRight
+                className={`h-5 w-5 shrink-0 text-i3 transition-transform ${openGuide === 'client' ? 'rotate-90' : ''}`}
+                aria-hidden
+              />
+            </button>
+            {openGuide === 'client' ? (
+              <div className="border-t border-line bg-bg/60 px-3.5 pb-4 pt-1">
+                {renderGuideSteps(clientGuideSteps)}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
       <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
         <h3 className="mb-2 font-brand text-base font-bold text-i0">{t('settings.helpQuickTitle')}</h3>
         <div className="space-y-2 font-body text-sm text-i1">
@@ -629,21 +778,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <p>{t('settings.helpQuick3')}</p>
         </div>
       </div>
-      <button
-        type="button"
-        onClick={() => {
-          setOpenFaqId(null);
-          setActiveView('faqs');
-        }}
-        className={rowClass}
-      >
-        <HelpCircle className="h-5 w-5 text-d60" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="font-body font-semibold text-i0">{t('settings.faqs')}</p>
-          <p className="font-body text-xs text-i2">{t('settings.faqsDesc')}</p>
-        </div>
-        <ChevronRight className="h-5 w-5 text-i3" aria-hidden />
-      </button>
+
       <button
         type="button"
         onClick={() => void handleRefreshProfile()}
@@ -666,69 +801,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <p className="font-body text-xs text-i2">{t('settings.copySupportDesc')}</p>
         </div>
       </button>
-    </div>
-  );
-
-  const faqItems = useMemo(
-    () =>
-      [
-        { id: 'roles', q: 'faq.roles.q', a: 'faq.roles.a' },
-        { id: 'switch', q: 'faq.switch.q', a: 'faq.switch.a' },
-        { id: 'postJob', q: 'faq.postJob.q', a: 'faq.postJob.a' },
-        { id: 'offer', q: 'faq.offer.q', a: 'faq.offer.a' },
-        { id: 'match', q: 'faq.match.q', a: 'faq.match.a' },
-        { id: 'book', q: 'faq.book.q', a: 'faq.book.a' },
-        { id: 'rate', q: 'faq.rate.q', a: 'faq.rate.a' },
-        { id: 'payment', q: 'faq.payment.q', a: 'faq.payment.a' },
-        { id: 'availability', q: 'faq.availability.q', a: 'faq.availability.a' },
-        { id: 'away', q: 'faq.away.q', a: 'faq.away.a' },
-        { id: 'qr', q: 'faq.qr.q', a: 'faq.qr.a' },
-        { id: 'verify', q: 'faq.verify.q', a: 'faq.verify.a' },
-        { id: 'productivity', q: 'faq.productivity.q', a: 'faq.productivity.a' },
-      ] as const,
-    [],
-  );
-
-  const renderFaqs = () => (
-    <div className="space-y-3">
-      <div className="rounded-[28px] border border-d30/40 bg-d5 px-4 py-3.5">
-        <p className="font-body text-base leading-relaxed text-i0">{t('settings.faqsIntro')}</p>
-      </div>
-      <div className="overflow-hidden rounded-[28px] border border-line bg-wh shadow-sm">
-        {faqItems.map((item, index) => {
-          const open = openFaqId === item.id;
-          return (
-            <div
-              key={item.id}
-              className={index > 0 ? 'border-t border-line' : undefined}
-            >
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => setOpenFaqId(open ? null : item.id)}
-                className={cn(
-                  'flex min-h-12 w-full items-start gap-3 px-4 py-4 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-d60',
-                  open ? 'bg-d5' : 'hover:bg-d5/70',
-                )}
-              >
-                <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-d60" aria-hidden />
-                <span className="min-w-0 flex-1 font-body text-base font-semibold leading-snug text-i0">
-                  {t(item.q)}
-                </span>
-                <ChevronRight
-                  className={`mt-0.5 h-5 w-5 shrink-0 text-d60 transition-transform ${open ? 'rotate-90' : ''}`}
-                  aria-hidden
-                />
-              </button>
-              {open ? (
-                <div className="border-t border-d30/35 bg-d5 px-4 pb-4 pt-3">
-                  <p className="font-body text-base leading-relaxed text-i0">{t(item.a)}</p>
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 
@@ -778,7 +850,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 ? t('settings.badgeClient')
                 : t('settings.badgeWorker')}
           </span>
-          <span className="font-body text-[11px] text-i3">{t('settings.versionLabel')}</span>
+          <span className="font-body text-[11px] text-i3">
+            {t('settings.versionLabel').replace('{version}', APP_VERSION)}
+          </span>
         </div>
       </motion.div>
 
@@ -953,8 +1027,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         return renderNotificationSettings();
       case 'help':
         return renderHelpCenter();
-      case 'faqs':
-        return renderFaqs();
       case 'legal':
         return renderLegal();
       case 'home':
@@ -999,7 +1071,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <div className="mx-auto max-w-lg space-y-4 p-4 pb-10">
           {renderActiveView()}
           {activeView === 'home' ? (
-            <p className="pt-2 text-center font-body text-xs text-i3">{t('settings.versionLabel')}</p>
+            <p className="pt-2 text-center font-body text-xs text-i3">
+              {t('settings.versionLabel').replace('{version}', APP_VERSION)}
+            </p>
           ) : null}
         </div>
       </div>

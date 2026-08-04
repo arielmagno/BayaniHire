@@ -236,10 +236,7 @@ function ProfileSkeleton() {
     <div data-presence="operational" className="flex min-h-screen flex-col bg-bg pb-28 font-body">
       <header className="border-b border-line bg-wh">
         <div className="relative bg-d30">
-          <div
-            className="relative z-10 flex items-center gap-2 px-4 pb-2"
-            style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}
-          >
+          <div className="relative z-10 flex items-center gap-2 px-4 pb-2 pt-safe">
             <div className="min-w-0 flex-1">
               <Logo size={20} showWordmark showTagline={false} />
             </div>

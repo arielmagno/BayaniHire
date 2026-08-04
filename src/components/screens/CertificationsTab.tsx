@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Award, Calendar, CheckCircle2, ChevronRight, Clock, ExternalLink, Shield, ShieldCheck, X } from 'lucide-react';
+import { Award, Calendar, CheckCircle2, ChevronRight, Clock, Shield, ShieldCheck, X } from 'lucide-react';
+import { useTranslation } from '../../context/TranslationContext';
 import { Certification } from '../../types/matching';
 
 interface CertificationsTabProps {
@@ -8,13 +9,15 @@ interface CertificationsTabProps {
 }
 
 export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certifications }) => {
+  const { t, language } = useTranslation();
   const [selectedCert, setSelectedCert] = useState<Certification | null>(null);
+  const locale = language === 'tl' ? 'fil-PH' : 'en-PH';
 
   const fmt = (date: Date | string) =>
-    new Date(date).toLocaleDateString('en-PH', { year: 'numeric', month: 'short' });
+    new Date(date).toLocaleDateString(locale, { year: 'numeric', month: 'short' });
 
   const fmtFull = (date: Date | string) =>
-    new Date(date).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+    new Date(date).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
 
   const isExpired = (cert: Certification) =>
     cert.expiryDate != null && new Date(cert.expiryDate) < new Date();
@@ -33,9 +36,9 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-d5 border border-line">
             <Award className="h-8 w-8 text-d60/40" />
           </div>
-          <p className="font-brand font-bold text-lg text-i0">No certifications yet</p>
+          <p className="font-brand font-bold text-lg text-i0">{t('cert.emptyTitle')}</p>
           <p className="mt-1 font-body text-base text-i2 max-w-[280px]">
-            Add NC, TESDA, or other professional certificates.
+            {t('cert.emptyDesc')}
           </p>
         </div>
       ) : (
@@ -60,7 +63,6 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
               }`}
               whileTap={{ scale: 0.98 }}
             >
-              {/* Icon */}
               <div className={`w-12 h-12 flex-shrink-0 rounded-xl flex items-center justify-center ${
                 cert.verified ? 'bg-pos/15' : expired ? 'bg-i0/8' : 'bg-d5'
               }`}>
@@ -73,7 +75,6 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                 )}
               </div>
 
-              {/* Content */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -86,24 +87,23 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                     {cert.verified && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-pos/15 text-pos rounded-full font-body text-sm font-bold">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Verified
+                        {t('cert.verified')}
                       </span>
                     )}
                     {expired && (
                       <span className="inline-flex px-2.5 py-1 bg-i0/10 text-i3 rounded-full font-body text-sm font-bold">
-                        Expired
+                        {t('cert.expired')}
                       </span>
                     )}
                     {expiringSoon && !expired && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-a50/15 text-a50 rounded-full font-body text-sm font-bold">
                         <Clock className="w-3.5 h-3.5" />
-                        {daysUntilExpiry}d left
+                        {t('cert.daysLeft').replace('{days}', String(daysUntilExpiry))}
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* Dates row */}
                 <div className="flex items-center gap-3 mt-2 flex-wrap">
                   <span className="flex items-center gap-1 font-body text-sm text-i3">
                     <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
@@ -112,7 +112,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                   {cert.expiryDate && (
                     <span className={`flex items-center gap-1 font-body text-sm ${expired ? 'text-neg' : expiringSoon ? 'text-a50' : 'text-i3'}`}>
                       <Shield className="w-3.5 h-3.5 flex-shrink-0" />
-                      Exp: {fmt(cert.expiryDate)}
+                      {t('cert.expShort').replace('{date}', fmt(cert.expiryDate))}
                     </span>
                   )}
                   {cert.credentialId && (
@@ -129,7 +129,6 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
         })
       )}
 
-      {/* Detail bottom-sheet */}
       <AnimatePresence>
         {selectedCert && (
           <motion.div
@@ -147,7 +146,6 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
               transition={{ type: 'spring', stiffness: 380, damping: 30 }}
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Header */}
               <div className={`px-5 pt-5 pb-4 ${selectedCert.verified ? 'bg-pos-bg' : 'bg-wh'}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -168,7 +166,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                     type="button"
                     onClick={() => setSelectedCert(null)}
                     className="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-full bg-bg hover:bg-d5 transition-colors"
-                    aria-label="Close"
+                    aria-label={t('cert.close')}
                   >
                     <X className="w-5 h-5 text-i2" />
                   </button>
@@ -177,35 +175,33 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                 {selectedCert.verified && (
                   <div className="mt-3 flex items-center gap-1.5 text-pos">
                     <CheckCircle2 className="w-4 h-4" />
-                    <span className="font-body text-base font-bold">Admin Verified by HireHero</span>
+                    <span className="font-body text-base font-bold">{t('cert.verifiedBy')}</span>
                   </div>
                 )}
               </div>
 
-              {/* Cert image */}
               {selectedCert.imageUrl && (
                 <div className="mx-5 mb-4 rounded-2xl overflow-hidden border border-line">
                   <img src={selectedCert.imageUrl} alt={selectedCert.name} className="w-full h-auto" />
                 </div>
               )}
 
-              {/* Details */}
               <div className="px-5 pb-6 space-y-3">
                 {[
-                  { label: 'Issuer', value: selectedCert.issuer },
+                  { label: t('cert.issuerLabel'), value: selectedCert.issuer },
                   {
-                    label: 'Issue Date',
+                    label: t('cert.issueDateLabel'),
                     value: fmtFull(selectedCert.issueDate),
                   },
                   selectedCert.expiryDate
                     ? {
-                        label: 'Expiry Date',
+                        label: t('cert.expiryDateLabel'),
                         value: fmtFull(selectedCert.expiryDate),
                         highlight: isExpired(selectedCert) ? 'text-neg' : undefined,
                       }
                     : null,
                   selectedCert.credentialId
-                    ? { label: 'Credential ID', value: selectedCert.credentialId, mono: true }
+                    ? { label: t('cert.credentialLabel'), value: selectedCert.credentialId, mono: true }
                     : null,
                 ]
                   .filter(Boolean)
@@ -225,7 +221,7 @@ export const CertificationsTab: React.FC<CertificationsTabProps> = ({ certificat
                   <div className="mt-2 flex items-start gap-2 rounded-xl bg-a50/10 border border-a50/25 px-3 py-2.5">
                     <Clock className="w-4 h-4 text-a50 flex-shrink-0 mt-0.5" />
                     <p className="font-body text-sm text-i1 leading-relaxed">
-                      This certification has not been verified by HireHero admins.
+                      {t('cert.unverifiedNote')}
                     </p>
                   </div>
                 )}

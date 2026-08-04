@@ -250,7 +250,7 @@ export const WorkerJobDetailScreen: React.FC<WorkerJobDetailScreenProps> = ({
 
   return (
     <div data-presence="focused" className="flex min-h-screen flex-col bg-bg font-body text-i0">
-      <div className="sticky top-0 z-50 flex items-center gap-3 border-b border-line bg-wh px-4 py-3">
+      <div className="sticky top-0 z-50 flex items-center gap-3 border-b border-line bg-wh px-4 pb-3 pt-safe">
         <button
           type="button"
           onClick={onBack}

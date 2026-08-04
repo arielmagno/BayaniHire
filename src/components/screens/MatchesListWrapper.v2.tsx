@@ -25,6 +25,8 @@ interface MatchesListWrapperV2Props {
   onMatchClick: (matchId: string) => void;
   onProfileClick: (matchId: string) => void;
   onStartSwiping?: () => void;
+  /** Escape hatch when Messages stays stuck loading after resume */
+  onGoHome?: () => void;
 }
 
 function resolveCounterpartRole(profile: UserProfile): CounterpartRole {
@@ -81,6 +83,7 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
   onMatchClick,
   onProfileClick,
   onStartSwiping,
+  onGoHome,
 }) => {
   const { t } = useTranslation();
   const { user, loading: authLoading } = useAuth();
@@ -95,7 +98,8 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
   const [loading, setLoading] = useState(true);
   const [initialProfilesLoaded, setInitialProfilesLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [retryKey, setRetryKey] = useState(0); // in-app retry (no full page reload)
+  const [retryKey, setRetryKey] = useState(0);
+  const [loadStalled, setLoadStalled] = useState(false);
 
   // Reset cross-mode expand when the user switches Client ↔ Worker
   useEffect(() => {
@@ -109,49 +113,60 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
       return;
     }
 
+    setLoading(true);
     const unsubscribe = subscribeToConversations(user.uid, (updatedConversations) => {
       setConversations(updatedConversations);
       setLoading(false);
+      setError(null);
     });
 
     return unsubscribe;
   }, [user, retryKey]);
 
   const otherUserIds = useMemo(() => {
-    if (!user) return [];
-    return conversations
+    if (!user) return [] as string[];
+    const ids = conversations
       .map((conv) => conv.participants.find((id) => id !== user.uid))
       .filter((id): id is string => Boolean(id) && typeof id === 'string');
+    // Stable order so reconnect snapshots with the same peers don't re-arm the gate.
+    return [...new Set(ids)].sort();
   }, [conversations, user]);
 
+  const otherUserIdsKey = otherUserIds.join('|');
+
   useEffect(() => {
+    let cancelled = false;
+
     async function fetchProfiles() {
       if (otherUserIds.length === 0) {
-        setInitialProfilesLoaded(true);
+        if (!cancelled) setInitialProfilesLoaded(true);
         return;
       }
 
-      setInitialProfilesLoaded(false);
-
+      // Soft refresh after first paint — don't flip back to skeleton on every snapshot.
       const profileResults = await Promise.all(
         otherUserIds.map(async (uid) => {
           try {
             const profile = await getUserProfile(uid);
             return profile ? ([uid, profile] as [string, UserProfile]) : null;
-          } catch (error) {
-            console.warn(`Failed to fetch profile for ${uid}:`, error);
+          } catch (err) {
+            console.warn(`Failed to fetch profile for ${uid}:`, err);
             return null;
           }
         }),
       );
 
+      if (cancelled) return;
       const validProfiles = profileResults.filter((p): p is [string, UserProfile] => p !== null);
       setProfilesMap(new Map(validProfiles));
       setInitialProfilesLoaded(true);
     }
 
-    fetchProfiles();
-  }, [otherUserIds]);
+    void fetchProfiles();
+    return () => {
+      cancelled = true;
+    };
+  }, [otherUserIdsKey, otherUserIds]);
 
   useEffect(() => {
     if (otherUserIds.length === 0) return;
@@ -159,7 +174,26 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
       setPresenceMap(updatedMap);
     });
     return unsubscribe;
-  }, [otherUserIds]);
+  }, [otherUserIdsKey, otherUserIds]);
+
+  const isBootLoading = authLoading || loading || !initialProfilesLoaded;
+
+  useEffect(() => {
+    if (!isBootLoading) {
+      setLoadStalled(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setLoadStalled(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [isBootLoading, retryKey]);
+
+  const handleRetryLoad = () => {
+    setError(null);
+    setLoadStalled(false);
+    setLoading(true);
+    setInitialProfilesLoaded(false);
+    setRetryKey((k) => k + 1);
+  };
 
   const handlePinToggle = (matchId: string) => {
     setPinnedMatches((prev) => {
@@ -311,11 +345,11 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
     }
   }, []);
 
-  if (authLoading || loading || !initialProfilesLoaded) {
+  if (isBootLoading && !loadStalled) {
     return <ScreenSkeleton variant="messages" />;
   }
 
-  if (error) {
+  if (error || (isBootLoading && loadStalled)) {
     return (
       <div
         data-presence="operational"
@@ -324,13 +358,17 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
         <ErrorPanel
           showBrand
           title={t('empty.loadFailTitle')}
-          description={error}
+          description={error || t('messages.loadStalledDesc')}
           retryLabel={t('empty.retry')}
-          onRetry={() => {
-            setError(null);
-            setLoading(true);
-            setRetryKey((k) => k + 1);
-          }}
+          onRetry={handleRetryLoad}
+          onBack={
+            onGoHome
+              ? () => {
+                  onGoHome();
+                }
+              : undefined
+          }
+          backLabel={t('messages.goHome')}
         />
       </div>
     );

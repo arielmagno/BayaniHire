@@ -14,6 +14,7 @@ import { resolveWorkerTagline } from '../../lib/roleProfileIntro';
 import { cn, formatPHP } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
 import { ImageLightbox } from '../ui/ImageLightbox';
+import { SaveButton } from '../ui/SaveButton';
 import { VerificationBadge } from '../ui/VerificationBadge';
 
 /** ~2.2 cards + peek — readable without feeling oversized. */
@@ -120,6 +121,10 @@ export const HomeNearbyMatchCard: React.FC<HomeNearbyMatchCardProps> = ({
               <VerificationBadge tier={2} size="sm" />
             </span>
           ) : null}
+
+          <span className="absolute right-1.5 top-1.5">
+            <SaveButton target={{ kind: 'worker', worker: profile }} size="sm" />
+          </span>
 
           {rate ? (
             <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded-full bg-wh/95 px-1.5 py-0.5 font-brand text-[10px] font-extrabold text-d70 shadow-sm">
