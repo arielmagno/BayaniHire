@@ -110,10 +110,18 @@ service cloud.firestore {
       // Allow list queries for search and matching
       allow list: if isSignedIn();
       
-      allow create: if isSignedIn() && request.auth.uid == userId 
+      allow create: if isSignedIn() && request.auth.uid == userId
         && (incoming().kbCreditBalance == 500 || incoming().kbCreditBalance == 500.0)
         && incoming().status == 'registered'
         && incoming().isVerified == false
+        // Contact PII must NOT live on the public user doc — it goes to
+        // /users/{uid}/private/contact (match-gated). See P0-1 finding #1.
+        // Monetization fields can't be self-granted at signup either.
+        && !incoming().keys().hasAny([
+          'email', 'phoneNumber', 'phone', 'contactAddress',
+          'premiumTier', 'premiumUntil', 'premiumSource', 'boostedUntil',
+          'subscriptionPlan', 'subscriptionStatus'
+        ])
         && isValidUserPrivate(incoming());
 
       // Legal name may change once; after lock, name/displayName/lock fields are immutable (non-admin).
@@ -134,8 +142,9 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAdmin() ||
         (request.auth.uid == userId && userNameLockRespected() && (
-          // Option 1: Update Private Contact Details
-          (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phoneNumber', 'address', 'lastActive'])) ||
+          // Option 1 (REMOVED): contact PII no longer lives on the public user
+          // doc — it lives in /users/{uid}/private/contact. Option 4 below still
+          // blocks any attempt to add/change email/phoneNumber/address here.
           // Option 2: Wallet Transaction (Credits)
           (isValidUserPrivate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['kbCreditBalance', 'lastActive'])) ||
           // Option 3: Identity Verification Submission (pending admin review)
@@ -160,16 +169,51 @@ service cloud.firestore {
             && incoming().identityVerificationIdURL is string
             && incoming().identityVerificationIdURL.size() > 0
           ) ||
+          // Option 5: Voucher-granted premium. Only valid when a matching voucher
+          // is redeemed in the SAME commit — getAfter() sees the post-commit
+          // voucher, so the user must actually be added to redeemedBy (the voucher
+          // write is itself validated by isValidVoucherRedemption). A user cannot
+          // set premiumTier by merely referencing a code they never redeemed.
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['premiumTier', 'premiumUntil', 'premiumSource', 'lastActive'])
+            && incoming().premiumTier in ['pro', 'premier']
+            && incoming().premiumSource is string && incoming().premiumSource.size() > 0
+            && exists(/databases/$(database)/documents/vouchers/$(incoming().premiumSource))
+            && getAfter(/databases/$(database)/documents/vouchers/$(incoming().premiumSource)).data.tier == incoming().premiumTier
+            && (request.auth.uid in getAfter(/databases/$(database)/documents/vouchers/$(incoming().premiumSource)).data.redeemedBy)
+          ) ||
           // Option 4: General Profile Updates (can change any profile field, but CANNOT touch sensitive fields)
           (
             !incoming().diff(existing()).affectedKeys().hasAny([
-              'kbCreditBalance', 'status', 'isVerified', 'email', 'phoneNumber', 'address',
+              'kbCreditBalance', 'status', 'isVerified', 'email', 'phoneNumber', 'phone',
+              'contactAddress', 'address',
               'rating', 'ratingAsHirer', 'reviewCount', 'totalEarnings', 'verificationTier',
-              'identityVerificationStatus', 'identityVerificationRejectionReason'
+              'identityVerificationStatus', 'identityVerificationRejectionReason',
+              // Monetization — server/Function or validated voucher only (see Option 5).
+              'premiumTier', 'premiumUntil', 'premiumSource', 'boostedUntil',
+              'subscriptionPlan', 'subscriptionStatus'
             ])
           )
         ))
       );
+    }
+
+    // --- Private contact details (email / phone) ---
+    // Sensitive PII lives here, NOT on the public /users doc. Readable by the
+    // owner, an admin, or a user who shares a match with the owner (the
+    // "contact after match" product rule). Match doc IDs are deterministic:
+    // `${sortedUidA}_${sortedUidB}_${mode}` (see matchingAPI.ts).
+    match /users/{userId}/private/{docId} {
+      function sharesMatchWithOwner() {
+        let me = request.auth.uid;
+        let pair = me < userId ? me + '_' + userId : userId + '_' + me;
+        return exists(/databases/$(database)/documents/matches/$(pair + '_worker'))
+          || exists(/databases/$(database)/documents/matches/$(pair + '_rental'));
+      }
+      allow read: if isSignedIn() && (
+        request.auth.uid == userId || isAdmin() || sharesMatchWithOwner()
+      );
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
     // --- Bookings (employer clientId books worker workerId) ---

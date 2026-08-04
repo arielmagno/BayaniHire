@@ -183,6 +183,55 @@ function mapUserDocument(userSnap: DocumentSnapshot): UserProfile | null {
 }
 
 /**
+ * Private contact details (email / phone). Stored at
+ * /users/{uid}/private/contact — NOT on the public user doc — so only the
+ * owner, an admin, or a matched counterparty can read them (P0-1 finding #1).
+ */
+export interface PrivateContact {
+  email?: string;
+  phone?: string;
+}
+
+function privateContactRef(userId: string) {
+  return doc(db, 'users', userId, 'private', 'contact');
+}
+
+/** Write contact PII to the owner-only private subdoc (merge; skips blanks). */
+export async function savePrivateContact(
+  userId: string,
+  contact: PrivateContact,
+): Promise<void> {
+  const payload = Object.fromEntries(
+    Object.entries(contact).filter(([, v]) => v !== undefined && v !== ''),
+  );
+  if (Object.keys(payload).length === 0) return;
+  await setDoc(
+    privateContactRef(userId),
+    { ...payload, updatedAt: serverTimestamp() },
+    { merge: true },
+  );
+}
+
+/**
+ * Read contact PII from the private subdoc. Returns null when absent or when
+ * the caller isn't allowed to read it (non-matched user → permission denied).
+ */
+export async function getPrivateContact(userId: string): Promise<PrivateContact | null> {
+  try {
+    const snap = await getDoc(privateContactRef(userId));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return {
+      email: typeof d.email === 'string' ? d.email : undefined,
+      phone: typeof d.phone === 'string' ? d.phone : undefined,
+    };
+  } catch {
+    // Rules deny reads for users who don't share a match — treat as "no contact".
+    return null;
+  }
+}
+
+/**
  * Create a new user profile in Firestore
  */
 export async function createUserProfile(
@@ -190,6 +239,7 @@ export async function createUserProfile(
   data: {
     name: string;
     email: string;
+    phone?: string; // set for phone/OTP signups (firebaseUser.phoneNumber)
     photoURL?: string;
     referralCode?: string; // ✅ REVAMP 2026 Phase 2.4: Optional referral code from signup
   },
@@ -206,7 +256,6 @@ export async function createUserProfile(
     skills: [],
     skillsWithRates: [],
     tagline: '',
-    email: data.email || '',
     location: {
       lat: 10.3157, // Default to Cebu City
       lng: 123.8854,
@@ -233,21 +282,24 @@ export async function createUserProfile(
     reviewCount: 0,
   };
 
-  // Required fields for Firestore security rules
+  // Required fields for Firestore security rules.
+  // NOTE: contact PII (email/phone) is deliberately NOT written here — rules
+  // reject it on the public doc. It goes to the private subdoc below.
   await setDoc(userRef, {
     ...profile,
     // Private user data fields required by rules
     kbCreditBalance: 500, // ✅ Initial credit balance required by security rules
     status: 'registered',
     isVerified: false,
-    email: data.email || '',
-    phoneNumber: '',
     address: 'Cebu City, Philippines',
     displayName: data.name, // Required by rules
     createdAt: serverTimestamp(),
     lastActive: serverTimestamp(),
     'availabilityCalendar.lastUpdated': serverTimestamp(),
   });
+
+  // Contact PII → owner-only private subdoc (match-gated reads).
+  await savePrivateContact(userId, { email: data.email, phone: data.phone });
 
   console.log('✅ User profile created:', userId);
 
@@ -444,6 +496,22 @@ export async function updateUserProfile(
     // Clients must not clear or forge lock fields directly
     delete cleanedUpdates.nameEditCount;
     delete cleanedUpdates.nameLockedAt;
+
+    // Contact PII (email/phone) never goes on the public user doc — route it to
+    // the owner-only private subdoc. `phoneNumber`/`contactAddress` are legacy
+    // aliases; strip them too so a stray write can't hit the (now-forbidden) doc.
+    const contactUpdate: PrivateContact = {};
+    if (typeof cleanedUpdates.email === 'string') contactUpdate.email = cleanedUpdates.email;
+    if (typeof cleanedUpdates.phone === 'string') contactUpdate.phone = cleanedUpdates.phone;
+    else if (typeof cleanedUpdates.phoneNumber === 'string')
+      contactUpdate.phone = cleanedUpdates.phoneNumber as string;
+    delete cleanedUpdates.email;
+    delete cleanedUpdates.phone;
+    delete cleanedUpdates.phoneNumber;
+    delete cleanedUpdates.contactAddress;
+    if (contactUpdate.email !== undefined || contactUpdate.phone !== undefined) {
+      await savePrivateContact(userId, contactUpdate);
+    }
 
     if (typeof cleanedUpdates.name === 'string') {
       const nextName = cleanedUpdates.name.trim().replace(/\s+/g, ' ');

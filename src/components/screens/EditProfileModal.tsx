@@ -22,7 +22,7 @@ import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phL
 import { getCurrentLocation, reverseGeocode } from '../../lib/jobPostingHelpers';
 import type { NominatimHit } from '../../lib/nominatimGeocode';
 import { searchPhilippinesPlaces as nominatimSearch } from '../../lib/nominatimGeocode';
-import { updateUserProfile, NameLockedError } from '../../lib/userAPI';
+import { updateUserProfile, getPrivateContact, NameLockedError } from '../../lib/userAPI';
 import { isNameLockedFields } from '../../lib/idNameMatch';
 import {
   resolveClientBio,
@@ -442,6 +442,24 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
       contact: initialSection === 'contact',
     });
   }, [isActive, user.id, user.tagline, user.workerTagline, user.clientTagline, user.bio, user.workerBio, user.clientBio, initialProfileType, initialSection, makeInitialSkillRates]);
+
+  // Contact PII (email/phone) lives in the owner-only private subdoc (P0-1), not
+  // on the user object. Load it into the form once the modal opens.
+  useEffect(() => {
+    if (!isActive || !user.id) return;
+    let alive = true;
+    getPrivateContact(user.id).then((c) => {
+      if (!alive || !c) return;
+      setFormData((prev) => ({
+        ...prev,
+        email: c.email ?? prev.email,
+        phone: c.phone ?? prev.phone,
+      }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [isActive, user.id]);
 
   useEffect(() => {
     const q = formData.locationCity.trim();

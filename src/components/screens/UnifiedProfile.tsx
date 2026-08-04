@@ -89,6 +89,7 @@ import {
   recordSkillOfferingInterest,
 } from '../../lib/skillOfferingAPI';
 import { formatSkillOfferingRate } from '../../lib/skillOfferingFormat';
+import { getPrivateContact, type PrivateContact } from '../../lib/userAPI';
 import {
   addPortfolioItem,
   deletePortfolioItem,
@@ -160,6 +161,24 @@ function ProfileAboutContent({
   onEditProfile: () => void;
   privacyLimited?: boolean;
 }) {
+  // Contact PII lives in the private subdoc (P0-1). It resolves for the owner,
+  // an admin, or a matched counterparty; otherwise getPrivateContact returns
+  // null (rules deny the read), so nothing sensitive leaks.
+  const [contact, setContact] = useState<PrivateContact | null>(null);
+  useEffect(() => {
+    if (privacyLimited || !profile.id) {
+      setContact(null);
+      return;
+    }
+    let alive = true;
+    getPrivateContact(profile.id).then((c) => {
+      if (alive) setContact(c);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [profile.id, privacyLimited]);
+
   const displayName = privacyLimited
     ? formatPublicDisplayName(profile.name)
     : profile.name?.trim() || 'User';
@@ -289,18 +308,18 @@ function ProfileAboutContent({
         </h3>
         {!privacyLimited ? (
           <>
-            {profile.email ? (
+            {contact?.email ? (
               <p className="font-body text-i1">
                 <span className="font-semibold text-i0">Email: </span>
-                {profile.email}
+                {contact.email}
               </p>
             ) : isOwnProfile ? (
               <p className="font-body text-sm text-i3">Add email in Edit Profile.</p>
             ) : null}
-            {profile.phone ? (
+            {contact?.phone ? (
               <p className="font-body text-i1">
                 <span className="font-semibold text-i0">Mobile: </span>
-                {profile.phone}
+                {contact.phone}
               </p>
             ) : isOwnProfile ? (
               <p className="font-body text-sm text-i3">Add mobile in Edit Profile.</p>
