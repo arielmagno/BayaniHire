@@ -22,6 +22,7 @@ import type { UserProfile } from '../types/matching';
 import type { WorkOrderFields, WorkOrderSource } from '../types/workOrder';
 import { WORK_ORDER_VERSION } from '../types/workOrder';
 import { logger } from '../utils/logger';
+import { trackEvent, FunnelEvent } from './analytics';
 import type { BookingPricingMode } from './bookingPricing';
 import { computeDurationHours, estimateBookingTotal } from './bookingPricing';
 import { reconcilePublicBookingSnapshot } from './bookingPublicSnapshot';
@@ -446,6 +447,7 @@ export async function createBooking(args: {
     workerId: args.worker.id,
     sourceListingId: listingId || undefined,
   });
+  trackEvent(FunnelEvent.BookingCreated, { bookingId: docRef.id });
   return docRef.id;
 }
 
@@ -929,4 +931,5 @@ export async function clientCompleteBookingJob(
   });
   const refreshed = await fetchBooking(bookingId);
   await reconcilePublicBookingSnapshot(bookingId, refreshed);
+  trackEvent(FunnelEvent.JobCompleted, { bookingId, rating });
 }

@@ -23,6 +23,7 @@ import { db } from './firebase';
 import { getOrCreateConversation, sendMessage } from './messagingAPI';
 import { getUserProfile } from './userAPI';
 import { createNotification } from './notificationAPI';
+import { trackEvent, FunnelEvent } from './analytics';
 import { WORK_ORDER_VERSION } from '../types/workOrder';
 import {
   assertCanApplyToday,
@@ -63,6 +64,7 @@ export async function createJobPosting(
     });
 
     console.log('✅ Job posting created:', docRef.id);
+    trackEvent(FunnelEvent.JobPosted, { jobId: docRef.id, hirerId });
     return docRef.id;
   } catch (error) {
     console.error('Error creating job posting:', error);

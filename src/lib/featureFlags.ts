@@ -8,8 +8,14 @@
  * gates are active from day 1 to collect revenue data.
  */
 
-// Track current user count for dynamic feature flagging
-export const CURRENT_USER_COUNT = 120; // Set current user count (below threshold for now)
+import { collection, getCountFromServer } from 'firebase/firestore';
+import { db } from './firebase';
+
+// Track current user count for dynamic feature flagging.
+// CURRENT_USER_COUNT is the seed/fallback used at module load; updateUserCount()
+// fetches the real count at runtime and getMonetizationProgress() reflects it.
+export const CURRENT_USER_COUNT = 120; // fallback before the live count resolves
+let liveUserCount: number | null = null;
 
 // Feature flag thresholds: premium features activate after reaching 1,000 users
 export const MONETIZATION_THRESHOLD = 1000;
@@ -104,14 +110,19 @@ export const FEATURE_FLAGS = {
  */
 export async function updateUserCount(): Promise<number> {
   try {
-    // TODO: Implement Firebase query
-    // const snapshot = await db.collection('users').count().get();
-    // return snapshot.data().count;
-    return CURRENT_USER_COUNT;
+    // Aggregation query — counts server-side without reading every doc.
+    const snapshot = await getCountFromServer(collection(db, 'users'));
+    liveUserCount = snapshot.data().count;
+    return liveUserCount;
   } catch (error) {
     console.error('Failed to fetch user count:', error);
-    return CURRENT_USER_COUNT;
+    return liveUserCount ?? CURRENT_USER_COUNT;
   }
+}
+
+/** Best-known user count: the live value once fetched, else the seed fallback. */
+export function getCurrentUserCount(): number {
+  return liveUserCount ?? CURRENT_USER_COUNT;
 }
 
 /**
@@ -124,11 +135,12 @@ export function getMonetizationProgress(): {
   remaining: number;
   paymentsEnabled: boolean;
 } {
+  const current = getCurrentUserCount();
   return {
-    current: CURRENT_USER_COUNT,
+    current,
     target: MONETIZATION_THRESHOLD,
-    percentage: Math.min(100, (CURRENT_USER_COUNT / MONETIZATION_THRESHOLD) * 100),
-    remaining: Math.max(0, MONETIZATION_THRESHOLD - CURRENT_USER_COUNT),
+    percentage: Math.min(100, (current / MONETIZATION_THRESHOLD) * 100),
+    remaining: Math.max(0, MONETIZATION_THRESHOLD - current),
     paymentsEnabled: FEATURE_FLAGS.PAYMENTS_ENABLED,
   };
 }

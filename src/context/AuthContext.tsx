@@ -17,6 +17,9 @@ import { initializePresenceTracking } from '../lib/presenceAPI';
 import { getReviews } from '../lib/reviewAPI';
 import { tryRegisterWebPushForUser } from '../lib/push/registerWebPush';
 import { createUserProfile, getUserProfile } from '../lib/userAPI';
+import { setMonitoringUser } from '../lib/monitoring';
+import { trackEvent, FunnelEvent } from '../lib/analytics';
+import { updateUserCount } from '../lib/featureFlags';
 import type { UserProfile } from '../types/matching';
 
 interface AuthContextType {
@@ -100,6 +103,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (firebaseUser) {
         console.log('✅ Auth state: Logged in as', firebaseUser.email);
+        setMonitoringUser(firebaseUser.uid);
+        // Refresh the live user count for monetization gating (needs auth).
+        void updateUserCount();
 
         // Fetch or create user profile from Firestore
         try {
@@ -111,9 +117,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await createUserProfile(firebaseUser.uid, {
               name: firebaseUser.displayName || 'Anonymous',
               email: firebaseUser.email || '',
+              // Phone/OTP signups have no email but do carry a verified number.
+              ...(firebaseUser.phoneNumber && { phone: firebaseUser.phoneNumber }),
               ...(firebaseUser.photoURL && { photoURL: firebaseUser.photoURL }),
             });
             userProfile = await getUserProfile(firebaseUser.uid);
+            trackEvent(FunnelEvent.SignUp, { userId: firebaseUser.uid });
           }
 
           // Load full profile with reviews and invitations
@@ -139,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } else {
         console.log('👤 Auth state: Not logged in');
+        setMonitoringUser(null);
         setProfile(null);
         setProfileWizardOpen(false);
       }

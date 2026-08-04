@@ -29,6 +29,7 @@ import {
   UserProfile,
 } from '../types/matching';
 import { logger } from '../utils/logger';
+import { trackEvent, FunnelEvent } from './analytics';
 import { db } from './firebase';
 import { addDiversityToStack, generateCardStack, getAlreadySeenIds } from './matchingAlgorithm';
 import { getOrCreateConversation } from './messagingAPI';
@@ -226,6 +227,7 @@ async function createMatch(
     });
 
     logger.info('Match created successfully', { matchId, user1Id, user2Id });
+    trackEvent(FunnelEvent.Match, { matchId, mode });
 
     // 🆕 Create conversation for the match
     try {

@@ -1,7 +1,11 @@
 /**
  * Production-grade logging utility
- * Replaces all console.log statements with structured logging
+ * Replaces all console.log statements with structured logging.
+ * warn/error are also forwarded to the monitoring service (P0-7) when a
+ * Sentry DSN is configured — otherwise the forward is a no-op.
  */
+
+import { captureError, captureMessage } from '../lib/monitoring';
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
@@ -60,6 +64,7 @@ class Logger {
 
   warn(message: string, context?: LogContext): void {
     this.log('warn', message, context);
+    captureMessage(message, 'warning', context);
   }
 
   error(message: string, error?: unknown, context?: LogContext): void {
@@ -74,6 +79,8 @@ class Logger {
       }),
     };
     this.log('error', message, errorContext);
+    // Forward the real Error object so Sentry can group by stack trace.
+    captureError(message, error, context);
   }
 }
 
