@@ -49,6 +49,7 @@ echo "🔄 Syncing to Android…"
 npx cap sync android
 node scripts/strip-native-pwa.mjs android/app/src/main/assets/public
 node scripts/verify-android-assets.mjs
+node scripts/patch-speech-recognition-agp.mjs
 
 echo "🤖 Assembling debug APK…"
 if [[ -x "$GRADLE_BIN" ]]; then
