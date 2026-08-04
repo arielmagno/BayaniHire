@@ -22,7 +22,11 @@ export const BiometricLockGate: React.FC<{ children: React.ReactNode }> = ({ chi
   const { t } = useTranslation();
   const biometricLockEnabled = useSettingsStore((s) => s.biometricLockEnabled);
   const setBiometricLockEnabled = useSettingsStore((s) => s.setBiometricLockEnabled);
-  const [locked, setLocked] = useState(false);
+  // Initialize locked SYNCHRONOUSLY so a cold start (app closed & reopened) shows
+  // the lock immediately — no flash of app content before the biometric prompt.
+  const [locked, setLocked] = useState(
+    () => biometricLockEnabled && Capacitor.isNativePlatform(),
+  );
   const [unlocking, setUnlocking] = useState(false);
   const [failed, setFailed] = useState(false);
 

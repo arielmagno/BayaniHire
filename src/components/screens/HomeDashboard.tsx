@@ -13,18 +13,31 @@
 import { MotionConfig, motion } from 'framer-motion';
 import {
   ArrowRight,
+  Baby,
   Bell,
   Briefcase,
+  Car,
   ChevronRight,
   Flame,
+  GraduationCap,
+  Hammer,
+  LayoutGrid,
+  Leaf,
   MessageCircle,
+  Paintbrush,
   PanelRight,
   Plus,
+  Scissors,
   Search,
+  Snowflake,
   Sparkles,
+  Truck,
   UserPlus,
   Users,
+  Utensils,
   Wrench,
+  Zap,
+  type LucideIcon,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
@@ -53,6 +66,7 @@ import {
   type HomeShortcutId,
 } from '../home';
 import { ModeToggle, type UserMode } from './ModeToggle';
+import { BiometricNudge } from '../ui/BiometricNudge';
 import { BookingCountdown } from '../ui/BookingCountdown';
 import { Button } from '../ui/Button';
 import { CountUp } from '../ui/CountUp';
@@ -83,6 +97,8 @@ interface HomeDashboardProps {
   onReviewApplications?: () => void;
   onOpenNotifications: () => void;
   onShortcut: (id: HomeShortcutId) => void;
+  /** Tap a service-category tile → open Hanap pre-filtered by that trade. */
+  onCategorySelect?: (category: string) => void;
   /** Open own profile / edit / offering / post from completion checklist */
   onCompletionAction?: (action: ProfileCompletionAction) => void;
   /** Dual-role: switch Client ↔ Worker without leaving Home */
@@ -118,6 +134,94 @@ const bodyStagger = {
   },
 };
 
+/**
+ * Skill → display meta (correct Taglish profession + icon) for the Home grid.
+ * Matched by keyword substring so it's robust to real-world skill strings
+ * ("Makeup Artist", "House Cleaning", "A/C Technician", …). First match wins.
+ */
+const SKILL_KEYWORDS: { match: string[]; label: string; Icon: LucideIcon }[] = [
+  { match: ['electr', 'wir', 'kuryente'], label: 'Elektrisyan', Icon: Zap },
+  { match: ['plumb', 'pipe', 'tubero', 'leak'], label: 'Tubero', Icon: Wrench },
+  { match: ['aircon', 'a/c', 'air con', 'aircondition'], label: 'Aircon Tech', Icon: Snowflake },
+  { match: ['carp', 'furnitur', 'cabinet', 'kahoy'], label: 'Karpintero', Icon: Hammer },
+  { match: ['mason', 'til', 'concrete', 'semento'], label: 'Mason', Icon: Hammer },
+  { match: ['paint', 'pintor', 'pintura'], label: 'Pintor', Icon: Paintbrush },
+  { match: ['weld', 'hinang'], label: 'Welder', Icon: Flame },
+  { match: ['clean', 'linis', 'laundr', 'labada'], label: 'Tagalinis', Icon: Sparkles },
+  { match: ['makeup', 'make-up'], label: 'Makeup Artist', Icon: Scissors },
+  { match: ['hair', 'beauty', 'nail', 'salon'], label: 'Beauty', Icon: Scissors },
+  { match: ['tutor', 'math', 'science', 'teach', 'guro', 'lesson'], label: 'Tutor', Icon: GraduationCap },
+  { match: ['nanny', 'yaya', 'elder', 'caregiv', 'alaga'], label: 'Caregiver', Icon: Baby },
+  { match: ['cook', 'kusin', 'chef', 'bak', 'luto'], label: 'Kusinero', Icon: Utensils },
+  { match: ['garden', 'landscap', 'hardin', 'plant'], label: 'Hardinero', Icon: Leaf },
+  { match: ['driv', 'rider', 'padala'], label: 'Drayber', Icon: Car },
+  { match: ['mov', 'haul', 'cargo', 'kargador', 'porter', 'deliver'], label: 'Kargador', Icon: Truck },
+];
+
+function resolveSkillMeta(skill: string): { label: string; Icon: LucideIcon } {
+  const s = skill.toLowerCase();
+  for (const k of SKILL_KEYWORDS) {
+    if (k.match.some((m) => s.includes(m))) return { label: k.label, Icon: k.Icon };
+  }
+  return { label: titleCase(skill), Icon: Briefcase };
+}
+
+const CATEGORY_CHIP_ROTATION = [
+  'bg-a10 text-a50',
+  'bg-d5 text-d60',
+  'bg-g10 text-g50',
+  'bg-pos-bg text-pos',
+];
+
+interface CategoryTile {
+  category: string; // real skill string → guarantees Hanap results
+  label: string;
+  Icon: LucideIcon;
+  chip: string;
+}
+
+const titleCase = (s: string) =>
+  s.replace(/\b\w/g, (c) => c.toUpperCase());
+
+/**
+ * Build the "top skills" grid from the LIVE marketplace pool so every tile is
+ * guaranteed to return results. Falls back to a sensible default set only when
+ * the pool hasn't loaded yet. Same logic serves client and worker.
+ */
+function buildCategoryTiles(profiles: { skills?: string[] }[], count = 7): CategoryTile[] {
+  const freq = new Map<string, number>();
+  for (const p of profiles) {
+    for (const raw of p.skills ?? []) {
+      const skill = raw?.trim();
+      if (!skill) continue;
+      freq.set(skill, (freq.get(skill) ?? 0) + 1);
+    }
+  }
+
+  const ranked = [...freq.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => s);
+  const fallback = ['Electrical', 'Plumbing', 'Carpentry', 'Cleaning', 'Masonry', 'Painting', 'Tutoring'];
+  const source = ranked.length > 0 ? ranked : fallback;
+
+  // Dedupe by display label so e.g. "Hairstylist" + "Nails" don't both show "Beauty".
+  const tiles: CategoryTile[] = [];
+  const seen = new Set<string>();
+  for (const skill of source) {
+    if (tiles.length >= count) break;
+    const meta = resolveSkillMeta(skill);
+    if (seen.has(meta.label)) continue;
+    seen.add(meta.label);
+    tiles.push({
+      category: skill,
+      label: meta.label,
+      Icon: meta.Icon,
+      chip: CATEGORY_CHIP_ROTATION[tiles.length % CATEGORY_CHIP_ROTATION.length],
+    });
+  }
+
+  tiles.push({ category: 'All', label: 'Iba pa', Icon: LayoutGrid, chip: 'bg-bg text-i2' });
+  return tiles;
+}
+
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   currentUser,
   profiles,
@@ -136,6 +240,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onReviewApplications,
   onOpenNotifications,
   onShortcut,
+  onCategorySelect,
   onCompletionAction,
   onSwitchRole,
 }) => {
@@ -150,6 +255,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   } | null>(null);
 
   const isHirer = accountType === 'hiring-manager';
+  // Data-driven top-skill tiles — every tile maps to a real skill in the pool,
+  // so tapping one always lands on results. Same grid for client and worker.
+  const categoryTiles = useMemo(() => buildCategoryTiles(profiles), [profiles]);
   const isDualRole = Boolean(currentUser && !isGuest && isDualRoleProfile(currentUser));
   const roleMode: UserMode = isHirer ? 'client' : 'worker';
   const firstName = (currentUser?.name || 'Hero').trim().split(/\s+/)[0];
@@ -259,6 +367,33 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const isFirstSession = isGuest || !streak || streak.longest <= 1;
   const showFillers =
     isGuest || isFirstSession || profiles.length < 5 || nearbyWorkers.length === 0;
+
+  const serviceCategorySection = onCategorySelect ? (
+    <motion.section
+      variants={fadeUp}
+      aria-label={isHirer ? t('home.categoriesTitle') : t('home.categoriesTitleWorker')}
+      className="space-y-3"
+    >
+      <h2 className="font-brand text-[17px] font-extrabold tracking-tight text-i0">
+        {isHirer ? t('home.categoriesTitle') : t('home.categoriesTitleWorker')}
+      </h2>
+      <div className="grid grid-cols-4 gap-2.5">
+        {categoryTiles.map(({ category, label, Icon, chip }) => (
+          <button
+            key={category}
+            type="button"
+            onClick={() => onCategorySelect(category)}
+            className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-wh px-1.5 py-3 text-center transition-transform active:scale-95 hover:shadow-premium"
+          >
+            <span className={cn('flex h-11 w-11 items-center justify-center rounded-xl', chip)}>
+              <Icon className="h-5 w-5" strokeWidth={2.4} aria-hidden />
+            </span>
+            <span className="font-body text-[11px] font-bold leading-tight text-i1">{label}</span>
+          </button>
+        ))}
+      </div>
+    </motion.section>
+  ) : null;
 
   const primaryActions = (
     <motion.div
@@ -735,70 +870,22 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </motion.p>
           </div>
 
-          {!isGuest && currentUser ? (
+          {/* Compact role switch — dual-role only. Single-role users know their
+              role, so the old verbose "signed in as…" card is dropped to lift
+              the search bar + category grid above the fold. */}
+          {isDualRole && onSwitchRole ? (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 0.2, ease: EASE_OUT }}
-              className={cn(
-                'relative mt-3 overflow-hidden rounded-[20px] border bg-wh p-3 shadow-sm',
-                isHirer ? 'border-a20' : 'border-d30/40',
-              )}
-              aria-label={`${t('home.roleLabel')} ${isHirer ? t('home.roleClient') : t('home.roleWorker')}`}
+              className="mt-3"
             >
-              <div className="flex items-start gap-2.5">
-                <span
-                  className={cn(
-                    'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
-                    isHirer ? 'bg-a10 text-a60' : 'bg-d5 text-d70',
-                  )}
-                  aria-hidden
-                >
-                  {isHirer ? <Users className="h-4 w-4" /> : <Wrench className="h-4 w-4" />}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="font-body text-[10px] font-bold uppercase tracking-wide text-i3">
-                      {t('home.roleLabel')}
-                    </p>
-                    {isDualRole ? (
-                      <span
-                        className={cn(
-                          'rounded-full px-2 py-0.5 font-body text-[10px] font-extrabold',
-                          isHirer ? 'bg-a10 text-a60' : 'bg-d5 text-d70',
-                        )}
-                      >
-                        {t('home.roleDualBadge')}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-0.5 font-brand text-base font-extrabold leading-none tracking-tight text-d90">
-                    {isHirer ? t('home.roleClient') : t('home.roleWorker')}
-                  </p>
-                  <p className="mt-1 font-body text-xs leading-snug text-i1">
-                    {isHirer ? t('home.roleClientHint') : t('home.roleWorkerHint')}
-                  </p>
-                </div>
-              </div>
-
-              {isDualRole && onSwitchRole ? (
-                <div
-                  className={cn(
-                    'mt-2.5 space-y-1.5 border-t pt-2.5',
-                    isHirer ? 'border-a10' : 'border-d10',
-                  )}
-                >
-                  <p className="font-body text-[11px] font-semibold text-i2">
-                    {t('home.roleSwitchAsk')}
-                  </p>
-                  <ModeToggle
-                    currentMode={roleMode}
-                    onChange={(mode) => {
-                      onSwitchRole(mode === 'client' ? 'hiring-manager' : 'freelancer');
-                    }}
-                  />
-                </div>
-              ) : null}
+              <ModeToggle
+                currentMode={roleMode}
+                onChange={(mode) => {
+                  onSwitchRole(mode === 'client' ? 'hiring-manager' : 'freelancer');
+                }}
+              />
             </motion.div>
           ) : null}
 
@@ -831,9 +918,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           animate="show"
           className="space-y-5 px-5 pt-5"
         >
+          <BiometricNudge />
           {isHirer ? (
             <>
               {primaryActions}
+              {serviceCategorySection}
               <HomeQuickLinks
                 isHirer={isHirer}
                 onOpenAll={() => setShortcutsOpen(true)}
@@ -871,6 +960,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           ) : (
             <>
               {primaryActions}
+              {serviceCategorySection}
               <HomeQuickLinks
                 isHirer={isHirer}
                 onOpenAll={() => setShortcutsOpen(true)}

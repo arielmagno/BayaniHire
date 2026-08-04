@@ -54,6 +54,10 @@ interface SettingsState {
   /** Native biometric app lock (Capacitor only) */
   biometricLockEnabled: boolean;
   setBiometricLockEnabled: (value: boolean) => void;
+
+  /** User dismissed the "enable biometric lock" reminder nudge. */
+  biometricNudgeDismissed: boolean;
+  setBiometricNudgeDismissed: (value: boolean) => void;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -67,6 +71,7 @@ export const useSettingsStore = create<SettingsState>()(
       notificationsEnabled: true,
       soundEnabled: true,
       biometricLockEnabled: false,
+      biometricNudgeDismissed: false,
 
       // Actions
       setLanguage: (language) => set({ language: normalizeLanguage(language) }),
@@ -76,6 +81,7 @@ export const useSettingsStore = create<SettingsState>()(
       setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),
       setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
       setBiometricLockEnabled: (biometricLockEnabled) => set({ biometricLockEnabled }),
+      setBiometricNudgeDismissed: (biometricNudgeDismissed) => set({ biometricNudgeDismissed }),
     }),
     {
       name: 'bayanihire-settings', // localStorage key
