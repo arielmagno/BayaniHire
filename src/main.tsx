@@ -9,7 +9,11 @@ import { BiometricLockGate } from './components/ui/BiometricLockGate';
 import { NativePermissionGate } from './components/ui/NativePermissionGate';
 import { ToastProvider } from './components/ui';
 import { TranslationProvider } from './context/TranslationContext';
-import { firebaseBootstrap } from './lib/firebase';
+import { EmulatorUnreachableError, firebaseBootstrap } from './lib/firebase';
+import { initMonitoring } from './lib/monitoring';
+
+// Start crash/error monitoring as early as possible (no-op without a DSN).
+void initMonitoring();
 
 /**
  * PWA service workers are web-only. In Capacitor they often keep serving a
@@ -102,21 +106,43 @@ const crashFallback = (
   </div>
 );
 
-void firebaseBootstrap.then(async () => {
-  await setupServiceWorker();
-  await setupNativeChrome();
-  resetNativeBootPath();
-  const { default: App } = await import('./App.tsx');
-  createRoot(document.getElementById('root')!).render(
-    <ErrorBoundary fallback={crashFallback}>
-      <TranslationProvider>
-        <ToastProvider>
-          <BiometricLockGate>
-            <NativePermissionGate />
-            <App />
-          </BiometricLockGate>
-        </ToastProvider>
-      </TranslationProvider>
-    </ErrorBoundary>,
-  );
-});
+/** Dev-only fatal screen for a misconfigured emulator (never falls through to prod). */
+function renderEmulatorConfigError(message: string): void {
+  const root = document.getElementById('root');
+  if (!root) return;
+  root.innerHTML = `
+    <div class="min-h-dvh flex flex-col items-center justify-center gap-3 p-6 text-center font-body bg-d5">
+      <h1 class="font-brand text-xl font-bold text-i0">Emulator not reachable</h1>
+      <p class="max-w-lg text-i2">${message}</p>
+      <button onclick="location.reload()" class="min-h-12 rounded-xl border-2 border-a50 bg-a50 px-6 font-semibold text-wh transition-colors hover:border-a60 hover:bg-a60">Reload</button>
+    </div>`;
+}
+
+void firebaseBootstrap
+  .then(async () => {
+    await setupServiceWorker();
+    await setupNativeChrome();
+    resetNativeBootPath();
+    const { default: App } = await import('./App.tsx');
+    createRoot(document.getElementById('root')!).render(
+      <ErrorBoundary fallback={crashFallback}>
+        <TranslationProvider>
+          <ToastProvider>
+            <BiometricLockGate>
+              <NativePermissionGate />
+              <App />
+            </BiometricLockGate>
+          </ToastProvider>
+        </TranslationProvider>
+      </ErrorBoundary>,
+    );
+  })
+  .catch((err) => {
+    // Emulator requested but down — show a loud screen, NEVER silently use prod.
+    if (err instanceof EmulatorUnreachableError) {
+      console.error(err.message);
+      renderEmulatorConfigError(err.message);
+      return;
+    }
+    throw err;
+  });

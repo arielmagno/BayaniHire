@@ -23,6 +23,32 @@ export const db = initializeFirestore(app, {
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
+/**
+ * Thrown at boot when the emulator is explicitly requested but unreachable.
+ * We refuse to silently fall back to PRODUCTION Firebase (data-contamination
+ * hazard during local dev/testing). See PRE_LAUNCH_CHECKLIST P0-2.
+ */
+export class EmulatorUnreachableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EmulatorUnreachableError';
+  }
+}
+
+/** Loud, always-visible dev banner so nobody mistakes emulator data for prod. */
+function showEmulatorBanner(): void {
+  if (typeof document === 'undefined') return;
+  const el = document.createElement('div');
+  el.textContent = '🔧 FIREBASE EMULATOR — local data, not production';
+  el.style.cssText =
+    'position:fixed;bottom:0;left:0;right:0;z-index:2147483647;' +
+    'background:#7c2d12;color:#fff;font:600 12px/28px system-ui,sans-serif;' +
+    'text-align:center;letter-spacing:.02em;pointer-events:none;';
+  const mount = () => document.body?.appendChild(el);
+  if (document.body) mount();
+  else document.addEventListener('DOMContentLoaded', mount, { once: true });
+}
+
 function isEmulatorPortReachable(host: string, port: number, timeoutMs: number): Promise<boolean> {
   return new Promise((resolve) => {
     const ctrl = new AbortController();
@@ -49,10 +75,12 @@ async function connectEmulatorsWhenReachable(): Promise<void> {
 
   const firestoreUp = await isEmulatorPortReachable('127.0.0.1', 8288, 1500);
   if (!firestoreUp) {
-    console.warn(
-      '⚠️ VITE_USE_FIREBASE_EMULATOR is true, pero hindi abot ang Firestore emulator sa 127.0.0.1:8288. Gagamitin ang production Firebase. I-start ang emulator o i-set ang VITE_USE_FIREBASE_EMULATOR=false.',
+    // FAIL LOUDLY — do NOT fall back to production. Block boot.
+    throw new EmulatorUnreachableError(
+      'VITE_USE_FIREBASE_EMULATOR=true but the Firestore emulator is unreachable at ' +
+        '127.0.0.1:8288. Refusing to fall back to PRODUCTION Firebase. Start the emulator ' +
+        '(firebase emulators:start) or set VITE_USE_FIREBASE_EMULATOR=false.',
     );
-    return;
   }
 
   try {
@@ -60,6 +88,7 @@ async function connectEmulatorsWhenReachable(): Promise<void> {
     connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
     connectStorageEmulator(storage, 'localhost', 9199);
     console.log('🔧 Using Firebase Emulators (Firestore:8288, Auth:9099, Storage:9199)');
+    showEmulatorBanner();
   } catch (error) {
     console.warn('⚠️ Error connecting to emulators (may already be connected):', error);
   }
