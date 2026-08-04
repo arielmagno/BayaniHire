@@ -90,6 +90,10 @@ export function buildAppPath(route: AppRouteState): string {
       return '/earnings';
     case 'past-jobs':
       return '/past-jobs';
+    case 'booking-requests':
+      return '/my-bookings';
+    case 'skill-interest-inbox':
+      return '/interests';
     case 'recommend-someone':
       return '/recommend/new';
     case 'community-referrals':
@@ -159,6 +163,8 @@ export function parseAppPath(pathname: string): AppRouteState {
   if (parts[0] === 'pricing') return { screen: 'pricing' };
   if (parts[0] === 'earnings') return { screen: 'earnings' };
   if (parts[0] === 'past-jobs') return { screen: 'past-jobs' };
+  if (parts[0] === 'my-bookings') return { screen: 'booking-requests' };
+  if (parts[0] === 'interests') return { screen: 'skill-interest-inbox' };
   if (parts[0] === 'recommend') {
     if (parts[1] === 'new') return { screen: 'recommend-someone' };
     if (parts[1] === 'claim' && parts[2]) {
@@ -192,7 +198,7 @@ export function parseAppLocation(pathname: string, search = ''): AppRouteState {
 }
 
 const NATIVE_DEEP_LINK =
-  /^\/(messages|jobs|profiles|book|work|settings|invitations|pricing|earnings|past-jobs|swipe|recommend|discover)(\/|$)/;
+  /^\/(messages|jobs|profiles|book|work|settings|invitations|pricing|earnings|past-jobs|my-bookings|interests|swipe|recommend|discover)(\/|$)/;
 
 function isNativeShell(): boolean {
   if (import.meta.env.VITE_CAPACITOR === 'true') return true;

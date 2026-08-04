@@ -205,6 +205,9 @@ const RoleSelectionScreen = React.lazy(() => import('./components/screens/RoleSe
 const SeeWhoLikedYou = React.lazy(() =>
   import('./components/screens/SeeWhoLikedYou').then((m) => ({ default: m.SeeWhoLikedYou })),
 );
+const SavedScreen = React.lazy(() =>
+  import('./components/screens/SavedScreen').then((m) => ({ default: m.SavedScreen })),
+);
 const SettingsScreen = React.lazy(() =>
   import('./components/screens/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
 );
@@ -242,6 +245,7 @@ const WorkerBookingRequestsScreen = React.lazy(() =>
 import type { UserMode } from './components/screens/ModeToggle';
 import {
   BrandScreenHeader,
+  ErrorPanel,
   GlobalLoader,
   LogoBadge,
   ScreenSkeleton,
@@ -332,6 +336,7 @@ import { formatSkillOfferingRate } from './lib/skillOfferingFormat';
 import { getUserProfile, switchActiveView, updateUserProfile, updateUserRoleSelection } from './lib/userAPI';
 import { activeViewToAccountType, accountTypeToActiveView, isDualRoleProfile, resolveActiveView } from './lib/roles';
 import { cn } from './lib/utils';
+import { useSavedStore } from './store';
 import type {
   AccountType,
   JobApplication,
@@ -389,6 +394,7 @@ type Screen =
   | 'edit-job'
   | 'job-detail'
   | 'all-jobs'
+  | 'saved'
   | 'sent-invitations'
   | 'service-offering-detail'
   | 'worker-job-detail';
@@ -462,6 +468,8 @@ const ROUTE_MANAGED_SCREENS: Screen[] = [
   'pricing',
   'earnings',
   'past-jobs',
+  'booking-requests',
+  'skill-interest-inbox',
 ];
 
 const ROUTE_MANAGED_SCREEN_SET = new Set<Screen>(ROUTE_MANAGED_SCREENS);
@@ -918,6 +926,16 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
     showAuthModal,
   ]);
 
+  // Keep the saved-items ("Interests") store subscribed to the signed-in user.
+  useEffect(() => {
+    const uid = isGuest ? null : currentUser?.id ?? null;
+    useSavedStore.getState().start(uid);
+    return () => {
+      // Only tear down on real sign-out; id-change re-subscribes above.
+      if (!uid) useSavedStore.getState().stop();
+    };
+  }, [currentUser?.id, isGuest]);
+
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   // Seeds GridMapView's category filter when a Home service tile is tapped.
   const [discoverCategory, setDiscoverCategory] = useState<string | undefined>(undefined);
@@ -1305,6 +1323,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           break;
         case 'all-jobs':
           navigateTo('all-jobs');
+          break;
+        case 'saved':
+          navigateTo('saved');
           break;
         case 'past-jobs':
           navigateTo('past-jobs');
@@ -2298,6 +2319,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             <MatchesListWrapperV2
               activeMode={accountType}
               onStartSwiping={() => navigateTo('card-stack')}
+              onGoHome={() =>
+                navigateTo('home-dashboard', { replace: true, clearHistory: true })
+              }
               onMatchClick={async (conversationId) => {
                 if (isBrowseOnly) {
                   setShowCompleteProfilePrompt(true);
@@ -2354,6 +2378,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             isMutualMatch={mutualMatchIds.has(selectedOtherUserId)}
             onRequirePremium={() => setShowUpgradeSheet(true)}
             onBack={goBack}
+            onGoMessages={() =>
+              navigateTo('matches-list', { replace: true, clearHistory: true })
+            }
             onViewProfile={async () => {
               if (!selectedOtherUserId) return;
               let profile = availableProfiles.find((p) => p.id === selectedOtherUserId);
@@ -2466,11 +2493,23 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             }}
           />
         ) : (
-          <div data-presence="focused" className="absolute inset-0 bg-wh flex items-center justify-center font-body">
-            <div className="text-center">
-              <LogoBadge size={40} className="mx-auto mb-4" />
-              <p className="text-i2">Loading chat...</p>
-            </div>
+          <div
+            data-presence="focused"
+            className="absolute inset-0 flex items-center justify-center bg-bg px-6 font-body"
+          >
+            <ErrorPanel
+              showBrand
+              title={t('empty.loadFailTitle')}
+              description={t('messages.chatRouteMissingDesc')}
+              retryLabel={t('empty.retry')}
+              onRetry={() =>
+                navigateTo('matches-list', { replace: true, clearHistory: true })
+              }
+              onBack={() =>
+                navigateTo('home-dashboard', { replace: true, clearHistory: true })
+              }
+              backLabel={t('messages.goHome')}
+            />
           </div>
         );
 
@@ -3356,6 +3395,22 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           />
         );
 
+      case 'saved':
+        return (
+          <SavedScreen
+            initialTab={accountType === 'hiring-manager' ? 'workers' : 'jobs'}
+            onBack={goBack}
+            onViewJob={(jobId) => {
+              setSelectedJobId(jobId);
+              navigateTo('job-detail', { jobId });
+            }}
+            onViewWorker={(workerId) => {
+              // worker-detail resolves the live profile from routeContext.profileId.
+              navigateTo('worker-detail', { profileId: workerId });
+            }}
+          />
+        );
+
       case 'komunidad':
         return (
           <div className="h-screen flex flex-col pb-16">
@@ -3420,6 +3475,14 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
                 setDiscoverCategory(undefined);
                 navigateTo('grid-map', { discoverMode: 'grid' });
+              }}
+              onFindJobs={() => {
+                if (isGuest) {
+                  handleGuestViewProfile();
+                  return;
+                }
+                setDiscoverCategory(undefined);
+                navigateTo('grid-map', { discoverMode: 'feed' });
               }}
               onOpenSearch={() => {
                 if (isGuest) {
@@ -3824,6 +3887,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 onManageAvailability={() => navigateTo('manage-availability')}
                 onManageVerification={() => navigateTo('verification')}
                 onOpenMyBookings={() => navigateTo('booking-requests')}
+                onOpenSaved={() => navigateTo('saved')}
                 onSwitchRole={
                   isDualRoleProfile(userProfileData)
                     ? (role) => {
