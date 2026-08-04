@@ -16,7 +16,7 @@ import { getPendingInvitationsCount } from '../lib/invitationAPI';
 import { initializePresenceTracking } from '../lib/presenceAPI';
 import { getReviews } from '../lib/reviewAPI';
 import { tryRegisterWebPushForUser } from '../lib/push/registerWebPush';
-import { createUserProfile, getUserProfile } from '../lib/userAPI';
+import { createUserProfile, getUserProfile, updateUserLocation } from '../lib/userAPI';
 import { setMonitoringUser } from '../lib/monitoring';
 import { trackEvent, FunnelEvent } from '../lib/analytics';
 import { updateUserCount } from '../lib/featureFlags';
@@ -27,6 +27,8 @@ interface AuthContextType {
   profile: UserProfile | null;
   loading: boolean;
   refreshProfile: () => Promise<void>;
+  /** Update the signed-in user's location and propagate it app-wide (matches/cards re-read currentUser.location). */
+  updateMyLocation: (location: { lat: number; lng: number; address?: string }) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signUpWithEmail: (email: string, password: string, name: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
@@ -94,6 +96,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error('Error refreshing profile:', error);
     }
+  };
+
+  const updateMyLocation = async (location: {
+    lat: number;
+    lng: number;
+    address?: string;
+  }): Promise<void> => {
+    if (!user) return;
+    // Write to the canonical profile location, then refresh so currentUser.location
+    // (used by home rails, card stack, and matching distance) updates immediately.
+    await updateUserLocation(user.uid, location);
+    await refreshProfile();
   };
 
   useEffect(() => {
@@ -282,6 +296,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         loading,
         refreshProfile,
+        updateMyLocation,
         signInWithGoogle,
         signUpWithEmail,
         signInWithEmail,

@@ -61,6 +61,7 @@ import {
   HomeNearbyPreviewSheet,
   HomeQuickLinks,
   HomeRecommendedJobs,
+  HomeSavedPreview,
   HomeShortcutsSidebar,
   ProfileCompletionCard,
   type HomeShortcutId,
@@ -68,6 +69,7 @@ import {
 import { ModeToggle, type UserMode } from './ModeToggle';
 import { BiometricNudge } from '../ui/BiometricNudge';
 import { BookingCountdown } from '../ui/BookingCountdown';
+import { LocationChip } from '../ui/LocationChip';
 import { Button } from '../ui/Button';
 import { CountUp } from '../ui/CountUp';
 import { Logo } from '../ui/Logo';
@@ -87,7 +89,8 @@ interface HomeDashboardProps {
   pendingApplicationsToReview?: number;
   isGuest?: boolean;
   onPrimaryPost: () => void; // Post a Job (hirer) / Offer a Service (worker)
-  onFindWork: () => void; // Browse discovery
+  onFindWork: () => void; // Browse discovery (workers grid)
+  onFindJobs?: () => void; // Worker "Find jobs" → jobs feed (/discover/jobs)
   onOpenSearch: () => void;
   onStartSwiping: () => void;
   onViewProfile: (profileId: string) => void;
@@ -231,6 +234,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   isGuest = false,
   onPrimaryPost,
   onFindWork,
+  onFindJobs,
   onOpenSearch,
   onStartSwiping,
   onViewProfile: _onViewProfile,
@@ -249,6 +253,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const [streak, setStreak] = useState<StreakState | null>(null);
   const [ready, setReady] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Segmented "Near you" section: clients open on Workers, workers open on Jobs.
+  const [nearbyTab, setNearbyTab] = useState<'workers' | 'jobs'>(
+    accountType === 'hiring-manager' ? 'workers' : 'jobs',
+  );
   const [nearbyPreview, setNearbyPreview] = useState<{
     profile: UserProfile;
     distanceKm?: number;
@@ -426,7 +434,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       </motion.button>
       <motion.button
         type="button"
-        onClick={onFindWork}
+        onClick={isHirer ? onFindWork : (onFindJobs ?? onFindWork)}
         whileTap={{ scale: 0.97 }}
         className="flex min-h-11 flex-col gap-2 rounded-[28px] border border-line bg-wh p-4 text-left shadow-sm transition-transform active:scale-[0.98]"
       >
@@ -618,8 +626,61 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     </motion.section>
   );
 
-  const nearbyRail =
-    nearbyWorkers.length > 0 ? (
+  // Workers rail body — the scrollable cards + the "start swiping" tile. Shared
+  // by the segmented "Near you" section below.
+  const workersRailBody = (
+    <div className="-mx-5 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {nearbyWorkers.map(({ profile, distance }, index) => (
+        <HomeNearbyMatchCard
+          key={profile.id}
+          profile={profile}
+          distanceKm={distance}
+          index={index}
+          tone={isHirer ? 'client' : 'worker'}
+          onOpen={() => setNearbyPreview({ profile, distanceKm: distance })}
+        />
+      ))}
+      <motion.button
+        type="button"
+        onClick={onStartSwiping}
+        whileTap={{ scale: 0.97 }}
+        className={cn(
+          'flex w-[min(44vw,168px)] min-w-[148px] max-w-[176px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[24px] border border-dashed p-3 text-center transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
+          isHirer ? 'border-a30 bg-a10 hover:bg-a20/60' : 'border-d30 bg-d5 hover:bg-d10/70',
+        )}
+      >
+        <span
+          className={cn(
+            'flex h-10 w-10 items-center justify-center rounded-full text-wh',
+            isHirer ? 'bg-a50' : 'bg-d60',
+          )}
+        >
+          <ArrowRight className="h-4 w-4" />
+        </span>
+        <span
+          className={cn(
+            'font-body text-[11px] font-bold leading-snug',
+            isHirer ? 'text-a60' : 'text-d60',
+          )}
+        >
+          {t('home.startSwiping')}
+        </span>
+      </motion.button>
+    </div>
+  );
+
+  // One "Near you" section with a Workers / Jobs toggle — replaces the two
+  // consecutive card rails so Home stops repeating the same pattern. Jobs only
+  // gets a toggle when the host wired an onViewJob handler.
+  const showJobsTab = Boolean(onViewJob);
+  const nearbyTabs: { id: 'workers' | 'jobs'; label: string }[] = [
+    { id: 'workers', label: t('home.nearbyTabWorkers') },
+    { id: 'jobs', label: t('home.nearbyTabJobs') },
+  ];
+  const activeNearbyTab: 'workers' | 'jobs' = showJobsTab ? nearbyTab : 'workers';
+
+  const nearbySection =
+    nearbyWorkers.length > 0 || showJobsTab ? (
       <motion.section variants={fadeUp}>
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <h2 className="flex min-w-0 items-center gap-1.5 font-brand text-base font-bold text-i0">
@@ -627,13 +688,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               className={cn('h-4 w-4 shrink-0', isHirer ? 'text-a50' : 'text-d60')}
               aria-hidden
             />
-            <span className="truncate">
-              {isHirer ? t('home.pickedForYouClient') : t('home.pickedForYouWorker')}
-            </span>
+            <span className="truncate">{t('home.nearYou')}</span>
           </h2>
           <button
             type="button"
-            onClick={onFindWork}
+            onClick={
+              activeNearbyTab === 'workers'
+                ? onFindWork
+                : () => onShortcut(isHirer ? 'all-jobs' : 'browse')
+            }
             className={cn(
               'flex shrink-0 items-center gap-0.5 font-body text-xs font-bold focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
               isHirer ? 'text-a60' : 'text-d60',
@@ -643,48 +706,48 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
-        <div className="-mx-5 flex snap-x snap-mandatory gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {nearbyWorkers.map(({ profile, distance }, index) => (
-            <HomeNearbyMatchCard
-              key={profile.id}
-              profile={profile}
-              distanceKm={distance}
-              index={index}
-              tone={isHirer ? 'client' : 'worker'}
-              onOpen={() => setNearbyPreview({ profile, distanceKm: distance })}
-            />
-          ))}
-          <motion.button
-            type="button"
-            onClick={onStartSwiping}
-            whileTap={{ scale: 0.97 }}
-            className={cn(
-              'flex w-[min(44vw,168px)] min-w-[148px] max-w-[176px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[24px] border border-dashed p-3 text-center transition-colors focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2',
-              isHirer
-                ? 'border-a30 bg-a10 hover:bg-a20/60'
-                : 'border-d30 bg-d5 hover:bg-d10/70',
-            )}
-          >
-            <span
-              className={cn(
-                'flex h-10 w-10 items-center justify-center rounded-full text-wh',
-                isHirer ? 'bg-a50' : 'bg-d60',
-              )}
-            >
-              <ArrowRight className="h-4 w-4" />
-            </span>
-            <span
-              className={cn(
-                'font-body text-[11px] font-bold leading-snug',
-                isHirer ? 'text-a60' : 'text-d60',
-              )}
-            >
-              {t('home.startSwiping')}
-            </span>
-          </motion.button>
-        </div>
+
+        {showJobsTab ? (
+          <div role="tablist" className="mb-3 flex gap-1 rounded-2xl bg-d5 p-1">
+            {nearbyTabs.map((tab) => {
+              const active = activeNearbyTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setNearbyTab(tab.id)}
+                  className={cn(
+                    'min-h-9 flex-1 rounded-xl px-3 py-1.5 font-body text-sm font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-d60',
+                    active ? 'bg-wh text-i0 shadow-sm' : 'text-i2 hover:text-i0',
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {activeNearbyTab === 'workers' ? (
+          workersRailBody
+        ) : (
+          <HomeRecommendedJobs
+            currentUser={currentUser}
+            isHirer={isHirer}
+            isGuest={isGuest}
+            onViewJob={onViewJob!}
+            onViewAll={() => onShortcut(isHirer ? 'all-jobs' : 'browse')}
+            embedded
+          />
+        )}
       </motion.section>
     ) : null;
+
+  const savedPreview = (
+    <HomeSavedPreview isHirer={isHirer} onOpenSaved={() => onShortcut('saved')} />
+  );
 
   const recommendCard = (
     <motion.button
@@ -854,6 +917,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             >
               {firstName}!
             </motion.h1>
+            <div className="mt-2">
+              <LocationChip variant="light" />
+            </div>
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -931,16 +997,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               {attentionApplications}
               {attentionUnread}
               {sortedBookings.length > 0 ? activeWorkSection : null}
-              {nearbyRail}
-              {onViewJob ? (
-                <HomeRecommendedJobs
-                  currentUser={currentUser}
-                  isHirer={isHirer}
-                  isGuest={isGuest}
-                  onViewJob={onViewJob}
-                  onViewAll={() => onShortcut('all-jobs')}
-                />
-              ) : null}
+              {nearbySection}
+              {savedPreview}
               {sortedBookings.length === 0 ? activeWorkSection : null}
               {showProfileStrength ? (
                 <ProfileCompletionCard
@@ -969,15 +1027,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               {attentionBookingReply}
               {attentionUnread}
               {sortedBookings.length > 0 ? activeWorkSection : null}
-              {onViewJob ? (
-                <HomeRecommendedJobs
-                  currentUser={currentUser}
-                  isHirer={isHirer}
-                  isGuest={isGuest}
-                  onViewJob={onViewJob}
-                  onViewAll={() => onShortcut('browse')}
-                />
-              ) : null}
+              {nearbySection}
+              {savedPreview}
               {showProfileStrength ? (
                 <ProfileCompletionCard
                   completion={profileCompletion!}
@@ -987,7 +1038,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   onItemAction={onCompletionAction!}
                 />
               ) : null}
-              {nearbyRail}
               {sortedBookings.length === 0 ? activeWorkSection : null}
               {recommendCard}
               {showFillers ? (

@@ -90,6 +90,7 @@ import {
 } from '../../lib/skillOfferingAPI';
 import { formatSkillOfferingRate } from '../../lib/skillOfferingFormat';
 import { getPrivateContact, type PrivateContact } from '../../lib/userAPI';
+import { LocationChip } from '../ui/LocationChip';
 import {
   addPortfolioItem,
   deletePortfolioItem,
@@ -117,6 +118,7 @@ import { ProfileCompletionCard } from '../home/ProfileCompletionCard';
 import { formatNextBookingLabel, bookingTrackMeta, ProfileCommandHub } from './ProfileCommandHub';
 import { CertificationFormModal } from './CertificationFormModal';
 import { DashboardTab } from './DashboardTab';
+import { ProfileSavedCard } from './ProfileSavedCard';
 import { ModeToggle } from './ModeToggle';
 import { PhotoUploadModal } from './PhotoUploadModal';
 import { PortfolioProjectModal } from './PortfolioProjectModal';
@@ -193,114 +195,189 @@ function ProfileAboutContent({
   const clientHasIntro =
     Boolean(displayName) || Boolean(headline) || Boolean(bio) || seekingSkills.length > 0;
 
+  const workerSkills = isFreelancer ? resolveWorkerSkills(profile) : [];
+
   return (
     <div className="space-y-5">
-      <div className="overflow-hidden rounded-[28px] border border-line bg-wh p-5 shadow-sm">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="font-brand text-lg font-bold text-i0">
-            {isFreelancer ? 'About' : 'About this client'}
-          </h3>
-          {isOwnProfile && isFreelancer ? (
-            <button
-              type="button"
-              onClick={onEditProfile}
-              className="flex items-center gap-1 text-sm font-body font-semibold text-d60 hover:text-d70"
-            >
-              <Edit2 className="h-4 w-4" />
-              Edit details
-            </button>
-          ) : null}
-        </div>
-
-        {isFreelancer ? (
-          aboutText ? (
-            <p className="font-body leading-relaxed text-i1">{aboutText}</p>
-          ) : isOwnProfile ? (
-            <p className="font-body text-sm text-i2">
-              No bio yet — tap Edit to add details about yourself, skills, rate, and location.
-            </p>
-          ) : (
-            <p className="font-body text-sm text-i3">This profile has no content yet.</p>
-          )
-        ) : clientHasIntro ? (
-          <dl className="space-y-4">
-            <div>
-              <dt className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
-                Name
-              </dt>
-              <dd className="mt-1 font-brand text-base font-bold text-i0">{displayName}</dd>
+      {/* Importance order: hire-critical first, contact last */}
+      {isFreelancer ? (
+        <>
+          {workerSkills.length > 0 ? (
+            <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="font-brand text-lg font-bold text-i0">Skills</h3>
+                {isOwnProfile ? (
+                  <button
+                    type="button"
+                    onClick={onEditProfile}
+                    className="flex items-center gap-1 text-sm font-body font-semibold text-d60 hover:text-d70"
+                  >
+                    <Edit2 className="h-4 w-4" />
+                    Edit
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {workerSkills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="rounded-full bg-d5 px-3 py-1.5 text-sm font-medium text-d70"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
             </div>
+          ) : null}
+
+          {profile.yearsOfExperience != null && profile.yearsOfExperience > 0 ? (
+            <div className="flex items-start gap-3 rounded-[28px] border border-line bg-wh p-4 shadow-sm">
+              <Award className="mt-0.5 h-6 w-6 shrink-0 text-d60" />
+              <div>
+                <p className="font-body text-sm font-bold uppercase tracking-wider text-i2">
+                  Experience
+                </p>
+                <p className="mt-1 font-brand text-lg font-bold text-i0">
+                  {profile.yearsOfExperience} years of experience
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          {!privacyLimited && profile.serviceAreas && profile.serviceAreas.length > 0 ? (
+            <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
+              <h3 className="mb-3 font-brand text-lg font-bold text-i0">Serviceable areas</h3>
+              <div className="flex flex-wrap gap-2">
+                {profile.serviceAreas.map((area) => (
+                  <span
+                    key={area}
+                    className="rounded-full border border-line bg-bg px-3 py-1.5 text-sm font-medium text-i1"
+                  >
+                    {area}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="overflow-hidden rounded-[28px] border border-line bg-wh p-5 shadow-sm">
+            <h3 className="mb-3 font-brand text-lg font-bold text-i0">About</h3>
             {headline ? (
-              <div>
-                <dt className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
-                  Professional headline
-                </dt>
-                <dd className="mt-1 font-body font-semibold text-i0">{headline}</dd>
-              </div>
+              <p className="mb-2 font-body font-semibold text-i0">{headline}</p>
             ) : null}
-            {bio ? (
-              <div>
-                <dt className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
-                  Bio
-                </dt>
-                <dd className="mt-1 font-body leading-relaxed text-i1">{bio}</dd>
-              </div>
+            {aboutText ? (
+              <p className="font-body leading-relaxed text-i1">{aboutText}</p>
             ) : isOwnProfile ? (
               <p className="font-body text-sm text-i2">
-                No bio yet — add one in Edit profile under Name &amp; Intro.
+                No bio yet — tap Edit to add details about yourself.
               </p>
-            ) : null}
-            {seekingSkills.length > 0 ? (
-              <div>
-                <dt className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
-                  Skills needed
-                </dt>
-                <dd className="mt-2 flex flex-wrap gap-1.5">
-                  {seekingSkills.map((skill) => (
-                    <span
-                      key={skill}
-                      className="rounded-full border border-d30/40 bg-d5 px-3 py-1.5 font-body text-xs font-bold text-d70"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-        ) : (
-          <p className="font-body text-sm text-i3">
-            This client hasn’t added a short intro yet.
-          </p>
-        )}
-
-        {!isFreelancer && profile.preferredPaymentMethod ? (
-          <p className="mt-4 rounded-xl border border-line bg-bg px-3 py-2.5 font-body text-sm text-i1">
-            <span className="font-semibold text-i0">Preferred pay: </span>
-            {profile.preferredPaymentMethod === 'gcash'
-              ? 'GCash'
-              : profile.preferredPaymentMethod === 'maya'
-                ? 'Maya'
-                : profile.preferredPaymentMethod === 'bank'
-                  ? 'Bank transfer'
-                  : 'Cash'}
-          </p>
-        ) : null}
-      </div>
-
-      {isFreelancer && profile.yearsOfExperience != null && profile.yearsOfExperience > 0 ? (
-        <div className="flex items-start gap-3 rounded-[28px] border border-line bg-wh p-4 shadow-sm">
-          <Award className="mt-0.5 h-6 w-6 shrink-0 text-d60" />
-          <div>
-            <p className="font-body text-sm font-bold uppercase tracking-wider text-i2">
-              Experience
-            </p>
-            <p className="mt-1 font-brand text-lg font-bold text-i0">
-              {profile.yearsOfExperience} years of experience
-            </p>
+            ) : (
+              <p className="font-body text-sm text-i3">This profile has no content yet.</p>
+            )}
           </div>
+
+          {profile.languages && profile.languages.length > 0 ? (
+            <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
+              <h3 className="mb-3 flex items-center gap-2 font-brand text-lg font-bold text-i0">
+                <Languages className="h-5 w-5 text-d60" />
+                Languages
+              </h3>
+              <p className="font-body text-i1">{profile.languages.join(' · ')}</p>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <div className="overflow-hidden rounded-[28px] border border-line bg-wh p-5 shadow-sm">
+          <h3 className="mb-3 font-brand text-lg font-bold text-i0">About this client</h3>
+          {clientHasIntro ? (
+            <dl className="space-y-4">
+              {seekingSkills.length > 0 ? (
+                <div>
+                  <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Skills needed
+                  </dt>
+                  <dd className="mt-2 flex flex-wrap gap-1.5">
+                    {seekingSkills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="rounded-full border border-d30/40 bg-d5 px-3 py-1.5 font-body text-sm font-bold text-d70"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              ) : null}
+              <div>
+                <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                  Name
+                </dt>
+                <dd className="mt-1 font-brand text-base font-bold text-i0">{displayName}</dd>
+              </div>
+              {isOwnProfile ? (
+                <div>
+                  <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Location
+                  </dt>
+                  <dd className="mt-1.5">
+                    <LocationChip variant="light" />
+                  </dd>
+                </div>
+              ) : null}
+              {headline ? (
+                <div>
+                  <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Hiring headline
+                  </dt>
+                  <dd className="mt-1 font-body font-semibold text-i0">{headline}</dd>
+                </div>
+              ) : null}
+              {(profile.contactAddress || profile.location?.city) && !privacyLimited ? (
+                <div>
+                  <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Meet-up / area
+                  </dt>
+                  <dd className="mt-1 font-body text-i1">
+                    {profile.contactAddress || profile.location?.city}
+                  </dd>
+                </div>
+              ) : null}
+              {bio ? (
+                <div>
+                  <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Bio
+                  </dt>
+                  <dd className="mt-1 font-body leading-relaxed text-i1">{bio}</dd>
+                </div>
+              ) : isOwnProfile ? (
+                <p className="font-body text-sm text-i2">
+                  No bio yet — add one in Edit profile under Name &amp; Intro.
+                </p>
+              ) : null}
+              {profile.preferredPaymentMethod ? (
+                <div>
+                  <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Preferred pay
+                  </dt>
+                  <dd className="mt-1 font-body text-i1">
+                    {profile.preferredPaymentMethod === 'gcash'
+                      ? 'GCash'
+                      : profile.preferredPaymentMethod === 'maya'
+                        ? 'Maya'
+                        : profile.preferredPaymentMethod === 'bank'
+                          ? 'Bank transfer'
+                          : 'Cash'}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : (
+            <p className="font-body text-sm text-i3">
+              This client hasn’t added a short intro yet.
+            </p>
+          )}
         </div>
-      ) : null}
+      )}
 
       <div className="space-y-3 rounded-[28px] border border-line bg-wh p-4 shadow-sm">
         <h3 className="font-brand font-bold text-i0">
@@ -324,12 +401,6 @@ function ProfileAboutContent({
             ) : isOwnProfile ? (
               <p className="font-body text-sm text-i3">Add mobile in Edit Profile.</p>
             ) : null}
-            {!isFreelancer && (profile.contactAddress || profile.location?.city) ? (
-              <p className="font-body text-i1">
-                <span className="font-semibold text-i0">Location: </span>
-                {profile.contactAddress || profile.location?.city}
-              </p>
-            ) : null}
           </>
         ) : (
           <p className="font-body text-sm leading-relaxed text-i3">
@@ -337,51 +408,6 @@ function ProfileAboutContent({
           </p>
         )}
       </div>
-
-      {isFreelancer && resolveWorkerSkills(profile).length > 0 ? (
-        <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
-          <h3 className="mb-3 font-brand text-lg font-bold text-i0">Skills</h3>
-          <div className="flex flex-wrap gap-2">
-            {resolveWorkerSkills(profile).map((skill) => (
-              <span
-                key={skill}
-                className="rounded-full bg-d5 px-3 py-1.5 text-sm font-medium text-d70"
-              >
-                {skill}
-              </span>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {isFreelancer &&
-      !privacyLimited &&
-      profile.serviceAreas &&
-      profile.serviceAreas.length > 0 ? (
-        <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
-          <h3 className="mb-3 font-brand text-lg font-bold text-i0">Serviceable areas</h3>
-          <div className="flex flex-wrap gap-2">
-            {profile.serviceAreas.map((area) => (
-              <span
-                key={area}
-                className="rounded-full border border-line bg-bg px-3 py-1.5 text-sm font-medium text-i1"
-              >
-                {area}
-              </span>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
-      {isFreelancer && profile.languages && profile.languages.length > 0 ? (
-        <div className="rounded-[28px] border border-line bg-wh p-4 shadow-sm">
-          <h3 className="mb-3 flex items-center gap-2 font-brand text-lg font-bold text-i0">
-            <Languages className="h-5 w-5 text-d60" />
-            Languages
-          </h3>
-          <p className="font-body text-i1">{profile.languages.join(' · ')}</p>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -465,12 +491,6 @@ function ProfileAboutHighlight({
         </div>
 
         <div className="space-y-5 bg-wh px-4 py-5 sm:px-5">
-          {bio ? (
-            <blockquote className="border-l-[3px] border-d60 pl-3.5 font-body text-[15px] leading-relaxed text-i1">
-              {bio}
-            </blockquote>
-          ) : null}
-
           {skills.length > 0 ? (
             <div>
               <p className="mb-2 font-body text-sm font-bold uppercase tracking-wide text-i3">
@@ -506,6 +526,12 @@ function ProfileAboutHighlight({
                 ))}
               </div>
             </div>
+          ) : null}
+
+          {bio ? (
+            <blockquote className="border-l-[3px] border-d60 pl-3.5 font-body text-[15px] leading-relaxed text-i1">
+              {bio}
+            </blockquote>
           ) : null}
 
           {langs.length > 0 ? (
@@ -607,10 +633,22 @@ function ProfileAboutHighlight({
         </div>
 
         <div className="space-y-5 bg-wh px-4 py-5 sm:px-5">
-          {bio ? (
-            <blockquote className="border-l-[3px] border-d60 pl-3.5 font-body text-[15px] leading-relaxed text-i1">
-              {bio}
-            </blockquote>
+          {seeking.length > 0 ? (
+            <div>
+              <p className="mb-2 font-body text-sm font-bold uppercase tracking-wide text-i3">
+                Skills needed
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {seeking.map((skill) => (
+                  <span
+                    key={skill}
+                    className="rounded-full border border-d20 bg-d5 px-3.5 py-1.5 font-body text-sm font-bold text-d80 shadow-sm"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
           ) : null}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -651,26 +689,32 @@ function ProfileAboutHighlight({
                 </div>
               </div>
             ) : null}
-
-            {phone ? (
-              <div className="flex items-start gap-3 rounded-[14px] border border-line bg-wh p-3.5 shadow-sm sm:col-span-2">
-                <div
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pos/15 text-pos"
-                  aria-hidden
-                >
-                  <Languages className="h-5 w-5 rotate-90" />
-                </div>
-                <div className="min-w-0">
-                  <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">
-                    Mobile / Contact (matched only)
-                  </p>
-                  <p className="mt-1 font-body text-sm font-semibold text-i0 leading-snug">
-                    {phone}
-                  </p>
-                </div>
-              </div>
-            ) : null}
           </div>
+
+          {bio ? (
+            <blockquote className="border-l-[3px] border-d60 pl-3.5 font-body text-[15px] leading-relaxed text-i1">
+              {bio}
+            </blockquote>
+          ) : null}
+
+          {phone ? (
+            <div className="flex items-start gap-3 rounded-[14px] border border-line bg-wh p-3.5 shadow-sm">
+              <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pos/15 text-pos"
+                aria-hidden
+              >
+                <Languages className="h-5 w-5 rotate-90" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-body text-sm font-bold uppercase tracking-wide text-i2">
+                  Mobile / Contact (matched only)
+                </p>
+                <p className="mt-1 font-body text-sm font-semibold text-i0 leading-snug">
+                  {phone}
+                </p>
+              </div>
+            </div>
+          ) : null}
         </div>
       </section>
     );
@@ -724,6 +768,8 @@ interface UnifiedProfileProps {
   onManageVerification?: () => void;
   /** Own worker: open bookings / requests list */
   onOpenMyBookings?: () => void;
+  /** Own profile: open the saved "Interests" collection (jobs / workers). */
+  onOpenSaved?: () => void;
   /** Hirer viewing another user's freelancer profile: express interest on a skill offering */
   skillInterestViewer?: { userId: string; displayName: string };
   onOpenChatWithUser?: (userId: string) => void | Promise<void>;
@@ -779,6 +825,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   onOpenChatWithUser,
   onManageVerification,
   onOpenMyBookings,
+  onOpenSaved,
   onOpenExistingChat,
   viewerCanBook = true,
   skillInterestViewer,
@@ -1291,7 +1338,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
       tabs.push({ id: 'jobs', label: 'Bookings' });
     }
     if ((profile.certifications?.length ?? 0) > 0) {
-      tabs.push({ id: 'certifications', label: 'Certifications' });
+      tabs.push({ id: 'certifications', label: t('cert.tabLabel') });
     }
     if ((profile.testimonials?.length ?? 0) > 0) {
       tabs.push({ id: 'reviews', label: 'Reviews' });
@@ -1307,6 +1354,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     profile.testimonials,
     visitorPublicLoading,
     visitorPublicWorkSnapshots.length,
+    t,
   ]);
 
   useEffect(() => {
@@ -1796,10 +1844,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
         <header data-tour="profile-header" className="border-b border-line bg-wh">
           <div className={cn('relative', isFreelancer ? 'bg-d30' : 'bg-a20')}>
             {/* Chrome — dark ink on mid-tone role fills (d30 / a20) */}
-            <div
-              className="relative z-10 flex items-center gap-2 px-4 pb-2"
-              style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}
-            >
+            <div className="relative z-10 flex items-center gap-2 px-4 pb-2 pt-safe">
               {!isOwnProfile && onBack ? (
                 <button
                   type="button"
@@ -2574,6 +2619,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
               {/* ── Overview Tab: Dashboard + Jobs Summary + Certs (own-profile worker) ── */}
               {(activeTab === 'overview' || activeTab === 'dashboard') && isOwnProfile && (
                 <div className="space-y-6">
+                  {onOpenSaved ? <ProfileSavedCard onOpen={onOpenSaved} /> : null}
                   <DashboardTab
                     mode={currentRole}
                     applications={applications}
@@ -3231,10 +3277,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                 <div className="space-y-3">
                   {isOwnProfile ? (
                     <p className="text-sm text-i2 font-body leading-relaxed">
-                      NC / TESDA and similar — add details, expiry date, related skills, and a
-                      certificate photo. This is separate from{' '}
-                      <strong className="text-i0">government ID verification</strong> shown in the
-                      banner above.
+                      {t('cert.intro')}
                     </p>
                   ) : null}
                   {isOwnProfile && profile.certifications && profile.certifications.length > 0 ? (
@@ -3249,7 +3292,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                         className="inline-flex items-center gap-2 rounded-xl bg-d60 px-4 py-2.5 font-body font-semibold text-wh hover:bg-d70"
                       >
                         <Plus className="w-4 h-4" />
-                        Add certification
+                        {t('cert.addCta')}
                       </button>
                     </div>
                   ) : null}
@@ -3281,12 +3324,12 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                                   <h4 className="font-semibold text-i0">{cert.name}</h4>
                                   {cert.verified ? (
                                     <span className="rounded-full bg-pos/15 px-2 py-0.5 text-xs font-bold text-pos border border-pos/30">
-                                      Admin verified
+                                      {t('cert.verified')}
                                     </span>
                                   ) : null}
                                   {expired ? (
                                     <span className="rounded-full bg-i0/10 px-2 py-0.5 text-xs font-bold text-i2">
-                                      Expired
+                                      {t('cert.expired')}
                                     </span>
                                   ) : null}
                                 </div>
@@ -3349,7 +3392,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                       })
                   ) : (
                     <div className="text-center py-12">
-                      <p className="text-i2 mb-4 font-body">No certifications yet</p>
+                      <p className="text-i2 mb-4 font-body">{t('cert.emptyTitle')}</p>
                       {isOwnProfile ? (
                         <button
                           type="button"
@@ -3361,7 +3404,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                           className="text-d60 font-semibold flex items-center gap-2 mx-auto"
                         >
                           <Plus className="w-4 h-4" />
-                          Add certification
+                          {t('cert.addCta')}
                         </button>
                       ) : null}
                     </div>
@@ -3801,11 +3844,14 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                       <Award className="w-5 h-5 text-g50" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-body font-bold text-base text-i0">Certifications</p>
+                      <p className="font-body font-bold text-base text-i0">{t('cert.tabLabel')}</p>
                       <p className="font-body text-sm text-i2">
                         {profile.certifications?.length
-                          ? `${profile.certifications.length} certification${profile.certifications.length !== 1 ? 's' : ''} · edit or add more`
-                          : 'Add TESDA, NC, or other certifications'}
+                          ? t('cert.hubFilled').replace(
+                              '{count}',
+                              String(profile.certifications.length),
+                            )
+                          : t('cert.hubEmpty')}
                       </p>
                     </div>
                     <ChevronRight className="w-5 h-5 text-i3 flex-shrink-0" />
