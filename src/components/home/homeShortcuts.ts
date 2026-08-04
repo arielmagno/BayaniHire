@@ -296,10 +296,28 @@ export function getShortcutsForRole(isHirer: boolean): HomeShortcutDef[] {
   return getEnabledShortcuts().filter((s) => visibleForRole(s.prefer, isHirer));
 }
 
+/**
+ * Curated Home quick-link pins per role.
+ *
+ * Deliberately EXCLUDES anything already surfaced elsewhere on Home so the grid
+ * stops echoing the page:
+ *   • `browse` / `post` → the two big primary-action buttons
+ *   • `swipe` / `komunidad` (client) → the service-category grid + Find tab
+ * Everything omitted here is still one tap away via "All shortcuts".
+ */
+// Kept to one tidy row of 4 to reduce Home icon load. `messages` is omitted —
+// it already has a dedicated bottom-nav tab. The rest live under "All shortcuts".
+const HOME_PINNED_BY_ROLE: Record<'hirer' | 'worker', HomeShortcutId[]> = {
+  hirer: ['all-jobs', 'sent-invitations', 'pasabog', 'verification'],
+  worker: ['invitations', 'booking-requests', 'availability', 'earnings'],
+};
+
 export function getPinnedShortcuts(isHirer: boolean): HomeShortcutDef[] {
-  return getShortcutsForRole(isHirer)
-    .filter((s) => s.pin)
-    .slice(0, 8);
+  const order = HOME_PINNED_BY_ROLE[isHirer ? 'hirer' : 'worker'];
+  const byId = new Map(getShortcutsForRole(isHirer).map((s) => [s.id, s] as const));
+  return order
+    .map((id) => byId.get(id))
+    .filter((s): s is HomeShortcutDef => Boolean(s));
 }
 
 export function shortcutLabelKey(item: HomeShortcutDef, isHirer: boolean): TranslationKey {

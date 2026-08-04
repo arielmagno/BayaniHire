@@ -126,6 +126,10 @@ interface GridMapViewV2Props {
   initialViewMode?: ViewMode;
   /** Sync URL when user switches List / Map / Jobs without stacking history. */
   onViewModeChange?: (mode: ViewMode) => void;
+  /** Enter the immersive Swipe deck (CardStackView) from the Hanap switcher. */
+  onEnterSwipe?: () => void;
+  /** Seed the category filter (e.g. tapped from the Home service grid). */
+  initialCategory?: string;
 }
 
 export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
@@ -146,6 +150,8 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   onViewOwnJob,
   initialViewMode = 'grid',
   onViewModeChange,
+  onEnterSwipe,
+  initialCategory,
 }) => {
   const isClient = currentUser?.accountType === 'hiring-manager';
   const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
@@ -184,7 +190,12 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
   }, [locationQuery, t]);
   const [locationSuggestions, setLocationSuggestions] = useState<NominatimHit[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory ?? 'All');
+
+  // Seed / re-seed the category filter when Home passes a tapped trade.
+  useEffect(() => {
+    if (initialCategory) setSelectedCategory(initialCategory);
+  }, [initialCategory]);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [activeSearchFocus, setActiveSearchFocus] = useState<'feed' | 'grid' | 'map' | null>(null);
 
@@ -515,8 +526,10 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
     }
   }, [selectedProfile]);
 
-  // Segmented control: 3 tabs. Calculate indicator x offset (0% | 33.33% | 66.66%)
-  const tabIndex = viewMode === 'grid' ? 0 : viewMode === 'map' ? 1 : 2;
+  // Hanap segmented control: 4 tabs (Listahan · Swipe · Mapa · Trabaho).
+  // Swipe (index 1) opens the immersive CardStackView, so it never holds the
+  // slider here; the pill highlights the active list/map/feed mode only.
+  const tabIndex = viewMode === 'grid' ? 0 : viewMode === 'map' ? 2 : 3;
 
   return (
     <div data-presence="operational" className="relative flex h-full min-h-0 flex-col bg-bg font-body">
@@ -538,14 +551,14 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
           </div>
 
           <div
-            className="relative flex h-11 w-[148px] shrink-0 rounded-full border border-d30 bg-d90 p-1"
+            className="relative flex h-11 w-[196px] shrink-0 rounded-full border border-d30 bg-d90 p-1"
             role="tablist"
             aria-label={t('discover.viewSwitch')}
           >
             <div className="pointer-events-none absolute inset-y-1 left-1 right-1 flex" aria-hidden>
               <motion.div
                 className="h-full rounded-full bg-wh shadow-sm"
-                style={{ width: '33.33%' }}
+                style={{ width: '25%' }}
                 initial={false}
                 animate={{ x: `${tabIndex * 100}%` }}
                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}
@@ -555,36 +568,48 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
             {(
               [
                 {
-                  mode: 'grid' as const,
+                  key: 'grid',
                   label: t('discover.viewGrid'),
                   icon: Grid3x3,
+                  active: viewMode === 'grid',
+                  onClick: () => changeViewMode('grid'),
                 },
                 {
-                  mode: 'map' as const,
+                  key: 'swipe',
+                  label: t('discover.viewSwipe'),
+                  icon: Sparkles,
+                  active: false,
+                  onClick: () => onEnterSwipe?.(),
+                },
+                {
+                  key: 'map',
                   label: t('discover.viewMap'),
                   icon: MapPin,
+                  active: viewMode === 'map',
+                  onClick: () => changeViewMode('map'),
                 },
                 {
-                  mode: 'feed' as const,
+                  key: 'feed',
                   label: isClient ? t('discover.viewOffers') : t('discover.viewFeed'),
                   icon: Briefcase,
+                  active: viewMode === 'feed',
+                  onClick: () => changeViewMode('feed'),
                 },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
-              const active = viewMode === tab.mode;
               return (
                 <button
-                  key={tab.mode}
+                  key={tab.key}
                   type="button"
                   role="tab"
-                  onClick={() => changeViewMode(tab.mode)}
+                  onClick={tab.onClick}
                   aria-label={tab.label}
-                  aria-pressed={active}
+                  aria-pressed={tab.active}
                   title={tab.label}
                   className={cn(
                     'relative z-10 flex h-full min-h-0 flex-1 items-center justify-center rounded-full transition-colors duration-200',
-                    active ? 'text-d80' : 'text-wh/85 hover:text-wh',
+                    tab.active ? 'text-d80' : 'text-wh/85 hover:text-wh',
                   )}
                 >
                   <Icon className="h-4 w-4" aria-hidden />

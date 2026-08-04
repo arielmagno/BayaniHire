@@ -3,7 +3,7 @@
  * Hirer: Accept & hire / Decline. Applicant: waiting / outcome only — never hire actions.
  */
 
-import { ChevronRight, CheckCircle2, Clock, FileText, Loader2, XCircle } from 'lucide-react';
+import { ChevronDown, ChevronRight, CheckCircle2, Clock, FileText, Loader2, XCircle } from 'lucide-react';
 import React, { useState } from 'react';
 import { cn, formatJobBudget } from '../../lib/utils';
 import type { JobPosting } from '../../types/matching';
@@ -53,6 +53,7 @@ export const JobApplicationCard: React.FC<JobApplicationCardProps> = ({
   className,
 }) => {
   const [acting, setActing] = useState<'accept' | 'decline' | null>(null);
+  const [noteExpanded, setNoteExpanded] = useState(false);
   const normalized = normalizeStatus(status);
   const isHirer = viewerRole === 'hirer';
   const isApplicant = viewerRole === 'applicant';
@@ -210,11 +211,32 @@ export const JobApplicationCard: React.FC<JobApplicationCardProps> = ({
       </button>
 
       {negotiationMessage ? (
-        <div className="rounded-2xl border border-line bg-d5/60 px-3 py-2.5">
-          <p className="mb-1 font-body text-[11px] font-bold uppercase tracking-wide text-i3">
-            {isApplicant ? 'Your note' : 'Applicant note'}
+        <div className="rounded-2xl border border-line bg-d5/60">
+          <button
+            type="button"
+            onClick={() => setNoteExpanded((v) => !v)}
+            aria-expanded={noteExpanded}
+            className="flex w-full items-center justify-between gap-2 px-3 pt-2.5 text-left focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+          >
+            <span className="font-body text-[11px] font-bold uppercase tracking-wide text-i3">
+              {isApplicant ? 'Your note' : 'Applicant note'}
+            </span>
+            <ChevronDown
+              className={cn(
+                'h-4 w-4 shrink-0 text-i3 transition-transform',
+                noteExpanded && 'rotate-180',
+              )}
+              aria-hidden
+            />
+          </button>
+          <p
+            className={cn(
+              'px-3 pb-2.5 font-body text-sm leading-relaxed text-i1',
+              !noteExpanded && 'line-clamp-1 text-i2',
+            )}
+          >
+            {negotiationMessage}
           </p>
-          <p className="font-body text-sm leading-relaxed text-i1">{negotiationMessage}</p>
         </div>
       ) : null}
     </ChatSystemCard>

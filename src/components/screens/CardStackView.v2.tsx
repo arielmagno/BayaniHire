@@ -6,11 +6,13 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
+import { CalendarCheck } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMatch } from '../../context/MatchContext';
 import { useTranslation } from '../../context/TranslationContext';
 import { isProfileAvailableNow, profileMatchesSwipeFilters } from '../../lib/discoveryFilters';
 import { rankDiscoveryIds } from '../../lib/boosts';
+import { SPRING_SNAPPY } from '../../lib/motion';
 import { isNearbyPaywallActive, sortProfileIdsByDistance } from '../../lib/nearbyPaywall';
 import { cn, distanceKm, getInitials, getRandomAccentColor } from '../../lib/utils';
 import { UserProfile } from '../../types/matching';
@@ -31,6 +33,8 @@ interface CardStackViewV2Props {
   profiles: Record<string, UserProfile>;
   mutualMatchIds?: ReadonlySet<string>;
   onViewProfile: (profileId: string) => void;
+  /** Instant-hire: skip the mutual-match wall and go straight to booking. */
+  onBook?: (profileId: string) => void;
   onUpgrade?: () => void;
   onMatchFound?: (matchedProfile: UserProfile) => void;
   onNavigateToMatches?: () => void;
@@ -109,6 +113,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   onMatchFound,
   onUpgrade,
   onViewProfile,
+  onBook,
   onNavigateToMatches,
   onOpenChat,
   browseOnlyMode = false,
@@ -473,6 +478,24 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
 
       {/* Actions — in flow above bottom nav padding */}
       <div className="relative z-20 shrink-0">
+        {/* Instant-hire CTA: a swipe-right isn't required to book — the
+            client can go straight to booking from the top card. */}
+        {onBook && currentProfile && (
+          <div className="flex justify-center px-6 pt-1">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={SPRING_SNAPPY}
+              onClick={() => onBook(currentProfile.id)}
+              className="flex w-full max-w-[320px] items-center justify-center gap-2 rounded-2xl
+                         bg-a50 px-5 py-3 font-body text-[15px] font-bold text-wh shadow-apoy
+                         hover:bg-a60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wh/50"
+            >
+              <CalendarCheck size={19} strokeWidth={2.6} />
+              {t('discover.bookNow')}
+            </motion.button>
+          </div>
+        )}
         <SwipeActions
           onLike={handleLike}
           onPass={handlePass}
