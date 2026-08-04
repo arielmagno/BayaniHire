@@ -70,9 +70,9 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
   return (
     <div
       data-presence="value"
-      className="absolute inset-0 flex flex-col overflow-hidden bg-bg font-body text-i0"
+      className="absolute inset-0 overflow-y-auto bg-bg font-body text-i0"
     >
-      <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-d90 via-d70 to-d60 px-5 pb-6 pt-safe">
+      <div className="relative overflow-hidden bg-gradient-to-br from-d90 via-d70 to-d60 px-5 pb-6 pt-safe">
         <div
           aria-hidden
           className="pointer-events-none absolute -right-16 -top-10 h-48 w-48 rounded-full bg-a50/20 blur-3xl"
@@ -137,7 +137,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
         </motion.div>
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 pb-10">
+      <div className="space-y-3 px-4 py-4 pb-10">
         <div className="rounded-[20px] border border-a20 bg-a10/60 px-4 py-3">
           <p className="font-brand text-sm font-extrabold text-a60">{t('pricing.budgetHook')}</p>
           <p className="mt-0.5 font-body text-xs leading-snug text-i1">{t('pricing.budgetHookDesc')}</p>
@@ -157,36 +157,41 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onSelectPlan, onClose 
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.06 * index, duration: 0.3, ease: EASE_OUT }}
               className={cn(
-                'relative overflow-hidden rounded-[28px] border bg-wh p-4 shadow-sm',
-                meta.featured ? 'border-a50 shadow-apoy' : 'border-line',
+                'relative rounded-[28px] border bg-wh p-4 shadow-sm',
+                meta.featured ? 'border-a50 shadow-apoy ring-1 ring-a50/20' : 'border-line',
               )}
             >
-              {meta.badge ? (
-                <span
-                  className={cn(
-                    'absolute right-4 top-0 -translate-y-1/2 rounded-full px-3 py-1 font-body text-[10px] font-extrabold uppercase tracking-wide text-wh',
-                    meta.featured ? 'bg-a50' : 'bg-g50',
-                  )}
-                >
-                  {meta.badge}
-                </span>
-              ) : null}
-
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <span
                     className={cn(
                       'mb-2 flex h-11 w-11 items-center justify-center rounded-2xl',
-                      meta.featured ? 'bg-a10 text-a60' : id === 'premier' ? 'bg-g10 text-g60' : 'bg-d5 text-d60',
+                      meta.featured
+                        ? 'bg-a10 text-a60'
+                        : id === 'premier'
+                          ? 'bg-g10 text-g60'
+                          : 'bg-d5 text-d60',
                     )}
                   >
                     <Icon className="h-5 w-5" aria-hidden />
                   </span>
-                  <h2 className="font-brand text-lg font-extrabold tracking-tight text-i0">
-                    {meta.name}
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-brand text-lg font-extrabold tracking-tight text-i0">
+                      {meta.name}
+                    </h2>
+                    {meta.badge ? (
+                      <span
+                        className={cn(
+                          'inline-flex shrink-0 items-center rounded-full px-2.5 py-1 font-body text-[10px] font-extrabold uppercase tracking-wide text-wh',
+                          meta.featured ? 'bg-a50' : 'bg-g50',
+                        )}
+                      >
+                        {meta.badge}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <p
                     className={cn(
                       'font-brand text-[28px] font-extrabold leading-none',

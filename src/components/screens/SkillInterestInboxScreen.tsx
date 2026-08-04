@@ -78,7 +78,7 @@ export const SkillInterestInboxScreen: React.FC<SkillInterestInboxScreenProps> =
 
   return (
     <div data-presence="operational" className="flex min-h-screen flex-col bg-bg font-body text-i0">
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-wh px-4 py-3">
+      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-wh px-4 py-3 pt-safe">
         <button
           type="button"
           onClick={onBack}

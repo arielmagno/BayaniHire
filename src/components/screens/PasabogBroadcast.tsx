@@ -13,7 +13,9 @@ import {
   DollarSign,
   Loader,
   MapPin,
+  Plus,
   Radio,
+  Search,
   Send,
   Users,
   X,
@@ -25,6 +27,8 @@ import type { TranslationKey } from '../../locales/translations';
 import type { PlaceSuggestion } from '../../lib/phLocationSearch';
 import { reverseGeocodePhilippines, searchPhilippinePlaces } from '../../lib/phLocationSearch';
 import { createEmergencyBroadcast } from '../../lib/emergencyBroadcastAPI';
+import { getSkillSuggestions } from '../../constants/skillsCatalog';
+import { publishSharedSkillLabel } from '../../lib/sharedSkills';
 import { cn, formatPHP } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
 import { LocationMapPreview } from '../ui/LocationMapPreview';
@@ -180,7 +184,19 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
     if (!val || config.requiredSkills.length >= 3 || config.requiredSkills.includes(val)) return;
     setConfig((prev) => ({ ...prev, requiredSkills: [...prev.requiredSkills, val] }));
     setSkillInput('');
+    // Persist custom labels to the shared skills catalog so they help everyone.
+    if (currentUser?.id) void publishSharedSkillLabel(val, currentUser.id).catch(() => undefined);
   };
+
+  // Live suggestions from the shared skills catalog as the hirer types.
+  const skillSuggestions = useMemo(
+    () =>
+      getSkillSuggestions(skillInput).filter((s) => !config.requiredSkills.includes(s)),
+    [skillInput, config.requiredSkills],
+  );
+  const skillExactMatch = skillSuggestions.some(
+    (s) => s.toLowerCase() === skillInput.trim().toLowerCase(),
+  );
 
   const canBroadcast =
     config.requiredSkills.length > 0 &&
@@ -321,8 +337,8 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
                           <Icon size={20} strokeWidth={2.2} />
                         </div>
                         <div>
-                          <p className="font-brand text-sm font-bold leading-tight">{urg.label}</p>
-                          <p className="mt-0.5 font-body text-[10px] leading-snug text-i2">
+                          <p className="font-brand text-base font-bold leading-tight">{urg.label}</p>
+                          <p className="mt-0.5 font-body text-sm leading-snug text-i2">
                             {urg.desc}
                           </p>
                         </div>
@@ -336,8 +352,8 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
               <section className="space-y-5 rounded-[28px] border border-line bg-wh p-5 shadow-sm">
                 <div>
                   <div className="mb-1 flex items-baseline justify-between gap-2">
-                    <label className="font-brand text-sm font-bold text-i0">{t('pasabog.skills')}</label>
-                    <span className="font-body text-xs text-i2">{t('pasabog.skillsHint')}</span>
+                    <label className="font-brand text-base font-bold text-i0">{t('pasabog.skills')}</label>
+                    <span className="font-body text-sm text-i2">{t('pasabog.skillsHint')}</span>
                   </div>
 
                   {config.requiredSkills.length > 0 ? (
@@ -385,6 +401,32 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
                     className="w-full rounded-xl border-2 border-line bg-bg px-4 py-3 font-body text-base text-i0 placeholder:text-i3 transition-all focus:border-d60 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 disabled:opacity-50"
                   />
 
+                  {config.requiredSkills.length < 3 && skillInput.trim().length > 0 ? (
+                    <div className="mt-2 overflow-hidden rounded-xl border border-line bg-wh shadow-sm">
+                      {skillSuggestions.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => addSkill(s)}
+                          className="flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left font-body text-sm text-i0 hover:bg-d5"
+                        >
+                          <Search className="h-4 w-4 shrink-0 text-i3" aria-hidden />
+                          {s}
+                        </button>
+                      ))}
+                      {!skillExactMatch ? (
+                        <button
+                          type="button"
+                          onClick={() => addSkill(skillInput)}
+                          className="flex min-h-11 w-full items-center gap-2 border-t border-line px-4 py-2.5 text-left font-body text-sm font-semibold text-d60 hover:bg-d5"
+                        >
+                          <Plus className="h-4 w-4 shrink-0" aria-hidden />
+                          {t('pasabog.skillsAddCustom', { skill: skillInput.trim() })}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   {config.requiredSkills.length < 3 && skillInput.length === 0 ? (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {SKILL_KEYS.map((key) => {
@@ -406,7 +448,7 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-2 block font-brand text-sm font-bold text-i0">
+                  <label className="mb-2 block font-brand text-base font-bold text-i0">
                     {t('pasabog.location')}
                   </label>
                   <div className="relative">
@@ -469,7 +511,7 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
 
                 <div>
                   <div className="mb-2 flex items-baseline justify-between gap-2">
-                    <label className="font-brand text-sm font-bold text-i0">{t('pasabog.details')}</label>
+                    <label className="font-brand text-base font-bold text-i0">{t('pasabog.details')}</label>
                     <span className="font-body text-xs font-semibold text-neg">
                       {t('pasabog.detailsRequired')}
                     </span>
@@ -530,7 +572,7 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
 
               {/* Budget */}
               <section className="space-y-3 rounded-[28px] border border-line bg-wh p-5 shadow-sm">
-                <label className="flex items-center gap-2 font-brand text-sm font-bold text-i0">
+                <label className="flex items-center gap-2 font-brand text-base font-bold text-i0">
                   <DollarSign className="h-4 w-4 text-d60" aria-hidden />
                   {t('pasabog.budget')}
                 </label>
@@ -549,7 +591,7 @@ export const PasabogBroadcast: FC<PasabogBroadcastProps> = ({
                     {formatPHP(config.budget)}
                   </div>
                 </div>
-                <p className="text-center font-body text-[11px] text-i2">{t('pasabog.budgetHint')}</p>
+                <p className="text-center font-body text-sm text-i2">{t('pasabog.budgetHint')}</p>
               </section>
             </motion.div>
           )}

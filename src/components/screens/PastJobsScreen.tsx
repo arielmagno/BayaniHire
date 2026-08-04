@@ -84,7 +84,7 @@ export const PastJobsScreen: React.FC<PastJobsScreenProps> = ({
   return (
     <div data-presence="operational" className="min-h-screen bg-bg pb-32 font-body text-i0">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-wh border-b border-line">
+      <div className="sticky top-0 z-10 bg-wh border-b border-line pt-safe">
         <div className="px-5 py-4">
           <div className="flex items-center gap-3 mb-4">
             <button

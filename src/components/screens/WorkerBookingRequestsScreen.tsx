@@ -195,7 +195,7 @@ export function WorkerBookingRequestsScreen({
       data-presence="operational"
       className="absolute inset-0 z-50 flex flex-col overflow-hidden bg-bg font-body text-i0"
     >
-      <header className="flex shrink-0 items-center gap-3 border-b border-line bg-wh px-4 py-3">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line bg-wh px-4 py-3 pt-safe">
         <button
           type="button"
           onClick={onBack}

@@ -119,7 +119,7 @@ export const SentInvitationsScreen: React.FC<SentInvitationsScreenProps> = ({
 
   return (
     <div data-presence="operational" className="min-h-screen bg-bg pb-24 font-body text-i0">
-      <div className="sticky top-0 z-20 border-b border-line bg-wh">
+      <div className="sticky top-0 z-20 border-b border-line bg-wh pt-safe">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-5 py-4">
           <button
             type="button"

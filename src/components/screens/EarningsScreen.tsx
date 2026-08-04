@@ -177,7 +177,7 @@ export const EarningsScreen: React.FC<EarningsScreenProps> = ({
 
   return (
     <div data-presence="value" className="min-h-screen bg-g10 pb-32 font-body text-i0">
-      <div className="sticky top-0 z-10 bg-g50">
+      <div className="sticky top-0 z-10 bg-g50 pt-safe">
         <div className="px-5 py-4">
           <div className="mb-6 flex items-center gap-3">
             <button

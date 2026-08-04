@@ -10,6 +10,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle,
+  ChevronRight,
   Eye,
   EyeOff,
   Lock,
@@ -66,6 +67,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [emailSent, setEmailSent] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showFullTerms, setShowFullTerms] = useState(false);
+  // Terms popup + scroll-to-end gate (enterprise consent pattern).
+  const [termsModalOpen, setTermsModalOpen] = useState(false);
+  const [termsScrolledToEnd, setTermsScrolledToEnd] = useState(false);
+
+  const handleTermsScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 24) {
+      setTermsScrolledToEnd(true);
+    }
+  };
   // Phone / OTP flow
   const [phoneMode, setPhoneMode] = useState(false);
   const [phoneStep, setPhoneStep] = useState<'enter' | 'otp'>('enter');
@@ -82,6 +93,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setEmailSent(false);
     setAcceptedTerms(false);
     setShowFullTerms(false);
+    setTermsModalOpen(false);
+    setTermsScrolledToEnd(false);
     setPhoneMode(false);
     setPhoneStep('enter');
     setPhone('');
@@ -159,6 +172,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setLastName('');
     setAcceptedTerms(false);
     setShowFullTerms(false);
+    setTermsModalOpen(false);
+    setTermsScrolledToEnd(false);
     onSwitchMode();
   };
 
@@ -290,6 +305,50 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6">
+        {isSignup ? (
+          <div className="mb-4 space-y-2.5">
+            <div className="rounded-[16px] border-2 border-d30/35 bg-d5/50 px-3.5 py-3">
+              <div className="flex items-start gap-2.5">
+                <Scale className="mt-0.5 h-4 w-4 shrink-0 text-d60" aria-hidden />
+                <div className="min-w-0">
+                  <p className="font-brand text-sm font-bold text-d90">
+                    {t('auth.legalNoticeTitle')}
+                  </p>
+                  <p className="mt-1 font-body text-xs leading-relaxed text-i1">
+                    {t('auth.legalNoticeBody')}
+                  </p>
+                </div>
+              </div>
+            </div>
+            {acceptedTerms ? (
+              <button
+                type="button"
+                onClick={() => setTermsModalOpen(true)}
+                className="flex min-h-12 w-full items-center gap-2.5 rounded-[16px] border-2 border-pos/30 bg-pos-bg px-3.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+              >
+                <CheckCircle className="h-5 w-5 shrink-0 text-pos" aria-hidden />
+                <span className="flex-1 font-body text-sm font-semibold text-i0">
+                  {t('auth.legalAcceptedLabel')}
+                </span>
+                <span className="font-body text-xs font-semibold text-d60">
+                  {t('auth.legalViewAgain')}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTermsModalOpen(true)}
+                className="flex min-h-12 w-full items-center gap-2.5 rounded-[16px] border-2 border-d60 bg-wh px-3.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+              >
+                <Scale className="h-5 w-5 shrink-0 text-d60" aria-hidden />
+                <span className="flex-1 font-body text-sm font-bold text-d60">
+                  {t('auth.legalReviewCta')}
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-d60" aria-hidden />
+              </button>
+            )}
+          </div>
+        ) : null}
         {phoneMode ? (
           <div className="space-y-4">
             <button
@@ -518,69 +577,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </motion.div>
           ) : null}
 
-          <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={loading}
+            disabled={isSignup && !acceptedTerms}
+          >
             {isSignup ? 'Create account' : 'Sign in'}
           </Button>
+          {isSignup && !acceptedTerms ? (
+            <p className="text-center font-body text-xs text-i3">
+              {t('auth.legalMustAgreeHint')}
+            </p>
+          ) : null}
         </form>
           </>
         )}
-
-        {isSignup ? (
-          <div className="mt-4 space-y-3">
-            <div className="rounded-[16px] border-2 border-d30/35 bg-d5/50 px-3.5 py-3">
-              <div className="flex items-start gap-2.5">
-                <Scale className="mt-0.5 h-4 w-4 shrink-0 text-d60" aria-hidden />
-                <div className="min-w-0">
-                  <p className="font-brand text-sm font-bold text-d90">
-                    {t('auth.legalNoticeTitle')}
-                  </p>
-                  <p className="mt-1 font-body text-xs leading-relaxed text-i1">
-                    {t('auth.legalNoticeBody')}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <label className="flex cursor-pointer items-start gap-3 rounded-[16px] border-2 border-line bg-wh px-3.5 py-3">
-              <input
-                type="checkbox"
-                checked={acceptedTerms}
-                onChange={(e) => setAcceptedTerms(e.target.checked)}
-                disabled={loading}
-                className="mt-1 h-5 w-5 shrink-0 rounded border-2 border-line accent-d60 focus:outline-none focus:ring-2 focus:ring-d60"
-              />
-              <span className="font-body text-xs leading-relaxed text-i1">
-                {t('auth.legalAcceptLabel')}
-              </span>
-            </label>
-
-            <button
-              type="button"
-              onClick={() => setShowFullTerms((v) => !v)}
-              className="min-h-11 w-full text-left font-body text-sm font-semibold text-d60 hover:text-d80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
-            >
-              {showFullTerms ? t('auth.legalHideFull') : t('auth.legalViewFull')}
-            </button>
-
-            {showFullTerms ? (
-              <div className="max-h-56 overflow-y-auto rounded-[16px] border border-line bg-bg p-3">
-                <LegalTermsPanel compact />
-              </div>
-            ) : null}
-
-            <p className="text-center font-body text-xs leading-relaxed text-i3">
-              {t('auth.agreePrefix')}{' '}
-              <button
-                type="button"
-                onClick={() => setShowFullTerms(true)}
-                className="font-semibold text-d60"
-              >
-                {t('auth.termsLink')}
-              </button>{' '}
-              &amp; {t('auth.privacyLink')}
-            </p>
-          </div>
-        ) : null}
 
         {onBrowseAsGuest ? (
           <button
@@ -597,6 +611,68 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Invisible reCAPTCHA mount for Phone Auth (Firebase requirement). */}
         <div id={RECAPTCHA_CONTAINER_ID} />
+
+        {/* Full Terms of Use — scroll to the end to enable "I Agree". */}
+        <AnimatePresence>
+          {termsModalOpen ? (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setTermsModalOpen(false)}
+              className="fixed inset-0 z-[1100] flex items-end justify-center bg-i0/60"
+            >
+              <motion.div
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', damping: 30, stiffness: 320 }}
+                onClick={(e) => e.stopPropagation()}
+                className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-wh shadow-toast"
+              >
+                <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4">
+                  <h2 className="font-brand text-lg font-extrabold text-i0">
+                    {t('auth.termsModalTitle')}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setTermsModalOpen(false)}
+                    aria-label={t('settings.close')}
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-i2 hover:bg-d5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+                  >
+                    <X size={18} aria-hidden />
+                  </button>
+                </div>
+                <div
+                  onScroll={handleTermsScroll}
+                  className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+                >
+                  <LegalTermsPanel />
+                </div>
+                <div className="shrink-0 space-y-2 border-t border-line px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+                  {!termsScrolledToEnd ? (
+                    <p className="text-center font-body text-xs font-semibold text-i3">
+                      {t('auth.termsScrollHint')}
+                    </p>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    disabled={!termsScrolledToEnd}
+                    onClick={() => {
+                      setAcceptedTerms(true);
+                      setTermsModalOpen(false);
+                    }}
+                  >
+                    {t('auth.termsAgreeCta')}
+                  </Button>
+                </div>
+              </motion.div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
       </div>
     </div>
   );
