@@ -251,12 +251,14 @@ import {
   useToast,
 } from './components/ui';
 import type { ScreenSkeletonVariant } from './components/ui';
+import { installGlobalTapHaptics } from './lib/haptics';
 import { screenFade } from './lib/motion';
 import {
   clearPostSignInTourDismissed,
   type AppTourNavigateTarget,
 } from './components/screens/PostSignInTour';
 import { UpgradeSheet } from './components/ui/UpgradeSheet';
+import { PostTypeSheet } from './components/screens/PostTypeSheet';
 import { AccessibilityProvider } from './context/AccessibilityContext';
 import { useTranslation } from './context/TranslationContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -406,7 +408,7 @@ const SCREENS_WITH_NAV: Screen[] = [
 
 const screenToTabMap: Record<string, Tab> = {
   'home-dashboard': 'home',
-  'grid-map': 'home',
+  'grid-map': 'mapa',
   komunidad: 'home',
   'card-stack': 'mapa',
   'matches-list': 'mensahe',
@@ -616,6 +618,10 @@ function App({ currentUser }: AppProps) {
     }
   }, [devMockDeck]);
 
+  // Native tactile feedback on every button-like tap, app-wide (opt out with
+  // data-haptic="off"). Covers all raw <button>s without per-component wiring.
+  useEffect(() => installGlobalTapHaptics(), []);
+
   useEffect(() => {
     const loadProfiles = async () => {
       if (devMockDeck) {
@@ -748,6 +754,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
 
   // GCash/Maya checkout sheet (nearby-profile paywall)
   const [showUpgradeSheet, setShowUpgradeSheet] = useState(false);
+
+  // Center Apoy FAB chooser (Post a Job / Offer a Skill / Urgent Job)
+  const [showPostSheet, setShowPostSheet] = useState(false);
 
   // Real-time conversation count for badge
   const [conversationCount, setConversationCount] = useState(0);
@@ -910,6 +919,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
   ]);
 
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  // Seeds GridMapView's category filter when a Home service tile is tapped.
+  const [discoverCategory, setDiscoverCategory] = useState<string | undefined>(undefined);
   const [skillOfferingEdit, setSkillOfferingEdit] = useState<SkillOffering | null>(null);
   const [editProfileFocus, setEditProfileFocus] = useState<{
     section?: 'intro' | 'location' | 'skills' | 'contact';
@@ -1234,12 +1245,10 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       setShowCompleteProfilePrompt(true);
       return;
     }
-    if (accountType === 'hiring-manager') {
-      navigateTo('post-job');
-    } else {
-      navigateTo('skill-offer-wizard');
-    }
-  }, [isGuest, isBrowseOnly, accountType, navigateTo]);
+    // Honest chooser: dual-role users can post a job, offer a skill, or fire an
+    // urgent broadcast without first switching modes.
+    setShowPostSheet(true);
+  }, [isGuest, isBrowseOnly]);
 
   const handleHomeShortcut = useCallback(
     (id: HomeShortcutId) => {
@@ -1380,7 +1389,10 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
       if (tab === 'home') {
         navigateTo('home-dashboard', { replace: true, clearHistory: true });
       } else if (tab === 'mapa') {
-        navigateTo('card-stack', { replace: true, clearHistory: true });
+        // Hanap: open the unified discovery switcher (Listahan default);
+        // Swipe is one tap away inside the segmented control.
+        setDiscoverCategory(undefined);
+        navigateTo('grid-map', { discoverMode: 'grid', replace: true, clearHistory: true });
       } else if (tab === 'mag-post') {
         handleBottomCenterMagPost();
       } else if (tab === 'mensahe') {
@@ -2123,6 +2135,38 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                     navigateTo('worker-detail', { profileId: profile.id });
                   }
                 }}
+                onBook={
+                  isGuest || (currentUser && canUserActAsClientForBooking(currentUser))
+                    ? async (profileId) => {
+                        if (isGuest) {
+                          handleGuestBooking();
+                          return;
+                        }
+                        if (isBrowseOnly) {
+                          setShowCompleteProfilePrompt(true);
+                          return;
+                        }
+                        const worker = profiles.find((p) => p.id === profileId);
+                        if (!currentUser || !worker) return;
+                        if (!isBookableWorkerProfile(worker)) {
+                          errorToast(
+                            'Booking not available',
+                            'Hindi pa available para i-book ang worker na ito.',
+                          );
+                          return;
+                        }
+                        try {
+                          await recordSwipe(currentUser.id, worker.id, 'like');
+                          setBookingRatePrefill(null);
+                          setPendingApplicationHire(null);
+                          setSelectedProfile(worker);
+                          navigateTo('booking', { workerId: worker.id });
+                        } catch (err) {
+                          console.error('Swipe Book Now redirect failed:', err);
+                        }
+                      }
+                    : undefined
+                }
                 onNavigateToMatches={() => {
                   if (isBrowseOnly) {
                     setShowCompleteProfilePrompt(true);
@@ -3357,11 +3401,24 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 setDrawerOpen(true);
               }}
               onPrimaryPost={handleBottomCenterMagPost}
+              onCategorySelect={(category) => {
+                if (isGuest) {
+                  handleGuestViewProfile();
+                  return;
+                }
+                if (isBrowseOnly) {
+                  setShowCompleteProfilePrompt(true);
+                  return;
+                }
+                setDiscoverCategory(category === 'All' ? undefined : category);
+                navigateTo('grid-map', { discoverMode: 'grid' });
+              }}
               onFindWork={() => {
                 if (isGuest) {
                   handleGuestViewProfile();
                   return;
                 }
+                setDiscoverCategory(undefined);
                 navigateTo('grid-map', { discoverMode: 'grid' });
               }}
               onOpenSearch={() => {
@@ -3369,6 +3426,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                   handleGuestViewProfile();
                   return;
                 }
+                setDiscoverCategory(undefined);
                 navigateTo('grid-map', { discoverMode: 'grid' });
               }}
               onStartSwiping={() => {
@@ -3586,9 +3644,11 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               filterViewer={currentUser}
               isGuest={isGuest}
               initialViewMode={routeContext.discoverMode ?? 'grid'}
+              initialCategory={discoverCategory}
               onViewModeChange={(mode) => {
                 navigateTo('grid-map', { discoverMode: mode, replace: true });
               }}
+              onEnterSwipe={() => navigateTo('card-stack')}
               onBack={goBack}
               onGuestSignUp={() => {
                 setAuthModalMode('signup');
@@ -4927,6 +4987,18 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
         onSeeAllPlans={() => {
           setShowUpgradeSheet(false);
           navigateTo('pricing');
+        }}
+      />
+
+      <PostTypeSheet
+        isOpen={showPostSheet}
+        onClose={() => setShowPostSheet(false)}
+        onPostJob={() => navigateTo('post-job')}
+        onOfferSkill={() => navigateTo('skill-offer-wizard')}
+        onUrgent={() => {
+          const caps = resolveCapabilities(getTierOverride() ?? resolveActiveTier(currentUser));
+          if (caps.emergencyBroadcast) navigateTo('pasabog-broadcast');
+          else setShowUpgradeSheet(true);
         }}
       />
 

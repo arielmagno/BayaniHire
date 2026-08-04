@@ -95,6 +95,7 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
   const [loading, setLoading] = useState(true);
   const [initialProfilesLoaded, setInitialProfilesLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0); // in-app retry (no full page reload)
 
   // Reset cross-mode expand when the user switches Client ↔ Worker
   useEffect(() => {
@@ -114,7 +115,7 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
     });
 
     return unsubscribe;
-  }, [user]);
+  }, [user, retryKey]);
 
   const otherUserIds = useMemo(() => {
     if (!user) return [];
@@ -325,7 +326,11 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
           title={t('empty.loadFailTitle')}
           description={error}
           retryLabel={t('empty.retry')}
-          onRetry={() => window.location.reload()}
+          onRetry={() => {
+            setError(null);
+            setLoading(true);
+            setRetryKey((k) => k + 1);
+          }}
         />
       </div>
     );

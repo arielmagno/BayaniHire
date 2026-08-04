@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { hapticError, hapticSuccess } from '../../lib/haptics';
 
 type ToastType = 'success' | 'error' | 'warning' | 'info' | 'apoy';
 
@@ -37,6 +38,9 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const showToast = useCallback((toast: Omit<Toast, 'id'>) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    // Native notification haptic matched to the toast intent.
+    if (toast.type === 'success') void hapticSuccess();
+    else if (toast.type === 'error' || toast.type === 'warning') void hapticError();
     setToasts((prev) => {
       // Prevent identical toast spam (e.g. effect/fetch loops).
       const duplicate = prev.some(

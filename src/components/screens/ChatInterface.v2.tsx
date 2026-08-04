@@ -20,6 +20,7 @@ import {
   Calendar,
   Check,
   CheckCheck,
+  ChevronDown,
   Clock,
   DollarSign,
   Eye,
@@ -30,6 +31,7 @@ import {
   MoreVertical,
   Paperclip,
   Pin,
+  Plus,
   Send,
   Shield,
   Star,
@@ -232,6 +234,8 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
   const { capabilities } = useMatch();
   const [inputText, setInputText] = useState('');
   const [showRateNegotiation, setShowRateNegotiation] = useState(false);
+  // Secondary chat actions collapse by default so the conversation gets the space.
+  const [actionsExpanded, setActionsExpanded] = useState(false);
   const [rateAmount, setRateAmount] = useState('');
   const [rateUnit, setRateUnit] = useState<'hour' | 'day' | 'milestone'>('hour');
   const [showJobInviteModal, setShowJobInviteModal] = useState(false);
@@ -456,7 +460,7 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                 <span className="font-body text-xs text-i3">/hr</span>
               </div>
             ) : null}
-            {matchPortfolioCount && matchPortfolioCount > 0 && (
+            {(matchPortfolioCount ?? 0) > 0 && (
               <button
                 onClick={onViewPortfolio}
                 className="flex items-center gap-1 bg-wh hover:bg-i0/5 border border-line rounded-lg px-2 py-1 transition-colors"
@@ -479,111 +483,149 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
           </div>
         )}
 
-        {/* Workflow actions — role-aware, one clear primary path */}
+        {/* Workflow actions — compact by default so the chat gets the room.
+            Primary path stays visible; secondary tools collapse behind a toggle. */}
         {!isUnmatched && !isPreMatch && (
-          <div className="border-b border-line bg-wh px-4 py-3">
+          <div className="border-b border-line bg-wh px-4 py-2.5">
             {isClientViewer && onBookNow ? (
-              <div className="space-y-2.5">
-                <p className="font-body text-xs leading-snug text-i2">
-                  {latestAgreedRate
-                    ? `Rate agreed at ${formatPHP(latestAgreedRate.amount)}. Book to pick dates and lock it in — ${matchName.split(' ')[0] || 'They'} confirm next.`
-                    : `Book sets the date and pay. ${matchName.split(' ')[0] || 'They'} accept next — then you continue in this chat.`}
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onBookNow(
-                      latestAgreedRate
-                        ? {
-                            amount: latestAgreedRate.amount,
-                            rateUnit: latestAgreedRate.rateUnit,
-                          }
-                        : undefined,
-                    )
-                  }
-                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-a50 bg-a50 px-4 font-body text-sm font-bold text-wh shadow-sm transition-transform active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-                >
-                  <Calendar className="h-4 w-4" aria-hidden />
-                  {latestAgreedRate
-                    ? `Book at ${formatPHP(latestAgreedRate.amount)}`
-                    : `Book ${matchName.split(' ')[0] || 'this worker'}`}
-                </button>
-                <div className="flex gap-2">
-                  {showNegotiate ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowRateNegotiation(!showRateNegotiation)}
-                      className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-g30 bg-g10 px-3 font-body text-xs font-bold text-g60 transition-colors hover:bg-g30/25 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-                    >
-                      <DollarSign className="h-3.5 w-3.5" aria-hidden />
-                      Propose rate
-                    </button>
-                  ) : null}
-                  {onShareLocation ? (
-                    <button
-                      type="button"
-                      onClick={onShareLocation}
-                      className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-bg px-3 font-body text-xs font-bold text-i1 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-                    >
-                      <MapPin className="h-3.5 w-3.5" aria-hidden />
-                      Send location
-                    </button>
-                  ) : null}
-                  {clientJobPosts.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowJobInviteModal(true)}
-                      className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-d30 bg-d5 px-3 font-body text-xs font-bold text-d70 transition-colors hover:bg-d10 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-                    >
-                      <Briefcase className="h-3.5 w-3.5" aria-hidden />
-                      Invite to job
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <p className="font-body text-xs leading-snug text-i2">
-                  Share what helps close the job. Clients book you from this chat.
-                </p>
-                <div className="flex gap-2 overflow-x-auto pb-0.5">
-                  {onViewPortfolio || (myPortfolioItems.length > 0 && onSharePortfolioItem) ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (myPortfolioItems.length > 0 && onSharePortfolioItem) {
-                          // Prefer sharing first item quickly; portfolio modal is via onViewPortfolio
-                          onViewPortfolio?.();
-                          return;
-                        }
-                        onViewPortfolio?.();
-                      }}
-                      className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-d30 bg-d10 px-4 font-body text-sm font-bold text-d60 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-                    >
-                      <Eye className="h-4 w-4" aria-hidden />
-                      Portfolio
-                    </button>
-                  ) : null}
-                  {onShareLocation ? (
-                    <button
-                      type="button"
-                      onClick={onShareLocation}
-                      className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-line bg-bg px-4 font-body text-sm font-bold text-i1 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
-                    >
-                      <MapPin className="h-4 w-4" aria-hidden />
-                      Send location
-                    </button>
-                  ) : null}
+              <>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowRateNegotiation(!showRateNegotiation)}
-                    className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-g30 bg-g10 px-4 font-body text-sm font-bold text-g60 transition-colors hover:bg-g30/25 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                    onClick={() =>
+                      onBookNow(
+                        latestAgreedRate
+                          ? { amount: latestAgreedRate.amount, rateUnit: latestAgreedRate.rateUnit }
+                          : undefined,
+                      )
+                    }
+                    className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-a50 px-4 font-body text-sm font-bold text-wh shadow-apoy transition-transform active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
                   >
-                    <DollarSign className="h-4 w-4" aria-hidden />
-                    Propose rate
+                    <Calendar className="h-4 w-4" aria-hidden />
+                    {latestAgreedRate
+                      ? `Book at ${formatPHP(latestAgreedRate.amount)}`
+                      : `Book ${matchName.split(' ')[0] || 'this worker'}`}
                   </button>
+                  {(showNegotiate || onShareLocation || clientJobPosts.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => setActionsExpanded((v) => !v)}
+                      aria-expanded={actionsExpanded}
+                      aria-label={actionsExpanded ? 'Hide more actions' : 'More actions'}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-bg text-i1 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60"
+                    >
+                      <Plus
+                        className={cn('h-5 w-5 transition-transform', actionsExpanded && 'rotate-45')}
+                        aria-hidden
+                      />
+                    </button>
+                  )}
                 </div>
-              </div>
+                <AnimatePresence initial={false}>
+                  {actionsExpanded && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.22, ease: [0.4, 0, 0.2, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="flex gap-2 pt-2.5">
+                        {showNegotiate ? (
+                          <button
+                            type="button"
+                            onClick={() => setShowRateNegotiation(!showRateNegotiation)}
+                            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-g30 bg-g10 px-3 font-body text-xs font-bold text-g60 transition-colors hover:bg-g30/25 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                          >
+                            <DollarSign className="h-3.5 w-3.5" aria-hidden />
+                            Propose rate
+                          </button>
+                        ) : null}
+                        {onShareLocation ? (
+                          <button
+                            type="button"
+                            onClick={onShareLocation}
+                            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-bg px-3 font-body text-xs font-bold text-i1 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                          >
+                            <MapPin className="h-3.5 w-3.5" aria-hidden />
+                            Send location
+                          </button>
+                        ) : null}
+                        {clientJobPosts.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setShowJobInviteModal(true)}
+                            className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-d30 bg-d5 px-3 font-body text-xs font-bold text-d70 transition-colors hover:bg-d10 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                          >
+                            <Briefcase className="h-3.5 w-3.5" aria-hidden />
+                            Invite to job
+                          </button>
+                        ) : null}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActionsExpanded((v) => !v)}
+                  aria-expanded={actionsExpanded}
+                  className="flex min-h-11 w-full items-center justify-between rounded-xl border border-line bg-bg px-4 font-body text-sm font-bold text-i1 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60"
+                >
+                  <span className="flex items-center gap-2">
+                    <Plus className="h-4 w-4" aria-hidden />
+                    Quick actions
+                  </span>
+                  <ChevronDown
+                    className={cn('h-4 w-4 transition-transform', actionsExpanded && 'rotate-180')}
+                    aria-hidden
+                  />
+                </button>
+                <AnimatePresence initial={false}>
+                  {actionsExpanded && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.22, ease: [0.4, 0, 0.2, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="flex gap-2 overflow-x-auto pt-2.5 pb-0.5">
+                        {onViewPortfolio || (myPortfolioItems.length > 0 && onSharePortfolioItem) ? (
+                          <button
+                            type="button"
+                            onClick={() => onViewPortfolio?.()}
+                            className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-d30 bg-d10 px-4 font-body text-sm font-bold text-d60 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                          >
+                            <Eye className="h-4 w-4" aria-hidden />
+                            Portfolio
+                          </button>
+                        ) : null}
+                        {onShareLocation ? (
+                          <button
+                            type="button"
+                            onClick={onShareLocation}
+                            className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-line bg-bg px-4 font-body text-sm font-bold text-i1 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                          >
+                            <MapPin className="h-4 w-4" aria-hidden />
+                            Send location
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setShowRateNegotiation(!showRateNegotiation)}
+                          className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-g30 bg-g10 px-4 font-body text-sm font-bold text-g60 transition-colors hover:bg-g30/25 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                        >
+                          <DollarSign className="h-4 w-4" aria-hidden />
+                          Propose rate
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </>
             )}
           </div>
         )}
@@ -1168,6 +1210,8 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
               <div className="flex-1">
                 <input
                   type="number"
+                  inputMode="numeric"
+                  enterKeyHint="done"
                   placeholder="Enter your offer"
                   value={rateAmount}
                   onChange={(e) => setRateAmount(e.target.value)}
@@ -1284,6 +1328,10 @@ export const ChatInterfaceV2: React.FC<ChatInterfaceV2Props> = ({
                 type="text"
                 placeholder="Type a message..."
                 value={inputText}
+                autoCapitalize="sentences"
+                autoCorrect="on"
+                autoComplete="off"
+                enterKeyHint="send"
                 onChange={(e) => {
                   setInputText(e.target.value);
                   onInputChange?.(e.target.value);

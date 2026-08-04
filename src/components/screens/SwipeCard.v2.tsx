@@ -11,6 +11,7 @@
 import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
 import { Briefcase, Crown, Handshake, Lock, MapPin, Star, X } from 'lucide-react';
 import { isFeaturedProfile } from '../../lib/boosts';
+import { hapticMedium, hapticTap } from '../../lib/haptics';
 import { memo, useCallback, useRef, useState, type FC } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import { browseRoleLabel, resolveBrowseRole } from '../../lib/browseProfileRole';
@@ -110,6 +111,9 @@ export const SwipeCard: FC<SwipeCardProps> = memo(
           return;
         }
         setIsAnimatingOut(true);
+        // Native swipe-commit feedback: a satisfying medium tap on like, light on pass.
+        if (direction === 'like') void hapticMedium();
+        else void hapticTap();
         const exitX = direction === 'like' ? window.innerWidth + 100 : -(window.innerWidth + 100);
         void animate(x, exitX, {
           ...EXIT_SPRING,

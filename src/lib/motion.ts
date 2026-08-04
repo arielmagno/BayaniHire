@@ -84,14 +84,19 @@ export const navTapScale = { scale: 0.93 };
  * Tab / screen shell — fade only (no horizontal slide).
  * Uses --dur-ui so Suspense + route changes stay snappy.
  */
+// Screen-to-screen transition. A subtle rise+settle (not a bare cross-fade)
+// reads as a native page push rather than a web route swap. Transform/opacity
+// only; honors prefers-reduced-motion via the app-level MotionConfig.
 export const screenFade: Variants = {
-  initial: { opacity: 0 },
+  initial: { opacity: 0, y: 8 },
   animate: {
     opacity: 1,
+    y: 0,
     transition: { duration: DUR_UI, ease: EASE_BRAND },
   },
   exit: {
     opacity: 0,
+    y: -6,
     transition: { duration: DUR_TAP, ease: EASE_BRAND },
   },
 };

@@ -169,6 +169,10 @@ export const OnboardingSkills: React.FC<OnboardingSkillsProps> = ({ onContinue, 
             <input
               type="text"
               value={skillSearch}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              enterKeyHint="search"
               onChange={(e) => {
                 setSkillSearch(e.target.value);
                 setDropdownOpen(true);

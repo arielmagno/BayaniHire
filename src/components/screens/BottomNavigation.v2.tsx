@@ -7,9 +7,10 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Handshake, Home, MessageCircle, Plus, User, Wrench } from 'lucide-react';
+import { Home, MessageCircle, Plus, Search, User, Wrench } from 'lucide-react';
 import type { FC } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
+import { hapticSelection } from '../../lib/haptics';
 import { navTapScale, SPRING_SNAPPY, tapScale } from '../../lib/motion';
 import { cn } from '../../lib/utils';
 
@@ -39,6 +40,10 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
   onMensaheBlocked,
 }) => {
   const { t } = useTranslation();
+  const handleNavigate = (tab: Tab) => {
+    if (tab !== active) void hapticSelection(); // native tab-switch feedback
+    onNavigate(tab);
+  };
   const isWorker = centerMode === 'worker';
   const accentText = isWorker ? 'text-d60' : 'text-a50';
   const accentBg = isWorker ? 'bg-d60' : 'bg-a50';
@@ -50,7 +55,7 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
       : { id: 'mag-post' as Tab, Icon: Plus, label: t('nav.post'), isCenter: true };
   const TABS = [
     { id: 'home' as Tab, Icon: Home, label: t('nav.home') },
-    { id: 'mapa' as Tab, Icon: Handshake, label: t('nav.swipe') },
+    { id: 'mapa' as Tab, Icon: Search, label: t('nav.hanap') },
     center,
     { id: 'mensahe' as Tab, Icon: MessageCircle, label: t('nav.messages') },
     { id: 'profile' as Tab, Icon: User, label: t('nav.profile') },
@@ -79,7 +84,8 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
           return (
             <motion.button
               key={id}
-              onClick={() => onNavigate(id)}
+              onClick={() => handleNavigate(id)}
+              data-haptic="off"
               aria-label={label}
               data-tour={
                 id === 'mag-post'
@@ -139,7 +145,8 @@ export const BottomNavV2: FC<BottomNavV2Props> = ({
         return (
           <motion.button
             key={id}
-            onClick={() => onNavigate(id)}
+            onClick={() => handleNavigate(id)}
+            data-haptic="off"
             aria-label={label}
             aria-current={isActive ? 'page' : undefined}
             data-tour={

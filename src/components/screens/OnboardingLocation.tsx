@@ -118,6 +118,9 @@ export const OnboardingLocation: React.FC<OnboardingLocationProps> = ({ onFinish
             type="text"
             value={query}
             autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="words"
+            enterKeyHint="search"
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => {
               if (blurTimer.current) window.clearTimeout(blurTimer.current);

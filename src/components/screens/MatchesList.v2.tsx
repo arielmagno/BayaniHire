@@ -61,6 +61,21 @@ interface MatchesListV2Props {
 
 type FilterTab = 'active' | 'archived';
 
+/** Unified-inbox category chips (Lahat / Mensahe / Aplikasyon / Booking). */
+type CategoryFilter = 'all' | 'message' | 'application' | 'booking';
+
+/**
+ * Lightweight classification from the last-message preview (the app writes these
+ * system strings itself). Good enough for the fast unified-inbox chips without a
+ * schema change; booking/application events already land inside conversations.
+ */
+function classifyMatch(m: Match): Exclude<CategoryFilter, 'all'> {
+  const text = (m.lastMessage || '').toLowerCase();
+  if (/booking|check-?in|checked in|booked|scheduled|reschedul/.test(text)) return 'booking';
+  if (/applic|applied|invit/.test(text)) return 'application';
+  return 'message';
+}
+
 const SWIPE_HINT_KEY = 'hh-matches-swipe-hint-dismissed';
 
 /** Strip leading emoji / symbols from system previews (brand: no emoji chrome). */
@@ -367,6 +382,7 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('active');
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [showSwipeHint, setShowSwipeHint] = useState(false);
 
   useEffect(() => {
@@ -400,6 +416,7 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
       if (activeTab === 'archived') return m.isArchived;
       return !m.isArchived;
     })
+    .filter((m) => categoryFilter === 'all' || classifyMatch(m) === categoryFilter)
     .sort((a, b) => {
       if (a.isPinned && !b.isPinned) return -1;
       if (!a.isPinned && b.isPinned) return 1;
@@ -412,6 +429,27 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
     (m) => !m.isArchived && (m.unread > 0 || m.isPinned),
   ).length;
   const totalCount = matches.filter((m) => !m.isArchived).length;
+
+  // Category counts within the current Active/Archived tab (for the chips).
+  const categoryCounts = matches
+    .filter((m) => (activeTab === 'archived' ? m.isArchived : !m.isArchived))
+    .reduce(
+      (acc, m) => {
+        acc[classifyMatch(m)] += 1;
+        return acc;
+      },
+      { message: 0, application: 0, booking: 0 } as Record<
+        Exclude<CategoryFilter, 'all'>,
+        number
+      >,
+    );
+
+  const categoryChips: { id: CategoryFilter; label: string; count: number }[] = [
+    { id: 'all', label: t('inbox.filterAll'), count: totalCount },
+    { id: 'message', label: t('inbox.filterMessages'), count: categoryCounts.message },
+    { id: 'application', label: t('inbox.filterApplications'), count: categoryCounts.application },
+    { id: 'booking', label: t('inbox.filterBookings'), count: categoryCounts.booking },
+  ];
 
   return (
     <div
@@ -468,6 +506,9 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
             type="search"
             placeholder="Search by name or skill..."
             value={searchQuery}
+            autoCorrect="off"
+            autoCapitalize="none"
+            enterKeyHint="search"
             onChange={(e) => setSearchQuery(e.target.value)}
             className="flex-1 bg-transparent font-body text-i0 outline-none placeholder:text-i3"
             style={{ fontSize: '16px' }}
@@ -489,6 +530,46 @@ export const MatchesListV2: React.FC<MatchesListV2Props> = ({
               </motion.button>
             )}
           </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Unified-inbox category chips */}
+      <div className="flex-shrink-0 border-b border-line bg-wh px-4 py-2">
+        <div
+          className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          role="tablist"
+          aria-label="Inbox category filters"
+        >
+          {categoryChips.map((chip) => {
+            const active = categoryFilter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setCategoryFilter(chip.id)}
+                className={cn(
+                  'flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 font-body text-[13px] font-bold transition-colors active:scale-[0.97]',
+                  active
+                    ? 'border-d60 bg-d60 text-wh'
+                    : 'border-line bg-bg text-i1 hover:bg-d5',
+                )}
+              >
+                {chip.label}
+                {chip.count > 0 && (
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 text-[11px] font-extrabold',
+                      active ? 'bg-wh/25 text-wh' : 'bg-d5 text-d70',
+                    )}
+                  >
+                    {chip.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 

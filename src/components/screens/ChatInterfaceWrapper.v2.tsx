@@ -984,14 +984,12 @@ export const ChatInterfaceWrapperV2: React.FC<ChatInterfaceWrapperV2Props> = ({
         onAcceptApplication={canDecideApplications ? handleAcceptApplication : undefined}
         onDeclineApplication={canDecideApplications ? handleDeclineApplication : undefined}
         onViewJob={(jobId, options) => {
+          // In-app navigation only — never a full-page load (App always provides this).
           if (onViewJob) {
             onViewJob(jobId, options);
             return;
           }
-          const qs = options?.applicantId
-            ? `?applicant=${encodeURIComponent(options.applicantId)}`
-            : '';
-          window.location.assign(`/jobs/${jobId}${qs}`);
+          console.warn('[chat] onViewJob handler not provided; cannot open job', jobId);
         }}
         onBookNow={onOpenBooking}
         onUnmatch={handleUnmatch}

@@ -676,6 +676,8 @@ export function BookingScreen(props: BookingScreenProps) {
                   <span className="font-brand text-lg font-bold text-g60">₱</span>
                   <input
                     type="number"
+                    inputMode="numeric"
+                    enterKeyHint="done"
                     min={0}
                     step={50}
                     value={displayTotal || ''}
@@ -914,6 +916,8 @@ export function BookingScreen(props: BookingScreenProps) {
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
+                    autoCapitalize="sentences"
+                    autoCorrect="on"
                     placeholder="Example: replace faucet, paint the bedroom..."
                     className="min-h-[116px] w-full resize-none rounded-xl border-2 border-line bg-bg px-4 py-3 font-body text-base text-i0 outline-none placeholder:text-i3 focus:border-d60 focus:bg-wh"
                     maxLength={2000}
@@ -976,6 +980,9 @@ export function BookingScreen(props: BookingScreenProps) {
                       onBlur={() => window.setTimeout(() => setLocationFocused(false), 150)}
                       onChange={(e) => setLocationText(e.target.value)}
                       rows={2}
+                      autoCapitalize="words"
+                      autoCorrect="off"
+                      enterKeyHint="search"
                       placeholder="Search for a place or enter address"
                       className="w-full resize-none rounded-xl border-2 border-line bg-bg px-4 py-3 text-base outline-none focus:border-d60 focus:bg-wh"
                     />

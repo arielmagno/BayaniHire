@@ -105,6 +105,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   const [pinError, setPinError] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState(Date.now() + 60 * 60 * 1000);
   const [timeRemaining, setTimeRemaining] = useState(60 * 60);
+  const [refreshKey, setRefreshKey] = useState(0); // regenerate code in-app (no reload)
   const [showPIN, setShowPIN] = useState(false);
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [gpsStatus, setGPSStatus] = useState<GPSStatus>({
@@ -139,7 +140,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [bookingId, viewerUserId]);
+  }, [bookingId, viewerUserId, refreshKey]);
 
   useEffect(() => {
     if ('geolocation' in navigator) {
@@ -380,7 +381,7 @@ export const QRCheckin: FC<QRCheckinProps> = ({
           {isExpired ? (
             <button
               type="button"
-              onClick={() => window.location.reload()}
+              onClick={() => setRefreshKey((k) => k + 1)}
               className="flex min-h-11 items-center justify-center px-3 font-body text-sm font-bold text-neg underline focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
             >
               Refresh
