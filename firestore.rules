@@ -216,6 +216,13 @@ service cloud.firestore {
       allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
+    // --- Saved collection ("Interests") ---
+    // Outbound saves: jobs a worker bookmarked, workers a client favorited.
+    // Strictly private to the owner (read + write). See savedItemsAPI.ts.
+    match /users/{userId}/savedItems/{docId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+
     // --- Bookings (employer clientId books worker workerId) ---
     function isValidBookingCreate(data) {
       return data.clientId == request.auth.uid
