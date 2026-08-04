@@ -5,14 +5,30 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertCircle, CheckCircle, Eye, EyeOff, Lock, Mail, Scale, User, X } from 'lucide-react';
+import type { ConfirmationResult } from 'firebase/auth';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  Scale,
+  Smartphone,
+  User,
+  X,
+} from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { LegalTermsPanel } from '../ui/LegalTermsPanel';
 import { Logo } from '../ui/Logo';
-import { cn } from '../../lib/utils';
+import { cn, formatPHMobile, isValidPHMobile } from '../../lib/utils';
+import { clearRecaptcha, startPhoneSignIn } from '../../lib/authPhone';
+
+const RECAPTCHA_CONTAINER_ID = 'auth-recaptcha-container';
 
 export interface AuthModalProps {
   isOpen: boolean;
@@ -50,6 +66,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [emailSent, setEmailSent] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showFullTerms, setShowFullTerms] = useState(false);
+  // Phone / OTP flow
+  const [phoneMode, setPhoneMode] = useState(false);
+  const [phoneStep, setPhoneStep] = useState<'enter' | 'otp'>('enter');
+  const [phone, setPhone] = useState('');
+  const [otp, setOtp] = useState('');
+  const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null);
 
   const isSignup = mode === 'signup';
   const isOverlay = presentation === 'overlay';
@@ -60,6 +82,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setEmailSent(false);
     setAcceptedTerms(false);
     setShowFullTerms(false);
+    setPhoneMode(false);
+    setPhoneStep('enter');
+    setPhone('');
+    setOtp('');
+    setConfirmation(null);
+    clearRecaptcha();
   }, [isOpen, mode]);
 
   const validateEmail = (value: string): boolean => {
@@ -132,6 +160,53 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setAcceptedTerms(false);
     setShowFullTerms(false);
     onSwitchMode();
+  };
+
+  const exitPhoneMode = () => {
+    setPhoneMode(false);
+    setPhoneStep('enter');
+    setOtp('');
+    setConfirmation(null);
+    setError('');
+    clearRecaptcha();
+  };
+
+  const handleStartPhone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      if (!isValidPHMobile(phone)) {
+        throw new Error('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+      }
+      if (isSignup) requireTerms();
+      const conf = await startPhoneSignIn(phone, RECAPTCHA_CONTAINER_ID);
+      setConfirmation(conf);
+      setPhoneStep('otp');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not send the code. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      if (!confirmation) throw new Error('Please request a code first.');
+      if (!/^\d{6}$/.test(otp.trim())) throw new Error('Enter the 6-digit code we texted you.');
+      await confirmation.confirm(otp.trim());
+      // Success — the global auth listener creates/loads the profile and the
+      // parent closes this modal. Just tidy up the reCAPTCHA widget.
+      clearRecaptcha();
+      if (isOverlay) onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Invalid or expired code. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (!isOpen) return null;
@@ -215,7 +290,116 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6">
-        <Button
+        {phoneMode ? (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={exitPhoneMode}
+              disabled={loading}
+              className="inline-flex min-h-11 items-center gap-1.5 font-body text-sm font-semibold text-i2 hover:text-i0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+            >
+              <ArrowLeft size={16} aria-hidden /> Back
+            </button>
+
+            {phoneStep === 'enter' ? (
+              <form onSubmit={(e) => void handleStartPhone(e)} className="space-y-3.5">
+                <div>
+                  <h2 className="font-brand text-[22px] font-extrabold tracking-tight text-i0">
+                    Enter your mobile number
+                  </h2>
+                  <p className="mt-1 font-body text-[15px] text-i2">
+                    We&apos;ll text you a 6-digit code to sign in.
+                  </p>
+                </div>
+                <Input
+                  label="Mobile number"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0917 123 4567"
+                  disabled={loading}
+                  required
+                  icon={<Smartphone size={18} aria-hidden />}
+                />
+                {error ? (
+                  <div className="flex items-start gap-2 rounded-[16px] border border-neg/20 bg-neg-bg p-3">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0 text-neg" aria-hidden />
+                    <p className="font-body text-sm leading-snug text-neg">{error}</p>
+                  </div>
+                ) : null}
+                <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
+                  Send code
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={(e) => void handleConfirmOtp(e)} className="space-y-3.5">
+                <div>
+                  <h2 className="font-brand text-[22px] font-extrabold tracking-tight text-i0">
+                    Enter the code
+                  </h2>
+                  <p className="mt-1 font-body text-[15px] text-i2">
+                    Sent to <span className="font-semibold text-i0">{formatPHMobile(phone)}</span>.{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhoneStep('enter');
+                        setOtp('');
+                        setError('');
+                      }}
+                      className="font-semibold text-d60"
+                    >
+                      Change
+                    </button>
+                  </p>
+                </div>
+                <Input
+                  label="6-digit code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="123456"
+                  disabled={loading}
+                  required
+                />
+                {error ? (
+                  <div className="flex items-start gap-2 rounded-[16px] border border-neg/20 bg-neg-bg p-3">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0 text-neg" aria-hidden />
+                    <p className="font-body text-sm leading-snug text-neg">{error}</p>
+                  </div>
+                ) : null}
+                <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
+                  Verify &amp; continue
+                </Button>
+              </form>
+            )}
+          </div>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              fullWidth
+              disabled={loading}
+              onClick={() => {
+                setError('');
+                setPhoneStep('enter');
+                setPhoneMode(true);
+              }}
+              icon={<Smartphone size={18} aria-hidden />}
+            >
+              Continue with phone
+            </Button>
+
+            <div className="my-3 text-center font-body text-xs font-semibold uppercase tracking-wide text-i3">
+              or
+            </div>
+
+            <Button
           type="button"
           variant="outline"
           size="lg"
@@ -338,6 +522,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {isSignup ? 'Create account' : 'Sign in'}
           </Button>
         </form>
+          </>
+        )}
 
         {isSignup ? (
           <div className="mt-4 space-y-3">
@@ -408,6 +594,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             Browse without account
           </button>
         ) : null}
+
+        {/* Invisible reCAPTCHA mount for Phone Auth (Firebase requirement). */}
+        <div id={RECAPTCHA_CONTAINER_ID} />
       </div>
     </div>
   );
