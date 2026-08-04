@@ -6,6 +6,10 @@ import { onRequest } from 'firebase-functions/v2/https';
 
 admin.initializeApp();
 
+// Server-authoritative payment granting (P0-4). Handler runs at request time,
+// after initializeApp() above, so admin.firestore() is ready.
+export { paymongoWebhook } from './paymongoWebhook';
+
 const REGION = 'asia-southeast1';
 
 async function fetchDisplayName(uid: string): Promise<string> {

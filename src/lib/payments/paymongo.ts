@@ -176,37 +176,38 @@ export async function attachPaymentMethod(
 }
 
 /**
- * Create subscription for Pro/Premier tier
- * Note: PayMongo subscriptions require server-side implementation
- * This is a placeholder - actual implementation should use Firebase Functions
+ * Start a Pro/Premier subscription checkout.
+ *
+ * Creates a PayMongo payment intent carrying `{ userId, productType:'subscription', tier }`
+ * metadata, then attaches the chosen wallet. The actual entitlement grant happens
+ * SERVER-SIDE in the PayMongo webhook (functions/src/paymongoWebhook.ts) on
+ * `payment.paid` — the client never writes premiumTier (rules forbid it).
+ *
+ * Returns a redirect URL for GCash/Maya, or `success` for immediate (card) charges.
+ * The tier appears on the profile once the webhook processes the payment.
  */
 export async function createSubscription(
   userId: string,
   tier: 'pro' | 'premier',
-  paymentMethodId: string
-): Promise<Subscription> {
-  assertPayMongoClientCallsEnabled();
+  billingDetails: { name: string; email: string; phone: string },
+  paymentMethod: PaymentMethodId,
+): Promise<{ success: boolean; redirectUrl?: string }> {
   const tierConfig = SUBSCRIPTION_TIERS[tier];
-  
-  // This should call your Firebase Function endpoint
-  const response = await fetch('/api/subscriptions/create', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      userId,
-      tier,
-      amount: tierConfig.priceCentavos,
-      paymentMethodId,
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error('Failed to create subscription');
+  const intent = await createPaymentIntent(
+    tierConfig.priceCentavos,
+    `HireHero ${tier === 'premier' ? 'Premier' : 'Pro'} — monthly subscription`,
+    { userId, productType: 'subscription', tier },
+  );
+  const result = await attachPaymentMethod(
+    intent.id,
+    paymentMethod,
+    billingDetails,
+    `${window.location.origin}/profile?upgrade=return`,
+  );
+  if (result.next_action?.redirect) {
+    return { success: false, redirectUrl: result.next_action.redirect.url };
   }
-
-  return await response.json();
+  return { success: result.status === 'succeeded' };
 }
 
 /**
@@ -245,26 +246,10 @@ export async function purchaseBoost(
       };
     }
 
-    // Step 4: Payment succeeded immediately (cards)
-    if (result.status === 'succeeded') {
-      // Activate boost via API
-      const boostResponse = await fetch('/api/boosts/activate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId,
-          paymentIntentId: result.id,
-        }),
-      });
-
-      const boostData = await boostResponse.json();
-      return {
-        success: true,
-        boostId: boostData.boostId,
-      };
-    }
-
-    return { success: false };
+    // Step 4: Immediate (card) success. The boost is granted SERVER-SIDE by the
+    // PayMongo webhook (functions/src/paymongoWebhook.ts) on `payment.paid` —
+    // the client never writes boostedUntil (rules forbid it).
+    return { success: result.status === 'succeeded' };
   } catch (error) {
     console.error('Boost purchase failed:', error);
     throw error;

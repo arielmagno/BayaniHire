@@ -33,13 +33,17 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.waitlistAdmin = exports.marketplaceFoundationHealth = exports.onBookingUpdatedNotify = exports.onBookingCreatedNotify = void 0;
+exports.waitlistAdmin = exports.marketplaceFoundationHealth = exports.onBookingUpdatedNotify = exports.onBookingCreatedNotify = exports.paymongoWebhook = void 0;
 const admin = __importStar(require("firebase-admin"));
 const firebase_functions_1 = require("firebase-functions");
 const params_1 = require("firebase-functions/params");
 const firestore_1 = require("firebase-functions/v2/firestore");
 const https_1 = require("firebase-functions/v2/https");
 admin.initializeApp();
+// Server-authoritative payment granting (P0-4). Handler runs at request time,
+// after initializeApp() above, so admin.firestore() is ready.
+var paymongoWebhook_1 = require("./paymongoWebhook");
+Object.defineProperty(exports, "paymongoWebhook", { enumerable: true, get: function () { return paymongoWebhook_1.paymongoWebhook; } });
 const REGION = 'asia-southeast1';
 async function fetchDisplayName(uid) {
     const db = admin.firestore();

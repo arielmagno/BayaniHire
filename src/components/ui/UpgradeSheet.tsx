@@ -65,7 +65,9 @@ export const UpgradeSheet: React.FC<UpgradeSheetProps> = ({
       const intent = await createPaymentIntent(
         pro.priceCentavos,
         `HireHero Pro — monthly subscription`,
-        { userId: currentUser?.id ?? 'unknown', tier: 'pro' },
+        // productType + tier drive the server-authoritative grant in the
+        // PayMongo webhook (functions/src/paymongoWebhook.ts).
+        { userId: currentUser?.id ?? 'unknown', productType: 'subscription', tier: 'pro' },
       );
       const payMongoMethodId = PAYMENT_METHODS[wallet].id as PaymentMethodId;
       const attached = await attachPaymentMethod(
