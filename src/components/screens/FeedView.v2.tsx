@@ -4,7 +4,6 @@ import {
   ArrowUpDown,
   Award,
   Briefcase,
-  Building2,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -35,6 +34,7 @@ import {
 } from '../../lib/skillOfferingAPI';
 import { cn, formatPHP } from '../../lib/utils';
 import type { JobPosting, SkillOffering, UserProfile } from '../../types/matching';
+import { SaveButton } from '../ui/SaveButton';
 import { Avatar, EmptyPanel, useErrorToast, useSuccessToast } from '../ui';
 import { FeedDetailModal, FeedItemData } from './FeedDetailModal';
 
@@ -112,14 +112,6 @@ const QUICK_FILTERS = [
     id: 'remote-only',
     labelKey: 'feed.filterRemote' as const,
     icon: Monitor,
-    bg: 'bg-d5',
-    text: 'text-d60',
-    activeBorder: 'border-d60',
-  },
-  {
-    id: 'full-time',
-    labelKey: 'feed.filterFullTime' as const,
-    icon: Building2,
     bg: 'bg-d5',
     text: 'text-d60',
     activeBorder: 'border-d60',
@@ -289,6 +281,12 @@ export const FeedView: React.FC<FeedViewProps> = ({
             city,
             isRemote,
             postedAtDate,
+            // Real-signal fields for the smart filters (offerings carry no
+            // engagement counts, so popularity falls back to rating).
+            reviewCount: workerProfile?.reviewCount ?? 0,
+            popularityScore: workerRating,
+            isUrgent: false,
+            isQuickGig: false,
           };
         })
         .filter((item) => !passedUserIds.has(item.posterId));
@@ -325,6 +323,21 @@ export const FeedView: React.FC<FeedViewProps> = ({
                 ? (job.postedAt as any).toDate()
                 : new Date(job.postedAt || Date.now());
 
+          // Popularity = real engagement: applications weigh 3× a view.
+          const popularityScore =
+            (job.applicantsCount ?? 0) * 3 + (job.viewsCount ?? 0);
+          // Urgent = the hirer flagged it (emergency / urgent), not mere recency.
+          const isUrgent =
+            job.isEmergency === true ||
+            job.urgency === 'urgent' ||
+            job.urgency === 'emergency';
+          // Quick gig = short/same-day duration (real field, not a title keyword).
+          const durationLower = (job.duration ?? '').toLowerCase();
+          const isQuickGig =
+            /hour|same[- ]day|today|half[- ]day/.test(durationLower) ||
+            /\b1\s*day\b/.test(durationLower) ||
+            /\bone day\b/.test(durationLower);
+
           return {
             id: job.id,
             type: 'job' as const,
@@ -343,6 +356,11 @@ export const FeedView: React.FC<FeedViewProps> = ({
             city,
             isRemote,
             postedAtDate,
+            reviewCount: clientProfile?.reviewCount ?? 0,
+            popularityScore,
+            isUrgent,
+            isQuickGig,
+            rawJob: job,
           };
         })
         .filter((item) => !passedUserIds.has(item.posterId));
@@ -369,14 +387,15 @@ export const FeedView: React.FC<FeedViewProps> = ({
     if (selectedFilter) {
       const now = new Date();
       const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
-      const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
       switch (selectedFilter) {
         case 'posted-recently':
           list = list.filter((item) => item.postedAtDate >= threeDaysAgo);
           break;
         case 'popular':
-          list = list.filter((item) => item.posterRating >= 4.5);
+          // Real engagement only (applications + views). Empty until there's
+          // activity — honest rather than faked with ratings.
+          list = list.filter((item) => (item.popularityScore ?? 0) > 0);
           break;
         case 'near-me':
           list = list.filter((item) => item.distance <= 10); // Within 10km
@@ -391,34 +410,21 @@ export const FeedView: React.FC<FeedViewProps> = ({
           });
           break;
         case 'quick-gigs':
-          list = list.filter((item) => {
-            const titleLower = item.title.toLowerCase();
-            return (
-              titleLower.includes('quick') ||
-              titleLower.includes('urgent') ||
-              titleLower.includes('same day') ||
-              titleLower.includes('asap')
-            );
-          });
+          // Short / same-day jobs by real duration field.
+          list = list.filter((item) => item.isQuickGig);
           break;
         case 'top-rated':
-          list = list.filter((item) => item.posterRating >= 4.8 || item.posterVerified);
+          // Genuine rating filter — requires at least one real review.
+          list = list.filter(
+            (item) => (item.reviewCount ?? 0) >= 1 && item.posterRating >= 4.5,
+          );
           break;
         case 'urgent':
-          list = list.filter((item) => item.postedAtDate >= sevenDaysAgo);
+          // Hirer-flagged emergency/urgent jobs (not recency).
+          list = list.filter((item) => item.isUrgent);
           break;
         case 'remote-only':
           list = list.filter((item) => item.isRemote);
-          break;
-        case 'full-time':
-          list = list.filter((item) => {
-            const descLower = item.description.toLowerCase();
-            return (
-              descLower.includes('full-time') ||
-              descLower.includes('full time') ||
-              descLower.includes('permanent')
-            );
-          });
           break;
       }
     }
@@ -462,6 +468,16 @@ export const FeedView: React.FC<FeedViewProps> = ({
       case 'rating':
         list.sort((a, b) => (b.posterRating || 0) - (a.posterRating || 0));
         break;
+    }
+
+    // Filter-specific default ordering (only when the user hasn't picked an
+    // explicit sort): Popular → most engaged first, Top-rated → highest rating.
+    if (sortBy === 'recent') {
+      if (selectedFilter === 'popular') {
+        list.sort((a, b) => (b.popularityScore ?? 0) - (a.popularityScore ?? 0));
+      } else if (selectedFilter === 'top-rated') {
+        list.sort((a, b) => (b.posterRating || 0) - (a.posterRating || 0));
+      }
     }
 
     return list;
@@ -827,9 +843,10 @@ export const FeedView: React.FC<FeedViewProps> = ({
               : '—';
 
             return (
-              <motion.button
-                key={item.id}
-                type="button"
+              <div key={item.id} className="relative">
+              <motion.div
+                role="button"
+                tabIndex={0}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(idx * 0.04, 0.3), duration: 0.2 }}
@@ -842,8 +859,19 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   setSelectedItem(item);
                   setIsDetailOpen(true);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (isOwnJob && onViewOwnJob) {
+                      onViewOwnJob(item.id);
+                    } else {
+                      setSelectedItem(item);
+                      setIsDetailOpen(true);
+                    }
+                  }
+                }}
                 className={cn(
-                  'relative flex w-full cursor-pointer flex-col gap-3 overflow-hidden rounded-[28px] border bg-wh p-4 text-left shadow-sm transition-colors hover:bg-d5/30 active:bg-d5',
+                  'relative flex w-full cursor-pointer flex-col gap-3 overflow-hidden rounded-[28px] border bg-wh p-4 text-left shadow-sm transition-colors hover:bg-d5/30 active:bg-d5 focus:outline-none focus-visible:ring-2 focus-visible:ring-d60',
                   isOwnJob ? 'border-a30' : 'border-line',
                 )}
               >
@@ -875,14 +903,23 @@ export const FeedView: React.FC<FeedViewProps> = ({
                       ) : null}
                     </div>
                   </div>
-                  {rateText ? (
-                    <div className="whitespace-nowrap rounded-xl bg-g10 px-3 py-1 font-brand text-base font-extrabold text-g60">
-                      {rateText}
-                      <span className="ml-0.5 font-body text-[10px] font-bold text-g60/80">
-                        {rateSuffix}
-                      </span>
-                    </div>
-                  ) : null}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {rateText ? (
+                      <div className="whitespace-nowrap rounded-xl bg-g10 px-3 py-1 font-brand text-base font-extrabold text-g60">
+                        {rateText}
+                        <span className="ml-0.5 font-body text-[10px] font-bold text-g60/80">
+                          {rateSuffix}
+                        </span>
+                      </div>
+                    ) : null}
+                    {item.type === 'job' && item.rawJob && !isOwnJob ? (
+                      <SaveButton
+                        target={{ kind: 'job', job: item.rawJob }}
+                        variant="plain"
+                        size="sm"
+                      />
+                    ) : null}
+                  </div>
                 </div>
 
                 <h4 className="truncate font-brand text-[17px] font-extrabold leading-snug tracking-tight text-i0">
@@ -943,7 +980,8 @@ export const FeedView: React.FC<FeedViewProps> = ({
                     <span className="font-body text-xs font-bold text-d60">{t('feed.viewDetails')}</span>
                   )}
                 </div>
-              </motion.button>
+              </motion.div>
+              </div>
             );
           })
         )}

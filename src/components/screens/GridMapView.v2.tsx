@@ -34,6 +34,7 @@ import {
 } from '../../lib/nominatimGeocode';
 import { cn, formatPHP } from '../../lib/utils';
 import type { UserProfile } from '../../types/matching';
+import { SaveButton } from '../ui/SaveButton';
 import {
   Avatar,
   BrandScreenHeader,
@@ -183,11 +184,17 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
 
   const [locationQuery, setLocationQuery] = useState('');
   const [showLocationInput, setShowLocationInput] = useState(false);
+  // Default the discover location label to the area set on Home (profile.location),
+  // so /discover, /discover/map and /discover/jobs open on the user's location
+  // instead of "Select location". A manual search (locationQuery) takes over.
+  const homeLocationLabel =
+    currentUser?.location?.city?.trim() || currentUser?.location?.address?.trim() || '';
   const shortLocationName = useMemo(() => {
-    if (!locationQuery) return t('discover.selectLocation');
-    const firstComma = locationQuery.indexOf(',');
-    return firstComma > -1 ? locationQuery.substring(0, firstComma) : locationQuery;
-  }, [locationQuery, t]);
+    const source = locationQuery || homeLocationLabel;
+    if (!source) return t('discover.selectLocation');
+    const firstComma = source.indexOf(',');
+    return firstComma > -1 ? source.substring(0, firstComma) : source;
+  }, [locationQuery, homeLocationLabel, t]);
   const [locationSuggestions, setLocationSuggestions] = useState<NominatimHit[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(initialCategory ?? 'All');
@@ -913,9 +920,12 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                     const locked = lockedIdSet.has(profile.id);
                     const primarySkill = resolvePrimaryWorkerSkill(profile);
 
+                    const workerModel = profileModels?.[profile.id] ?? (profile as unknown as UserProfile);
                     return (
-                      <motion.button
-                        key={profile.id}
+                      <div key={profile.id} className="relative min-w-0">
+                      <motion.div
+                        role="button"
+                        tabIndex={0}
                         onClick={() => {
                           if (locked) {
                             // Open the card normally, but as a blurred/redacted
@@ -929,6 +939,14 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                           }
                           onProfileClick(profile.id);
                         }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (locked) setLockedPreview(profile);
+                            else if (browseOnlyMode) setSelectedProfile(profile);
+                            else onProfileClick(profile.id);
+                          }
+                        }}
                         aria-label={
                           locked
                             ? t('paywall.cta')
@@ -936,7 +954,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                               ? `${profile.name}, ${primarySkill}`
                               : profile.name
                         }
-                        className="flex w-full min-w-0 flex-col overflow-hidden rounded-[28px] border border-line bg-wh text-left premium-shadow transition-all hover:shadow-card active:shadow-sm"
+                        className="flex w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-[28px] border border-line bg-wh text-left premium-shadow transition-all hover:shadow-card active:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-d60"
                         whileTap={{ scale: 0.97 }}
                         whileHover={{ y: -3 }}
                         transition={{ type: 'spring', stiffness: 400, damping: 22 }}
@@ -993,22 +1011,33 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
 
                         {/* Content Area */}
                         <div className="flex h-[7.5rem] min-w-0 flex-shrink-0 flex-col justify-between p-3">
-                          {/* Pillar 2: Name + skill */}
-                          <div className="min-w-0">
-                            {locked ? (
-                              <div className="h-4 w-24 rounded-full bg-line" />
-                            ) : (
-                              <>
-                                <h3 className="truncate font-brand text-base font-extrabold leading-tight text-i0">
-                                  {profile.name}
-                                </h3>
-                                {primarySkill ? (
-                                  <p className="mt-0.5 truncate font-body text-xs font-semibold text-d70">
-                                    {primarySkill}
-                                  </p>
-                                ) : null}
-                              </>
-                            )}
+                          {/* Pillar 2: Name + skill (+ save) */}
+                          <div className="flex min-w-0 items-start justify-between gap-1.5">
+                            <div className="min-w-0 flex-1">
+                              {locked ? (
+                                <div className="h-4 w-24 rounded-full bg-line" />
+                              ) : (
+                                <>
+                                  <h3 className="truncate font-brand text-base font-extrabold leading-tight text-i0">
+                                    {profile.name}
+                                  </h3>
+                                  {primarySkill ? (
+                                    <p className="mt-0.5 truncate font-body text-xs font-semibold text-d70">
+                                      {primarySkill}
+                                    </p>
+                                  ) : null}
+                                </>
+                              )}
+                            </div>
+                            {!locked ? (
+                              <div className="-mr-1 -mt-1 shrink-0">
+                                <SaveButton
+                                  target={{ kind: 'worker', worker: workerModel }}
+                                  variant="plain"
+                                  size="sm"
+                                />
+                              </div>
+                            ) : null}
                           </div>
 
                           {/* Pillar 3: Distance / Status */}
@@ -1045,7 +1074,8 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                             </div>
                           )}
                         </div>
-                      </motion.button>
+                      </motion.div>
+                      </div>
                     );
                   })}
 
@@ -1438,6 +1468,18 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                     className="relative mx-4 mb-3 overflow-hidden rounded-[28px] border border-line bg-wh p-4 shadow-lg"
                     onClick={(e) => e.stopPropagation()}
                   >
+                    <span className="absolute right-14 top-3 z-10">
+                      <SaveButton
+                        target={{
+                          kind: 'worker',
+                          worker:
+                            profileModels?.[selectedProfile.id] ??
+                            (selectedProfile as unknown as UserProfile),
+                        }}
+                        variant="plain"
+                        size="sm"
+                      />
+                    </span>
                     <button
                       type="button"
                       aria-label={t('discover.back')}
@@ -1447,7 +1489,7 @@ export const GridMapViewV2: React.FC<GridMapViewV2Props> = ({
                       <X className="h-4 w-4" />
                     </button>
 
-                    <div className="flex items-start gap-3 pr-10">
+                    <div className="flex items-start gap-3 pr-20">
                       <div className="relative shrink-0">
                         <Avatar
                           src={selectedProfile.photo || selectedProfile.photoURL}

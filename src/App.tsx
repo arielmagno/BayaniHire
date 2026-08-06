@@ -208,6 +208,11 @@ const SeeWhoLikedYou = React.lazy(() =>
 const SavedScreen = React.lazy(() =>
   import('./components/screens/SavedScreen').then((m) => ({ default: m.SavedScreen })),
 );
+const AdminReviewScreen = React.lazy(() =>
+  import('./components/screens/AdminReviewScreen').then((m) => ({
+    default: m.AdminReviewScreen,
+  })),
+);
 const SettingsScreen = React.lazy(() =>
   import('./components/screens/SettingsScreen').then((m) => ({ default: m.SettingsScreen })),
 );
@@ -395,6 +400,7 @@ type Screen =
   | 'job-detail'
   | 'all-jobs'
   | 'saved'
+  | 'admin'
   | 'sent-invitations'
   | 'service-offering-detail'
   | 'worker-job-detail';
@@ -470,6 +476,7 @@ const ROUTE_MANAGED_SCREENS: Screen[] = [
   'past-jobs',
   'booking-requests',
   'skill-interest-inbox',
+  'admin',
 ];
 
 const ROUTE_MANAGED_SCREEN_SET = new Set<Screen>(ROUTE_MANAGED_SCREENS);
@@ -2107,6 +2114,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
             <div className="h-screen flex flex-col relative overflow-hidden">
               <CardStackViewV2
                 mutualMatchIds={mutualMatchIds}
+                onBack={goBack}
                 browseOnlyMode={isBrowseOnly}
                 isGuest={isGuest}
                 onGuestSignUp={() => {
@@ -3411,6 +3419,9 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
           />
         );
 
+      case 'admin':
+        return <AdminReviewScreen currentUserId={currentUser?.id} onBack={goBack} />;
+
       case 'komunidad':
         return (
           <div className="h-screen flex flex-col pb-16">
@@ -3499,6 +3510,7 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
                 }
                 navigateTo('card-stack');
               }}
+              onOpenProfile={() => navigateTo('user-profile')}
               onViewProfile={(id) => {
                 if (isGuest) {
                   handleGuestViewProfile();
@@ -4384,7 +4396,8 @@ function AppInner({ currentUser, availableProfiles = [], isGuest }: AppInnerProp
               if (refreshedBooking) {
                 setSelectedBooking(refreshedBooking);
               }
-              goBack();
+              // Don't navigate away here — QRCheckin shows a persistent "work
+              // started" confirmation; its Done button (onBack) closes the screen.
             }}
             onBack={() => {
               if (qrCheckinFromPicker) {

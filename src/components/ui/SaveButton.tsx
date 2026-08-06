@@ -55,8 +55,9 @@ export const SaveButton: FC<SaveButtonProps> = ({
   const saved = isJob ? savedJob : savedWorker;
 
   const Icon = isJob ? Bookmark : Heart;
-  const iconPx = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
-  // Brand touch target ≥44px even on compact cards
+  // Larger glyphs so the save affordance reads clearly (the old 16/20px icons
+  // were easy to miss). Touch target stays ≥44px.
+  const iconPx = size === 'sm' ? 'h-[22px] w-[22px]' : 'h-6 w-6';
   const boxPx = 'min-h-11 min-w-11';
 
   const label = saved
@@ -123,8 +124,8 @@ export const SaveButton: FC<SaveButtonProps> = ({
         'flex items-center justify-center rounded-full transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.92] disabled:opacity-70',
         boxPx,
         variant === 'overlay'
-          ? 'bg-wh/95 shadow-sm hover:bg-wh'
-          : 'bg-bg hover:bg-line/60',
+          ? 'bg-wh shadow-md hover:bg-wh'
+          : 'bg-d5 hover:bg-d10',
         className,
       )}
     >
@@ -133,9 +134,10 @@ export const SaveButton: FC<SaveButtonProps> = ({
           iconPx,
           'transition-transform duration-200 ease-out',
           pop && 'scale-125',
-          saved ? 'fill-a50 text-a50' : 'text-i3',
+          // Muted-but-visible at rest (was text-i3, too faint); Apoy fill when saved.
+          saved ? 'fill-a50 text-a50' : 'text-i1',
         )}
-        strokeWidth={2.2}
+        strokeWidth={2.4}
         aria-hidden
       />
     </button>

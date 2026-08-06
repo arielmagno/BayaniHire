@@ -19,6 +19,7 @@ import {
   Camera,
   CheckCircle,
   CheckCircle2,
+  Images,
   ChevronRight,
   Clock,
   DollarSign,
@@ -111,6 +112,7 @@ import {
   UserProfile,
 } from '../../types/matching';
 import { Avatar, Badge, useErrorToast, useSuccessToast } from '../ui';
+import { ImageLightbox } from '../ui/ImageLightbox';
 import { StatsCard } from '../ui/GrabUI';
 import { Logo } from '../ui/Logo';
 import { ToggleSwitch } from '../ui/ToggleSwitch';
@@ -314,6 +316,14 @@ function ProfileAboutContent({
                 </dt>
                 <dd className="mt-1 font-brand text-base font-bold text-i0">{displayName}</dd>
               </div>
+              {headline ? (
+                <div>
+                  <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
+                    Hiring headline
+                  </dt>
+                  <dd className="mt-1 font-body font-semibold text-i0">{headline}</dd>
+                </div>
+              ) : null}
               {isOwnProfile ? (
                 <div>
                   <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
@@ -323,16 +333,7 @@ function ProfileAboutContent({
                     <LocationChip variant="light" />
                   </dd>
                 </div>
-              ) : null}
-              {headline ? (
-                <div>
-                  <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
-                    Hiring headline
-                  </dt>
-                  <dd className="mt-1 font-body font-semibold text-i0">{headline}</dd>
-                </div>
-              ) : null}
-              {(profile.contactAddress || profile.location?.city) && !privacyLimited ? (
+              ) : (profile.contactAddress || profile.location?.city) && !privacyLimited ? (
                 <div>
                   <dt className="font-body text-xs font-bold uppercase tracking-wide text-i3">
                     Meet-up / area
@@ -913,6 +914,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
   }, [profile]);
 
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [photoLightboxOpen, setPhotoLightboxOpen] = useState(false);
 
   const visitorNextAvailableLine = useMemo(() => {
     if (isOwnProfile || !isFreelancer) return null;
@@ -1430,7 +1432,8 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
       successToast('Portfolio saved', 'Clients can now see your work.');
     } catch (e) {
       console.error(e);
-      errorToast('Not saved', 'Try again.');
+      // Rethrow so the modal keeps its saving spinner off, stays open, and shows
+      // the single upload/save error toast (avoids a duplicate toast here).
       throw e;
     }
   };
@@ -1484,11 +1487,54 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
       ? effectiveOpenForWorkToday(profile.availabilityCalendar)
       : profile.isAvailable !== false && profile.availability?.availableNow !== false;
 
+  // Scroll to + gently highlight any element by id, after a short delay so the
+  // target has rendered (e.g. after a tab switch). Returns the pending timer id.
+  const scrollHighlightId = useCallback(
+    (
+      elementId: string,
+      opts?: { block?: ScrollLogicalPosition; onDone?: () => void; delay?: number },
+    ): number => {
+      return window.setTimeout(() => {
+        const el = document.getElementById(elementId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: opts?.block ?? 'start' });
+          el.classList.remove('field-focus-highlight');
+          void el.offsetWidth; // restart the animation if re-triggered
+          el.classList.add('field-focus-highlight');
+          window.setTimeout(() => el.classList.remove('field-focus-highlight'), 2400);
+        }
+        opts?.onDone?.();
+      }, opts?.delay ?? 350);
+    },
+    [],
+  );
+
+  // Scroll to + gently highlight a profile tab section (Portfolio / Certifications).
+  // Shared by the checklist deep-link (initialTab) and the on-page "Continue
+  // setup" card so both feel identical.
+  const runSectionHighlight = useCallback(
+    (tab: 'portfolio' | 'certifications', onDone?: () => void): number =>
+      scrollHighlightId(`profile-section-${tab}`, { block: 'start', onDone }),
+    [scrollHighlightId],
+  );
+
   useEffect(() => {
     if (!isOwnProfile || !initialTab) return;
-    setActiveTab(initialTab);
-    onInitialTabConsumed?.();
-  }, [isOwnProfile, initialTab, onInitialTabConsumed]);
+    const tab = initialTab;
+    setActiveTab(tab);
+
+    // Portfolio / Certifications deep-links (from the Profile-strength checklist)
+    // scroll to and gently highlight the section so the user sees what to add.
+    if (tab !== 'portfolio' && tab !== 'certifications') {
+      onInitialTabConsumed?.();
+      return;
+    }
+
+    // Consume AFTER scrolling — clearing focus flips `initialTab`, which would
+    // otherwise re-run this effect and cancel the timer before it fires.
+    const timer = runSectionHighlight(tab, () => onInitialTabConsumed?.());
+    return () => window.clearTimeout(timer);
+  }, [isOwnProfile, initialTab, onInitialTabConsumed, runSectionHighlight]);
 
   useEffect(() => {
     if (!isOwnProfile) return;
@@ -1735,14 +1781,9 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
     action: NonNullable<(typeof completionResult.items)[number]['action']>,
   ) => {
     if (onCompletionAction) {
-      if (action === 'portfolio') {
-        setActiveTab('portfolio');
-        onInitialTabConsumed?.();
-        return;
-      }
-      if (action === 'certifications') {
-        setActiveTab('certifications');
-        onInitialTabConsumed?.();
+      if (action === 'portfolio' || action === 'certifications') {
+        setActiveTab(action);
+        runSectionHighlight(action);
         return;
       }
       onCompletionAction(action);
@@ -1761,9 +1802,11 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
         break;
       case 'portfolio':
         setActiveTab('portfolio');
+        runSectionHighlight('portfolio');
         break;
       case 'certifications':
         setActiveTab('certifications');
+        runSectionHighlight('certifications');
         break;
       case 'offering':
         onCreateSkillOffering?.();
@@ -1914,15 +1957,50 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
             <div className="relative z-10 px-5 pb-5 pt-5">
               <div className="flex items-end gap-3.5">
                 <div className="relative shrink-0">
-                  <div className="rounded-full bg-wh p-1 shadow-sm">
-                    <Avatar
-                      src={images.length > 0 ? images[photoIndex] : undefined}
-                      name={heroName}
-                      size={88}
-                      verified={identityVerifiedByTier}
-                      profileComplete={isOwnProfile && completionResult.isComplete}
-                    />
-                  </div>
+                  {images.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setPhotoLightboxOpen(true)}
+                      aria-label={
+                        images.length > 1
+                          ? `View photos (${images.length})`
+                          : 'View photo'
+                      }
+                      className="rounded-full focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:ring-offset-transparent"
+                    >
+                      <div className="rounded-full bg-wh p-1 shadow-sm">
+                        <Avatar
+                          src={images[photoIndex]}
+                          name={heroName}
+                          size={88}
+                          verified={identityVerifiedByTier}
+                          profileComplete={isOwnProfile && completionResult.isComplete}
+                        />
+                      </div>
+                    </button>
+                  ) : (
+                    <div className="rounded-full bg-wh p-1 shadow-sm">
+                      <Avatar
+                        src={undefined}
+                        name={heroName}
+                        size={88}
+                        verified={identityVerifiedByTier}
+                        profileComplete={isOwnProfile && completionResult.isComplete}
+                      />
+                    </div>
+                  )}
+
+                  {/* Obvious "more photos" indicator on the photo itself. */}
+                  {images.length > 1 && !privacyLimited ? (
+                    <span
+                      className="pointer-events-none absolute left-0 top-0 flex items-center gap-0.5 rounded-full bg-i0/75 px-1.5 py-0.5 font-body text-[10px] font-extrabold text-wh shadow-sm"
+                      aria-hidden
+                    >
+                      <Images className="h-3 w-3" />
+                      {images.length}
+                    </span>
+                  ) : null}
+
                   {isOwnProfile ? (
                     <button
                       type="button"
@@ -1934,6 +2012,22 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
                     </button>
                   ) : null}
                 </div>
+
+                {/* Full-size photo preview (with ‹ › nav when multiple). */}
+                <ImageLightbox
+                  src={photoLightboxOpen ? images[photoIndex] ?? null : null}
+                  images={
+                    photoLightboxOpen
+                      ? privacyLimited
+                        ? images.slice(0, 1)
+                        : images
+                      : undefined
+                  }
+                  index={photoIndex}
+                  onIndexChange={setPhotoIndex}
+                  alt={heroName}
+                  onClose={() => setPhotoLightboxOpen(false)}
+                />
 
                 <div className="min-w-0 flex-1 pb-0.5">
                   {/* Compact tier badge — sits above the name, no extra row. */}
@@ -2137,7 +2231,12 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
             {isOwnProfile && completion < 100 ? (
               <button
                 type="button"
-                onClick={() => setActiveTab('overview')}
+                onClick={() => {
+                  // Land on the tab that hosts the checklist, then scroll to +
+                  // highlight it (same feel as the Home profile-strength card).
+                  setActiveTab('overview');
+                  scrollHighlightId('profile-completion-card', { block: 'center' });
+                }}
                 className={cn(
                   'mt-3 flex w-full min-h-11 items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2',
                   isFreelancer
@@ -2237,7 +2336,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
         <div id="profile-content" className="px-5 mt-5">
           {/* Own profile: Home-aligned command hub */}
           {isOwnProfile ? (
-            <div className="mb-6">
+            <div className="mb-6" id="profile-completion-card">
               <ProfileCommandHub
                 role={isFreelancer ? 'worker' : 'client'}
                 completion={completionResult}
@@ -3135,7 +3234,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
               )}
 
               {activeTab === 'portfolio' && isFreelancer && (
-                <div className="space-y-6">
+                <div className="space-y-6" id="profile-section-portfolio">
                   {isOwnProfile && (
                     <button
                       type="button"
@@ -3274,7 +3373,7 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
               )}
 
               {activeTab === 'certifications' && isFreelancer && (
-                <div className="space-y-3">
+                <div className="space-y-3" id="profile-section-certifications">
                   {isOwnProfile ? (
                     <p className="text-sm text-i2 font-body leading-relaxed">
                       {t('cert.intro')}
@@ -4180,7 +4279,9 @@ export const UnifiedProfile: React.FC<UnifiedProfileProps> = ({
             setShowPortfolioEditor(false);
             setPortfolioEditTarget(null);
           }}
-          onSave={(item) => void handlePortfolioPersist(item)}
+          // Return the promise so the modal's saving spinner stays up until the
+          // Firestore write actually completes (not just the image upload).
+          onSave={(item) => handlePortfolioPersist(item)}
         />
 
         <ConfirmDialog

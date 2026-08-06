@@ -16,7 +16,12 @@ import { getPendingInvitationsCount } from '../lib/invitationAPI';
 import { initializePresenceTracking } from '../lib/presenceAPI';
 import { getReviews } from '../lib/reviewAPI';
 import { tryRegisterWebPushForUser } from '../lib/push/registerWebPush';
-import { createUserProfile, getUserProfile, updateUserLocation } from '../lib/userAPI';
+import {
+  createUserProfile,
+  getOwnUserProfile,
+  getUserProfile,
+  updateUserLocation,
+} from '../lib/userAPI';
 import { setMonitoringUser } from '../lib/monitoring';
 import { trackEvent, FunnelEvent } from '../lib/analytics';
 import { updateUserCount } from '../lib/featureFlags';
@@ -50,7 +55,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadFullProfile = async (userId: string): Promise<UserProfile | null> => {
     try {
       console.log('🔍 Fetching user profile for uid:', userId);
-      const userProfile = await getUserProfile(userId);
+      // Own profile → merge private contact (phone/email/address) so completion
+      // scoring and contact-gated features see the values the user saved.
+      const userProfile = await getOwnUserProfile(userId);
 
       if (!userProfile) {
         return null;

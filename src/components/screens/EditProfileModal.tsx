@@ -4,6 +4,7 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Camera,
   ChevronDown,
   Copy,
   Crosshair,
@@ -34,6 +35,8 @@ import {
 import { SkillRate, UserProfile } from '../../types/matching';
 import { cn } from '../../lib/utils';
 import { useTranslation } from '../../context/TranslationContext';
+import { Avatar } from '../ui/Avatar';
+import { PhotoUploadModal } from './PhotoUploadModal';
 import { useErrorToast, useSuccessToast } from '../ui';
 import { BrandScreenHeader } from '../ui/BrandScreenHeader';
 import { LocationMapPreview } from '../ui/LocationMapPreview';
@@ -217,8 +220,16 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
   const { t } = useTranslation();
   const successToast = useSuccessToast();
   const errorToast = useErrorToast();
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [photoURL, setPhotoURL] = useState<string>(user.photoURL ?? '');
   const isPage = presentation === 'page';
   const isActive = isPage || isOpen;
+
+  // Keep the local avatar preview in sync with the profile when (re)opened.
+  useEffect(() => {
+    if (isActive) setPhotoURL(user.photoURL ?? '');
+  }, [isActive, user.photoURL]);
+
   const nameLocked = isNameLockedFields({
     nameEditCount: user.nameEditCount,
     nameLockedAt: user.nameLockedAt ?? null,
@@ -368,6 +379,8 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
       });
     }
 
+    let highlightTimer: number | undefined;
+    let highlighted: HTMLElement | undefined;
     const timer = window.setTimeout(() => {
       const targetId = focusField
         ? `edit-field-${focusField}`
@@ -375,12 +388,25 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
           ? `edit-section-${initialSection}`
           : null;
       if (!targetId) return;
-      document.getElementById(targetId)?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      });
+      const el = document.getElementById(targetId);
+      if (!el) return;
+      // Center a specific field; align a whole section to the top.
+      el.scrollIntoView({ behavior: 'smooth', block: focusField ? 'center' : 'start' });
+      // Gentle pulse so the user sees exactly which field to complete.
+      el.classList.remove('field-focus-highlight');
+      // Reflow so re-navigating to the same field restarts the animation.
+      void el.offsetWidth;
+      el.classList.add('field-focus-highlight');
+      highlighted = el;
+      highlightTimer = window.setTimeout(() => {
+        el.classList.remove('field-focus-highlight');
+      }, 2400);
     }, 280);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (highlightTimer) window.clearTimeout(highlightTimer);
+      highlighted?.classList.remove('field-focus-highlight');
+    };
   }, [
     isActive,
     initialSection,
@@ -454,6 +480,7 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
         ...prev,
         email: c.email ?? prev.email,
         phone: c.phone ?? prev.phone,
+        contactAddress: c.contactAddress ?? prev.contactAddress,
       }));
     });
     return () => {
@@ -910,6 +937,27 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
             ) : null}
 
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+              <div className="flex flex-col items-center gap-2.5 pb-1">
+                <button
+                  type="button"
+                  onClick={() => setPhotoModalOpen(true)}
+                  aria-label={t('editProfile.changePhoto')}
+                  className="relative rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+                >
+                  <Avatar src={photoURL || undefined} name={user.name} size={92} />
+                  <span className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-wh bg-d60 text-wh shadow-sm">
+                    <Camera className="h-4 w-4" aria-hidden />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPhotoModalOpen(true)}
+                  className="min-h-9 font-body text-sm font-bold text-d60 active:opacity-70"
+                >
+                  {t('editProfile.changePhoto')}
+                </button>
+              </div>
+
               <EditCollapsibleSection
                 sectionKey="intro"
                 icon={<User className="w-5 h-5 text-d60 shrink-0" />}
@@ -1504,7 +1552,13 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
                 )}
               </EditCollapsibleSection>
 
-              {!(dual && profileType === 'employer') ? (
+              {/*
+                Location is a single shared field (formData.locationCity), so it's
+                shown for BOTH roles — the client "Service city" completion step
+                deep-links here, and hiding it in employer mode broke that scroll/
+                highlight for dual-role users.
+              */}
+              {(
                 <EditCollapsibleSection
                   sectionKey="location"
                   icon={<MapPin className="w-5 h-5 text-d60 shrink-0" />}
@@ -1571,7 +1625,7 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
                     />
                   </div>
                 </EditCollapsibleSection>
-              ) : null}
+              )}
 
               <EditCollapsibleSection
                 sectionKey="contact"
@@ -1729,10 +1783,23 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
           </div>
   );
 
+  const photoModal = (
+    <PhotoUploadModal
+      isOpen={photoModalOpen}
+      userId={user.id}
+      onClose={() => setPhotoModalOpen(false)}
+      onPhotoUploaded={(url) => {
+        setPhotoURL(url);
+        setPhotoModalOpen(false);
+      }}
+    />
+  );
+
   if (isPage) {
     return (
       <div className="fixed inset-0 z-40 flex h-dvh flex-col bg-bg">
         {panel}
+        {photoModal}
       </div>
     );
   }
@@ -1749,6 +1816,7 @@ export const EditProfileModal: React.FC<EditProfileFormProps> = ({
             className="fixed inset-0 z-50 bg-i0"
           />
           {panel}
+          {photoModal}
         </>
       ) : null}
     </AnimatePresence>

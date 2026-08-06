@@ -39,7 +39,10 @@ export const LocationPickerSheet: React.FC<LocationPickerSheetProps> = ({
   const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [committingKey, setCommittingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const GPS_KEY = '__gps__';
 
   // Reset transient state whenever the sheet closes.
   useEffect(() => {
@@ -75,13 +78,15 @@ export const LocationPickerSheet: React.FC<LocationPickerSheetProps> = ({
     };
   }, [query]);
 
-  const commit = async (loc: PickedLocation) => {
+  const commit = async (loc: PickedLocation, key: string) => {
+    setCommittingKey(key);
     setSaving(true);
     try {
       await onSelect(loc);
       onClose();
     } finally {
       setSaving(false);
+      setCommittingKey(null);
     }
   };
 
@@ -102,7 +107,7 @@ export const LocationPickerSheet: React.FC<LocationPickerSheetProps> = ({
           /* keep empty */
         }
         setLocating(false);
-        void commit({ lat, lng, address });
+        void commit({ lat, lng, address }, GPS_KEY);
       },
       () => {
         setLocating(false);
@@ -121,7 +126,9 @@ export const LocationPickerSheet: React.FC<LocationPickerSheetProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={onClose}
+          onClick={() => {
+            if (!saving) onClose();
+          }}
           className="fixed inset-0 z-[1100] flex items-end justify-center bg-i0/60"
         >
           <motion.div
@@ -144,8 +151,9 @@ export const LocationPickerSheet: React.FC<LocationPickerSheetProps> = ({
               <button
                 type="button"
                 onClick={onClose}
+                disabled={saving}
                 aria-label={t('settings.close')}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-i2 hover:bg-d5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-i2 hover:bg-d5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 disabled:opacity-40"
               >
                 <X size={18} aria-hidden />
               </button>
@@ -176,12 +184,16 @@ export const LocationPickerSheet: React.FC<LocationPickerSheetProps> = ({
                 disabled={busy}
                 className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border-2 border-d60 bg-d5/50 px-4 font-body text-sm font-bold text-d60 active:scale-[0.99] transition-transform disabled:opacity-50"
               >
-                {locating ? (
+                {locating || committingKey === GPS_KEY ? (
                   <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden />
                 ) : (
                   <LocateFixed className="h-5 w-5 shrink-0" aria-hidden />
                 )}
-                {locating ? t('location.locating') : t('location.useCurrent')}
+                {committingKey === GPS_KEY
+                  ? t('location.updating')
+                  : locating
+                    ? t('location.locating')
+                    : t('location.useCurrent')}
               </button>
 
               {error ? (
@@ -190,18 +202,37 @@ export const LocationPickerSheet: React.FC<LocationPickerSheetProps> = ({
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-              {suggestions.map((s) => (
-                <button
-                  key={`${s.lat.toFixed(4)},${s.lng.toFixed(4)},${s.label}`}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void commit({ lat: s.lat, lng: s.lng, address: s.label })}
-                  className="flex min-h-12 w-full items-center gap-3 border-b border-line/70 px-1 py-2.5 text-left last:border-0 disabled:opacity-50"
-                >
-                  <MapPin className="h-4 w-4 shrink-0 text-i3" aria-hidden />
-                  <span className="flex-1 font-body text-sm text-i0">{s.label}</span>
-                </button>
-              ))}
+              {searching && suggestions.length === 0 && !saving ? (
+                <div className="flex items-center justify-center gap-2 py-6 text-i3">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  <span className="font-body text-sm">{t('location.searching')}</span>
+                </div>
+              ) : null}
+              {suggestions.map((s) => {
+                const rowKey = `${s.lat.toFixed(4)},${s.lng.toFixed(4)},${s.label}`;
+                const committing = committingKey === rowKey;
+                return (
+                  <button
+                    key={rowKey}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void commit({ lat: s.lat, lng: s.lng, address: s.label }, rowKey)}
+                    className="flex min-h-12 w-full items-center gap-3 border-b border-line/70 px-1 py-2.5 text-left last:border-0 disabled:opacity-50"
+                  >
+                    {committing ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-d60" aria-hidden />
+                    ) : (
+                      <MapPin className="h-4 w-4 shrink-0 text-i3" aria-hidden />
+                    )}
+                    <span className="flex-1 font-body text-sm text-i0">{s.label}</span>
+                    {committing ? (
+                      <span className="font-body text-xs font-semibold text-d60">
+                        {t('location.updating')}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
             </div>
           </motion.div>
         </motion.div>

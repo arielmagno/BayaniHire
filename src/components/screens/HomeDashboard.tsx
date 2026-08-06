@@ -69,6 +69,7 @@ import {
 import { ModeToggle, type UserMode } from './ModeToggle';
 import { BiometricNudge } from '../ui/BiometricNudge';
 import { BookingCountdown } from '../ui/BookingCountdown';
+import { Avatar } from '../ui/Avatar';
 import { LocationChip } from '../ui/LocationChip';
 import { Button } from '../ui/Button';
 import { CountUp } from '../ui/CountUp';
@@ -94,6 +95,7 @@ interface HomeDashboardProps {
   onOpenSearch: () => void;
   onStartSwiping: () => void;
   onViewProfile: (profileId: string) => void;
+  onOpenProfile?: () => void; // Open own profile (header avatar tap)
   onViewJob?: (jobId: string) => void;
   onOpenBooking: (booking: BookingRecord) => void;
   onOpenMessages: () => void;
@@ -238,6 +240,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onOpenSearch,
   onStartSwiping,
   onViewProfile: _onViewProfile,
+  onOpenProfile,
   onViewJob,
   onOpenBooking,
   onOpenMessages,
@@ -514,8 +517,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <div className="min-w-0 flex-1">
           <p className="font-body text-sm font-bold text-i0">
             {bookingsNeedingReply.length === 1
-              ? 'Booking needs your reply'
-              : `${bookingsNeedingReply.length} bookings need your reply`}
+              ? t('home.bookingNeedsReply')
+              : t('home.bookingsNeedReply', { count: bookingsNeedingReply.length })}
           </p>
           <p className="truncate font-body text-xs text-i2">
             {formatBookingWorkSummary(bookingsNeedingReply[0], {
@@ -901,22 +904,38 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </div>
 
           <div className="relative min-w-0">
-            <motion.p
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.05, ease: EASE_OUT }}
-              className="font-body text-sm text-d70/85"
-            >
-              {t(greetingKey)},
-            </motion.p>
-            <motion.h1
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.1, ease: EASE_OUT }}
-              className="font-brand text-2xl font-extrabold leading-tight text-d90"
-            >
-              {firstName}!
-            </motion.h1>
+            <div className="flex items-center gap-3">
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ ...SPRING_SNAPPY, delay: 0.06 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => onOpenProfile?.()}
+                aria-label={t('nav.profile')}
+                className="shrink-0 rounded-full ring-2 ring-wh shadow-sm focus:outline-none focus:ring-2 focus:ring-d60"
+              >
+                <Avatar src={currentUser?.photoURL} name={currentUser?.name} size={52} />
+              </motion.button>
+              <div className="min-w-0 flex-1">
+                <motion.p
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, delay: 0.05, ease: EASE_OUT }}
+                  className="font-body text-sm text-d70/85"
+                >
+                  {t(greetingKey)},
+                </motion.p>
+                <motion.h1
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: 0.1, ease: EASE_OUT }}
+                  className="font-brand text-2xl font-extrabold leading-tight text-d90"
+                >
+                  {firstName}!
+                </motion.h1>
+              </div>
+            </div>
             <div className="mt-2">
               <LocationChip variant="light" />
             </div>
@@ -988,15 +1007,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           {isHirer ? (
             <>
               {primaryActions}
+              {attentionApplications}
+              {attentionUnread}
+              {sortedBookings.length > 0 ? activeWorkSection : null}
               {serviceCategorySection}
               <HomeQuickLinks
                 isHirer={isHirer}
                 onOpenAll={() => setShortcutsOpen(true)}
                 onSelect={onShortcut}
               />
-              {attentionApplications}
-              {attentionUnread}
-              {sortedBookings.length > 0 ? activeWorkSection : null}
               {nearbySection}
               {savedPreview}
               {sortedBookings.length === 0 ? activeWorkSection : null}
@@ -1018,15 +1037,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           ) : (
             <>
               {primaryActions}
+              {attentionBookingReply}
+              {attentionUnread}
+              {sortedBookings.length > 0 ? activeWorkSection : null}
               {serviceCategorySection}
               <HomeQuickLinks
                 isHirer={isHirer}
                 onOpenAll={() => setShortcutsOpen(true)}
                 onSelect={onShortcut}
               />
-              {attentionBookingReply}
-              {attentionUnread}
-              {sortedBookings.length > 0 ? activeWorkSection : null}
               {nearbySection}
               {savedPreview}
               {showProfileStrength ? (

@@ -84,6 +84,8 @@ export function buildAppPath(route: AppRouteState): string {
       return '/profile';
     case 'sent-invitations':
       return '/invitations/sent';
+    case 'admin':
+      return '/admin';
     case 'pricing':
       return '/pricing';
     case 'earnings':
@@ -160,6 +162,7 @@ export function parseAppPath(pathname: string): AppRouteState {
   if (parts[0] === 'invitations' && parts[1] === 'sent') {
     return { screen: 'sent-invitations' };
   }
+  if (parts[0] === 'admin') return { screen: 'admin' };
   if (parts[0] === 'pricing') return { screen: 'pricing' };
   if (parts[0] === 'earnings') return { screen: 'earnings' };
   if (parts[0] === 'past-jobs') return { screen: 'past-jobs' };
