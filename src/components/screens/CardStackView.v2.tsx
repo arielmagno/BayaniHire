@@ -32,6 +32,8 @@ interface CardStackViewV2Props {
   currentUser: UserProfile;
   profiles: Record<string, UserProfile>;
   mutualMatchIds?: ReadonlySet<string>;
+  /** Return to the previous screen (back button in the header). */
+  onBack?: () => void;
   onViewProfile: (profileId: string) => void;
   /** Instant-hire: skip the mutual-match wall and go straight to booking. */
   onBook?: (profileId: string) => void;
@@ -110,6 +112,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
   currentUser,
   profiles,
   mutualMatchIds = EMPTY_MATCH_IDS,
+  onBack,
   onMatchFound,
   onUpgrade,
   onViewProfile,
@@ -397,6 +400,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
         {/* Filter bar still visible as overlay */}
         <div data-presence="immersive" className="relative flex-1 bg-d90 font-body">
           <SwipeFilterBar
+            onBack={onBack}
             onOpenAdvancedFilters={openAdvancedFilters}
             profileCount={0}
           />
@@ -420,6 +424,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
       <>
         <div data-presence="immersive" className="relative flex-1 bg-d90 font-body">
           <SwipeFilterBar
+            onBack={onBack}
             onOpenAdvancedFilters={openAdvancedFilters}
             profileCount={0}
           />
@@ -446,6 +451,7 @@ export const CardStackViewV2: React.FC<CardStackViewV2Props> = ({
       {/* Filter chrome — in flow so the card never clips under it */}
       <div className="relative z-20 shrink-0">
         <SwipeFilterBar
+          onBack={onBack}
           onOpenAdvancedFilters={openAdvancedFilters}
           profileCount={filteredTailIds.length}
           overlayMode

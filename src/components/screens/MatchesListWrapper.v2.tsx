@@ -139,7 +139,12 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
 
     async function fetchProfiles() {
       if (otherUserIds.length === 0) {
-        if (!cancelled) setInitialProfilesLoaded(true);
+        // Only "resolved" once the first conversations snapshot has arrived
+        // (loading === false). On the initial mount conversations is still []
+        // simply because nothing has loaded yet — opening the gate here would
+        // render every thread with an unresolved role ('unknown' → shown), then
+        // hide the ones that don't match the active mode once profiles load.
+        if (!loading && !cancelled) setInitialProfilesLoaded(true);
         return;
       }
 
@@ -166,7 +171,9 @@ export const MatchesListWrapperV2: React.FC<MatchesListWrapperV2Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [otherUserIdsKey, otherUserIds]);
+    // `loading` is included so the zero-conversations case flips the gate open
+    // once the first snapshot lands (otherUserIds stays [] so its key won't).
+  }, [otherUserIdsKey, otherUserIds, loading]);
 
   useEffect(() => {
     if (otherUserIds.length === 0) return;

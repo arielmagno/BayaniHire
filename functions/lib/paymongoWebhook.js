@@ -56,6 +56,7 @@ const admin = __importStar(require("firebase-admin"));
 const firebase_functions_1 = require("firebase-functions");
 const params_1 = require("firebase-functions/params");
 const https_1 = require("firebase-functions/v2/https");
+const monitoring_1 = require("./monitoring");
 const REGION = 'asia-southeast1';
 const PAYMONGO_WEBHOOK_SECRET = (0, params_1.defineSecret)('PAYMONGO_WEBHOOK_SECRET');
 // Server-authoritative price table (centavos) → entitlement.
@@ -169,7 +170,8 @@ exports.paymongoWebhook = (0, https_1.onRequest)({ region: REGION, secrets: [PAY
         res.status(200).send('unknown product');
     }
     catch (err) {
-        firebase_functions_1.logger.error('paymongoWebhook: grant failed', err);
+        // Surface to Sentry (if configured) + the Functions log.
+        await (0, monitoring_1.captureException)(err, { fn: 'paymongoWebhook', eventId, type });
         // Do NOT write the ledger — let PayMongo retry (2xx would stop retries).
         res.status(500).send('grant failed');
     }

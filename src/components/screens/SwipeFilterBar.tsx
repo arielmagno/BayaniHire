@@ -24,12 +24,15 @@ interface SwipeFilterBarProps {
   profileCount?: number;
   /** When true, renders as a translucent overlay on top of the full-screen card stack */
   overlayMode?: boolean;
+  /** Back button in the header — returns to the previous screen. */
+  onBack?: () => void;
 }
 
 export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
   onOpenAdvancedFilters,
   profileCount,
   overlayMode = false,
+  onBack,
 }) => {
   const { filters, updateFilters } = useMatch();
   const { t } = useTranslation();
@@ -73,6 +76,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
       <div className="w-full bg-d90 font-body pt-safe">
         <BrandScreenHeader
           dark
+          onBack={onBack}
           className="!bg-transparent !pt-0 border-0"
           subtitle={
             profileCount !== undefined
@@ -171,6 +175,7 @@ export const SwipeFilterBar: React.FC<SwipeFilterBarProps> = ({
   return (
     <div className="bg-wh border-b border-line shadow-sm flex-shrink-0 font-body">
       <BrandScreenHeader
+        onBack={onBack}
         subtitle={
           profileCount !== undefined
             ? profileCount === 0

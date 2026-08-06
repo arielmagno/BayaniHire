@@ -36,7 +36,8 @@
           {
             "key": "Strict-Transport-Security",
             "value": "max-age=31536000; includeSubDomains"
-          }
+          },
+          { "key": "Cache-Control", "value": "no-cache" }
         ]
       },
       {
@@ -46,8 +47,8 @@
         ]
       },
       {
-        "source": "/index.html",
-        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        "source": "**/*.@(jpg|jpeg|png|webp|svg|ico|woff|woff2)",
+        "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
       },
       {
         "source": "/sw.js",

@@ -1,0 +1,80 @@
+name: PR preview
+
+# Puts every PR on a throwaway Firebase Hosting channel of the STAGING project so
+# reviewers can tap through the change on a real phone before approving.
+# Skipped for fork PRs (they cannot access secrets).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: preview-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    name: Deploy preview channel
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+
+      # Secrets are passed through env, never interpolated into the shell command.
+      - name: Write staging build env
+        env:
+          ENV_FILE: ${{ secrets.STAGING_ENV_FILE }}
+        run: printf '%s\n' "$ENV_FILE" > .env.production
+
+      - name: Authenticate to Firebase
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_STAGING }}
+        run: |
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: npm run build:only
+
+      - name: Release guard
+        run: node scripts/check-bundle-flags.mjs dist
+
+      # Preview channels only serve static hosting — they share staging's Firestore,
+      # rules and Functions. Never test a rules change on a preview channel alone.
+      - name: Deploy preview channel
+        id: preview
+        run: |
+          firebase hosting:channel:deploy "pr-${{ github.event.number }}" \
+            --project staging --expires 7d --non-interactive --json > channel.json
+          echo "url=$(node -e "const j=require('./channel.json');const t=Object.values(j.result)[0];console.log(t.url)")" >> "$GITHUB_OUTPUT"
+
+      - name: Comment the preview URL
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const url = '${{ steps.preview.outputs.url }}';
+            const marker = '<!-- hirehero-preview -->';
+            const body = `${marker}\n**Preview (staging data):** ${url}\nExpires in 7 days. Rules and Functions come from \`bayanihire-staging\`, not this PR.`;
+            const { data: comments } = await github.rest.issues.listComments({
+              ...context.repo, issue_number: context.issue.number,
+            });
+            const existing = comments.find((c) => c.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+            }

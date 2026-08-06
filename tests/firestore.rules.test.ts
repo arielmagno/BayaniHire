@@ -261,6 +261,51 @@ describe('bookings', () => {
 });
 
 // ---------------------------------------------------------------------------
+// P0-4 — payment-confirmation authority: only the PROVIDER (worker) may confirm
+// receipt; a client cannot forge the counterparty's confirmation.
+// ---------------------------------------------------------------------------
+describe('bookings — payment confirmation authority (P0-4)', () => {
+  beforeEach(async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'bookings', 'bkDone'), {
+        clientId: ALICE,
+        workerId: BOB,
+        status: 'completed',
+        createdAt: now(),
+        updatedAt: now(),
+      });
+    });
+  });
+
+  it('worker (provider) CAN mark provider_confirmed', async () => {
+    await assertSucceeds(
+      updateDoc(doc(as(BOB), 'bookings', 'bkDone'), {
+        paymentConfirmation: { status: 'provider_confirmed' },
+        updatedAt: now(),
+      }),
+    );
+  });
+
+  it('client CANNOT forge the provider’s provider_confirmed', async () => {
+    await assertFails(
+      updateDoc(doc(as(ALICE), 'bookings', 'bkDone'), {
+        paymentConfirmation: { status: 'provider_confirmed' },
+        updatedAt: now(),
+      }),
+    );
+  });
+
+  it('client CAN mark their own side paid (sanity)', async () => {
+    await assertSucceeds(
+      updateDoc(doc(as(ALICE), 'bookings', 'bkDone'), {
+        paymentConfirmation: { status: 'paid' },
+        updatedAt: now(),
+      }),
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
 // transactions — money records: parties only, never deletable
 // ---------------------------------------------------------------------------
 describe('transactions', () => {
@@ -291,6 +336,18 @@ describe('transactions', () => {
   it('a third party CANNOT mark a transaction paid', async () => {
     await assertFails(
       updateDoc(doc(as(CAROL), 'transactions', 'tx1'), { status: 'paid' }),
+    );
+  });
+
+  it('hirer CANNOT forge the freelancer’s "confirmed" (P0-4)', async () => {
+    await assertFails(
+      updateDoc(doc(as(ALICE), 'transactions', 'tx1'), { status: 'confirmed' }),
+    );
+  });
+
+  it('freelancer CAN confirm the transaction', async () => {
+    await assertSucceeds(
+      updateDoc(doc(as(BOB), 'transactions', 'tx1'), { status: 'confirmed' }),
     );
   });
 
@@ -364,6 +421,41 @@ describe('verificationDocuments', () => {
     await assertFails(
       updateDoc(doc(as(ALICE), 'verificationDocuments', 'v1'), {
         status: 'approved',
+      }),
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// P0-6 — admin review queue: an admin (admins/{uid}) may approve a user's ID
+// (set verificationTier + status); a non-admin cannot touch someone else's doc.
+// ---------------------------------------------------------------------------
+describe('admin review — verification approval (P0-6)', () => {
+  beforeEach(async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'admins', ADMIN), { role: 'admin' });
+      await setDoc(doc(db, 'users', ALICE), {
+        name: 'Alice',
+        identityVerificationStatus: 'pending_review',
+        verificationTier: 1,
+      });
+    });
+  });
+
+  it('admin CAN approve a user (verificationTier + status)', async () => {
+    await assertSucceeds(
+      updateDoc(doc(as(ADMIN), 'users', ALICE), {
+        identityVerificationStatus: 'approved',
+        verificationTier: 2,
+      }),
+    );
+  });
+
+  it('a non-admin CANNOT approve another user', async () => {
+    await assertFails(
+      updateDoc(doc(as(BOB), 'users', ALICE), {
+        identityVerificationStatus: 'approved',
+        verificationTier: 2,
       }),
     );
   });

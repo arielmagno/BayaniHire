@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, ChevronRight, Lock } from 'lucide-react';
+import { Check, ChevronRight, Lock, ShieldCheck } from 'lucide-react';
 import { PAYMENT_METHODS, type PaymentMethodId } from '../../lib/payments/constants';
 import { Button } from '../ui';
 
@@ -94,6 +94,19 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
 
         {/* Content - Scrollable */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {/* Beta payment policy (P0-5 Option A): HireHero holds no funds. */}
+          <div className="flex items-start gap-3 rounded-2xl border border-d30/40 bg-d5 px-4 py-3">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-d60" aria-hidden />
+            <div className="min-w-0">
+              <p className="font-body text-sm font-bold text-i0">You pay directly — no fund holding</p>
+              <p className="mt-0.5 font-body text-xs leading-snug text-i2">
+                HireHero doesn’t hold your money. Pay the worker directly on completion,
+                confirmed by QR / GPS check-in. If something’s wrong, raise a dispute and
+                our team will review it.
+              </p>
+            </div>
+          </div>
+
           {/* Popular Payment Methods */}
           <div>
             <h3 className="text-sm font-semibold text-i2 mb-3 uppercase">

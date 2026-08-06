@@ -75,6 +75,46 @@
   box-shadow: var(--shadow-premium);
 }
 
+/*
+ * Gentle "update this field" highlight — used when a Profile-strength checklist
+ * item deep-links to its field. A soft Apoy halo pulses twice, then fades. Calm
+ * and professional (not a hard flash); disabled under reduced-motion.
+ */
+@keyframes fieldFocusPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(229, 77, 13, 0);
+    background-color: rgba(229, 77, 13, 0);
+  }
+  18% {
+    box-shadow: 0 0 0 4px rgba(229, 77, 13, 0.3);
+    background-color: rgba(229, 77, 13, 0.06);
+  }
+  60% {
+    box-shadow: 0 0 0 6px rgba(229, 77, 13, 0.12);
+    background-color: rgba(229, 77, 13, 0.03);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(229, 77, 13, 0);
+    background-color: rgba(229, 77, 13, 0);
+  }
+}
+
+.field-focus-highlight {
+  animation: fieldFocusPulse 2.2s var(--ease-brand, ease-out) 1;
+  border-radius: 16px;
+  /* Clear any sticky header/tab bar so the highlighted target isn't tucked under it. */
+  scroll-margin-top: 72px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field-focus-highlight {
+    animation: none;
+    /* Still show a brief static ring so the target is identifiable. */
+    box-shadow: 0 0 0 3px rgba(229, 77, 13, 0.28);
+    border-radius: 16px;
+  }
+}
+
 .tappable {
   transition: transform var(--dur-tap) var(--ease-brand);
   @apply active:scale-[0.98];

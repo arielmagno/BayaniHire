@@ -141,10 +141,10 @@ function workerItems(
   const hasOffering =
     extras.hasServiceOffering === true ||
     (profile.skillsWithRates?.length ?? 0) > 0;
-  const hasCertImage = (profile.certifications ?? []).some((c) =>
-    Boolean(c.imageUrl?.trim()),
-  );
 
+  // Certifications are ENCOURAGED but OPTIONAL — deliberately excluded from the
+  // completion score so a worker can reach 100% without one (NC/TESDA certs
+  // aren't held by every trade). The Certifications tab is still available.
   return [
     {
       id: 'photo',
@@ -198,23 +198,15 @@ function workerItems(
       id: 'portfolio',
       labelKey: 'completion.portfolio',
       hintKey: 'completion.portfolioHint',
-      weight: 10,
+      weight: 15,
       done: (profile.portfolioItems?.length ?? 0) >= 1,
       action: 'portfolio',
-    },
-    {
-      id: 'certifications',
-      labelKey: 'completion.certs',
-      hintKey: 'completion.certsHint',
-      weight: 10,
-      done: hasCertImage,
-      action: 'certifications',
     },
     {
       id: 'offering',
       labelKey: 'completion.offering',
       hintKey: 'completion.offeringHint',
-      weight: 10,
+      weight: 15,
       done: hasOffering,
       action: 'offering',
     },

@@ -13,6 +13,7 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { motion } from 'framer-motion';
 import { Handshake, RotateCcw, X, Zap } from 'lucide-react';
 import type { FC } from 'react';
+import { useTranslation } from '../../context/TranslationContext';
 import { SPRING_SNAPPY } from '../../lib/motion';
 
 interface SwipeActionsProps {
@@ -29,7 +30,9 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
   onRewind,
   onSuperLike,
   disabled,
-}) => (
+}) => {
+  const { t } = useTranslation();
+  return (
   <Tooltip.Provider delayDuration={200}>
     <div
       data-tour="swipe-actions"
@@ -53,7 +56,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
                 type="button"
                 whileTap={{ scale: 0.86 }}
                 onClick={onRewind}
-                aria-label="Bawi last pass"
+                aria-label={t('swipe.rewindA11y')}
                 className="w-[50px] h-[50px] rounded-full flex items-center justify-center
                            bg-d80 border border-d30 shadow-lg"
               >
@@ -65,7 +68,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
                 className="bg-i0 text-wh font-body font-semibold text-xs px-3 py-2 rounded-lg shadow-xl z-[100]"
                 sideOffset={8}
               >
-                Undo last pass
+                {t('swipe.rewindTip')}
                 <Tooltip.Arrow className="fill-i0" />
               </Tooltip.Content>
             </Tooltip.Portal>
@@ -82,7 +85,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
               transition={SPRING_SNAPPY}
               onClick={onPass}
               disabled={disabled}
-              aria-label="Pass"
+              aria-label={t('swipe.passA11y')}
               className="w-[64px] h-[64px] rounded-full flex items-center justify-center
                          bg-neg border-[2.5px] border-neg/60 shadow-toast
                          disabled:opacity-40 transition-opacity"
@@ -95,7 +98,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
               className="bg-i0 text-wh font-body font-semibold text-xs px-3 py-2 rounded-lg shadow-xl z-[100]"
               sideOffset={8}
             >
-              Skip (swipe left)
+              {t('swipe.passTip')}
               <Tooltip.Arrow className="fill-i0" />
             </Tooltip.Content>
           </Tooltip.Portal>
@@ -109,7 +112,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
                 type="button"
                 whileTap={{ scale: 0.86 }}
                 onClick={onSuperLike}
-                aria-label="SOS Pasabog Broadcast"
+                aria-label={t('swipe.sosA11y')}
                 className="w-[50px] h-[50px] rounded-full flex items-center justify-center
                            bg-d80 border border-neg/60 shadow-toast"
               >
@@ -121,7 +124,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
                 className="bg-i0 text-wh font-body font-semibold text-xs px-3 py-2 rounded-lg shadow-xl z-[100]"
                 sideOffset={8}
               >
-                SOS Broadcast – urgent job
+                {t('swipe.sosTip')}
                 <Tooltip.Arrow className="fill-i0" />
               </Tooltip.Content>
             </Tooltip.Portal>
@@ -138,7 +141,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
               transition={SPRING_SNAPPY}
               onClick={onLike}
               disabled={disabled}
-              aria-label="Interested — job match"
+              aria-label={t('swipe.likeA11y')}
               className="w-[64px] h-[64px] rounded-full flex items-center justify-center
                          bg-a50 border-[2.5px] border-a30/60
                          shadow-apoy
@@ -152,7 +155,7 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
               className="bg-i0 text-wh font-body font-semibold text-xs px-3 py-2 rounded-lg shadow-xl z-[100]"
               sideOffset={8}
             >
-              Interested (swipe right)
+              {t('swipe.likeTip')}
               <Tooltip.Arrow className="fill-i0" />
             </Tooltip.Content>
           </Tooltip.Portal>
@@ -160,4 +163,5 @@ export const SwipeActions: FC<SwipeActionsProps> = ({
       </motion.div>
     </div>
   </Tooltip.Provider>
-);
+  );
+};

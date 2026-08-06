@@ -190,6 +190,8 @@ function mapUserDocument(userSnap: DocumentSnapshot): UserProfile | null {
 export interface PrivateContact {
   email?: string;
   phone?: string;
+  /** Full contact address — PII, so it lives here (not on the public doc). */
+  contactAddress?: string;
 }
 
 function privateContactRef(userId: string) {
@@ -224,6 +226,7 @@ export async function getPrivateContact(userId: string): Promise<PrivateContact 
     return {
       email: typeof d.email === 'string' ? d.email : undefined,
       phone: typeof d.phone === 'string' ? d.phone : undefined,
+      contactAddress: typeof d.contactAddress === 'string' ? d.contactAddress : undefined,
     };
   } catch {
     // Rules deny reads for users who don't share a match — treat as "no contact".
@@ -327,6 +330,26 @@ export async function getUserProfile(userId: string): Promise<UserProfile | null
     console.error('Error fetching user profile:', error);
     throw error;
   }
+}
+
+/**
+ * Own-profile loader: the public doc PLUS the owner-only private contact
+ * (phone / email / contactAddress) merged back in. Use this for the signed-in
+ * user so features that read those fields — e.g. profile-completion scoring —
+ * see the values the user actually saved. Never use for OTHER users (their
+ * private contact reads are denied unless matched).
+ */
+export async function getOwnUserProfile(userId: string): Promise<UserProfile | null> {
+  const profile = await getUserProfile(userId);
+  if (!profile) return null;
+  const contact = await getPrivateContact(userId);
+  if (!contact) return profile;
+  return {
+    ...profile,
+    phone: contact.phone ?? profile.phone,
+    email: contact.email ?? profile.email,
+    contactAddress: contact.contactAddress ?? profile.contactAddress,
+  };
 }
 
 /**
@@ -505,11 +528,17 @@ export async function updateUserProfile(
     if (typeof cleanedUpdates.phone === 'string') contactUpdate.phone = cleanedUpdates.phone;
     else if (typeof cleanedUpdates.phoneNumber === 'string')
       contactUpdate.phone = cleanedUpdates.phoneNumber as string;
+    if (typeof cleanedUpdates.contactAddress === 'string')
+      contactUpdate.contactAddress = cleanedUpdates.contactAddress;
     delete cleanedUpdates.email;
     delete cleanedUpdates.phone;
     delete cleanedUpdates.phoneNumber;
     delete cleanedUpdates.contactAddress;
-    if (contactUpdate.email !== undefined || contactUpdate.phone !== undefined) {
+    if (
+      contactUpdate.email !== undefined ||
+      contactUpdate.phone !== undefined ||
+      contactUpdate.contactAddress !== undefined
+    ) {
       await savePrivateContact(userId, contactUpdate);
     }
 

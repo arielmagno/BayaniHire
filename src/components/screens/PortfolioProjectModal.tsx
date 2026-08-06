@@ -1,9 +1,19 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Camera, Link2, MapPin, Trash2, X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import {
+  ChevronDown,
+  ImagePlus,
+  Link2,
+  Loader2,
+  MapPin,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../context/TranslationContext';
 import { STORAGE_IMAGE_MAX_BYTES } from '../../lib/imageCompress';
 import { uploadPortfolioImage } from '../../lib/userAPI';
+import { cn } from '../../lib/utils';
 import { useErrorToast } from '../ui/Toast';
 import type { PortfolioItem } from '../../types/matching';
 
@@ -15,19 +25,18 @@ type PortfolioPhotoSlot =
   | { kind: 'local'; file: File; preview: string }
   | { kind: 'pendingUrl'; text: string };
 
+/** Shared branded field styling — one look for every input/select/textarea. */
+const FIELD_CLS =
+  'w-full min-h-12 rounded-2xl border border-line bg-wh px-4 font-body text-base text-i0 ' +
+  'placeholder:text-i3 transition-colors focus:border-d60 focus:outline-none focus:ring-4 focus:ring-d60/15';
+
+const LABEL_CLS = 'mb-2 block font-brand text-sm font-bold text-i0';
+
 function slotsFromInitial(initial: PortfolioItem | null): PortfolioPhotoSlot[] {
   const urls = initial?.images?.filter((u) => u.trim()) ?? [];
-  const remote = urls
+  return urls
     .slice(0, MAX_PHOTO_SLOTS)
     .map((url) => ({ kind: 'remote' as const, url }));
-  if (remote.length === 0) {
-    return [{ kind: 'pendingUrl', text: '' }];
-  }
-  return remote;
-}
-
-function emptySlots(): PortfolioPhotoSlot[] {
-  return [{ kind: 'pendingUrl', text: '' }];
 }
 
 function revokePreviews(list: PortfolioPhotoSlot[]) {
@@ -55,11 +64,14 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const errorToast = useErrorToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
   const [skillCategory, setSkillCategory] = useState('');
   const [description, setDescription] = useState('');
   const [projectLocation, setProjectLocation] = useState('');
-  const [slots, setSlots] = useState<PortfolioPhotoSlot[]>(() => emptySlots());
+  const [slots, setSlots] = useState<PortfolioPhotoSlot[]>([]);
+  const [urlOpen, setUrlOpen] = useState(false);
+  const [urlDraft, setUrlDraft] = useState('');
   const [saving, setSaving] = useState(false);
 
   const kbHint = Math.round(STORAGE_IMAGE_MAX_BYTES / 1024);
@@ -74,12 +86,13 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
       setSlots(slotsFromInitial(initial));
     } else {
       setTitle('');
-      // Use the first skill from the current skills array if available, otherwise empty
       setSkillCategory((prev) => prev || skills[0] || '');
       setDescription('');
       setProjectLocation('');
-      setSlots(emptySlots());
+      setSlots([]);
     }
+    setUrlOpen(false);
+    setUrlDraft('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initial?.id]);
 
@@ -87,26 +100,39 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
     return () => revokePreviews(slots);
   }, [slots]);
 
-  const replaceSlot = (index: number, next: PortfolioPhotoSlot) => {
-    setSlots((prev) => {
-      const copy = [...prev];
-      const old = copy[index];
-      if (old?.kind === 'local') URL.revokeObjectURL(old.preview);
-      copy[index] = next;
-      return copy;
-    });
+  const canAddMore = slots.length < MAX_PHOTO_SLOTS;
+
+  const addFiles = (files: FileList | null) => {
+    if (!files) return;
+    const room = MAX_PHOTO_SLOTS - slots.length;
+    const picked = Array.from(files)
+      .filter((f) => f.type.startsWith('image/'))
+      .slice(0, Math.max(0, room));
+    if (picked.length === 0) return;
+    setSlots((prev) => [
+      ...prev,
+      ...picked.map((file) => ({
+        kind: 'local' as const,
+        file,
+        preview: URL.createObjectURL(file),
+      })),
+    ]);
   };
 
-  const addSlotRow = () => {
-    setSlots((prev) => {
-      if (prev.length >= MAX_PHOTO_SLOTS) return prev;
-      return [...prev, { kind: 'pendingUrl', text: '' }];
-    });
+  const addUrl = () => {
+    const url = urlDraft.trim();
+    if (!url.startsWith('https://')) {
+      errorToast(t('common.errorTitle'), t('pf.urlMustBeHttps'));
+      return;
+    }
+    if (!canAddMore) return;
+    setSlots((prev) => [...prev, { kind: 'remote', url }]);
+    setUrlDraft('');
+    setUrlOpen(false);
   };
 
   const removeSlot = (index: number) => {
     setSlots((prev) => {
-      if (prev.length <= 1) return prev;
       const copy = [...prev];
       const [removed] = copy.splice(index, 1);
       if (removed?.kind === 'local') URL.revokeObjectURL(removed.preview);
@@ -114,26 +140,16 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
     });
   };
 
-  const handleFilePick = (index: number, file: File | undefined) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    const preview = URL.createObjectURL(file);
-    replaceSlot(index, { kind: 'local', file, preview });
-  };
-
   const resolveSlotUrls = async (list: PortfolioPhotoSlot[]): Promise<string[]> => {
     const out: string[] = [];
     for (const s of list) {
-      if (s.kind === 'remote') {
-        out.push(s.url);
-      } else if (s.kind === 'pendingUrl') {
+      if (s.kind === 'remote') out.push(s.url);
+      else if (s.kind === 'pendingUrl') {
         const urlText = s.text.trim();
-        if (!urlText.startsWith('http')) {
-          throw new Error(t('pf.urlMustBeHttps'));
-        }
+        if (!urlText.startsWith('http')) throw new Error(t('pf.urlMustBeHttps'));
         out.push(urlText);
       } else {
-        const url = await uploadPortfolioImage(userId, s.file);
-        out.push(url);
+        out.push(await uploadPortfolioImage(userId, s.file));
       }
     }
     return out;
@@ -146,30 +162,22 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
     !!userId;
 
   const handleSave = async () => {
-    const activeSlots = slots.filter((s) => {
-      if (s.kind === 'remote') return s.url.trim().length > 0;
-      if (s.kind === 'local') return true;
-      return s.text.trim().length > 0;
-    });
     if (!canSave) return;
-
     setSaving(true);
     try {
       const rawCd = initial?.completedDate;
       let completedDate = new Date();
       if (rawCd != null) {
         const maybeToDate = rawCd as { toDate?: () => Date };
-        if (typeof maybeToDate.toDate === 'function') {
-          completedDate = maybeToDate.toDate();
-        } else if (rawCd instanceof Date) {
-          completedDate = rawCd;
-        } else if (typeof rawCd === 'string' || typeof rawCd === 'number') {
+        if (typeof maybeToDate.toDate === 'function') completedDate = maybeToDate.toDate();
+        else if (rawCd instanceof Date) completedDate = rawCd;
+        else if (typeof rawCd === 'string' || typeof rawCd === 'number') {
           const d = new Date(rawCd);
           if (!Number.isNaN(d.getTime())) completedDate = d;
         }
       }
 
-      const imageUrls = await resolveSlotUrls(activeSlots);
+      const imageUrls = await resolveSlotUrls(slots);
       await onSave({
         id: initial?.id ?? `portfolio-${Date.now()}`,
         title: title.trim(),
@@ -205,182 +213,235 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[1000] bg-i0/65 flex items-end sm:items-center justify-center p-4"
+        className="fixed inset-0 z-[1000] flex items-end justify-center bg-i0/65 backdrop-blur-sm sm:items-center sm:p-4 font-body"
         onClick={handleModalClose}
       >
         <motion.div
           initial={{ y: '100%' }}
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
-          transition={{ type: 'spring', damping: 28 }}
-          data-presence="focused"
-          className="w-full max-w-lg bg-wh rounded-t-[28px] sm:rounded-[20px] shadow-toast max-h-[92vh] overflow-y-auto font-body"
+          transition={{ type: 'spring', damping: 32, stiffness: 340 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={initial ? t('pf.editTitle') : t('pf.newTitle')}
+          className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-8px)] w-full flex-col overflow-hidden rounded-t-[28px] bg-wh shadow-toast sm:max-h-[90dvh] sm:max-w-lg sm:rounded-[28px]"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="sticky top-0 bg-wh border-b border-line px-5 py-4 flex items-center justify-between z-[1]">
-            <h2 className="font-brand font-bold text-xl text-i0">
+          {/* Grab handle (mobile) */}
+          <div className="flex shrink-0 justify-center pb-1 pt-2.5 sm:hidden">
+            <div className="h-1.5 w-11 rounded-full bg-line" aria-hidden />
+          </div>
+
+          {/* Header */}
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 pb-3.5 pt-1.5 sm:pt-4">
+            <h2 className="font-brand text-xl font-extrabold tracking-tight text-i0">
               {initial ? t('pf.editTitle') : t('pf.newTitle')}
             </h2>
             <button
               type="button"
               onClick={handleModalClose}
-              className="min-h-11 min-w-11 p-2 rounded-full hover:bg-bg text-i2 flex items-center justify-center"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-i2 transition-colors hover:bg-d5 hover:text-i0 focus:outline-none focus:ring-2 focus:ring-d60"
               aria-label={t('settings.close')}
             >
-              <X className="w-6 h-6" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="p-5 space-y-5">
+          {/* Body */}
+          <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+            {/* Title */}
             <div>
-              <label className="block font-body text-base font-semibold text-i0 mb-2">
-                {t('pf.title')} *
+              <label htmlFor="pf-title" className={LABEL_CLS}>
+                {t('pf.title')} <span className="text-a50">*</span>
               </label>
               <input
+                id="pf-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('pf.titlePlaceholder')}
-                className="w-full min-h-11 px-4 py-3.5 bg-wh border border-line rounded-xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:outline-none"
+                className={FIELD_CLS}
               />
             </div>
 
+            {/* Skill / category */}
             <div>
-              <label className="block font-body text-base font-semibold text-i0 mb-2">
-                {t('pf.skillCategory')} *
+              <label htmlFor="pf-skill" className={LABEL_CLS}>
+                {t('pf.skillCategory')} <span className="text-a50">*</span>
               </label>
-              <select
-                value={skillCategory}
-                onChange={(e) => setSkillCategory(e.target.value)}
-                className="w-full min-h-11 px-4 py-3.5 bg-wh border border-line rounded-xl font-body text-base text-i0 focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:outline-none"
-              >
-                <option value="">…</option>
-                {skills.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  id="pf-skill"
+                  value={skillCategory}
+                  onChange={(e) => setSkillCategory(e.target.value)}
+                  className={cn(FIELD_CLS, 'appearance-none pr-11')}
+                >
+                  <option value="">…</option>
+                  {skills.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-i3"
+                  aria-hidden
+                />
+              </div>
               {!skills.length ? (
-                <p className="text-xs text-a50 font-body mt-1">{t('pf.addSkillsFirst')}</p>
+                <p className="mt-1.5 font-body text-xs font-semibold text-a50">
+                  {t('pf.addSkillsFirst')}
+                </p>
               ) : null}
             </div>
 
+            {/* Photos */}
             <div>
-              <label className="block font-body text-base font-semibold text-i0 mb-2">
-                {t('pf.photos', { max: MAX_PHOTO_SLOTS })}
-              </label>
-              <p className="text-sm text-i2 mb-3 font-body leading-relaxed">
+              <label className={LABEL_CLS}>{t('pf.photos', { max: MAX_PHOTO_SLOTS })}</label>
+              <p className="mb-3 font-body text-xs leading-relaxed text-i2">
                 {t('pf.photosHint', { kb: kbHint })}
               </p>
 
-              <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-2.5">
                 {slots.map((slot, idx) => {
                   const thumb =
-                    slot.kind === 'remote' ? slot.url : slot.kind === 'local' ? slot.preview : null;
-
+                    slot.kind === 'remote'
+                      ? slot.url
+                      : slot.kind === 'local'
+                        ? slot.preview
+                        : null;
                   return (
                     <div
                       key={idx}
-                      className="rounded-[28px] border border-line bg-d5 p-3 flex gap-3 items-start"
+                      className="group relative aspect-square overflow-hidden rounded-2xl border border-line bg-d5"
                     >
-                      <div className="w-20 h-20 rounded-lg overflow-hidden shrink-0 bg-d10 flex items-center justify-center border border-line">
-                        {thumb ? (
-                          <img src={thumb} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <Camera className="w-7 h-7 text-i3" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0 space-y-2">
-                        <input
-                          type="file"
-                          accept="image/*"
-                          aria-label={t('pf.pickPhoto', { num: idx + 1 })}
-                          className="block w-full text-sm font-body text-i1 file:mr-2 file:rounded-lg file:border-0 file:bg-d60 file:text-wh file:px-3 file:py-2.5 file:font-semibold"
-                          onChange={(e) => {
-                            handleFilePick(idx, e.target.files?.[0]);
-                            e.target.value = '';
-                          }}
-                        />
-                        <div className="flex items-center gap-1 text-xs text-i3 font-body uppercase tracking-wide">
-                          <Link2 className="w-3 h-3 shrink-0" />
-                          {t('pf.optionalUrl')}
-                        </div>
-                        <input
-                          type="url"
-                          value={slot.kind === 'pendingUrl' ? slot.text : ''}
-                          readOnly={slot.kind !== 'pendingUrl'}
-                          onChange={(e) =>
-                            slot.kind === 'pendingUrl'
-                              ? replaceSlot(idx, { kind: 'pendingUrl', text: e.target.value })
-                              : undefined
-                          }
-                          disabled={slot.kind === 'local' || slot.kind === 'remote'}
-                          placeholder="https://…"
-                          className="w-full min-h-11 px-3 py-2.5 bg-wh border border-line rounded-xl text-base font-body disabled:opacity-55"
-                        />
-                      </div>
-                      {slots.length > 1 ? (
-                        <button
-                          type="button"
-                          onClick={() => removeSlot(idx)}
-                          className="min-h-11 min-w-11 p-2 text-neg hover:bg-neg-bg rounded-xl shrink-0 flex items-center justify-center"
-                          aria-label={t('pf.removeSlot')}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                      {thumb ? (
+                        <img src={thumb} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <div className="w-9 shrink-0" />
+                        <div className="flex h-full w-full items-center justify-center">
+                          <Link2 className="h-6 w-6 text-i3" aria-hidden />
+                        </div>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => removeSlot(idx)}
+                        aria-label={t('pf.removeSlot')}
+                        className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-i0/70 text-wh shadow-sm transition-colors hover:bg-neg focus:outline-none focus:ring-2 focus:ring-wh"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   );
                 })}
+
+                {canAddMore ? (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-d30 bg-d5/60 text-d60 transition-colors hover:border-d60 hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2 active:scale-[0.98]"
+                  >
+                    <ImagePlus className="h-6 w-6" aria-hidden />
+                    <span className="font-body text-[11px] font-bold leading-tight">
+                      {t('pf.addPhotoTile')}
+                    </span>
+                    <span className="font-body text-[10px] text-i3">{t('pf.tapToUpload')}</span>
+                  </button>
+                ) : null}
               </div>
 
-              {slots.length < MAX_PHOTO_SLOTS ? (
-                <button
-                  type="button"
-                  onClick={addSlotRow}
-                  className="mt-2 min-h-11 text-base font-semibold text-d60 hover:text-d70 font-body"
-                >
-                  {t('pf.addPhoto', { count: slots.length, max: MAX_PHOTO_SLOTS })}
-                </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  addFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+
+              {/* Advanced: add by link */}
+              {canAddMore ? (
+                urlOpen ? (
+                  <div className="mt-3 flex items-center gap-2">
+                    <input
+                      type="url"
+                      autoFocus
+                      value={urlDraft}
+                      onChange={(e) => setUrlDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addUrl();
+                        }
+                      }}
+                      placeholder="https://…"
+                      className={cn(FIELD_CLS, 'min-h-11')}
+                    />
+                    <button
+                      type="button"
+                      onClick={addUrl}
+                      className="min-h-11 shrink-0 rounded-2xl bg-d60 px-4 font-body text-sm font-bold text-wh transition-colors hover:bg-d70 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
+                    >
+                      {t('pf.linkAdd')}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setUrlOpen(true)}
+                    className="mt-3 inline-flex min-h-9 items-center gap-1.5 font-body text-sm font-bold text-d60 hover:text-d70 focus:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+                  >
+                    <Link2 className="h-4 w-4" aria-hidden />
+                    {t('pf.addByLink')}
+                  </button>
+                )
               ) : null}
             </div>
 
+            {/* Description */}
             <div>
-              <label className="block font-body text-base font-semibold text-i0 mb-2">
-                {t('pf.description')} *
+              <label htmlFor="pf-desc" className={LABEL_CLS}>
+                {t('pf.description')} <span className="text-a50">*</span>
               </label>
               <textarea
+                id="pf-desc"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
                 placeholder={t('pf.descriptionPlaceholder')}
-                className="w-full px-4 py-3.5 bg-wh border border-line rounded-xl font-body text-base text-i0 placeholder:text-i3 focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:outline-none resize-none"
+                className={cn(FIELD_CLS, 'resize-none py-3.5 leading-relaxed')}
               />
+              <p className="mt-1.5 font-body text-xs text-i3">{t('pf.descriptionMinHint')}</p>
             </div>
 
+            {/* Job location */}
             <div>
-              <label className="flex items-center gap-2 font-body text-base font-semibold text-i0 mb-2">
-                <MapPin className="w-4 h-4 text-d60" />
+              <label htmlFor="pf-loc" className={cn(LABEL_CLS, 'flex items-center gap-1.5')}>
+                <MapPin className="h-4 w-4 text-d60" aria-hidden />
                 {t('pf.jobLocation')}
               </label>
               <input
+                id="pf-loc"
                 type="text"
                 value={projectLocation}
                 onChange={(e) => setProjectLocation(e.target.value)}
                 placeholder={t('pf.locationPlaceholder')}
-                className="w-full min-h-11 px-4 py-3.5 bg-wh border border-line rounded-xl font-body text-base text-i0 focus:border-d60 focus:ring-2 focus:ring-d60 focus:ring-offset-2 focus:outline-none"
+                className={FIELD_CLS}
               />
             </div>
           </div>
 
-          <div className="p-5 pt-0 flex gap-3 pb-8 bg-wh">
+          {/* Footer (sticky, safe-area aware) */}
+          <div
+            className="flex shrink-0 gap-3 border-t border-line px-5 pt-3.5"
+            style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+          >
             <button
               type="button"
               onClick={handleModalClose}
-              className="flex-1 min-h-11 py-3.5 rounded-2xl bg-bg hover:bg-d5 font-body font-semibold text-i0"
+              className="min-h-12 flex-1 rounded-2xl bg-bg font-brand text-base font-bold text-i0 transition-colors hover:bg-d5 focus:outline-none focus:ring-2 focus:ring-d60 focus:ring-offset-2"
             >
               {t('pf.cancel')}
             </button>
@@ -388,9 +449,19 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
               type="button"
               disabled={!canSave || saving}
               onClick={() => void handleSave()}
-              className="flex-1 min-h-11 py-3.5 rounded-2xl bg-a50 hover:bg-a60 shadow-apoy disabled:opacity-50 disabled:cursor-not-allowed text-wh font-body font-bold"
+              className="flex min-h-12 flex-[1.4] items-center justify-center gap-2 rounded-2xl bg-a50 font-brand text-base font-bold text-wh shadow-apoy transition-colors hover:bg-a60 focus:outline-none focus:ring-2 focus:ring-a50 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
             >
-              {saving ? t('pf.uploading') : initial ? t('pf.save') : t('pf.add')}
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  {t('pf.uploading')}
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" aria-hidden />
+                  {initial ? t('pf.save') : t('pf.add')}
+                </>
+              )}
             </button>
           </div>
         </motion.div>
@@ -398,3 +469,5 @@ export const PortfolioProjectModal: React.FC<PortfolioProjectModalProps> = ({
     </AnimatePresence>
   );
 };
+
+export default PortfolioProjectModal;

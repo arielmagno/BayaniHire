@@ -9,7 +9,8 @@ import {
 } from 'lucide-react';
 import React from 'react';
 import { formatPHP } from '../../lib/utils';
-import { Avatar, VerificationBadge } from '../ui';
+import type { JobPosting, UserProfile } from '../../types/matching';
+import { Avatar, SaveButton, VerificationBadge } from '../ui';
 import { LogoBadge } from '../ui/Logo';
 
 export interface FeedItemData {
@@ -96,6 +97,42 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
     }
   }
 
+  // Adapt the feed item to the shape SaveButton needs. A job saves as a job; a
+  // worker offering saves the worker (by poster id). Only the snapshot fields are
+  // read, so a partial object is safe here.
+  const saveTarget =
+    item.type === 'job'
+      ? {
+          kind: 'job' as const,
+          job: {
+            id: item.id,
+            hirerId: item.posterId,
+            hirerName: item.posterName,
+            title: item.title,
+            description: item.description,
+            skillsRequired: item.skills,
+            location: { lat: 0, lng: 0 },
+            budget: {
+              min: item.budgetMin ?? 0,
+              max: item.budgetMax ?? 0,
+              currency: 'PHP',
+              type: item.budgetType ?? 'negotiable',
+            },
+            status: 'active',
+            postedAt: new Date(),
+          } as JobPosting,
+        }
+      : {
+          kind: 'worker' as const,
+          worker: {
+            id: item.posterId,
+            name: item.posterName,
+            photoURL: item.posterPhoto,
+            rating: item.posterRating,
+            skills: item.skills,
+          } as UserProfile,
+        };
+
   return (
     <AnimatePresence>
       <div data-presence="focused" className="fixed inset-0 z-[150] flex items-center justify-center p-4 font-body">
@@ -124,14 +161,19 @@ export const FeedDetailModal: React.FC<FeedDetailModalProps> = ({
                 {isClientView ? 'Skill Offering' : 'Job Posting'}
               </span>
             </div>
-            <button
-              onClick={onClose}
-              type="button"
-              className="w-11 h-11 rounded-full bg-d5 hover:bg-d10 text-i1 flex items-center justify-center transition-colors active:scale-90"
-              aria-label="Close details"
-            >
-              <X size={18} strokeWidth={2.5} />
-            </button>
+            <div className="flex items-center gap-1.5">
+              {!isGuest && !isOwnPost ? (
+                <SaveButton target={saveTarget} variant="plain" size="sm" />
+              ) : null}
+              <button
+                onClick={onClose}
+                type="button"
+                className="w-11 h-11 rounded-full bg-d5 hover:bg-d10 text-i1 flex items-center justify-center transition-colors active:scale-90"
+                aria-label="Close details"
+              >
+                <X size={18} strokeWidth={2.5} />
+              </button>
+            </div>
           </div>
 
           {/* Body Content */}

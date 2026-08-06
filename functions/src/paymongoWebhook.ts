@@ -20,6 +20,7 @@ import * as admin from 'firebase-admin';
 import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
 import { onRequest } from 'firebase-functions/v2/https';
+import { captureException } from './monitoring';
 
 const REGION = 'asia-southeast1';
 const PAYMONGO_WEBHOOK_SECRET = defineSecret('PAYMONGO_WEBHOOK_SECRET');
@@ -150,7 +151,8 @@ export const paymongoWebhook = onRequest(
       await ledgerRef.set({ type, handled: false, reason: 'unknown-product', at: ts() });
       res.status(200).send('unknown product');
     } catch (err) {
-      logger.error('paymongoWebhook: grant failed', err as Error);
+      // Surface to Sentry (if configured) + the Functions log.
+      await captureException(err, { fn: 'paymongoWebhook', eventId, type });
       // Do NOT write the ledger — let PayMongo retry (2xx would stop retries).
       res.status(500).send('grant failed');
     }

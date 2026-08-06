@@ -196,8 +196,21 @@ funnel events, `updateUserCount`). To finish:
 
 ---
 
-## 5. CI
+## 5. CI/CD
 
-[.github/workflows/rules-tests.yml](.github/workflows/rules-tests.yml) runs `test:unit` +
-`test:rules` (Firestore + Storage emulators, Java 21) on push/PR. Extend it with a build
-step and, once secrets exist, a deploy job.
+The pipeline lives in [.github/workflows/](.github/workflows) and is documented in full in
+[PRE_LAUNCH_CHECKLIST.md → Part B](PRE_LAUNCH_CHECKLIST.md#part-b--engineering-runbooks)
+(R0 environments/secrets, R1 pipeline, R8 deploy, R9 rollback). Summary:
+
+| Workflow | Trigger | Does |
+|----------|---------|------|
+| [ci.yml](.github/workflows/ci.yml) | PR + push to main | types, brand lint, unit, web build, release guard, Functions build, rules tests |
+| [pr-preview.yml](.github/workflows/pr-preview.yml) | PR | throwaway hosting channel on staging |
+| [deploy-staging.yml](.github/workflows/deploy-staging.yml) | push to main | rules → indexes → functions → hosting → smoke, on `bayanihire-staging` |
+| [deploy-production.yml](.github/workflows/deploy-production.yml) | manual + approval | same on `bayanihire`, after re-verifying the exact ref |
+
+Local equivalents of the two release guards: `npm run guard:bundle` (after a build) and
+`npm run smoke:prod` / `npm run smoke:staging` (after a deploy).
+
+⬜ **Blocking G6:** the `bayanihire-staging` project does not exist yet and the six repo
+secrets are unset — see checklist R0.

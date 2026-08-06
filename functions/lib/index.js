@@ -39,6 +39,7 @@ const firebase_functions_1 = require("firebase-functions");
 const params_1 = require("firebase-functions/params");
 const firestore_1 = require("firebase-functions/v2/firestore");
 const https_1 = require("firebase-functions/v2/https");
+const monitoring_1 = require("./monitoring");
 admin.initializeApp();
 // Server-authoritative payment granting (P0-4). Handler runs at request time,
 // after initializeApp() above, so admin.firestore() is ready.
@@ -214,6 +215,23 @@ exports.waitlistAdmin = (0, https_1.onRequest)({ region: REGION, cors: true, sec
         else if (action === 'markNotified' && body.id) {
             await db.collection('waitlist').doc(String(body.id)).update({ notified: !!body.notified });
         }
+        else if ((action === 'deleteMany' || action === 'markNotifiedMany') &&
+            Array.isArray(body.ids)) {
+            // Batched bulk ops (chunked at 500 — Firestore's per-batch write cap).
+            const ids = body.ids.map(String).filter(Boolean).slice(0, 5000);
+            const notified = !!body.notified;
+            for (let i = 0; i < ids.length; i += 500) {
+                const batch = db.batch();
+                for (const id of ids.slice(i, i + 500)) {
+                    const ref = db.collection('waitlist').doc(id);
+                    if (action === 'deleteMany')
+                        batch.delete(ref);
+                    else
+                        batch.update(ref, { notified });
+                }
+                await batch.commit();
+            }
+        }
         const snap = await db.collection('waitlist').orderBy('createdAt', 'desc').get();
         const entries = snap.docs.map((d) => {
             const data = d.data();
@@ -239,7 +257,7 @@ exports.waitlistAdmin = (0, https_1.onRequest)({ region: REGION, cors: true, sec
         res.status(200).json({ ok: true, entries });
     }
     catch (err) {
-        firebase_functions_1.logger.error('waitlistAdmin failed', err);
+        await (0, monitoring_1.captureException)(err, { fn: 'waitlistAdmin' });
         res.status(500).json({ ok: false, error: 'Server error reading waitlist.' });
     }
 });

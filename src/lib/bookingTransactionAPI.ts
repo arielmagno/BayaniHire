@@ -36,6 +36,7 @@ import { reconcilePublicBookingSnapshot } from './bookingPublicSnapshot';
 import { db, storage } from './firebase';
 import { compressImageFileToMaxBytes, STORAGE_IMAGE_MAX_BYTES } from './imageCompress';
 import { createNotification } from './notificationAPI';
+import { reportUser } from './safetyFeatures';
 
 const CANCELABLE: BookingStatus[] = [
   'pending_worker',
@@ -274,6 +275,20 @@ export async function disputePayment(args: {
     title: 'Payment dispute',
     body: 'May dispute sa bayad. Usap sa chat para ayusin.',
   });
+
+  // P0-5: route the dispute to admins via the reports collection so it's
+  // reviewable (not just a peer notification). Non-fatal if it fails — the
+  // dispute state + peer notice are already persisted above.
+  try {
+    await reportUser(
+      args.actorId,
+      peerId,
+      'other',
+      `[Payment dispute] Booking ${args.bookingId}: ${note.slice(0, 400)}`,
+    );
+  } catch (err) {
+    logger.error('Failed to file dispute report for admin review', err);
+  }
 
   return (await fetchBooking(args.bookingId))!;
 }

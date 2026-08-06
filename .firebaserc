@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "bayanihire"
+    "default": "bayanihire",
+    "prod": "bayanihire",
+    "staging": "bayanihire-staging"
   }
 }

@@ -692,13 +692,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="fixed inset-0 z-[1000] bg-i0/70"
             />
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={mode === 'signup' ? 'Create your account' : 'Log in'}
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 24 }}
               transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-              className="fixed inset-x-0 bottom-0 z-[1001] mx-auto flex max-h-[min(92dvh,720px)] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border-t border-line bg-wh shadow-toast"
+              className="fixed inset-x-0 bottom-0 z-[1001] mx-auto flex max-h-[min(calc(100dvh-env(safe-area-inset-top)-16px),760px)] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] border-t border-line bg-wh shadow-toast"
             >
-              <div data-presence="focused" className="relative flex min-h-0 flex-1 flex-col font-body">
+              <div className="relative flex min-h-0 flex-1 flex-col font-body">
                 <div className="flex shrink-0 justify-center pb-1 pt-2.5">
                   <div className="h-1.5 w-12 rounded-full bg-line" aria-hidden />
                 </div>

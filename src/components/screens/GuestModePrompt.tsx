@@ -4,7 +4,7 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Chrome, Mail, MessageSquare, Star, X, Zap } from 'lucide-react';
+import { Chrome, Mail, MessageSquare, ShieldCheck, Star, X, Zap } from 'lucide-react';
 import React from 'react';
 import { LogoBadge } from '../ui/Logo';
 
@@ -30,120 +30,143 @@ export const GuestModePrompt: React.FC<GuestModePromptProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <>
+        <div className="fixed inset-0 z-[1000] flex items-end justify-center font-body">
           {/* Backdrop */}
-          <motion.div
+          <motion.button
+            type="button"
+            aria-label="Close sign-up prompt"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-d90 z-[1000]"
+            className="absolute inset-0 bg-i0/70 backdrop-blur-sm"
           />
 
-          {/* Modal */}
+          {/* Sheet — content-sized, clamped so it never covers the status bar */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-[1001] max-w-md mx-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label={content.title}
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 32, stiffness: 340 }}
+            className="relative z-[1001] flex max-h-[calc(100dvh-env(safe-area-inset-top)-12px)] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-wh shadow-toast"
           >
-            <div data-presence="focused" className="bg-wh rounded-[20px] shadow-toast overflow-hidden font-body">
-              {/* Close button */}
+            {/* ── Branded hero (Dagat) ── */}
+            <div className="relative shrink-0 overflow-hidden bg-gradient-to-b from-d60 to-d80 px-6 pb-7 pt-3 text-center text-wh">
+              {/* Soft brand glows */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-wh/10 blur-3xl"
+              />
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -bottom-16 -left-12 h-44 w-44 rounded-full bg-a50/20 blur-3xl"
+              />
+
+              {/* Grab handle */}
+              <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-wh/30" aria-hidden />
+
+              {/* Close */}
               <button
+                type="button"
                 onClick={onClose}
-                className="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-d90/10 hover:bg-d90/20 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
                 aria-label="Close sign-up prompt"
+                className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-wh/15 text-wh transition-colors hover:bg-wh/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wh/70"
               >
-                <X size={18} className="text-i0" />
+                <X size={18} aria-hidden />
               </button>
 
-              {/* Header with gradient */}
-              <div className="bg-d70 px-6 pt-12 pb-8 text-center relative overflow-hidden">
-                {/* Decorative circles */}
-                <div className="absolute -top-10 -right-10 w-40 h-40 bg-wh/10 rounded-full blur-2xl" />
-                <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-wh/10 rounded-full blur-2xl" />
+              {/* Logo */}
+              <motion.div
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ delay: 0.1, type: 'spring', stiffness: 220, damping: 18 }}
+                className="relative mx-auto mb-3.5 inline-flex h-[72px] w-[72px] items-center justify-center rounded-[22px] bg-wh shadow-premium"
+              >
+                <LogoBadge size={44} />
+              </motion.div>
 
-                {/* Icon */}
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 0.2, type: 'spring', stiffness: 200 }}
-                  className="relative inline-flex items-center justify-center w-20 h-20 bg-wh rounded-2xl shadow-premium mb-4"
+              <h2 className="relative font-brand text-[26px] font-extrabold leading-tight tracking-tight">
+                {content.title}
+              </h2>
+              <p className="relative mt-1.5 font-body text-sm leading-snug text-wh/80">
+                {content.subtitle}
+              </p>
+            </div>
+
+            {/* ── Body ── */}
+            <div
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-5"
+              style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+            >
+              {/* Feature highlights */}
+              <ul className="space-y-3.5">
+                {content.features.map((feature, index) => (
+                  <motion.li
+                    key={index}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.15 + index * 0.06, ease: 'easeOut' }}
+                    className="flex items-start gap-3.5"
+                  >
+                    <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-d5 text-d60">
+                      <feature.icon size={18} strokeWidth={2.4} aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-brand text-[15px] font-bold leading-tight text-i0">
+                        {feature.title}
+                      </p>
+                      <p className="mt-0.5 font-body text-[13px] leading-snug text-i2">
+                        {feature.description}
+                      </p>
+                    </div>
+                  </motion.li>
+                ))}
+              </ul>
+
+              {/* CTAs */}
+              <div className="mt-6 space-y-2.5">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={onSignUp}
+                  className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-a50 px-6 font-brand text-base font-bold text-wh shadow-apoy transition-colors hover:bg-a60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-a50 focus-visible:ring-offset-2"
                 >
-                  <LogoBadge size={48} />
-                </motion.div>
+                  <Mail size={18} strokeWidth={2.5} aria-hidden />
+                  <span>Sign Up with Email</span>
+                </motion.button>
 
-                {/* Title */}
-                <h2 className="font-brand font-bold text-2xl text-wh mb-2 relative">
-                  {content.title}
-                </h2>
-                <p className="font-body text-sm text-wh/80 relative">{content.subtitle}</p>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={onSignUp}
+                  className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-line bg-wh px-6 font-brand text-base font-bold text-i0 transition-colors hover:bg-d5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
+                >
+                  <Chrome className="h-5 w-5 text-d60" aria-hidden />
+                  <span>Continue with Google</span>
+                </motion.button>
               </div>
 
-              {/* Content */}
-              <div className="px-6 py-6 bg-wh">
-                {/* Features preview */}
-                <div className="space-y-3 mb-6">
-                  {content.features.map((feature, index) => (
-                    <motion.div
-                      key={index}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.3 + index * 0.1 }}
-                      className="flex items-start gap-3"
-                    >
-                      <div className="mt-0.5 w-8 h-8 rounded-xl bg-d5 flex items-center justify-center flex-shrink-0">
-                        <feature.icon size={16} strokeWidth={2.5} className="text-d60" />
-                      </div>
-                      <div className="flex-1">
-                        <p className="font-body font-semibold text-sm text-i0 leading-tight mb-0.5">
-                          {feature.title}
-                        </p>
-                        <p className="font-body text-xs text-i2 leading-snug">
-                          {feature.description}
-                        </p>
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
+              {/* Log in */}
+              <button
+                type="button"
+                onClick={onLogin}
+                className="mt-3 min-h-11 w-full rounded-xl text-center font-body text-sm text-i2 transition-colors hover:text-i0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
+              >
+                Already have an account?{' '}
+                <span className="font-bold text-d60 underline underline-offset-2">Log in</span>
+              </button>
 
-                {/* CTA buttons */}
-                <div className="space-y-3">
-                  <motion.button
-                    whileTap={{ scale: 0.98 }}
-                    onClick={onSignUp}
-                    className="min-h-12 w-full bg-a50 hover:bg-a60 text-wh font-body font-bold text-base rounded-2xl py-3.5 px-6 flex items-center justify-center gap-2 shadow-apoy transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60 focus-visible:ring-offset-2"
-                  >
-                    <Mail size={18} strokeWidth={2.5} />
-                    <span>Sign Up with Email</span>
-                  </motion.button>
-
-                  <motion.button
-                    whileTap={{ scale: 0.98 }}
-                    onClick={onSignUp}
-                    className="min-h-12 w-full bg-wh hover:bg-d5 text-i0 font-body font-bold text-base rounded-2xl py-3.5 px-6 flex items-center justify-center gap-2 border border-line transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
-                  >
-                    <Chrome className="h-5 w-5 text-d60" />
-                    <span>Continue with Google</span>
-                  </motion.button>
-
-                  <button
-                    onClick={onLogin}
-                    className="min-h-11 w-full text-center font-body text-sm text-d60 hover:text-d80 font-semibold transition-colors py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-d60"
-                  >
-                    Already have an account? <span className="underline">Log in</span>
-                  </button>
-                </div>
-
-                {/* Footer text */}
-                <p className="text-center font-body text-xs text-i3 mt-4 leading-relaxed">
-                  Join 50,000+ Filipinos using HireHero
-                </p>
+              {/* Trust */}
+              <div className="mt-4 flex items-center justify-center gap-1.5 border-t border-line/70 pt-4 font-body text-xs text-i3">
+                <ShieldCheck className="h-3.5 w-3.5 text-d60" aria-hidden />
+                <span>Join 50,000+ Filipinos using HireHero</span>
               </div>
             </div>
           </motion.div>
-        </>
+        </div>
       )}
     </AnimatePresence>
   );

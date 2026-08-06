@@ -3,6 +3,7 @@ import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
+import { captureException } from './monitoring';
 
 admin.initializeApp();
 
@@ -205,6 +206,22 @@ export const waitlistAdmin = onRequest(
         await db.collection('waitlist').doc(String(body.id)).delete();
       } else if (action === 'markNotified' && body.id) {
         await db.collection('waitlist').doc(String(body.id)).update({ notified: !!body.notified });
+      } else if (
+        (action === 'deleteMany' || action === 'markNotifiedMany') &&
+        Array.isArray(body.ids)
+      ) {
+        // Batched bulk ops (chunked at 500 — Firestore's per-batch write cap).
+        const ids = (body.ids as unknown[]).map(String).filter(Boolean).slice(0, 5000);
+        const notified = !!body.notified;
+        for (let i = 0; i < ids.length; i += 500) {
+          const batch = db.batch();
+          for (const id of ids.slice(i, i + 500)) {
+            const ref = db.collection('waitlist').doc(id);
+            if (action === 'deleteMany') batch.delete(ref);
+            else batch.update(ref, { notified });
+          }
+          await batch.commit();
+        }
       }
 
       const snap = await db.collection('waitlist').orderBy('createdAt', 'desc').get();
@@ -232,7 +249,7 @@ export const waitlistAdmin = onRequest(
       });
       res.status(200).json({ ok: true, entries });
     } catch (err) {
-      logger.error('waitlistAdmin failed', err);
+      await captureException(err, { fn: 'waitlistAdmin' });
       res.status(500).json({ ok: false, error: 'Server error reading waitlist.' });
     }
   },
