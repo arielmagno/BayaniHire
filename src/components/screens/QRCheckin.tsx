@@ -24,7 +24,8 @@ import type { UserProfile } from '../../types/matching';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Logo } from '../ui/Logo';
-import { useWarningToast } from '../ui/Toast';
+import { useErrorToast, useWarningToast } from '../ui/Toast';
+import { QrCameraScanner } from '../ui/QrCameraScanner';
 import { VerificationBadge } from '../ui/VerificationBadge';
 import { ClientPinVerifyModal } from './ClientPinVerifyModal';
 
@@ -36,7 +37,7 @@ interface QRCheckinProps {
   /** Logged-in user id (needed to load/create shared booking PIN). */
   viewerUserId: string;
   expectedLocation?: { lat: number; lng: number };
-  onSuccess: (checkInData: CheckInData) => void;
+  onSuccess: (checkInData: CheckInData) => void | Promise<void>;
   onBack: () => void;
 }
 
@@ -99,6 +100,9 @@ export const QRCheckin: FC<QRCheckinProps> = ({
   onBack,
 }) => {
   const warningToast = useWarningToast();
+  const errorToast = useErrorToast();
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [completed, setCompleted] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'scanning' | 'validating' | 'done'>('idle');
   const [pin, setPin] = useState('');
   const [pinLoading, setPinLoading] = useState(true);
@@ -239,36 +243,60 @@ export const QRCheckin: FC<QRCheckinProps> = ({
       return;
     }
 
-    setPhase('scanning');
+    // Open the live camera to scan the other person's check-in QR.
+    setScannerOpen(true);
+  }, [gpsStatus, proximityVerified, expectedLocation, proximityDistance, pin, warningToast]);
 
-    setTimeout(() => {
-      setPhase('validating');
-
-      setTimeout(() => {
-        setPhase('done');
-
-        setTimeout(() => {
+  // Verified → mark done, run the parent workflow (starts/completes the job),
+  // then show a persistent success state so the component reflects the change.
+  const finishCheckIn = useCallback(
+    (location: { lat: number; lng: number }) => {
+      setPhase('done');
+      window.setTimeout(() => {
+        void Promise.resolve(
           onSuccess({
             qrCode: qrValue,
             pin,
             timestamp: new Date(),
-            location: gpsStatus.position!,
+            location,
             proximityVerified,
             distance: proximityDistance,
-          });
-        }, 1800);
-      }, 1200);
-    }, 1500);
-  }, [
-    gpsStatus,
-    proximityVerified,
-    expectedLocation,
-    proximityDistance,
-    qrValue,
-    pin,
-    onSuccess,
-    warningToast,
-  ]);
+          }),
+        ).finally(() => setCompleted(true));
+      }, 1400);
+    },
+    [onSuccess, qrValue, pin, proximityVerified, proximityDistance],
+  );
+
+  const handleQrDetected = useCallback(
+    (value: string) => {
+      let payload: { bookingId?: string; pin?: string; exp?: number } | null = null;
+      try {
+        payload = JSON.parse(value);
+      } catch {
+        payload = null;
+      }
+      if (!payload || payload.bookingId !== bookingId) {
+        errorToast('Wrong QR code', 'That isn’t this booking’s check-in code.');
+        return;
+      }
+      if (pin && payload.pin && payload.pin !== pin) {
+        errorToast('Code mismatch', 'Ask them to refresh their QR and try again.');
+        return;
+      }
+      if (payload.exp && payload.exp < Date.now()) {
+        errorToast('Code expired', 'Their QR expired — ask them to refresh it.');
+        return;
+      }
+      setScannerOpen(false);
+      setPhase('validating');
+      window.setTimeout(
+        () => finishCheckIn(gpsStatus.position ?? { lat: 10.3157, lng: 123.8854 }),
+        700,
+      );
+    },
+    [bookingId, pin, errorToast, finishCheckIn, gpsStatus.position],
+  );
 
   const handlePINCheckIn = () => {
     if (viewerRole === 'worker') {
@@ -643,19 +671,47 @@ export const QRCheckin: FC<QRCheckinProps> = ({
           correctPin={pin}
           proximityOk={proximityVerified}
           onSuccess={() => {
-            setPhase('done');
-            setTimeout(() => {
-              onSuccess({
-                qrCode: qrValue,
-                pin,
-                timestamp: new Date(),
-                location: gpsStatus.position || { lat: 10.3157, lng: 123.8854 },
-                proximityVerified: true,
-                distance: proximityDistance,
-              });
-            }, 1800);
+            setIsPinModalOpen(false);
+            finishCheckIn(gpsStatus.position || { lat: 10.3157, lng: 123.8854 });
           }}
         />
+      ) : null}
+
+      {/* Live camera QR scanner */}
+      <QrCameraScanner
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetect={handleQrDetected}
+        title="Scan check-in QR"
+        hint="Point at the other person’s HireHero check-in code"
+      />
+
+      {/* Persistent success — shows the check-in is done and work has started */}
+      {completed ? (
+        <div className="fixed inset-0 z-[1100] flex flex-col items-center justify-center gap-3 bg-pos px-6 text-center">
+          <motion.div
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 200, damping: 18 }}
+          >
+            <CheckCircle2 size={76} className="text-wh" strokeWidth={1.8} aria-hidden />
+          </motion.div>
+          <h1 className="font-brand text-2xl font-extrabold text-wh">
+            {type === 'start' ? 'Checked in!' : 'Job completed!'}
+          </h1>
+          <p className="max-w-xs font-body text-wh/90">
+            {type === 'start'
+              ? 'Work has started. You’re all set — track progress from the booking.'
+              : 'The job is marked complete.'}
+          </p>
+          <button
+            type="button"
+            onClick={onBack}
+            className="mt-4 min-h-12 rounded-2xl bg-wh px-8 font-body text-base font-bold text-pos active:scale-[0.98]"
+          >
+            Done
+          </button>
+        </div>
       ) : null}
     </motion.div>
   );
